@@ -15,12 +15,14 @@ export function Logotipo({
   const [articulo, ...resto] = nombre.split(" ");
   const tieneArticulo = resto.length > 0 && articulo.length <= 3;
   const size = { sm: "text-2xl", md: "text-4xl", xl: "text-7xl sm:text-8xl" }[tamano];
+  // Stacked article relative to the name: small logotypes need a bigger ratio to stay legible.
+  const articuloSize = enLinea ? "text-[0.7em]" : tamano === "sm" ? "text-[0.6em]" : "text-[0.38em]";
 
   return (
     <span className={`cartel inline-flex items-center ${enLinea ? "flex-row items-baseline gap-1" : "flex-col"} ${size}`}>
       {tieneArticulo && (
         <span
-          className={`font-serif font-normal normal-case italic tracking-normal text-primary ${enLinea ? "text-[0.7em]" : "text-[0.38em]"}`}
+          className={`font-serif font-normal normal-case italic tracking-normal text-primary ${articuloSize}`}
         >
           {articulo}
         </span>
