@@ -9,7 +9,14 @@ import { v, type VLiteral, type VUnion } from "convex/values";
  * configuración, aperturas y cierres). No spec marks a current action with a
  * mandatory motivo, so none is: the mechanism is tested with a test-only catalog.
  */
-export const AUDIT_ENTIDADES = ["memberships", "roles", "customers", "users"] as const;
+export const AUDIT_ENTIDADES = [
+  "memberships",
+  "roles",
+  "customers",
+  "users",
+  "products",
+  "modifierOptions",
+] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
 export type AuditActionDef = { entidad: AuditEntidad; motivoObligatorio: boolean };
@@ -28,6 +35,9 @@ export const AUDIT_CATALOG = {
   "bootstrap.owner": { entidad: "memberships", motivoObligatorio: false },
   "customers.anonymize": { entidad: "customers", motivoObligatorio: false },
   "users.delete": { entidad: "users", motivoObligatorio: false },
+  // carta-admin (R3): every price change, single edit or mass increase.
+  "products.priceChange": { entidad: "products", motivoObligatorio: false },
+  "modifierOptions.priceChange": { entidad: "modifierOptions", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

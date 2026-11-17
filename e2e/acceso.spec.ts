@@ -57,3 +57,11 @@ test("S4: panel nav lists Auditoría and the screen shows 'sin acceso' without a
   await page.goto("/panel/auditoria");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
 });
+
+test("carta-admin: panel nav lists Carta and the screen shows 'sin acceso' without a session", async ({ page }) => {
+  await page.goto("/panel");
+  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  await expect(nav.getByRole("link", { name: copy.carta.titulo })).toBeVisible();
+  await page.goto("/panel/carta");
+  await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
+});

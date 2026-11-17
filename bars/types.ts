@@ -4,6 +4,7 @@
  */
 
 import type { AuditAccion, AuditEntidad } from "../convex/_lib/auditCatalog";
+import type { Etiqueta } from "../convex/_lib/carta";
 import type { Permission } from "../convex/_lib/catalog";
 
 export type Clima = "dia" | "noche";
@@ -138,6 +139,115 @@ export interface TextosAuditoria {
   claves: Record<string, string>;
 }
 
+/** Panel > Carta (carta-admin). Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosCarta {
+  titulo: string;
+  intro: string;
+  cargando: string;
+  soloLectura: string;
+  /** Aviso S14: alguien más editó lo mismo y quedó la versión de quien guardó. */
+  sobrescribio: string;
+  comunes: { guardar: string; cancelar: string; editar: string; eliminar: string; subir: string; bajar: string; cerrar: string };
+  categorias: {
+    titulo: string;
+    vacia: string;
+    nombre: string;
+    crear: string;
+    renombrar: string;
+    activar: string;
+    desactivar: string;
+    inactiva: string;
+    verProductos: string;
+    subirA: string;
+    bajarA: string;
+    confirmarEliminar: string;
+    noVacia: string;
+    hecho: { creada: string; renombrada: string; activada: string; desactivada: string; eliminada: string };
+  };
+  productos: {
+    titulo: string;
+    vacio: string;
+    nuevo: string;
+    inactivo: string;
+    sinSectores: string;
+    sinDescripcion: string;
+    activar: string;
+    desactivar: string;
+    subirA: string;
+    bajarA: string;
+    editarA: string;
+    form: {
+      tituloNuevo: string;
+      tituloEditar: string;
+      nombre: string;
+      descripcion: string;
+      precio: string;
+      precioAyuda: string;
+      precioInvalido: string;
+      categoria: string;
+      etiquetas: string;
+      sectores: string;
+      activo: string;
+      crear: string;
+    };
+    etiquetas: Record<Etiqueta, string>;
+    confirmarEliminar: { pregunta: string; aviso: string; si: string };
+    conVentas: string;
+    hecho: { creado: string; guardado: string; activado: string; desactivado: string; eliminado: string };
+  };
+  disponibilidad: {
+    titulo: string;
+    disponible: string;
+    agotadoHoy: string;
+    hastaNuevoAviso: string;
+    estadoDisponible: string;
+    estadoAgotadoHasta: string;
+    estadoHastaNuevoAviso: string;
+    hecho: { disponible: string; agotado: string };
+  };
+  variantes: {
+    titulo: string;
+    abrir: string;
+    cargando: string;
+    vacio: string;
+    nuevoGrupo: string;
+    grupo: { nombre: string; obligatorio: string; minimo: string; maximo: string; crear: string; confirmarEliminar: string };
+    opcion: { nombre: string; precioAdicional: string; activa: string; agregar: string; adicionalInvalido: string; sinOpciones: string };
+    numeroInvalido: string;
+    hecho: { grupoCreado: string; grupoGuardado: string; grupoEliminado: string; opcionCreada: string; opcionGuardada: string; opcionEliminada: string };
+  };
+  foto: {
+    titulo: string;
+    subir: string;
+    cambiar: string;
+    sinFoto: string;
+    subiendo: string;
+    alt: string;
+    tipoInvalido: string;
+    muyGrande: string;
+    hecho: string;
+  };
+  aumento: {
+    abrir: string;
+    titulo: string;
+    porcentaje: string;
+    ayudaPorcentaje: string;
+    porcentajeInvalido: string;
+    alcance: string;
+    todaLaCarta: string;
+    calcular: string;
+    vistaPrevia: string;
+    sinProductos: string;
+    columnas: { producto: string; antes: string; despues: string };
+    sinCambios: string;
+    confirmar: string;
+    cancelar: string;
+    conflicto: string;
+    hecho: string;
+    cargando: string;
+  };
+}
+
 /** Mi cuenta del comensal (RF3, R6, R7). Los textos con {llaves} se rellenan con rellenar(). */
 export interface TextosCuenta {
   cargando: string;
@@ -210,6 +320,7 @@ export interface BarCopy {
   usuarios: TextosUsuarios;
   roles: TextosRoles;
   auditoria: TextosAuditoria;
+  carta: TextosCarta;
   conexion: { sinConexion: string; detalle: string };
   errores: {
     noEncontradoTitulo: string;
