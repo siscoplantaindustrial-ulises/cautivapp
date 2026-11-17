@@ -39,3 +39,12 @@ Sin dependencias nuevas ni webhook. Verificar el email en Clerk evita que alguie
 - Revocar una invitación borra la fila; no hay historial de invitaciones hasta `auditoria`.
 - Cocina ve pedidos "sin montos": esa restricción la implementa `pedidos`, aquí solo tiene `orders.read`.
 - Una membresía `invitada` sembrada con `userId` (caso de tests) sigue siendo válida; no se activa por email.
+- Implementación de la Entrega 1 (detalles que la ADR no fijaba):
+  - Nombres: wrappers `authQuery`/`authMutation`/`authAction`, `internalAuth*`, `internalRecord*` y `publicQuery` en `convex/_lib/wrappers.ts`; funciones de identidad `users:ensureUser`, `users:me` (marcador `"member"`, para la navegación) y `bootstrap:bootstrapOwner`.
+  - Códigos extra: `UNAUTHENTICATED` (sin identidad), `INVALID_TRANSITION` también para transiciones de estado inválidas (por ejemplo desactivar a quien no está activo) e `INTERNAL` (datos corruptos). Solo los `FORBIDDEN` de las reglas, `INVALID_TRANSITION` de R4 y el rechazo de permisos llevan mensaje; el resto responde solo `{ code }`.
+  - Un `roleId` que no existe responde `NOT_FOUND` (regla de ids inexistentes), no `INVALID_INPUT`.
+  - Orden de las comprobaciones en la gestión: validaciones (`INVALID_INPUT`), ids (`NOT_FOUND`), R4, regla 2 (propia membresía), regla 3 (más permisos), regla 1 (otorgar), y al final conflictos y transiciones.
+  - Al activar una invitación se quita `email` de la membresía: el índice `by_email` solo contiene invitaciones pendientes.
+  - `ensureDefaultRoles` es idempotente: crea los roles que faltan, no pisa lo que el dueño editó y mantiene `dueno` con todos los permisos del catálogo.
+  - El log `access_denied` incluye `reason` (`missing_permission`, `grant_not_held`, `self_membership`, `higher_permissions`, `system_role`), `userId`, `membershipId` y, si aplica, `permission` o `targetId`.
+  - Editar un rol aplica la regla 3 (permisos actuales del rol) y la regla 1 (permisos nuevos); la regla 2 no aplica porque un rol no es una membresía.
