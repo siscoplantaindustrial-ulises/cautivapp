@@ -27,7 +27,7 @@ Out of scope (§3): "Panel global de establecimientos. Suscripciones." Also role
 
 - [x] T1 — S1–S15 (Convex side): schema, `convex/_lib/` wrappers + permissions minimum, identity functions (`selectTenant`, admin CLI), same-tenant helper, ESLint restriction, wrapper-coverage + R2 tests, two-tenant fixture + scenario tests. Route: gentle-ai-worker (context backstop). Commit: e8f1649, 7a74d5d
 - [x] T2 — S4 (Next side): documented in ADR-006 (public pages pass the bar's configured slug; host supported); no Next code until `carta-publica` adds the first public page. Route: inline. Commit: e8f1649
-- [ ] T3 — Verify (Risk item 2: security/tenant isolation). Route: gentle-ai-verify. Commit: —
+- [x] T3 — Verify (Risk item 2: security/tenant isolation). Route: gentle-ai-verify + gentle-ai-worker fixes. Commit: 6f2798a
 
 ## Log
 
@@ -36,4 +36,5 @@ Out of scope (§3): "Panel global de establecimientos. Suscripciones." Also role
 - L3 (parent decisions from docs): public pages pass the configured slug (bar config) — no host read needed in a one-instance-per-bar deploy (ADR-001), host stays supported in `publicTenantQuery`; tenant creation via `internalMutation` run with `npx convex run tenants/admin:createTenant`; role key `dueno` (ASCII, as ADR-007/arquitectura); a membership with `userId` and estado `invitada` or `activa` is valid, `desactivada` → `NOT_FOUND` (ADR-007); unauthenticated caller → `ConvexError({ code: "UNAUTHENTICATED" })` (no doc defines it; recorded in ADR-006).
 - L4 (evidence): T1 worker: RED (missing ../schema, ../_lib/tenancy) → GREEN; `npm test` 11 files / 120 tests; eslint and typecheck clean; dev deployment hidden-elk-811 pushed. Deviations recorded in ADR-006 Consecuencias (CONFLICT/INVALID_ARGUMENT for createTenant, guest → NOT_FOUND, suspended non-owner read → TENANT_SUSPENDED, extra R2 exception memberships.by_email, host resolved by scan).
 - L5 (delivery): feature/tenancy is stacked on feature/project-scaffold; deliver as its own PR after the scaffold PR (tenancy commits e8f1649 + 7a74d5d are the review slice; e8f1649 is high-risk item 2 and stands alone).
+- L6 (evidence): gentle-ai-verify: no blockers; S1–S14 pass, S15 partial. Fixed in 6f2798a: R1 by validator type (any `v.id("tenants")` in args rejected at definition, RED observed), S13/S15/m3/R2 test gaps; residual risks (raw ctx.db, dynamic import, importable markWrapped) documented in ADR-006. 129 tests green, lint clean.
 
