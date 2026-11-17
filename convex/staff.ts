@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
 import {
   assertCanGrant,
@@ -6,6 +7,7 @@ import {
   assertNotSelf,
   assertOwnerRemains,
   loadTarget,
+  membershipView,
   validEmail,
   validPermisos,
 } from "./_lib/manage";
@@ -75,11 +77,18 @@ export const invite = authMutation({
     }
     if (pending !== null || isMember) throw accessError("CONFLICT");
 
-    await ctx.db.insert("memberships", {
+    const id = await ctx.db.insert("memberships", {
       email,
       roleId: role._id,
       permisosExtra,
       estado: "invitada",
+    });
+    await audit(ctx, {
+      accion: "staff.invite",
+      entidad: "memberships",
+      id: id,
+      antes: null,
+      despues: membershipView((await ctx.db.get(id))!, role),
     });
     return null;
   },
@@ -97,6 +106,13 @@ export const changeRole = authMutation({
     assertNotHigher(ctx, target.permisos, target.membership._id);
     assertCanGrant(ctx, effectivePermissions(newRole, target.membership));
     await ctx.db.patch(target.membership._id, { roleId: newRole._id });
+    await audit(ctx, {
+      accion: "staff.changeRole",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: membershipView(target.membership, target.role),
+      despues: membershipView({ ...target.membership, roleId: newRole._id }, newRole),
+    });
     return null;
   },
 });
@@ -111,6 +127,13 @@ export const deactivate = authMutation({
     assertNotHigher(ctx, target.permisos, target.membership._id);
     if (target.membership.estado !== "activa") throw accessError("INVALID_TRANSITION");
     await ctx.db.patch(target.membership._id, { estado: "desactivada" });
+    await audit(ctx, {
+      accion: "staff.deactivate",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: membershipView(target.membership, target.role),
+      despues: membershipView({ ...target.membership, estado: "desactivada" }, target.role),
+    });
     return null;
   },
 });
@@ -124,6 +147,13 @@ export const reactivate = authMutation({
     assertNotHigher(ctx, target.permisos, target.membership._id);
     if (target.membership.estado !== "desactivada") throw accessError("INVALID_TRANSITION");
     await ctx.db.patch(target.membership._id, { estado: "activa" });
+    await audit(ctx, {
+      accion: "staff.reactivate",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: membershipView(target.membership, target.role),
+      despues: membershipView({ ...target.membership, estado: "activa" }, target.role),
+    });
     return null;
   },
 });
@@ -137,6 +167,13 @@ export const revokeInvitation = authMutation({
     assertNotHigher(ctx, target.permisos, target.membership._id);
     if (target.membership.estado !== "invitada") throw accessError("INVALID_TRANSITION");
     await ctx.db.delete(target.membership._id);
+    await audit(ctx, {
+      accion: "staff.revokeInvitation",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: membershipView(target.membership, target.role),
+      despues: null,
+    });
     return null;
   },
 });
@@ -151,6 +188,13 @@ export const setExtraPermissions = authMutation({
     assertNotHigher(ctx, target.permisos, target.membership._id);
     assertCanGrant(ctx, permisos);
     await ctx.db.patch(target.membership._id, { permisosExtra: permisos });
+    await audit(ctx, {
+      accion: "staff.setExtraPermissions",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: membershipView(target.membership, target.role),
+      despues: membershipView({ ...target.membership, permisosExtra: permisos }, target.role),
+    });
     return null;
   },
 });

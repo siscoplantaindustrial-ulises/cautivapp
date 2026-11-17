@@ -1,6 +1,7 @@
 import { v } from "convex/values";
+import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
-import { validEmail } from "./_lib/manage";
+import { membershipView, validEmail } from "./_lib/manage";
 import { ensureDefaultRoles } from "./_lib/roles";
 import { internalIdentityMutation } from "./_lib/wrappers";
 
@@ -27,11 +28,19 @@ export const bootstrapOwner = internalIdentityMutation({
     if (owners.some((m) => m.estado === "activa" || m.estado === "invitada")) {
       throw accessError("INVALID_TRANSITION");
     }
-    await ctx.db.insert("memberships", {
+    const id = await ctx.db.insert("memberships", {
       email,
       roleId: dueno._id,
       permisosExtra: [],
       estado: "invitada",
+    });
+    // CLI action: no signed-in actor, so the row has no userId.
+    await audit(ctx, {
+      accion: "bootstrap.owner",
+      entidad: "memberships",
+      id: id,
+      antes: null,
+      despues: membershipView((await ctx.db.get(id))!, dueno),
     });
     return null;
   },

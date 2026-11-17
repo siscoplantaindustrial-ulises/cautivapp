@@ -8,6 +8,8 @@
  * @module
  */
 
+import type * as _lib_audit from "../_lib/audit.js";
+import type * as _lib_auditCatalog from "../_lib/auditCatalog.js";
 import type * as _lib_catalog from "../_lib/catalog.js";
 import type * as _lib_customers from "../_lib/customers.js";
 import type * as _lib_errors from "../_lib/errors.js";
@@ -19,6 +21,7 @@ import type * as _lib_resolve from "../_lib/resolve.js";
 import type * as _lib_roles from "../_lib/roles.js";
 import type * as _lib_self from "../_lib/self.js";
 import type * as _lib_wrappers from "../_lib/wrappers.js";
+import type * as audit from "../audit.js";
 import type * as bootstrap from "../bootstrap.js";
 import type * as customers from "../customers.js";
 import type * as health from "../health.js";
@@ -33,6 +36,8 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/audit": typeof _lib_audit;
+  "_lib/auditCatalog": typeof _lib_auditCatalog;
   "_lib/catalog": typeof _lib_catalog;
   "_lib/customers": typeof _lib_customers;
   "_lib/errors": typeof _lib_errors;
@@ -44,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/roles": typeof _lib_roles;
   "_lib/self": typeof _lib_self;
   "_lib/wrappers": typeof _lib_wrappers;
+  audit: typeof audit;
   bootstrap: typeof bootstrap;
   customers: typeof customers;
   health: typeof health;

@@ -49,3 +49,11 @@ Crecimiento de la tabla: paginar siempre.
 
 ## 14. Decisiones pendientes
 Ninguna.
+
+## 15. Implementación (backend)
+- Tabla `auditLog`: `userId` opcional (acciones de sistema/CLI), `accion`, `entidad`, `entidadId`, `antes`, `despues`, `motivo` y `autorizadoPor` opcionales, `fecha` (hora del servidor, ms). Sin `tenantId` (ADR-008). Índices `by_fecha`, `by_user`, `by_accion` y `by_entidad`, todos terminan en `fecha`, así cada filtro se combina con el rango de fechas y pagina.
+- Catálogo cerrado en `convex/_lib/auditCatalog.ts`: cada acción declara su entidad y si `motivo` es obligatorio. Hoy ninguna acción lo exige (la spec no marca ninguna); el mecanismo (R3) se prueba con un catálogo de test.
+- `audit(ctx, {accion, entidad, id, antes, despues, motivo, autorizadoPor})` en `convex/_lib/audit.ts`: solo acepta contexto de mutation, toma el actor de `ctx.user` (nunca de un argumento), valida el catálogo y el motivo (`INVALID_INPUT`) y guarda `antes`/`despues` como valores simples sin claves tipo token o secreto.
+- Consulta: `audit:list` (`audit.read`), paginada, filtros `desde`, `hasta`, `userId`, `accion`, `entidad`; devuelve el nombre del actor.
+- Los rechazos por permiso no se auditan (ver ADR-007, Consecuencias): una mutation que falla revierte el registro; quedan en el log `access_denied`.
+- Un test recorre el código de todos los módulos desplegables y falla si algo distinto del `insert` del helper escribe en `auditLog`.

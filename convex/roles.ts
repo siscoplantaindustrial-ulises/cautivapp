@@ -1,6 +1,7 @@
 import { v } from "convex/values";
+import { audit } from "./_lib/audit";
 import { accessError, MESSAGES } from "./_lib/errors";
-import { assertCanGrant, assertNotHigher, validPermisos } from "./_lib/manage";
+import { assertCanGrant, assertNotHigher, roleView, validPermisos } from "./_lib/manage";
 import { deny, effectivePermissions } from "./_lib/permissions";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -44,7 +45,14 @@ export const create = authMutation({
       .withIndex("by_clave", (q) => q.eq("clave", args.clave))
       .first();
     if (existing !== null) throw accessError("CONFLICT");
-    await ctx.db.insert("roles", { clave: args.clave, nombre, permisos, sistema: false });
+    const id = await ctx.db.insert("roles", { clave: args.clave, nombre, permisos, sistema: false });
+    await audit(ctx, {
+      accion: "roles.create",
+      entidad: "roles",
+      id: id,
+      antes: null,
+      despues: roleView((await ctx.db.get(id))!),
+    });
     return null;
   },
 });
@@ -79,6 +87,13 @@ export const update = authMutation({
     await ctx.db.patch(role._id, {
       ...(nombre === undefined ? {} : { nombre }),
       ...(permisos === undefined ? {} : { permisos }),
+    });
+    await audit(ctx, {
+      accion: "roles.update",
+      entidad: "roles",
+      id: role._id,
+      antes: roleView(role),
+      despues: roleView((await ctx.db.get(role._id))!),
     });
     return null;
   },

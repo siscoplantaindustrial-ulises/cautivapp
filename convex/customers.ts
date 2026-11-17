@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
 import {
   anonymizedFields,
@@ -93,7 +94,8 @@ export const update = customerMutation({
  * profile is anonymized and everything else stays.
  *
  * Idempotent: a retry after a non-staff deletion finds nothing to do and answers
- * `{ esPersonal: false }` again. Once the `auditoria` ledger exists, record the request.
+ * `{ esPersonal: false }` again. Audited without personal data: the anonymization (actor:
+ * the caller, or none if their users row goes) and, if it happens, the users row deletion.
  */
 export const requestDeletion = identityMutation({
   args: {},
@@ -126,8 +128,28 @@ export const requestDeletion = identityMutation({
 
     if (user !== null) {
       const customer = await findCustomerOf(ctx, user._id);
-      if (customer !== null) await ctx.db.patch(customer._id, anonymizedFields(Date.now()));
-      if (!esPersonal) await ctx.db.delete(user._id);
+      // Once the users row is deleted it can't be an actor: the row would dangle.
+      const actor = esPersonal ? { ...ctx, user } : ctx;
+      if (customer !== null) {
+        await ctx.db.patch(customer._id, anonymizedFields(Date.now()));
+        await audit(actor, {
+          accion: "customers.anonymize",
+          entidad: "customers",
+          id: customer._id,
+          antes: { anonimizado: false },
+          despues: { anonimizado: true },
+        });
+      }
+      if (!esPersonal) {
+        await ctx.db.delete(user._id);
+        await audit(ctx, {
+          accion: "users.delete",
+          entidad: "users",
+          id: user._id,
+          antes: { existe: true },
+          despues: { existe: false },
+        });
+      }
     }
     return { esPersonal };
   },

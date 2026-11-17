@@ -98,6 +98,7 @@ export async function setup() {
       memberships: await ctx.db.query("memberships").collect(),
       roles: await ctx.db.query("roles").collect(),
       prices: await ctx.db.query("prices").collect(),
+      auditLog: await ctx.db.query("auditLog").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

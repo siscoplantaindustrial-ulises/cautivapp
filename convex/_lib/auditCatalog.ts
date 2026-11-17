@@ -1,0 +1,44 @@
+import { v, type VLiteral, type VUnion } from "convex/values";
+
+/**
+ * Closed catalog of audited actions (docs/features/auditoria.md, §6). Each action
+ * declares the entity it acts on and whether `motivo` is mandatory (R3).
+ *
+ * Only the actions of features that exist today live here; each new feature adds its
+ * own (RF1: precios, descuentos, anulaciones, devoluciones, caja, puntos, stock,
+ * configuración, aperturas y cierres). No spec marks a current action with a
+ * mandatory motivo, so none is: the mechanism is tested with a test-only catalog.
+ */
+export const AUDIT_ENTIDADES = ["memberships", "roles", "customers", "users"] as const;
+export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
+
+export type AuditActionDef = { entidad: AuditEntidad; motivoObligatorio: boolean };
+
+export const AUDIT_CATALOG = {
+  "staff.invite": { entidad: "memberships", motivoObligatorio: false },
+  "staff.changeRole": { entidad: "memberships", motivoObligatorio: false },
+  "staff.deactivate": { entidad: "memberships", motivoObligatorio: false },
+  "staff.reactivate": { entidad: "memberships", motivoObligatorio: false },
+  "staff.revokeInvitation": { entidad: "memberships", motivoObligatorio: false },
+  "staff.setExtraPermissions": { entidad: "memberships", motivoObligatorio: false },
+  "staff.activateInvitation": { entidad: "memberships", motivoObligatorio: false },
+  "roles.create": { entidad: "roles", motivoObligatorio: false },
+  "roles.update": { entidad: "roles", motivoObligatorio: false },
+  "bootstrap.owner": { entidad: "memberships", motivoObligatorio: false },
+  "customers.anonymize": { entidad: "customers", motivoObligatorio: false },
+  "users.delete": { entidad: "users", motivoObligatorio: false },
+} as const satisfies Record<string, AuditActionDef>;
+
+export type AuditAccion = keyof typeof AUDIT_CATALOG;
+export const AUDIT_ACCIONES = Object.keys(AUDIT_CATALOG) as AuditAccion[];
+
+export const isAuditAccion = (value: string): value is AuditAccion =>
+  Object.prototype.hasOwnProperty.call(AUDIT_CATALOG, value);
+
+type Literals<T extends string> = VUnion<T, VLiteral<T, "required">[], "required">;
+function literals<T extends string>(values: readonly T[]): Literals<T> {
+  return v.union(...(values.map((x) => v.literal(x)) as [VLiteral<T>, VLiteral<T>])) as Literals<T>;
+}
+
+export const accionValidator = literals(AUDIT_ACCIONES);
+export const entidadValidator = literals(AUDIT_ENTIDADES);
