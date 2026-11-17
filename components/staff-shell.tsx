@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { NavItem } from "@/bars";
-import { ClimaToggle } from "./clima/clima-toggle";
 import { ConnectionBanner } from "./conexion/connection-banner";
 import { Logotipo } from "./logotipo";
 import { Navegacion } from "./nav/navegacion";
@@ -25,15 +24,14 @@ export function StaffShell({
   lateral?: boolean;
   children: ReactNode;
 }) {
-  const { bar, theme, copy } = currentBar();
+  const { bar, copy } = currentBar();
   const cabecera = (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-2">
+    <header className="flex flex-wrap items-center gap-3 border-b border-rule px-4 py-2">
       <Link href={inicio} className="flex items-baseline gap-3">
         <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
         <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
         <span className="cartel text-2xl text-primary">{titulo}</span>
       </Link>
-      <ClimaToggle config={{ zonaHoraria: bar.zonaHoraria, ...theme.horario }} labels={copy.clima} />
     </header>
   );
 

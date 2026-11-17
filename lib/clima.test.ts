@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { climaAutomatico, climaScript, resolverClima, type ClimaConfig } from "./clima";
+import { climaAutomatico, climaScript, type ClimaConfig } from "./clima";
 
 const config: ClimaConfig = {
   zonaHoraria: "America/Argentina/Buenos_Aires", // UTC-3, no DST
@@ -33,21 +33,11 @@ describe("climaAutomatico", () => {
   });
 });
 
-describe("resolverClima", () => {
-  it("honours a stored manual choice and ignores garbage", () => {
-    expect(resolverClima("dia", utc("23:00"), config)).toBe("dia");
-    expect(resolverClima("noche", utc("15:00"), config)).toBe("noche");
-    expect(resolverClima(null, utc("15:00"), config)).toBe("dia");
-    expect(resolverClima("whatever", utc("23:00"), config)).toBe("noche");
-  });
-});
-
 describe("climaScript", () => {
-  it("sets data-clima before paint from storage or the tenant clock", () => {
-    const run = (stored: string | null, now: Date) => {
+  it("sets data-clima before paint from the tenant clock", () => {
+    const run = (now: Date) => {
       const attrs: Record<string, string> = {};
       const fakeWindow = {
-        localStorage: { getItem: () => stored },
         document: { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) } },
         Date: class extends Date {
           constructor() {
@@ -55,16 +45,10 @@ describe("climaScript", () => {
           }
         },
       };
-      new Function("window", "localStorage", "document", "Date", climaScript(config))(
-        fakeWindow,
-        fakeWindow.localStorage,
-        fakeWindow.document,
-        fakeWindow.Date,
-      );
+      new Function("document", "Date", climaScript(config))(fakeWindow.document, fakeWindow.Date);
       return attrs;
     };
-    expect(run(null, utc("23:00"))).toEqual({ "data-clima": "noche", "data-clima-modo": "auto" });
-    expect(run(null, utc("15:00"))).toEqual({ "data-clima": "dia", "data-clima-modo": "auto" });
-    expect(run("dia", utc("23:00"))).toEqual({ "data-clima": "dia", "data-clima-modo": "dia" });
+    expect(run(utc("23:00"))).toEqual({ "data-clima": "noche" }); // 20:00 tenant
+    expect(run(utc("15:00"))).toEqual({ "data-clima": "dia" }); // 12:00 tenant
   });
 });

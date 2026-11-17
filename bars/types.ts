@@ -53,12 +53,6 @@ export interface BarCopy {
     lema: string;
     descripcion: string;
   };
-  clima: {
-    titulo: string;
-    automatico: string;
-    dia: string;
-    noche: string;
-  };
   comensal: {
     nav: NavItem[];
     vacio: Record<"hoy" | "carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;

@@ -5,12 +5,6 @@ export const copy = {
     lema: "Viandas al mediodía, peñas de noche",
     descripcion: "Bar de estética folklórica argentina con viandas al mediodía y peñas de noche.",
   },
-  clima: {
-    titulo: "Luz del salón",
-    automatico: "Según la hora",
-    dia: "Día",
-    noche: "Noche",
-  },
   comensal: {
     nav: [
       { label: "Hoy", href: "/", icono: "olla", disponible: true },

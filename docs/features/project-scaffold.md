@@ -10,7 +10,7 @@ Dejar el proyecto andando en los tres entornos, vacío, con la marca del estable
 - PWA instalable: manifest, íconos, service worker solo para assets (sin modo offline).
 - Marca por establecimiento en `bars/<bar>/` (`bar.ts`, `theme.ts`, `copy.ts`, logo), elegida por `BAR_ID`.
 - Tokens de `docs/diseno.md` como tema de Tailwind; tipografías Archivo y Alegreya autoalojadas.
-- Clima día/noche por horario del tenant, conmutable a mano.
+- Clima día/noche automático por horario del tenant.
 - Entradas con layout propio: comensal (`/`), `/mozo`, `/cocina`, `/panel`.
 - CI con lint, typecheck, Vitest, convex-test y Playwright.
 - Entornos de desarrollo, staging y producción.
@@ -22,7 +22,7 @@ Pantallas con contenido real. Modo offline.
 ## 4. Requisitos funcionales
 - RF1. Las cuatro entradas cargan con su layout y navegación vacíos.
 - RF2. La app se instala en Android y en iOS.
-- RF3. El clima cambia solo a la hora configurada y el usuario puede fijarlo; la elección persiste en el dispositivo.
+- RF3. El clima cambia solo a la hora configurada (noche desde las 19:00, día desde las 07:00). No hay selector manual.
 - RF4. Mozo, cocina y panel muestran un aviso visible al perder conexión con el backend.
 
 ## 5. Reglas de negocio
@@ -38,7 +38,7 @@ Pantallas con contenido real. Modo offline.
 No aplica (sin datos).
 
 ## 8. Estados y transiciones
-Clima: `dia` ↔ `noche`, automático o fijado por el usuario.
+Clima: `dia` ↔ `noche`, siempre automático.
 
 ## 9. Manejo de errores
 Página de error y de "no encontrado" con la marca del bar y sin detalles internos.

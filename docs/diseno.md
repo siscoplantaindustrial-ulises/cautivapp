@@ -1,6 +1,6 @@
 # Diseño
 
-Dos climas, como el bar: papel de almacén al mediodía y madera con luz ámbar de noche. El cambio es automático por horario (configurable por bar) y se puede forzar a mano.
+Dos climas, como el bar: papel de almacén al mediodía y madera con luz ámbar de noche. El cambio es automático por horario (configurable por bar), sin selector manual.
 
 ## Colores (La Cautiva)
 

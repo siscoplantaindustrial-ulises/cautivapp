@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Alegreya, Archivo } from "next/font/google";
+import { ClimaAuto } from "@/components/clima/clima-auto";
 import { MarcaClienteProvider } from "@/components/marca-cliente";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/sw-register";
@@ -54,7 +55,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang={bar.idioma}
       data-clima="noche"
-      data-clima-modo="auto"
       suppressHydrationWarning
       className={`${archivo.variable} ${alegreya.variable}`}
     >
@@ -66,6 +66,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <MarcaClienteProvider value={{ nombre: bar.nombre, errores: copy.errores }}>
           <Providers>{children}</Providers>
         </MarcaClienteProvider>
+        <ClimaAuto config={clima} />
         <ServiceWorkerRegister />
       </body>
     </html>

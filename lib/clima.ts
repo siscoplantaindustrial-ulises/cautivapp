@@ -1,8 +1,6 @@
 import type { Clima } from "@/bars";
 
 export type { Clima };
-/** What the user stored: a fixed clima, or nothing (automatic). */
-export type ModoClima = Clima | "auto";
 
 export interface ClimaConfig {
   /** IANA zone of the tenant. Never the device's. */
@@ -12,14 +10,11 @@ export interface ClimaConfig {
   noche: string;
 }
 
-export const CLIMA_STORAGE_KEY = "clima";
-
 /**
  * Self-contained on purpose: it is serialized into the pre-paint inline script,
  * so it must not reference anything outside its own body.
  */
-function calcularClima(nowMs: number, cfg: ClimaConfig, guardado: string | null): Clima {
-  if (guardado === "dia" || guardado === "noche") return guardado;
+function calcularClima(nowMs: number, cfg: ClimaConfig): Clima {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: cfg.zonaHoraria,
     hour: "2-digit",
@@ -38,26 +33,13 @@ function calcularClima(nowMs: number, cfg: ClimaConfig, guardado: string | null)
   return esDia ? "dia" : "noche";
 }
 
+/** The clima is always automatic: día/noche by the tenant's clock. */
 export function climaAutomatico(now: Date, cfg: ClimaConfig): Clima {
-  return calcularClima(now.getTime(), cfg, null);
+  return calcularClima(now.getTime(), cfg);
 }
 
-export function resolverClima(guardado: string | null, now: Date, cfg: ClimaConfig): Clima {
-  return calcularClima(now.getTime(), cfg, guardado);
-}
-
-export function modoDesdeStorage(guardado: string | null): ModoClima {
-  return guardado === "dia" || guardado === "noche" ? guardado : "auto";
-}
-
-/**
- * Inline `<head>` script: sets `data-clima` (the clima to paint) and
- * `data-clima-modo` (auto | dia | noche) on <html> before the first paint.
- */
+/** Inline `<head>` script: sets `data-clima` on <html> before the first paint. */
 export function climaScript(cfg: ClimaConfig): string {
-  return `(function(){var g=null;try{g=localStorage.getItem(${JSON.stringify(CLIMA_STORAGE_KEY)})}catch(e){}
-var calcular=${calcularClima.toString()};
-var r=document.documentElement;
-r.setAttribute("data-clima",calcular(new Date().getTime(),${JSON.stringify(cfg)},g));
-r.setAttribute("data-clima-modo",g==="dia"||g==="noche"?g:"auto");})()`;
+  return `(function(){var calcular=${calcularClima.toString()};
+document.documentElement.setAttribute("data-clima",calcular(new Date().getTime(),${JSON.stringify(cfg)}));})()`;
 }
