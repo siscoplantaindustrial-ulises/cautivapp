@@ -29,12 +29,14 @@ Out of scope (§3): "Acceso de mesa del invitado (mesas-y-sesiones)."
 
 ## Tasks
 
-- [ ] T1 — Entrega 1 (backend permisos y personal): S1, S3–S5, S9–S19 except customer parts. Schema users/memberships/roles, permission catalog, wrappers + markers + lint + coverage test, `ensureUser`, staff:* and roles:* functions, `bootstrapOwner`, default roles seeding. Route: gentle-ai-worker. Commit: —
-- [ ] T2 — Entrega 2 (clientes): S7, S19 scenario 5. Route: TBD after T1. Commit: —
-- [ ] T3 — Entrega 3 (UI): S2, S6, S8 — Clerk sign-in (Google + email code), `ensureUser` on login, Clerk proxy for protected entries, nav by permission, panel staff screens. Route: TBD after T1. Commit: —
+- [x] T1 — Entrega 1 (backend permisos y personal): S1, S3–S5, S9–S19 except customer parts. Schema users/memberships/roles, permission catalog, wrappers + markers + lint + coverage test, `ensureUser`, staff:* and roles:* functions, `bootstrapOwner`, default roles seeding. Route: gentle-ai-worker. Commit: d14479c, 3237d6d
+- [ ] T2 — Entrega 2 (clientes, backend only): S7, S19 scenario 5 — customer registration with privacy consent (version + date), view/correct own data, request deletion → anonymize keeping payments/audit. Surfaces: convex/** only. Route: gentle-ai-worker (parallel with T3). Commit: —
+- [ ] T3 — Entrega 3 (UI staff): S2, S6, S8 — Clerk sign-in page (Google + email code), `ensureUser` on login, Next 16 `proxy.ts` protecting /mozo /cocina /panel, nav filtered by permission, panel screens for staff (list, invite, change role, deactivate/reactivate, revoke, extra permissions) and roles (list, create, update). No convex/** edits. Route: gentle-ai-worker (parallel with T2). Commit: —
+- [ ] T3b — Customer "Mi cuenta" UI (RF3: ver, corregir, pedir eliminación; registro con consentimiento) on top of T2 + T3. Route: TBD. Commit: —
 - [ ] T4 — Verify (Risk item 2: auth/permissions). Route: gentle-ai-verify. Commit: —
 
 ## Log
 
 - L1 (user, verbatim): "no hace falta. arranca a laburar con auditoria" → parent flagged auditoria depends on roles-y-acceso; user chose "Primero roles-y-acceso, después auditoría (recomendado)".
 - L2 (context): tenancy discarded (ADR-008); archived tag `archive/tenancy` holds reusable patterns (wrapper markers via non-enumerable property, coverage test with import.meta.glob over /convex/**, R1 validator walk, convex-test fixture with multi-dot filenames). Reuse ideas, not tenancy semantics.
+- L3 (evidence): T1 done — 142 tests (88 new), eslint/typecheck clean; deviations appended to ADR-007 (bare `{code}` for INVALID_INPUT/NOT_FOUND/CONFLICT/UNAUTHENTICATED; missing roleId → NOT_FOUND; activation drops email; extra INVALID_TRANSITION uses). Wrapper names: authQuery/authMutation/authAction/internalAuth*/internalRecord*/publicQuery; identity-level: users:ensureUser, bootstrap:bootstrapOwner, _lib/resolve:resolveForAction, resolveRecordForAction; "member": users:me.
