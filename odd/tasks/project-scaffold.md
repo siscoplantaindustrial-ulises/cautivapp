@@ -29,7 +29,7 @@ Out of scope (spec §3): "Pantallas con contenido real. Modo offline."
 - [x] T5 — S1, S8: Convex + Clerk providers, `convex/health.ts`, `auth.config.ts`, `ConnectionBanner` for staff. Route: inline. Commit: cef9d1b
 - [x] T6 — S2: manifest, generated icons, `public/sw.js` assets-only + registration. Route: inline. Commit: 01fc107
 - [x] T7 — S7, S11: Playwright e2e (mobile + desktop), `.github/workflows/ci.yml`, README. Route: gentle-ai-worker. Commit: facc80a
-- [ ] T8 — Verify (Risk item 5: dependencies/CI). Route: gentle-ai-verify. Commit: —
+- [x] T8 — Verify (Risk item 5: dependencies/CI). Route: gentle-ai-verify. Commit: 5df0d3d (advisory fix)
 
 ## Log
 
@@ -42,4 +42,6 @@ Out of scope (spec §3): "Pantallas con contenido real. Modo offline."
 - L7 (evidence): e2e 34/34 (celular + escritorio); invalid BAR_ID build exits 1 with `BAR_ID: no existe el bar "no-existe" ...`; Vitest 55/55; eslint clean; typecheck OK.
 - L8 (blocker): `.env.example` blocked by the Gentle AI safety policy (`.env*` sensitive path) for both parent and worker; variables stay documented in README.md and docs/entornos.md. Needs a human to create the file if wanted.
 - L9 (fix): brand-literal test caught a code comment naming the bar in components/logotipo.tsx; comment reworded. Staff headers now use a one-line logotype.
+- L10 (evidence): gentle-ai-verify: S1–S11 pass (S1/S7 live Clerk/Convex/Vercel/GitHub Environments not verifiable locally), S12 subjective. Advisory 3 fixed: sw.js stale-while-revalidate for unhashed icons/manifest (CACHE assets-v2), pwa e2e 6/6.
+- L11 (review): native assess `unassessable` (all work committed, no base: root branch); no native review started. Open: user decides whether to run one per work-unit commit.
 
