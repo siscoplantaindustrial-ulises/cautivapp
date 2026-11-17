@@ -41,19 +41,20 @@ describe("S11/R2: only users.manage manages staff and roles", () => {
   it("mozo, encargado and cocina are rejected on every staff and roles function, data unchanged", async () => {
     const f = await setup();
     const target = f.memberships.mozo;
+    // Thunks: each call starts only when awaited, so no rejection is left unhandled.
     const calls = (key: "mozo" | "encargado" | "cocina") => {
       const u = f.as(key);
       return [
-        u.query(list, {}),
-        u.query(rolesList, {}),
-        u.mutation(m("invite"), { email: "x@example.com", roleId: f.roles.mozo }),
-        u.mutation(m("changeRole"), { membershipId: target, roleId: f.roles.cocina }),
-        u.mutation(m("deactivate"), { membershipId: f.memberships.cocina }),
-        u.mutation(m("reactivate"), { membershipId: f.memberships.desactivado }),
-        u.mutation(m("revokeInvitation"), { membershipId: target }),
-        u.mutation(m("setExtraPermissions"), { membershipId: target, permisos: ["orders.read"] }),
-        u.mutation(rolesCreate, { clave: "nuevo", nombre: "Nuevo", permisos: [] }),
-        u.mutation(rolesUpdate, { roleId: f.roles.mozo, nombre: "Otro" }),
+        () => u.query(list, {}),
+        () => u.query(rolesList, {}),
+        () => u.mutation(m("invite"), { email: "x@example.com", roleId: f.roles.mozo }),
+        () => u.mutation(m("changeRole"), { membershipId: target, roleId: f.roles.cocina }),
+        () => u.mutation(m("deactivate"), { membershipId: f.memberships.cocina }),
+        () => u.mutation(m("reactivate"), { membershipId: f.memberships.desactivado }),
+        () => u.mutation(m("revokeInvitation"), { membershipId: target }),
+        () => u.mutation(m("setExtraPermissions"), { membershipId: target, permisos: ["orders.read"] }),
+        () => u.mutation(rolesCreate, { clave: "nuevo", nombre: "Nuevo", permisos: [] }),
+        () => u.mutation(rolesUpdate, { roleId: f.roles.mozo, nombre: "Otro" }),
       ];
     };
     for (const key of ["mozo", "encargado", "cocina"] as const) {

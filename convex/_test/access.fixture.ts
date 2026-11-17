@@ -116,14 +116,32 @@ export async function expectError(promise: Promise<unknown>, code: string, messa
 }
 
 /** Rejection with the data unchanged: the shape every R2/R3/R4 test needs. */
+/**
+ * Asserts the call is rejected with `code` (and `message`) and leaves data unchanged.
+ * Prefer a thunk: the "before" snapshot is then taken before the call starts. A promise
+ * passed directly has already started, so it is settled into a value right away; otherwise
+ * a rejection during the snapshot read would be reported as an unhandled error.
+ */
 export async function expectRejectedUnchanged(
   f: Fixture,
-  promise: Promise<unknown>,
+  call: Promise<unknown> | (() => Promise<unknown>),
   code: string,
   message?: string,
 ) {
+  const started =
+    typeof call === "function"
+      ? undefined
+      : call.then(
+          (value) => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }),
+        );
   const before = await f.snapshot();
-  await expectError(promise, code, message);
+  if (started === undefined) {
+    await expectError((call as () => Promise<unknown>)(), code, message);
+  } else {
+    const result = await started;
+    await expectError(result.ok ? Promise.resolve(result.value) : Promise.reject(result.error), code, message);
+  }
   expect(await f.snapshot()).toEqual(before);
 }
 
