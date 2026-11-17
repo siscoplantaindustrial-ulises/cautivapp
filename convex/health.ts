@@ -1,8 +1,8 @@
 import { query } from "./_generated/server";
 
 /**
- * Liveness probe of the backend. Tenant-free on purpose: it is the only
- * function allowed outside the tenant wrappers (ADR-006).
+ * Liveness probe of the backend. Needs no user on purpose: it is the only
+ * function allowed outside the access wrappers (ADR-007, E7).
  */
 export const ping = query({
   args: {},

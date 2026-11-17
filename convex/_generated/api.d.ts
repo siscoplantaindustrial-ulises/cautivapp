@@ -8,7 +8,20 @@
  * @module
  */
 
+import type * as _lib_catalog from "../_lib/catalog.js";
+import type * as _lib_errors from "../_lib/errors.js";
+import type * as _lib_manage from "../_lib/manage.js";
+import type * as _lib_marker from "../_lib/marker.js";
+import type * as _lib_permissions from "../_lib/permissions.js";
+import type * as _lib_resolve from "../_lib/resolve.js";
+import type * as _lib_roles from "../_lib/roles.js";
+import type * as _lib_self from "../_lib/self.js";
+import type * as _lib_wrappers from "../_lib/wrappers.js";
+import type * as bootstrap from "../bootstrap.js";
 import type * as health from "../health.js";
+import type * as roles from "../roles.js";
+import type * as staff from "../staff.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +30,20 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/catalog": typeof _lib_catalog;
+  "_lib/errors": typeof _lib_errors;
+  "_lib/manage": typeof _lib_manage;
+  "_lib/marker": typeof _lib_marker;
+  "_lib/permissions": typeof _lib_permissions;
+  "_lib/resolve": typeof _lib_resolve;
+  "_lib/roles": typeof _lib_roles;
+  "_lib/self": typeof _lib_self;
+  "_lib/wrappers": typeof _lib_wrappers;
+  bootstrap: typeof bootstrap;
   health: typeof health;
+  roles: typeof roles;
+  staff: typeof staff;
+  users: typeof users;
 }>;
 
 /**

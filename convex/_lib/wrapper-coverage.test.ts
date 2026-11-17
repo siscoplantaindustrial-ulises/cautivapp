@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  IDENTITY_LEVEL,
+  MEMBER_LEVEL,
+  findUnwrapped,
+  scan,
+  type ModuleMap,
+} from "../_test/coverage.helper";
+import { getAccessMarker, isIdentityLevel, markIdentityLevel } from "./marker";
+
+/**
+ * Same rules as the Convex bundler: every extension it accepts, no `_generated`,
+ * no `schema.*`, no dotfiles, and files with more than one dot are not deployed.
+ */
+const deployable: ModuleMap = import.meta.glob([
+  "/convex/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+  "!/convex/**/*.*.*",
+  "!/convex/_generated/**",
+  "!/convex/**/schema.ts",
+  "!/convex/**/schema.js",
+]);
+
+describe("S5/S10: no business function without an access wrapper", () => {
+  it("every registered function is wrapped, identity-level (listed) or health:ping", async () => {
+    expect(await findUnwrapped(deployable)).toEqual([]);
+  });
+
+  it("the scan sees the real modules (guards against an empty glob)", async () => {
+    const names = (await scan(deployable)).map((r) => r.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["health:ping", "users:me", "staff:list", "roles:update", ...IDENTITY_LEVEL]),
+    );
+  });
+
+  it("detects unwrapped query, mutation and http functions, naming module:export", async () => {
+    const bad = { "../_test/unwrapped.fixture.ts": () => import("../_test/unwrapped.fixture") };
+    expect(await findUnwrapped(bad)).toEqual([
+      "_test/unwrapped.fixture:bareHttp",
+      "_test/unwrapped.fixture:bareMutation",
+      "_test/unwrapped.fixture:bareQuery",
+    ]);
+  });
+
+  it("an identity-level mark outside the exact list is not enough", async () => {
+    const { query } = await import("../_generated/server");
+    const sneaky = markIdentityLevel(query({ args: {}, handler: async () => 1 }));
+    expect(isIdentityLevel(sneaky)).toBe(true);
+    expect(await findUnwrapped({ "../sneaky.ts": async () => ({ sneaky }) })).toEqual(["sneaky:sneaky"]);
+  });
+
+  it("identity-level functions are internal, except ensureUser", async () => {
+    const found = new Map((await scan(deployable)).map((r) => [r.name, r.value]));
+    for (const name of IDENTITY_LEVEL) {
+      const value = found.get(name) as { isInternal?: boolean } | undefined;
+      expect(value, name).toBeDefined();
+      expect(Boolean(value?.isInternal), name).toBe(name !== "users:ensureUser");
+    }
+  });
+
+  it("the identity-level set is exactly the listed one", async () => {
+    const marked = (await scan(deployable))
+      .filter((r) => isIdentityLevel(r.value))
+      .map((r) => r.name)
+      .sort();
+    expect(marked).toEqual([...IDENTITY_LEVEL].sort());
+  });
+
+  it("the 'member' permission marker is only used by the listed functions", async () => {
+    const members = (await scan(deployable))
+      .filter((r) => {
+        const m = getAccessMarker(r.value);
+        return m?.kind === "wrapper" && m.permission === "member";
+      })
+      .map((r) => r.name)
+      .sort();
+    expect(members).toEqual([...MEMBER_LEVEL].sort());
+  });
+
+  it("record processors and public queries declare 'none'; every other wrapper declares a permission", async () => {
+    for (const { name, value } of await scan(deployable)) {
+      const m = getAccessMarker(value);
+      if (m?.kind !== "wrapper") continue;
+      const processor = /^(internalRecord|publicQuery)/.test(m.wrapper);
+      expect(m.permission === "none", name).toBe(processor);
+    }
+  });
+
+  it("staff and roles functions are all guarded by users.manage (R2)", async () => {
+    const guarded = (await scan(deployable)).filter((r) => /^(staff|roles):/.test(r.name));
+    expect(guarded.length).toBeGreaterThanOrEqual(10);
+    for (const { name, value } of guarded) {
+      expect(getAccessMarker(value), name).toMatchObject({ kind: "wrapper", permission: "users.manage" });
+    }
+  });
+});
