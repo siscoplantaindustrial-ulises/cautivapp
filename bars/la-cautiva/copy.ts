@@ -35,6 +35,33 @@ export const copy = {
         texto: "Acá vas a ver tus puntos, reservas y pedidos.",
       },
     },
+    carta: {
+      categorias: "Ir a la categoría",
+      agotado: "Agotado",
+      cargando: "Cargando la carta…",
+      sinConexion: {
+        titulo: "Sin conexión",
+        texto: "No pudimos traer la carta. Revisá tu conexión y probá de nuevo.",
+        reintentar: "Reintentar",
+      },
+      desactualizada: "Sin conexión: los precios pueden no estar al día.",
+      plato: {
+        volver: "Volver a la carta",
+        noEncontrado: {
+          titulo: "Este plato no está en la carta",
+          texto: "Puede que lo hayan sacado. Fijate en la carta lo que hay hoy.",
+        },
+        regla: {
+          exacto: "Elegí {cantidad}",
+          hasta: "Hasta {maximo}",
+          entre: "Elegí entre {minimo} y {maximo}",
+          obligatorio: "Obligatorio",
+        },
+        total: "Total",
+        incompleto: "Elegí las opciones obligatorias para ver el precio final.",
+        agotado: "Hoy no hay. Volvé a mirar más tarde.",
+      },
+    },
   },
   mozo: {
     titulo: "Mozo",

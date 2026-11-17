@@ -80,10 +80,15 @@ export const carta = publicQuery({
   },
 });
 
-/** S3: one public product with its groups and active options; null when it is not public. */
+/**
+ * S3: one public product with its groups and active options; null when it is not public.
+ * The id comes from the URL, so a malformed or foreign id also reads as null.
+ */
 export const plato = publicQuery({
-  args: { productId: v.id("products") },
-  handler: async (ctx, { productId }) => {
+  args: { productId: v.string() },
+  handler: async (ctx, args) => {
+    const productId = ctx.db.normalizeId("products", args.productId);
+    if (productId === null) return null;
     const product = await productoPublico(ctx, productId);
     if (product === null) return null;
     const grupos = await gruposDe(ctx, productId);

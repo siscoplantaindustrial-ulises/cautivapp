@@ -1,39 +1,10 @@
 "use client";
 
-import { useConvexConnectionState } from "convex/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { GRACIA_MS, hayQueAvisar } from "@/lib/conexion";
-
-function suscribirOnline(onChange: () => void) {
-  window.addEventListener("online", onChange);
-  window.addEventListener("offline", onChange);
-  return () => {
-    window.removeEventListener("online", onChange);
-    window.removeEventListener("offline", onChange);
-  };
-}
+import { useAvisoConexion } from "./use-aviso-conexion";
 
 /** Global "sin conexión" banner for staff screens (mozo, cocina, panel). */
 export function ConnectionBanner({ titulo, detalle }: { titulo: string; detalle: string }) {
-  const navegadorOnline = useSyncExternalStore(
-    suscribirOnline,
-    () => navigator.onLine,
-    () => true,
-  );
-  const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState();
-  const [graciaCumplida, setGraciaCumplida] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setGraciaCumplida(true), GRACIA_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const avisar = hayQueAvisar({
-    navegadorOnline,
-    socketConectado: isWebSocketConnected,
-    algunaVezConecto: hasEverConnected,
-    msDesdeInicio: graciaCumplida ? GRACIA_MS : 0,
-  });
+  const avisar = useAvisoConexion();
 
   return (
     <div role="status" aria-live="assertive" className="sticky top-0 z-50">

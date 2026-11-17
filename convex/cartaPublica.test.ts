@@ -77,6 +77,13 @@ describe("R1: inactive products do not appear; sold-out ones appear marked", () 
     expect(await f.t.query(pub.plato, { productId: inactivo })).toBeNull();
   });
 
+  it("a malformed or foreign id in the plato URL reads as not found, not as an error", async () => {
+    const f = await setup();
+    const cat = await categoria(f);
+    expect(await f.t.query(pub.plato, { productId: "no-es-un-id" })).toBeNull();
+    expect(await f.t.query(pub.plato, { productId: cat })).toBeNull();
+  });
+
   it("a sold-out product appears with disponible false, in the carta and the plato", async () => {
     const f = await setup();
     const id = await producto(f, await categoria(f));

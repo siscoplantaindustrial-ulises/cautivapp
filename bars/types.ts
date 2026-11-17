@@ -293,6 +293,27 @@ export interface TextosCuenta {
   };
 }
 
+/** Diner-facing carta (carta-publica): the Carta and Plato screens. */
+export interface TextosCartaPublica {
+  /** Accessible name of the quick jump by category. */
+  categorias: string;
+  agotado: string;
+  cargando: string;
+  /** S11: no connection and nothing loaded yet. */
+  sinConexion: { titulo: string; texto: string; reintentar: string };
+  /** S11: connection lost while the carta is already on screen. */
+  desactualizada: string;
+  plato: {
+    volver: string;
+    noEncontrado: { titulo: string; texto: string };
+    /** Placeholders: exacto {cantidad}; hasta {maximo}; entre {minimo} {maximo}. */
+    regla: { exacto: string; hasta: string; entre: string; obligatorio: string };
+    total: string;
+    incompleto: string;
+    agotado: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -301,6 +322,7 @@ export interface BarCopy {
   comensal: {
     nav: NavItem[];
     vacio: Record<"hoy" | "carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
+    carta: TextosCartaPublica;
   };
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
   cocina: { titulo: string; permiso: Permission; vacio: { titulo: string; texto: string } };

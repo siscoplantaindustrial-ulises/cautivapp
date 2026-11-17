@@ -1,0 +1,63 @@
+"use client";
+
+import { useQuery } from "convex/react";
+import type { TextosCartaPublica } from "@/bars/types";
+import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { Vacio } from "@/components/vacio";
+import { api } from "@/convex/_generated/api";
+import { AvisoDesactualizada, SinConexion } from "./sin-conexion";
+import { TarjetaProducto, type TextosTarjeta } from "./tarjeta-producto";
+
+/**
+ * S2: the public carta with a quick jump by category. RF2: `useQuery` keeps it live, so a
+ * price or availability change shows up without reloading.
+ */
+export function CartaPublica({
+  t,
+  tarjeta,
+  vacio,
+}: {
+  t: TextosCartaPublica;
+  tarjeta: TextosTarjeta;
+  vacio: { titulo: string; texto: string };
+}) {
+  const categorias = useQuery(api.cartaPublica.carta, {});
+  const sinConexion = useAvisoConexion();
+
+  if (categorias === undefined) {
+    return sinConexion ? <SinConexion t={t.sinConexion} /> : <p className="text-text-muted">{t.cargando}</p>;
+  }
+  if (categorias.length === 0) return <Vacio {...vacio} />;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {sinConexion && <AvisoDesactualizada texto={t.desactualizada} />}
+      <nav aria-label={t.categorias} className="sticky top-0 z-10 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur">
+        <ul className="flex gap-2 overflow-x-auto">
+          {categorias.map((c) => (
+            <li key={c._id} className="shrink-0">
+              <a
+                href={`#categoria-${c._id}`}
+                className="flex min-h-11 items-center rounded-full border border-rule bg-surface px-4 font-semibold"
+              >
+                {c.nombre}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {categorias.map((c) => (
+        <section key={c._id} id={`categoria-${c._id}`} aria-labelledby={`titulo-${c._id}`} className="scroll-mt-20">
+          <h2 id={`titulo-${c._id}`} className="cartel border-b-2 border-primary pb-1 text-3xl">
+            {c.nombre}
+          </h2>
+          <ul>
+            {c.productos.map((p) => (
+              <TarjetaProducto key={p._id} producto={p} t={tarjeta} />
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
