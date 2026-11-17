@@ -7,9 +7,10 @@ Que cada persona vea y haga solo lo que sus permisos habilitan, verificado en el
 
 ## 2. Alcance
 - Ingreso con Clerk: Google o código por email.
-- Membresías del personal por tenant con rol: mozo, encargado, cocina, dueño.
+- Membresías del personal con rol: mozo, encargado, cocina, dueño.
 - Roles como conjuntos de permisos granulares (matriz en `docs/arquitectura.md`), editables por el dueño.
 - Helper `can(ctx, permiso)` y `require(ctx, permiso)`.
+- Wrappers de identidad y permiso (`authQuery`, `authMutation`, `authAction` e `internal*`) que resuelven el usuario y sus permisos efectivos en el servidor antes del handler (ADR-007, E7).
 - Alta, edición y desactivación del personal desde el panel.
 - Registro de clientes con consentimiento de privacidad (versión y fecha).
 - Navegación adaptada al rol.
@@ -33,7 +34,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 - R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría.
 
 ## 6. Validaciones
-Email válido, rol existente del tenant, permisos dentro del catálogo.
+Email válido, rol existente, permisos dentro del catálogo.
 
 ## 7. Permisos
 `users.manage` para personal; el cliente sobre sus propios datos.
@@ -55,7 +56,7 @@ Reglas con test; probado con un usuario de cada rol.
 - Cliente pide eliminación → datos anonimizados, pagos intactos.
 
 ## 12. Dependencias
-tenancy.
+Ninguna.
 
 ## 13. Riesgos conocidos
 Escalamiento de privilegios por edición de roles.

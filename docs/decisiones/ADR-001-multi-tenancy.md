@@ -1,6 +1,6 @@
 # ADR-001: Multi-tenancy
 
-Estado: aceptada, 16/11/2026
+Estado: reemplazada por ADR-008 (17/11/2026)
 
 ## Contexto
 La app se construye para La Cautiva y después se va a ofrecer a otros bares. El dueño de cada bar paga su hosting y sus cuentas quedan a su nombre.

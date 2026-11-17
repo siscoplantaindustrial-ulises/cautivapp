@@ -26,7 +26,7 @@ Niveles de socio.
 - R2. Un pago acredita una sola vez (idempotencia por paymentId).
 - R3. Una devolución revierte puntos en proporción.
 - R4. El saldo se calcula del libro; nunca se edita.
-- R5. Un cupón se usa una vez, antes de su vencimiento y en el tenant que lo emitió.
+- R5. Un cupón se usa una vez, antes de su vencimiento.
 - R6. No se puede canjear con saldo insuficiente.
 
 ## 6. Validaciones

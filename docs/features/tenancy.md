@@ -1,5 +1,7 @@
 # tenancy
 
+> **Descartada (17/11/2026).** Esta spec ya no se implementa: ADR-008 pasó a un bar por repo y quitó el tenant de los datos. El trabajo hecho quedó archivado en el tag `archive/tenancy`. El cuerpo se conserva solo como historial; la identidad y los permisos los define `roles-y-acceso`.
+
 Etapa: 1 · Riesgo: alto
 
 ## 1. Objetivo

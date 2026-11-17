@@ -27,7 +27,7 @@ Carrito (take-away). Fotos (cuando existan, se muestran).
 No aplica (solo lectura).
 
 ## 7. Permisos
-Público, resuelto por tenant del host.
+Público, sin sesión.
 
 ## 8. Estados y transiciones
 No aplica.

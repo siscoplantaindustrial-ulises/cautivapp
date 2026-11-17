@@ -16,7 +16,7 @@ Factura electrónica.
 
 ## 4. Requisitos funcionales
 - RF1. Recibo por pago y recibo de cuenta completa.
-- RF2. Numeración correlativa por tenant.
+- RF2. Numeración correlativa.
 
 ## 5. Reglas de negocio
 - R1. Solo se genera para pagos aprobados o registrados manualmente.

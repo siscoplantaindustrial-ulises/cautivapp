@@ -40,7 +40,7 @@ Un solo modelo de pedido con tres canales:
 | Fotos | La carta arranca sin fotos; se suman con el trabajo de 3D. | Dueño |
 | Facturación | La app no emite facturas. El recibo es un comprobante interno de pago. | Dueño |
 | Cuentas y costos | Hosting, dominio y Mercado Pago a nombre del dueño del bar, que los paga. | Dueño |
-| Código | Base reutilizable para otros bares; el código es del desarrollador y el bar tiene licencia de uso. | Desarrollador |
+| Código | Base reutilizable: cada bar nuevo es un fork del repo (ADR-008); el código es del desarrollador y el bar tiene licencia de uso. | Desarrollador |
 
 ## Decisiones pendientes
 
@@ -68,7 +68,7 @@ Ninguna se resuelve con supuestos durante la implementación. Mientras estén ab
 | Etapa | Features | Resultado |
 | --- | --- | --- |
 | 0. Preparación | Validar pendientes, cuenta de Mercado Pago de prueba, entornos | Documentación aprobada |
-| 1. Fundación | project-scaffold, tenancy, roles-y-acceso, auditoria | App segura y aislada por establecimiento |
+| 1. Fundación | project-scaffold, roles-y-acceso, auditoria | App segura, con acceso por permisos |
 | 2. Catálogo y pedidos | carta-admin, carta-publica, pedidos-core, cocina-y-barra, avisos, take-away, viandas | Carta publicada y pedidos con pago al retirar |
 | 3. Pagos y caja | pagos-mercadopago, recibo-pdf, caja-diaria | Cobros online y control financiero verificable |
 | 4. Salón | mesas-y-sesiones, comandas-mozo, cuenta-en-vivo, llamar-mozo, pago-en-mesa, pago-por-items, descuentos-puntuales | Operación de salón integrada |
@@ -81,7 +81,7 @@ La app necesita internet. Ante una caída: aviso visible al personal, el salón 
 
 ## Glosario
 
-- **Establecimiento (tenant)**: un bar. Todo dato pertenece a uno solo.
+- **Establecimiento**: el bar. Cada bar tiene su propio repo y su propia base (ADR-008).
 - **Sesión de mesa**: lo que dura una sentada, desde que el mozo abre la mesa hasta que se cobra.
 - **Acceso de mesa**: credencial que recibe un dispositivo al unirse a una sesión. Vence con ella.
 - **Llamado**: pedido de atención de una mesa con un motivo.

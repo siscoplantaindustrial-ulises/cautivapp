@@ -8,12 +8,12 @@ Cobrar online con Mercado Pago sin cobrar de más, sin duplicar y sin perder cob
 ## 2. Alcance
 - Prueba técnica previa: preferencia + webhook en HTTP action de Convex + consulta de pago.
 - Crear preferencia de Checkout Pro con monto del servidor y `external_reference` propia.
-- Webhook: validar firma, guardar evento, consultar el pago, verificar monto, moneda, referencia y tenant.
+- Webhook: validar firma, guardar evento, consultar el pago, verificar monto, moneda, referencia.
 - Pagos manuales: efectivo y transferencia al alias, registrados por el personal.
 - Devoluciones totales y parciales desde el panel.
 - Conciliación: tarea programada que reconsulta pagos pendientes y procesa eventos fallidos.
 - Habilitar pago online en take-away y viandas.
-- Credenciales por tenant en `tenantSecrets`.
+- Credenciales de Mercado Pago por despliegue (una cuenta por bar, a nombre del dueño).
 
 ## 3. Fuera de alcance
 Pago en mesa y reservas de saldo (pago-en-mesa). Propina (pago-en-mesa). Checkout Bricks.
@@ -63,4 +63,4 @@ pedidos-core, auditoria, avisos.
 Cambios en la API o en la firma de webhooks de Mercado Pago: revisar documentación vigente al implementar.
 
 ## 14. Decisiones pendientes
-Cuenta y credenciales de Mercado Pago del bar.
+Cuenta y credenciales de Mercado Pago del bar. Dónde se guardan las credenciales de cada fork (variables de entorno del despliegue o una tabla cifrada en la base): antes estaban en una tabla por establecimiento y ADR-008 la descartó.
