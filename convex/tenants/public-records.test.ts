@@ -50,6 +50,58 @@ describe("S13 / D2: suspended tenant", () => {
     await expectCode(f.as("multi").query(fn.query("listOrders"), {}), "TENANT_SUSPENDED");
   });
 
+  it("owner whose settings.manage comes only from permisosExtra can still read", async () => {
+    const f = await setupTwoTenants();
+    await f.t.run(async (ctx) => {
+      await ctx.db.patch(f.tenants.a.roleId, { permisos: [] });
+      const m = await ctx.db
+        .query("memberships")
+        .withIndex("by_user", (q) => q.eq("userId", f.users.ownerA))
+        .collect();
+      for (const row of m) {
+        await ctx.db.patch(row._id, {
+          permisosExtra: ["settings.manage", "orders.read"],
+        });
+      }
+    });
+    await suspend(f, "a");
+    expect(await f.as("ownerA").query(fn.query("listOrders"), {})).toEqual([1]);
+  });
+
+  it("internalTenantQuery follows the member rules: owner reads, non-owner → TENANT_SUSPENDED", async () => {
+    const f = await setupTwoTenants();
+    await suspend(f, "a");
+    expect(await f.as("ownerA").query(fn.query("internalSlug"), {})).toBe("bar-a");
+    await expectCode(f.as("multi").query(fn.query("internalSlug"), {}), "TENANT_SUSPENDED");
+  });
+
+  it("unauthenticated call on a suspended tenant → UNAUTHENTICATED (reveals nothing)", async () => {
+    const f = await setupTwoTenants();
+    await suspend(f, "a");
+    const before = await snapshot(f);
+    await expectCode(f.t.query(fn.query("listOrders"), {}), "UNAUTHENTICATED");
+    await expectCode(
+      f.t.mutation(fn.mutation("createOrder"), { numero: 5 }),
+      "UNAUTHENTICATED",
+    );
+    await expectCode(f.t.action(fn.action("slugEcho"), {}), "UNAUTHENTICATED");
+    expect(await snapshot(f)).toEqual(before);
+  });
+
+  it("a desactivada owner on a suspended tenant → NOT_FOUND, not TENANT_SUSPENDED", async () => {
+    const f = await setupTwoTenants();
+    await f.t.run(async (ctx) => {
+      const m = await ctx.db
+        .query("memberships")
+        .withIndex("by_user", (q) => q.eq("userId", f.users.ownerA))
+        .collect();
+      for (const row of m) await ctx.db.patch(row._id, { estado: "desactivada" });
+    });
+    await suspend(f, "a");
+    await expectCode(f.as("ownerA").query(fn.query("listOrders"), {}), "NOT_FOUND");
+    await expectCode(f.as("ownerA").query(fn.query("internalSlug"), {}), "NOT_FOUND");
+  });
+
   it("mutations are rejected even for the owner, and change nothing", async () => {
     const f = await setupTwoTenants();
     await suspend(f, "a");

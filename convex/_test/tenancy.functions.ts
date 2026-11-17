@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import {
   assertSameTenant,
+  getInTenant,
   internalRecordAction,
   internalRecordMutation,
   internalRecordQuery,
@@ -10,6 +11,7 @@ import {
   internalTenantQuery,
   publicTenantQuery,
   requireSameTenant,
+  tenancyError,
   tenantAction,
   tenantMutation,
   tenantQuery,
@@ -55,6 +57,21 @@ export const getOrder = tenantQuery({
   permission: "orders.read",
   handler: async (ctx, { orderId }) => {
     const order = await load(ctx, "orders", orderId);
+    return { numero: order.numero as number, estado: order.estado as string };
+  },
+});
+
+/** Same as getOrder, through the `getInTenant` helper (test tables are not in the typed model). */
+export const getOrderIn = tenantQuery({
+  args: { orderId: v.string() },
+  permission: "orders.read",
+  handler: async (ctx, { orderId }) => {
+    const id = loose(ctx).normalizeId("orders", orderId);
+    if (id === null) throw tenancyError("NOT_FOUND");
+    const order = (await getInTenant(
+      ctx as unknown as Parameters<typeof getInTenant>[0],
+      id as unknown as Id<"users">,
+    )) as unknown as Loose;
     return { numero: order.numero as number, estado: order.estado as string };
   },
 });

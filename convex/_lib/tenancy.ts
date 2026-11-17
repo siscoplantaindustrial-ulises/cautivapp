@@ -64,11 +64,58 @@ type PublicDef<Args extends PropertyValidators, R> = {
 
 const recordArgs = { recordId: v.string() };
 
-/** R1: no argument may select the tenant. */
+type AnyValidator = {
+  kind?: string;
+  tableName?: string;
+  fields?: Record<string, AnyValidator>;
+  element?: AnyValidator;
+  members?: AnyValidator[];
+  key?: AnyValidator;
+  value?: unknown;
+};
+
+/** Path of the first `v.id("tenants")` inside a validator, or null. */
+function findTenantId(validator: AnyValidator, path: string): string | null {
+  switch (validator.kind) {
+    case "id":
+      return validator.tableName === "tenants" ? path : null;
+    case "object":
+      for (const [name, field] of Object.entries(validator.fields ?? {})) {
+        const found = findTenantId(field, `${path}.${name}`);
+        if (found !== null) return found;
+      }
+      return null;
+    case "array":
+      return validator.element ? findTenantId(validator.element, `${path}[]`) : null;
+    case "union":
+      for (const member of validator.members ?? []) {
+        const found = findTenantId(member, path);
+        if (found !== null) return found;
+      }
+      return null;
+    case "record":
+      return (
+        (validator.key ? findTenantId(validator.key, `${path}{key}`) : null) ??
+        (validator.value ? findTenantId(validator.value as AnyValidator, `${path}{}`) : null)
+      );
+    default:
+      return null; // literal's `value` is a primitive, not a validator
+  }
+}
+
+/** R1: no argument may select the tenant, by name or by type (`v.id("tenants")`). */
 function checkArgs(args: PropertyValidators, reserved: string[]) {
   for (const name of reserved) {
     if (name in args) {
       throw new Error(`Argument "${name}" is reserved: the tenant is never taken from client arguments`);
+    }
+  }
+  for (const [name, validator] of Object.entries(args)) {
+    const at = findTenantId(validator as unknown as AnyValidator, name);
+    if (at !== null) {
+      throw new Error(
+        `Argument "${at}" uses v.id("tenants"): the tenant is never taken from client arguments (R1)`,
+      );
     }
   }
 }

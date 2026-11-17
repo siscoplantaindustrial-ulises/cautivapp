@@ -52,3 +52,8 @@ Cero dependencias nuevas. Los wrappers marcan sus funciones, y esa marca permite
   - Alta de tenant: `npx convex run tenants/admin:createTenant '{"nombre":"…","slug":"…","zonaHoraria":"…","moneda":"…"}'`.
   - `resolveGuestAccess` responde `NOT_FOUND` hasta `mesas-y-sesiones`.
   - El test de cobertura recorre `/convex/**` con `import.meta.glob`, desde la raíz del repo, con las reglas del bundler.
+  - R1 también se aplica por tipo: los wrappers rechazan al definirse cualquier validador de args que contenga `v.id("tenants")` (con cualquier nombre, anidado en objetos, arrays, uniones, records u opcionales). `publicTenantQuery` solo conserva su `slug`/`host`.
+  - `selectTenant` funciona sobre un tenant suspendido, por diseño: solo modifica `users.activeTenantId` (no escribe datos del tenant), y el acceso posterior sigue sujeto a las reglas de suspensión (S13).
+  - Riesgo residual: un `ctx.db.get/query` crudo dentro de un handler depende de que se use `getInTenant`/`requireSameTenant`; ningún wrapper lo impide.
+  - Riesgo residual: un `import()` dinámico de un registrador genérico no lo bloquea el lint; el test de cobertura lo respalda para las funciones exportadas.
+  - Riesgo residual: `markWrapped` es importable y podría marcar un registrador sin wrapper; solo se detecta en revisión.

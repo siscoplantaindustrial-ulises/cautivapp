@@ -11,11 +11,27 @@ import {
 describe("S15 scenario 1 / S14: cross-tenant read answers not found", () => {
   it("user of A asks for an order of B by id → NOT_FOUND, no ids leaked", async () => {
     const f = await setupTwoTenants();
+    const before = await snapshot(f);
     await expectCode(
       f.as("ownerA").query(fn.query("getOrder"), { orderId: f.b.orderId }),
       "NOT_FOUND",
       { leak: [f.b.orderId, f.tenants.b.tenantId] },
     );
+    expect(await snapshot(f)).toEqual(before);
+  });
+
+  it("getInTenant: a record of B read by a user of A → NOT_FOUND, nothing changes", async () => {
+    const f = await setupTwoTenants();
+    const before = await snapshot(f);
+    await expectCode(
+      f.as("ownerA").query(fn.query("getOrderIn"), { orderId: f.b.orderId }),
+      "NOT_FOUND",
+      { leak: [f.b.orderId, f.tenants.b.tenantId] },
+    );
+    expect(await snapshot(f)).toEqual(before);
+    expect(
+      await f.as("ownerA").query(fn.query("getOrderIn"), { orderId: f.a.orderId }),
+    ).toEqual({ numero: 1, estado: "abierto" });
   });
 
   it("a foreign record is indistinguishable from a missing one", async () => {
@@ -107,7 +123,7 @@ describe("R1: the tenant is never taken from a client argument", () => {
         numero: 7,
         tenantId: f.tenants.b.tenantId,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/Unexpected field `tenantId`/);
     expect(await snapshot(f)).toEqual(before);
   });
 
@@ -136,6 +152,51 @@ describe("R1: the tenant is never taken from a client argument", () => {
         handler: async () => null,
       }),
     ).toThrow(/reserved/i);
+  });
+
+  it("wrappers refuse v.id(\"tenants\") under any name, nested or not", async () => {
+    const tenancy = await import("../_lib/tenancy");
+    const { v } = await import("convex/values");
+    const bad = {
+      renamed: { bar: v.id("tenants") },
+      optional: { bar: v.optional(v.id("tenants")) },
+      object: { bar: v.object({ tenantId: v.id("tenants") }) },
+      array: { bar: v.array(v.id("tenants")) },
+      union: { bar: v.union(v.string(), v.object({ x: v.id("tenants") })) },
+      record: { bar: v.record(v.string(), v.id("tenants")) },
+    };
+    const wrappers = [
+      tenancy.tenantQuery,
+      tenancy.tenantMutation,
+      tenancy.tenantAction,
+      tenancy.internalTenantQuery,
+      tenancy.internalTenantMutation,
+      tenancy.internalTenantAction,
+    ] as unknown as ((d: unknown) => unknown)[];
+    for (const [label, args] of Object.entries(bad)) {
+      for (const wrap of wrappers) {
+        expect(
+          () => wrap({ args, permission: "member", handler: async () => null }),
+          label,
+        ).toThrow(/v\.id\("tenants"\)/);
+      }
+      expect(
+        () => tenancy.publicTenantQuery({ args, handler: async () => null }),
+        label,
+      ).toThrow(/v\.id\("tenants"\)/);
+    }
+  });
+
+  it("ids of other tables are still accepted as arguments", async () => {
+    const { tenantQuery } = await import("../_lib/tenancy");
+    const { v } = await import("convex/values");
+    expect(() =>
+      tenantQuery({
+        args: { who: v.id("users"), nested: v.object({ r: v.id("roles") }) },
+        permission: "member",
+        handler: async () => null,
+      }),
+    ).not.toThrow();
   });
 });
 

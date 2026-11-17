@@ -64,6 +64,25 @@ describe("S9 / R2: business tables carry tenantId and their indexes start with i
     expect(Object.keys(testTables).length).toBeGreaterThan(0);
   });
 
+  it("every tenantId field is v.id(\"tenants\")", () => {
+    for (const [name, table] of Object.entries(schema.tables)) {
+      if (GLOBAL_TABLES.includes(name)) continue;
+      const field = (table as unknown as { validator: { fields: Record<string, unknown> } })
+        .validator.fields.tenantId as { kind: string; tableName: string; isOptional: string };
+      expect(field, name).toBeDefined();
+      expect(field.kind, name).toBe("id");
+      expect(field.tableName, name).toBe("tenants");
+      expect(field.isOptional, name).toBe("required");
+    }
+    const sample = (testSchema as unknown as { tables: typeof schema.tables }).tables;
+    for (const [name, table] of Object.entries(sample)) {
+      if (GLOBAL_TABLES.includes(name)) continue;
+      const field = (table as unknown as { validator: { fields: Record<string, unknown> } })
+        .validator.fields.tenantId as { kind: string; tableName: string };
+      expect([name, field?.kind, field?.tableName]).toEqual([name, "id", "tenants"]);
+    }
+  });
+
   it("globals are exactly tenants and users, and the identity tables exist", () => {
     expect(GLOBAL_TABLES).toEqual(["tenants", "users"]);
     expect(Object.keys(schema.tables)).toEqual(

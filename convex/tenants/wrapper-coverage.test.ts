@@ -51,6 +51,16 @@ describe("S12: no business function without a tenancy wrapper", () => {
     ]);
   });
 
+  it("identity-level functions are internal, except selectTenant", async () => {
+    const found = new Map((await scan(deployable)).map((r) => [r.name, r.value]));
+    for (const name of IDENTITY_LEVEL) {
+      if (name === "tenants/session:selectTenant") continue;
+      const value = found.get(name) as { isInternal?: boolean } | undefined;
+      expect(value, name).toBeDefined();
+      expect(value?.isInternal, name).toBe(true);
+    }
+  });
+
   it("the identity-level set is exactly the listed one", async () => {
     const marked = (await scan(deployable))
       .filter((r) => isIdentityLevel(r.value))
