@@ -13,4 +13,4 @@ export function findBar(id: string | undefined): Bar | undefined {
   return bars[id];
 }
 
-export type { Bar, BarCopy, BarIdentity, BarTheme, Clima, ColorToken, Icono, MensajesApi, NavItem, Paleta } from "./types";
+export type { Bar, BarCopy, BarIdentity, BarTheme, Clima, ColorToken, Icono, MensajesApi, NavItem, Paleta, TextosAuditoria } from "./types";
