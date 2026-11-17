@@ -321,7 +321,13 @@ export interface BarCopy {
   };
   comensal: {
     nav: NavItem[];
-    vacio: Record<"hoy" | "carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
+    vacio: Record<"carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
+    /** S4 (carta-publica): the Hoy screen. The próximo show section only appears once one is loaded. */
+    hoy: {
+      vianda: { titulo: string; vacio: string };
+      promos: { titulo: string; vacio: string };
+      verCarta: string;
+    };
     carta: TextosCartaPublica;
   };
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };

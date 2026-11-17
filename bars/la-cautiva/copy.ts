@@ -14,10 +14,6 @@ export const copy = {
       { label: "Mi cuenta", href: "/cuenta", icono: "cuenta", disponible: true },
     ],
     vacio: {
-      hoy: {
-        titulo: "Se está calentando la olla",
-        texto: "Pronto vas a ver acá lo que se cocina hoy, las peñas y las promos.",
-      },
       carta: {
         titulo: "La carta está en la imprenta",
         texto: "En cuanto esté lista, vas a encontrar acá cada plato con su precio.",
@@ -34,6 +30,11 @@ export const copy = {
         titulo: "Tu cuenta",
         texto: "Acá vas a ver tus puntos, reservas y pedidos.",
       },
+    },
+    hoy: {
+      vianda: { titulo: "Vianda del día", vacio: "Se está calentando la olla: todavía no se cargó la vianda de hoy." },
+      promos: { titulo: "Promos", vacio: "Hoy no hay promos cargadas." },
+      verCarta: "Ver la carta",
     },
     carta: {
       categorias: "Ir a la categoría",

@@ -11,7 +11,18 @@ test.describe("RF1: the four entries load with their layout and navigation", () 
       await expect(nav.getByRole("link", { name: item.label })).toBeVisible();
     }
     await expect(nav.getByRole("link", { name: copy.comensal.nav[0].label })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText(copy.comensal.vacio.hoy.titulo)).toBeVisible();
+  });
+
+  test("S4: Hoy shows the vianda del día and promos sections, empty until those features load them", async ({ page }) => {
+    await page.goto("/");
+    const { hoy } = copy.comensal;
+    for (const seccion of [hoy.vianda, hoy.promos]) {
+      const region = page.getByRole("region", { name: seccion.titulo });
+      await expect(region).toBeVisible();
+      await expect(region.getByText(seccion.vacio)).toBeVisible();
+    }
+    await page.getByRole("link", { name: hoy.verCarta }).click();
+    await expect(page).toHaveURL(/\/carta$/);
   });
 
   test("diner tabs navigate", async ({ page }) => {
