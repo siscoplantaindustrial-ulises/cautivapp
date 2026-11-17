@@ -49,3 +49,5 @@ Read everything until `## Log` before working.
     - The S9 visual card without a photo.
     - S14 live, observed with a price edit in another tab.
     - That the printed QR scans.
+- L13 (user, verbatim): "se rompio algo xd" (screenshot: "Could not find public function for 'cartaPublica:carta'").
+- L14 (evidence): only `next dev` was running; `npx convex dev` refused to push because its `tsc` typecheck failed on the 2 pre-existing `ModuleMap` errors (`convex/_lib/wrapper-coverage.test.ts:18`, `convex/audit.test.ts:358`). Fixed by typing `import.meta.glob<Record<string, unknown>>` in both (`9359355`); `tsc -p convex` clean, those 35 tests pass, lint and root `tsc` clean. Correction of L8: those errors do block `convex dev` by default.
