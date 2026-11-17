@@ -29,6 +29,9 @@ export default defineConfig({
     env: {
       BAR_ID: process.env.BAR_ID ?? "la-cautiva",
       APP_ENV: "development",
+      // CI e2e mode (odd/tasks/project-scaffold.md L6): no Clerk keys, even if .env.local has them.
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "",
+      CLERK_SECRET_KEY: "",
       NEXT_PUBLIC_CONVEX_URL: process.env.E2E_CONVEX_URL ?? "http://127.0.0.1:9",
     },
   },

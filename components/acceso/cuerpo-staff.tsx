@@ -1,0 +1,148 @@
+"use client";
+
+import { useAuth } from "@clerk/nextjs";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { Component, useEffect, useState, type ReactNode } from "react";
+import type { BarCopy, MensajesApi, NavItem } from "@/bars";
+import { api } from "@/convex/_generated/api";
+import { MarcoStaff } from "@/components/staff-marco";
+import { RUTA_INGRESO } from "@/lib/acceso/clerk";
+import { mensajeDeError } from "@/lib/acceso/errores";
+import { filtrarNav, puedeEntrar } from "@/lib/acceso/nav";
+import { AccesoProvider } from "./contexto";
+import { SinAcceso } from "./sin-acceso";
+import { asegurarUsuario, type DatosPropios } from "./sesion";
+
+interface Props {
+  /** Clerk activo: sin esto la pantalla se ve como siempre, sin filtrar (CI e2e). */
+  activo: boolean;
+  titulo: string;
+  nav?: NavItem[];
+  lateral: boolean;
+  /** Permiso que pide la entrada entera. */
+  requiere?: string;
+  textos: BarCopy["acceso"];
+  erroresApi: MensajesApi;
+  children: ReactNode;
+}
+
+const sinMarco = "flex flex-1 flex-col gap-6 p-4";
+
+/**
+ * Compuerta de las entradas de personal. La seguridad real es el servidor
+ * (ADR-007); esto decide qué se muestra y evita llamar a lo que dará "sin permiso".
+ */
+export function CuerpoStaff(props: Props) {
+  if (!props.activo) {
+    return (
+      <MarcoStaff titulo={props.titulo} nav={props.nav} lateral={props.lateral}>
+        {props.children}
+      </MarcoStaff>
+    );
+  }
+  return <ConSesion {...props} />;
+}
+
+type Asegurado = { userId: string } & ({ datos: DatosPropios } | { error: string });
+
+function ConSesion(props: Props) {
+  const { textos, erroresApi } = props;
+  const { isLoading, isAuthenticated } = useConvexAuth();
+  const { userId } = useAuth();
+  const ensure = useMutation(api.users.ensureUser);
+  const [asegurado, setAsegurado] = useState<Asegurado | null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return;
+    let vigente = true;
+    asegurarUsuario(userId, () => ensure({})).then(
+      (datos) => {
+        if (vigente) setAsegurado({ userId, datos });
+      },
+      (error: unknown) => {
+        if (vigente) setAsegurado({ userId, error: mensajeDeError(error, erroresApi) });
+      },
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [isAuthenticated, userId, ensure, erroresApi]);
+
+  const verificando = (
+    <p className={`${sinMarco} text-text-muted`} role="status">
+      {textos.verificando}
+    </p>
+  );
+  const sinAcceso = (
+    <main className={sinMarco}>
+      <SinAcceso
+        titulo={textos.sinAcceso.titulo}
+        texto={textos.sinAcceso.texto}
+        enlace={{ href: "/", label: textos.sinAcceso.volver }}
+      />
+    </main>
+  );
+
+  if (isLoading) return verificando;
+  if (!isAuthenticated) {
+    return (
+      <main className={sinMarco}>
+        <SinAcceso
+          titulo={textos.sinSesion.titulo}
+          texto={textos.sinSesion.texto}
+          enlace={{ href: RUTA_INGRESO, label: textos.sinSesion.accion }}
+        />
+      </main>
+    );
+  }
+  const listo = asegurado && asegurado.userId === userId ? asegurado : null;
+  if (!listo) return verificando;
+  if ("error" in listo) {
+    return (
+      <main className={sinMarco}>
+        <p role="alert" className="text-danger">
+          {textos.errorIngreso} {listo.error}
+        </p>
+      </main>
+    );
+  }
+  if (listo.datos.estado !== "activa") return sinAcceso;
+
+  return (
+    <LimiteSinAcceso key={userId} fallback={sinAcceso}>
+      <ConMe {...props} verificando={verificando} sinAcceso={sinAcceso} />
+    </LimiteSinAcceso>
+  );
+}
+
+/** `users:me` falla para quien ya no es miembro activo (p. ej. lo desactivaron con la sesión abierta). */
+function ConMe({
+  titulo,
+  nav,
+  lateral,
+  requiere,
+  children,
+  verificando,
+  sinAcceso,
+}: Props & { verificando: ReactNode; sinAcceso: ReactNode }) {
+  const me = useQuery(api.users.me);
+  if (me === undefined) return verificando;
+  if (!puedeEntrar(me.permisos, { requiere, nav })) return sinAcceso;
+  return (
+    <AccesoProvider valor={{ nombre: me.nombre, email: me.email, rolNombre: me.rolNombre, permisos: me.permisos }}>
+      <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral}>
+        {children}
+      </MarcoStaff>
+    </AccesoProvider>
+  );
+}
+
+class LimiteSinAcceso extends Component<{ fallback: ReactNode; children: ReactNode }, { fallo: boolean }> {
+  state = { fallo: false };
+  static getDerivedStateFromError() {
+    return { fallo: true };
+  }
+  render() {
+    return this.state.fallo ? this.props.fallback : this.props.children;
+  }
+}

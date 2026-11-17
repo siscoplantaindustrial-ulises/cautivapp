@@ -1,5 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { ReactNode } from "react";
+import { apariencia } from "@/components/acceso/apariencia";
+import { clerkConfigurado, RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { ConvexConClerk, ConvexSinAuth } from "./convex";
 
 /**
@@ -7,11 +9,9 @@ import { ConvexConClerk, ConvexSinAuth } from "./convex";
  * or in `next dev` where it falls back to keyless mode.
  */
 export function Providers({ children }: { children: ReactNode }) {
-  const conClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) || process.env.NODE_ENV === "development";
-
-  if (!conClerk) return <ConvexSinAuth>{children}</ConvexSinAuth>;
+  if (!clerkConfigurado()) return <ConvexSinAuth>{children}</ConvexSinAuth>;
   return (
-    <ClerkProvider>
+    <ClerkProvider signInUrl={RUTA_INGRESO} appearance={apariencia}>
       <ConvexConClerk>{children}</ConvexConClerk>
     </ClerkProvider>
   );

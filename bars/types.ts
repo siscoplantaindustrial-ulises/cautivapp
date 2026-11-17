@@ -3,6 +3,8 @@
  * Components never hard-code brand names, colors or copy: they read them from here.
  */
 
+import type { Permission } from "../convex/_lib/catalog";
+
 export type Clima = "dia" | "noche";
 
 /** Semantic color tokens. Components only know these names, never the values. */
@@ -46,6 +48,60 @@ export interface NavItem {
   icono?: Icono;
   /** False while the screen does not exist yet: rendered as a disabled item. */
   disponible: boolean;
+  /** Permission that enables the item (docs/arquitectura.md matrix). No `permiso`: every active member sees it. */
+  permiso?: Permission;
+}
+
+/** Codes of the access layer (convex/_lib/errors.ts) plus a catch-all, with a fallback message each. */
+export type MensajesApi = Record<
+  "UNAUTHENTICATED" | "NOT_FOUND" | "FORBIDDEN" | "CONFLICT" | "INVALID_INPUT" | "INVALID_TRANSITION" | "INTERNAL" | "otro",
+  string
+>;
+
+export interface TextosPermisos {
+  /** One label per catalog permission: adding a permission without a label does not compile. */
+  etiquetas: Record<Permission, string>;
+}
+
+export interface TextosUsuarios {
+  titulo: string;
+  intro: string;
+  cargando: string;
+  vacio: string;
+  estados: Record<"invitada" | "activa" | "desactivada", string>;
+  sinNombre: string;
+  invitar: {
+    titulo: string;
+    email: string;
+    rol: string;
+    permisosExtra: string;
+    accion: string;
+    hecho: string;
+  };
+  acciones: {
+    cambiarRol: string;
+    desactivar: string;
+    reactivar: string;
+    revocar: string;
+    permisos: string;
+    guardar: string;
+    cancelar: string;
+  };
+  confirmarDesactivar: { pregunta: string; aviso: string; si: string };
+  confirmarRevocar: { pregunta: string; si: string };
+  hecho: { rol: string; desactivada: string; reactivada: string; revocada: string; permisos: string };
+}
+
+export interface TextosRoles {
+  titulo: string;
+  intro: string;
+  cargando: string;
+  sistema: string;
+  sistemaAviso: string;
+  cantidadPermisos: string;
+  crear: { titulo: string; clave: string; ayudaClave: string; nombre: string; permisos: string; accion: string; hecho: string };
+  acciones: { editar: string; guardar: string; cancelar: string };
+  hecho: { actualizado: string };
 }
 
 export interface BarCopy {
@@ -57,9 +113,21 @@ export interface BarCopy {
     nav: NavItem[];
     vacio: Record<"hoy" | "carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
   };
-  mozo: { titulo: string; nav: NavItem[]; vacio: { titulo: string; texto: string } };
-  cocina: { titulo: string; vacio: { titulo: string; texto: string } };
+  mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
+  cocina: { titulo: string; permiso: Permission; vacio: { titulo: string; texto: string } };
   panel: { titulo: string; nav: NavItem[]; vacio: { titulo: string; texto: string } };
+  acceso: {
+    ingresar: { titulo: string; texto: string; sinConfigurar: string };
+    cerrarSesion: string;
+    verificando: string;
+    sinSesion: { titulo: string; texto: string; accion: string };
+    sinAcceso: { titulo: string; texto: string; volver: string };
+    errorIngreso: string;
+  };
+  erroresApi: MensajesApi;
+  permisos: TextosPermisos;
+  usuarios: TextosUsuarios;
+  roles: TextosRoles;
   conexion: { sinConexion: string; detalle: string };
   errores: {
     noEncontradoTitulo: string;

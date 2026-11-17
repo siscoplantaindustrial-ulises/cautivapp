@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+import { findBar } from "../bars";
+
+const { copy } = findBar(process.env.BAR_ID ?? "la-cautiva")!;
+
+// S2: the sign-in page. In CI e2e there is no Clerk key, so it renders the branded
+// notice instead of the Clerk widget; the real flow (Google / email code) needs Clerk.
+test("S2: /ingresar renders the branded sign-in page", async ({ page }) => {
+  const response = await page.goto("/ingresar");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: copy.acceso.ingresar.titulo })).toBeVisible();
+  await expect(page.getByText(copy.acceso.ingresar.sinConfigurar)).toBeVisible();
+});
+
+// Without Clerk keys (CI e2e mode) the staff entries keep their previous behaviour.
+test("S1: without Clerk the staff entries are not redirected", async ({ page }) => {
+  for (const ruta of ["/mozo", "/cocina", "/panel"]) {
+    const response = await page.goto(ruta);
+    expect(response?.status()).toBe(200);
+    await expect(page).toHaveURL(new RegExp(`${ruta}$`));
+  }
+});
+
+test("S8: panel nav lists Usuarios and Roles as available items", async ({ page }) => {
+  await page.goto("/panel");
+  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  await expect(nav.getByRole("link", { name: "Usuarios" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Roles" })).toBeVisible();
+});
+
+test("S1: the staff users screen shows 'sin acceso' instead of crashing when there is no session", async ({ page }) => {
+  await page.goto("/panel/usuarios");
+  await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
+});
