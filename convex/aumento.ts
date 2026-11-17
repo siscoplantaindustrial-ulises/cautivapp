@@ -12,6 +12,7 @@ import { authMutation, authQuery } from "./_lib/wrappers";
  * Mass increase (S6, S9, R2). Covers the PRODUCT prices (active or not) of one category
  * or of the whole carta; option surcharges are not included. Prices are always computed
  * here from the stored ones: the client only sends the percentage and the scope.
+ * The apply also takes the rows the preview showed (`esperado`) and answers CONFLICT if they no longer match.
  * Needs `products.write`, like any price edit.
  */
 
@@ -65,10 +66,24 @@ export const vistaPreviaAumento = authQuery({
 
 /** One transaction: every changed price is written and audited, or none. */
 export const aplicarAumento = authMutation({
-  args: { porcentaje: v.number(), categoryId: v.optional(v.id("categories")) },
+  args: {
+    porcentaje: v.number(),
+    categoryId: v.optional(v.id("categories")),
+    /** The rows the preview showed: the apply is refused if the stored prices moved since. */
+    esperado: v.array(v.object({ productId: v.id("products"), precioAntes: v.number() })),
+  },
   permission: "products.write",
-  handler: async (ctx, { porcentaje, categoryId }) => {
+  handler: async (ctx, { porcentaje, categoryId, esperado }) => {
     const { filas, products } = await calcularFilas(ctx, porcentaje, categoryId);
+    // The same set of products with the same prices as the preview, or nothing is written.
+    const visto = new Map(esperado.map((e) => [e.productId, e.precioAntes]));
+    if (
+      visto.size !== esperado.length ||
+      visto.size !== filas.length ||
+      filas.some((f) => visto.get(f.productId) !== f.precioAntes)
+    ) {
+      throw accessError("CONFLICT");
+    }
     const byId = new Map(products.map((p) => [p._id, p]));
     let cambiados = 0;
     for (const fila of filas) {

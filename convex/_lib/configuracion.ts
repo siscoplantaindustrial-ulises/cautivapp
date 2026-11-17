@@ -25,7 +25,8 @@ export async function getConfiguracion(ctx: { db: DatabaseReader }): Promise<Con
   return {
     zonaHoraria: row.zonaHoraria,
     moneda: row.moneda,
-    redondeoCentavos: row.redondeoCentavos,
+    // A zero, negative or fractional unit would break the rounding: use the default.
+    redondeoCentavos: Number.isSafeInteger(row.redondeoCentavos) && row.redondeoCentavos > 0 ? row.redondeoCentavos : DEFAULT_CONFIGURACION.redondeoCentavos,
     cierreDia: row.cierreDia,
   };
 }
