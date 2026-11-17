@@ -1,18 +1,17 @@
 # Modelo de datos
 
-Todas las tablas de negocio llevan `tenantId` y fechas de creación y modificación. Los importes son centavos enteros. Las tablas marcadas como **libro** son de solo inserción.
+Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un solo bar, así que ninguna tabla lleva identificador de establecimiento (ADR-008). Los importes son centavos enteros. Las tablas marcadas como **libro** son de solo inserción.
 
 ## Establecimiento y personas
 
 | Tabla | Campos clave | Notas |
 | --- | --- | --- |
-| `tenants` | nombre, slug, zona horaria, moneda, estado (`activo`/`suspendido`), dominios, módulos habilitados, configuración | La configuración incluye horarios, reglas de puntos, reservas, viandas, límites de descuento. |
-| `tenantSecrets` | tenantId, proveedor, credenciales cifradas | Solo legible desde actions internas. |
-| `users` | tokenIdentifier, email (minúsculas), nombre, activeTenantId opcional | Identidad global. `ensureUser` la crea y actualiza al iniciar sesión con los datos de Clerk (ADR-007, E1). `activeTenantId` lo fija `selectTenant` o, si el usuario tiene una sola membresía activa, `ensureUser`. Índices `by_token` y `by_email`. |
-| `memberships` | tenantId, userId opcional, email opcional, roleId, permisosExtra, estado (`invitada`/`activa`/`desactivada`) | Personal del establecimiento. Una invitación es una membresía `invitada` con `email` normalizado y sin `userId`; `ensureUser` la pasa a `activa` y le asigna el usuario cuando entra con ese email verificado (ADR-007, E2). Un usuario tiene una sola membresía por tenant. Permisos efectivos = permisos del rol ∪ `permisosExtra`. Índices `by_tenant_user`, `by_tenant_email`, `by_tenant_role`; `by_user` y `by_email` no empiezan por `tenantId`: excepciones de R2 (ADR-006, ADR-007). |
-| `roles` | tenantId, clave, nombre, permisos, sistema | Conjuntos de permisos configurables por tenant. Por defecto: `mozo`, `encargado`, `cocina` y `dueno` (de sistema, todos los permisos, no editable). Índice `by_tenant_clave`. |
-| `customers` | tenantId, userId opcional, nombre, teléfono, email, consentimiento (versión, fecha) | Cliente registrado o datos mínimos de take away. |
-| `auditLog` **libro** | tenantId, userId, acción, entidad, entidadId, antes, después, motivo, autorizadoPor | Sin edición ni borrado. |
+| `configuracion` | nombre, zona horaria, moneda, módulos habilitados, configuración | Una sola fila: la configuración del único bar de este repo. Reemplaza a la tabla de establecimientos que existía antes de ADR-008. La configuración incluye horarios, reglas de puntos, reservas, viandas, límites de descuento. |
+| `users` | tokenIdentifier, email (minúsculas), nombre | Identidad de quien inicia sesión. `ensureUser` la crea y actualiza al iniciar sesión con los datos de Clerk (ADR-007, E1). Índices `by_token` y `by_email`. |
+| `memberships` | userId opcional, email opcional, roleId, permisosExtra, estado (`invitada`/`activa`/`desactivada`) | Personal del bar: vínculo entre un usuario y su rol. Una invitación es una membresía `invitada` con `email` normalizado y sin `userId`; `ensureUser` la pasa a `activa` y le asigna el usuario cuando entra con ese email verificado (ADR-007, E2). Un usuario tiene una sola membresía. Permisos efectivos = permisos del rol ∪ `permisosExtra`. Índices `by_user`, `by_email`, `by_role`. |
+| `roles` | clave, nombre, permisos, sistema | Conjuntos de permisos configurables. Por defecto: `mozo`, `encargado`, `cocina` y `dueno` (de sistema, todos los permisos, no editable). Índice `by_clave`. |
+| `customers` | userId opcional, nombre, teléfono, email, consentimiento (versión, fecha) | Cliente registrado o datos mínimos de take away. |
+| `auditLog` **libro** | userId, acción, entidad, entidadId, antes, después, motivo, autorizadoPor | Sin edición ni borrado. |
 
 ## Catálogo
 

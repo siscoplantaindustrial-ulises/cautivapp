@@ -23,11 +23,11 @@ Stock por unidades (stock). Recetas.
 
 ## 5. Reglas de negocio
 - R1. Precios en centavos enteros, mayores a cero.
-- R2. El aumento masivo redondea a la unidad configurada del tenant (por defecto $10).
+- R2. El aumento masivo redondea a la unidad configurada del bar (por defecto $10).
 - R3. Todo cambio de precio queda en auditoría.
 - R4. Un producto con ventas no se borra: se desactiva.
 - R5. Cambiar la carta no modifica ítems de pedidos existentes.
-- R6. "Agotado" vence solo al cierre del día del tenant, salvo que se elija "hasta nuevo aviso".
+- R6. "Agotado" vence solo al cierre del día del bar, salvo que se elija "hasta nuevo aviso".
 
 ## 6. Validaciones
 Nombre requerido; mínimo ≤ máximo en grupos; precio adicional ≥ 0; imagen jpg/png/webp hasta 5 MB.

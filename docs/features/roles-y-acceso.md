@@ -7,9 +7,10 @@ Que cada persona vea y haga solo lo que sus permisos habilitan, verificado en el
 
 ## 2. Alcance
 - Ingreso con Clerk: Google o código por email.
-- Membresías del personal por tenant con rol: mozo, encargado, cocina, dueño.
+- Membresías del personal con rol: mozo, encargado, cocina, dueño.
 - Roles como conjuntos de permisos granulares (matriz en `docs/arquitectura.md`), editables por el dueño.
 - Helper `can(ctx, permiso)` y `require(ctx, permiso)`.
+- Wrappers de identidad y permiso (`authQuery`, `authMutation`, `authAction` e `internal*`) que resuelven el usuario y sus permisos efectivos en el servidor antes del handler (ADR-007, E7).
 - Alta, edición y desactivación del personal desde el panel.
 - Registro de clientes con consentimiento de privacidad (versión y fecha).
 - Navegación adaptada al rol.
@@ -30,10 +31,10 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 - R4. Debe existir siempre al menos un dueño activo.
 - R5. Un usuario desactivado pierde el acceso en su siguiente llamada.
 - R6. Registrarse como cliente exige aceptar la política de privacidad vigente.
-- R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría.
+- R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría. Además se borran su fila de `users` y su cuenta de Clerk, salvo que también sea personal (membresía en cualquier estado): en ese caso ambas se conservan.
 
 ## 6. Validaciones
-Email válido, rol existente del tenant, permisos dentro del catálogo.
+Email válido, rol existente, permisos dentro del catálogo.
 
 ## 7. Permisos
 `users.manage` para personal; el cliente sobre sus propios datos.
@@ -55,10 +56,11 @@ Reglas con test; probado con un usuario de cada rol.
 - Cliente pide eliminación → datos anonimizados, pagos intactos.
 
 ## 12. Dependencias
-tenancy.
+Ninguna.
 
 ## 13. Riesgos conocidos
 Escalamiento de privilegios por edición de roles.
 
 ## 14. Decisiones pendientes
-Ninguna.
+- Política de privacidad vigente (R6): los docs no dicen dónde viven el texto ni la versión. Por ahora la versión es la constante `PRIVACY_POLICY_VERSION` en `convex/_lib/privacy.ts` y no hay texto legal en el repo. Pendiente de decidir: ¿dónde se guarda el texto y su versión (por ejemplo en `configuracion`), quién lo redacta y cuándo se pide re-aceptar a clientes ya registrados?
+- Eliminación de cliente (R7): resuelta por el dueño (L6): se borran la fila de `users` y la cuenta de Clerk, salvo personal; pagos y auditoría se conservan.

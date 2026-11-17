@@ -1,0 +1,76 @@
+import { getAccessMarker, isAccessWrapped, isIdentityLevel } from "../_lib/marker";
+
+export type ModuleLoader = () => Promise<Record<string, unknown>>;
+export type ModuleMap = Record<string, ModuleLoader>;
+
+/** The only registered functions allowed outside the access wrappers. */
+export const UNWRAPPED_ALLOWED = ["health:ping"];
+
+/**
+ * Identity-level functions (resolve identity themselves): exact list, ADR-007.
+ * `customers:requestDeletion` is here because it must answer for any authenticated
+ * caller, with or without a `users` row (a missing row must never read as "not staff").
+ */
+export const IDENTITY_LEVEL = [
+  "_lib/resolve:resolveForAction",
+  "_lib/resolve:resolveRecordForAction",
+  "bootstrap:bootstrapOwner",
+  "customers:requestDeletion",
+  "users:ensureUser",
+];
+
+/** Functions declared with the "member" permission marker: exact list. */
+export const MEMBER_LEVEL = ["users:me"];
+
+type Flagged = {
+  isQuery?: boolean;
+  isMutation?: boolean;
+  isAction?: boolean;
+  isHttp?: boolean;
+};
+
+/** A Convex registered function: object/function carrying the registration flags. */
+export function isRegistered(value: unknown): value is Flagged {
+  if (typeof value !== "function" && (typeof value !== "object" || value === null)) return false;
+  const f = value as Flagged;
+  return Boolean(f.isQuery || f.isMutation || f.isAction || f.isHttp);
+}
+
+/** `/convex/staff.ts` (or `../staff.ts`) -> `staff` */
+export const moduleName = (path: string) =>
+  path.replace(/^(\.\.\/|\/convex\/)/, "").replace(/\.[^.]+$/, "");
+
+export async function scan(modules: ModuleMap) {
+  const registered: { name: string; value: unknown }[] = [];
+  for (const [path, load] of Object.entries(modules)) {
+    const mod = await load();
+    for (const [exportName, value] of Object.entries(mod)) {
+      if (isRegistered(value)) registered.push({ name: `${moduleName(path)}:${exportName}`, value });
+    }
+  }
+  return registered;
+}
+
+/** Every registered function that is neither wrapped, listed identity-level nor allowed. */
+export async function findUnwrapped(modules: ModuleMap) {
+  const bad: string[] = [];
+  for (const { name, value } of await scan(modules)) {
+    if (isAccessWrapped(value)) continue;
+    if (isIdentityLevel(value) && IDENTITY_LEVEL.includes(name)) continue;
+    if (UNWRAPPED_ALLOWED.includes(name)) continue;
+    bad.push(name);
+  }
+  return bad.sort();
+}
+
+export { getAccessMarker };
+
+/**
+ * Customer-level wrappers (a customer is not staff): `"user"` = any signed-in user,
+ * `"customer"` = registered, non-anonymized customer. Exact lists; they act only on
+ * the caller's own data (no id argument) and never read membership or permissions.
+ */
+export const USER_LEVEL = ["customers:me", "customers:register"];
+export const CUSTOMER_LEVEL = ["customers:update"];
+/** Public functions (publicQuery, marker "none"): exact list, public data only. */
+export const PUBLIC_LEVEL = ["customers:currentPolicy"];

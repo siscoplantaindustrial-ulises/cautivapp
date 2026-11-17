@@ -1,0 +1,156 @@
+import { v } from "convex/values";
+import { accessError } from "./_lib/errors";
+import {
+  assertCanGrant,
+  assertNotHigher,
+  assertNotSelf,
+  assertOwnerRemains,
+  loadTarget,
+  validEmail,
+  validPermisos,
+} from "./_lib/manage";
+import { effectivePermissions } from "./_lib/permissions";
+import { authMutation, authQuery } from "./_lib/wrappers";
+
+/**
+ * Staff management (ADR-007, Gestión). All of it needs `users.manage` (R2). The
+ * R3 rules and R4 are applied in the order: NOT_FOUND, R4, rule 2 (own
+ * membership), rule 3 (more permissions than the actor), rule 1 (grants),
+ * then conflicts and transitions. A rejection writes nothing.
+ */
+
+export const list = authQuery({
+  args: {},
+  permission: "users.manage",
+  handler: async (ctx) => {
+    const memberships = await ctx.db.query("memberships").collect();
+    return Promise.all(
+      memberships.map(async (m) => {
+        const user = m.userId === undefined ? null : await ctx.db.get(m.userId);
+        const role = await ctx.db.get(m.roleId);
+        return {
+          membershipId: m._id,
+          email: user?.email ?? m.email ?? null,
+          nombre: user?.nombre ?? null,
+          estado: m.estado,
+          roleId: m.roleId,
+          rolClave: role?.clave ?? null,
+          rolNombre: role?.nombre ?? null,
+          permisosExtra: m.permisosExtra,
+        };
+      }),
+    );
+  },
+});
+
+export const invite = authMutation({
+  args: {
+    email: v.string(),
+    roleId: v.id("roles"),
+    permisosExtra: v.optional(v.array(v.string())),
+  },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const email = validEmail(args.email);
+    const permisosExtra = validPermisos(args.permisosExtra ?? []);
+    const role = await ctx.db.get(args.roleId);
+    if (role === null) throw accessError("NOT_FOUND");
+    assertCanGrant(ctx, [...role.permisos, ...permisosExtra]);
+
+    const pending = await ctx.db
+      .query("memberships")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .first();
+    const users = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .collect();
+    let isMember = false;
+    for (const user of users) {
+      const membership = await ctx.db
+        .query("memberships")
+        .withIndex("by_user", (q) => q.eq("userId", user._id))
+        .first();
+      if (membership !== null) isMember = true;
+    }
+    if (pending !== null || isMember) throw accessError("CONFLICT");
+
+    await ctx.db.insert("memberships", {
+      email,
+      roleId: role._id,
+      permisosExtra,
+      estado: "invitada",
+    });
+    return null;
+  },
+});
+
+export const changeRole = authMutation({
+  args: { membershipId: v.id("memberships"), roleId: v.id("roles") },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args.membershipId);
+    const newRole = await ctx.db.get(args.roleId);
+    if (newRole === null) throw accessError("NOT_FOUND");
+    if (newRole.clave !== "dueno") await assertOwnerRemains(ctx, target.membership, target.role);
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    assertCanGrant(ctx, effectivePermissions(newRole, target.membership));
+    await ctx.db.patch(target.membership._id, { roleId: newRole._id });
+    return null;
+  },
+});
+
+export const deactivate = authMutation({
+  args: { membershipId: v.id("memberships") },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args.membershipId);
+    await assertOwnerRemains(ctx, target.membership, target.role);
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    if (target.membership.estado !== "activa") throw accessError("INVALID_TRANSITION");
+    await ctx.db.patch(target.membership._id, { estado: "desactivada" });
+    return null;
+  },
+});
+
+export const reactivate = authMutation({
+  args: { membershipId: v.id("memberships") },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args.membershipId);
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    if (target.membership.estado !== "desactivada") throw accessError("INVALID_TRANSITION");
+    await ctx.db.patch(target.membership._id, { estado: "activa" });
+    return null;
+  },
+});
+
+export const revokeInvitation = authMutation({
+  args: { membershipId: v.id("memberships") },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args.membershipId);
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    if (target.membership.estado !== "invitada") throw accessError("INVALID_TRANSITION");
+    await ctx.db.delete(target.membership._id);
+    return null;
+  },
+});
+
+export const setExtraPermissions = authMutation({
+  args: { membershipId: v.id("memberships"), permisos: v.array(v.string()) },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const permisos = validPermisos(args.permisos);
+    const target = await loadTarget(ctx, args.membershipId);
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    assertCanGrant(ctx, permisos);
+    await ctx.db.patch(target.membership._id, { permisosExtra: permisos });
+    return null;
+  },
+});

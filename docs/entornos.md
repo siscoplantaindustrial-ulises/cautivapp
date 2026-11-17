@@ -45,6 +45,24 @@ Los valores van en `.env.local` (ignorado por git), en las variables de Vercel o
 
 `.github/workflows/ci.yml` corre en cada PR y en cada push a `staging` y `main`: lint, typecheck, Vitest + convex-test, un build con `BAR_ID` inexistente que debe fallar y Playwright. En `staging` y `main` además compila con las variables del Environment de GitHub correspondiente (`staging`, `production`): `BAR_ID`, `NEXT_PUBLIC_CONVEX_URL` y `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` como variables, `CLERK_SECRET_KEY` como secreto. Hasta cargarlos, ese job falla a propósito.
 
-## Pendiente de cuentas
+## Deploy (Vercel)
 
-Crear los deployments de Convex de staging y producción, las instancias de Clerk, el proyecto de Vercel (plan pago) y los Environments de GitHub, todos a nombre del dueño del bar (ver `docs/producto.md`).
+`vercel.json` cambia el build a `npx convex deploy --cmd 'npm run build'`: cada deploy publica primero las funciones de Convex en el deployment de la clave `CONVEX_DEPLOY_KEY` y después compila Next. La clave se genera en el dashboard de Convex (Settings → Deploy keys) de cada deployment y se carga en Vercel como variable sensible: la de producción en Production, la de staging en Preview. Sin ella el build de Vercel falla.
+
+## Cuentas (estado al 17/11/2026)
+
+| Pieza | Desarrollo | Staging | Producción |
+| --- | --- | --- | --- |
+| Convex (proyecto `cautivapp`) | `hidden-elk-811` | `sleek-warbler-625` | `adorable-dogfish-541` (default prod) |
+| Clerk | instancia de desarrollo `unique-goose-2184` | la misma | **pendiente**: instancia de producción (requiere dominio propio) |
+| Vercel (proyecto `cautivapp`, conectado a GitHub) | Development | Preview (todas las ramas) | Production |
+| GitHub (`ulisao/cautivapp`) | — | Environment `staging` | Environment `production` |
+
+`CLERK_JWT_ISSUER_DOMAIN` está cargada en los tres deployments de Convex. Producción usa por ahora la instancia de desarrollo de Clerk.
+
+Pendiente:
+
+- Secretos `CLERK_SECRET_KEY` (GitHub y Vercel) y `CONVEX_DEPLOY_KEY` (Vercel), cargados por una persona, nunca en el repositorio.
+- Instancia de producción de Clerk y su `pk_live`/`sk_live`.
+- Plan pago de Vercel antes de uso comercial (ADR-002).
+- Las cuentas se crearon a nombre del desarrollador; deben pasar al dueño del bar (ver `docs/producto.md`).

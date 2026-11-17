@@ -20,7 +20,7 @@ Cupones de código público.
 ## 5. Reglas de negocio
 - R1. El motor corre en el servidor y es una función pura testeable.
 - R2. Una promo no acumulable no se combina con otra; si hay varias aplicables, gana la de mayor beneficio para el cliente.
-- R3. Se evalúa con el horario del tenant al momento de cargar el ítem.
+- R3. Se evalúa con el horario del bar al momento de cargar el ítem.
 - R4. Una promo vencida no altera pedidos donde ya se aplicó.
 - R5. Ítems del anfitrión bonificados no reciben promos.
 

@@ -6,10 +6,11 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 
 | ADR | Tema | Estado |
 | --- | --- | --- |
-| 001 | Multi-tenancy | Aceptada |
+| 001 | Multi-tenancy | Reemplazada por ADR-008 |
 | 002 | Stack | Aceptada |
 | 003 | Sesiones de mesa | Aceptada |
 | 004 | Pagos | Aceptada |
 | 005 | Decisiones técnicas del scaffold | Aceptada |
-| 006 | Decisiones técnicas de tenancy | Aceptada |
+| 006 | Decisiones técnicas de tenancy | Reemplazada por ADR-008 |
 | 007 | Roles y acceso del personal | Aceptada |
+| 008 | Un bar por repo | Aceptada |

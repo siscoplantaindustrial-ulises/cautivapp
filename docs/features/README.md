@@ -7,7 +7,6 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | Etapa | Feature | Riesgo |
 | --- | --- | --- |
 | 1 | project-scaffold | medio |
-| 1 | tenancy | alto |
 | 1 | roles-y-acceso | alto |
 | 1 | auditoria | alto |
 | 2 | carta-admin | medio |

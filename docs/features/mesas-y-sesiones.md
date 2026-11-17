@@ -56,7 +56,7 @@ Reglas con test; probado con dos celulares en dos mesas.
 - Acceso de la mesa 3 usado para leer la mesa 5 → no encontrado.
 
 ## 12. Dependencias
-roles-y-acceso, tenancy, avisos.
+roles-y-acceso, avisos.
 
 ## 13. Riesgos conocidos
 Comensal que comparte el código con alguien fuera del bar: mitigado con revocación y cierre.

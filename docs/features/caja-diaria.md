@@ -20,7 +20,7 @@ Contabilidad. Distribución de propinas.
 - RF3. Historial de cierres.
 
 ## 5. Reglas de negocio
-- R1. Una sola caja abierta por tenant a la vez (o por punto de cobro si se configura).
+- R1. Una sola caja abierta a la vez (o por punto de cobro si se configura).
 - R2. Los cobros en efectivo requieren caja abierta.
 - R3. Los saldos se calculan desde los movimientos; no se editan.
 - R4. Un cierre confirmado no se modifica: se corrige con un ajuste auditado en el turno abierto.

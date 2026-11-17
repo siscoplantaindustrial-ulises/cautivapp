@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/*
+ * Only semantic tokens exist: the default palette is removed, so a hand-written
+ * color class (e.g. `bg-red-500`) compiles to nothing. Values come from
+ * bars/<bar>/theme.ts as CSS variables (lib/brand/css.ts).
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-text: var(--c-text);
+  --color-text-muted: var(--c-text-muted);
+  --color-primary: var(--c-primary);
+  --color-on-primary: var(--c-on-primary);
+  --color-danger: var(--c-danger);
+  --color-success: var(--c-success);
+  --color-info: var(--c-info);
+  --color-ornament: var(--c-ornament);
+  --color-rule: color-mix(in oklab, var(--c-text) 22%, transparent);
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-alegreya), ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    /* Base text of 17px (docs/diseno.md). Everything in rem scales with it. */
+    font-size: 106.25%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    min-height: 100dvh;
+    background-image: var(--textura);
+    background-attachment: fixed;
+  }
+
+  /* Night: quebracho wood under an amber lamp. */
+  :root,
+  [data-clima="noche"] {
+    --textura:
+      radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--c-primary) 22%, transparent), transparent 70%),
+      repeating-linear-gradient(
+        92deg,
+        color-mix(in oklab, var(--c-text) 3%, transparent) 0 2px,
+        transparent 2px 9px,
+        color-mix(in oklab, var(--c-text) 2%, transparent) 9px 10px,
+        transparent 10px 23px
+      );
+  }
+
+  /* Day: almacén paper with a little neutral grain. */
+  [data-clima="dia"] {
+    --textura:
+      radial-gradient(140% 90% at 50% 0%, transparent 55%, color-mix(in oklab, var(--c-text-muted) 14%, transparent)),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+  }
+
+  ::selection {
+    @apply bg-primary text-on-primary;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--c-primary);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Poster lettering: condensed, black, uppercase (Archivo width axis). */
+  .cartel {
+    font-family: var(--font-sans);
+    font-stretch: 62%;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    line-height: 0.92;
+  }
+
+  /* Printed-menu frame: a fine double rule, like the cartas in docs/inspo. */
+  .filete {
+    @apply bg-surface rounded-sm;
+    border: 1px solid var(--color-rule);
+    box-shadow:
+      inset 0 0 0 4px var(--c-surface),
+      inset 0 0 0 5px var(--color-rule),
+      0 1px 0 color-mix(in oklab, var(--c-text) 12%, transparent);
+  }
+
+  .cifras {
+    font-variant-numeric: tabular-nums;
+  }
+}
