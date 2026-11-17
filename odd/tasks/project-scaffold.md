@@ -28,7 +28,7 @@ Out of scope (spec §3): "Pantallas con contenido real. Modo offline."
 - [x] T4 — S6, S10, S12: four entries with own layouts, comensal bottom bar, guarda pampa SVG, branded error/not-found. Route: inline. Commit: 35731c6
 - [x] T5 — S1, S8: Convex + Clerk providers, `convex/health.ts`, `auth.config.ts`, `ConnectionBanner` for staff. Route: inline. Commit: cef9d1b
 - [x] T6 — S2: manifest, generated icons, `public/sw.js` assets-only + registration. Route: inline. Commit: 01fc107
-- [ ] T7 — S7, S11: Playwright e2e (mobile + desktop), `.github/workflows/ci.yml`, `.env.example`. Route: inline. Commit: —
+- [x] T7 — S7, S11: Playwright e2e (mobile + desktop), `.github/workflows/ci.yml`, README. Route: gentle-ai-worker. Commit: facc80a
 - [ ] T8 — Verify (Risk item 5: dependencies/CI). Route: gentle-ai-verify. Commit: —
 
 ## Log
@@ -39,4 +39,7 @@ Out of scope (spec §3): "Pantallas con contenido real. Modo offline."
 - L4 (decision): added `ornament` token (punzó, graphic-only, ≥3:1) to theme and docs/diseno.md for the guarda pampa.
 - L5 (evidence): `npm run typecheck` (needs env, runs `next typegen`), `eslint` clean, Vitest 55/55 incl. convex-test, `next build` OK (15 static routes). Convex push to local anonymous deployment fails without `CLERK_JWT_ISSUER_DOMAIN`, as docs/entornos.md specifies; codegen succeeded.
 - L6 (decision): ConvexReactClient at module scope (Cache Components forbids randomness during prerender). Without Clerk key and outside `next dev`, Convex runs unauthenticated (CI e2e only; staging/prod require keys).
+- L7 (evidence): e2e 34/34 (celular + escritorio); invalid BAR_ID build exits 1 with `BAR_ID: no existe el bar "no-existe" ...`; Vitest 55/55; eslint clean; typecheck OK.
+- L8 (blocker): `.env.example` blocked by the Gentle AI safety policy (`.env*` sensitive path) for both parent and worker; variables stay documented in README.md and docs/entornos.md. Needs a human to create the file if wanted.
+- L9 (fix): brand-literal test caught a code comment naming the bar in components/logotipo.tsx; comment reworded. Staff headers now use a one-line logotype.
 
