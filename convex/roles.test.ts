@@ -67,6 +67,20 @@ describe("roles:update (E6, R3)", () => {
     expect([...out.permisos].sort()).toEqual(["orders.read", "reports.read"]);
   });
 
+  it("R3 rule 3: a gestor cannot edit a role whose holder has extra permissions the gestor lacks", async () => {
+    const f = await setup();
+    await f.t.run((ctx) => ctx.db.patch(f.memberships.cocina, { permisosExtra: ["settings.manage"] }));
+    await expectRejectedUnchanged(f, f.as("gestor").mutation(update, { roleId: f.roles.cocina, nombre: "Otro" }), "FORBIDDEN", MSG.higher);
+  });
+
+  it("R3 rule 3: holders in any estado count (desactivada can be reactivated)", async () => {
+    const f = await setup();
+    await f.t.run(async (ctx) => {
+      await ctx.db.patch(f.memberships.cocina, { permisosExtra: ["settings.manage"], estado: "desactivada" });
+    });
+    await expectRejectedUnchanged(f, f.as("gestor").mutation(update, { roleId: f.roles.cocina, nombre: "Otro" }), "FORBIDDEN", MSG.higher);
+  });
+
   it("INVALID_INPUT: nothing to update, bad name, permission outside the catalog; NOT_FOUND missing role", async () => {
     const f = await setup();
     const d = f.as("dueno");

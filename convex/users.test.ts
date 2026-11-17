@@ -153,3 +153,19 @@ describe("E2/S16: invitation → activa only with a verified email", () => {
     expect(seeded.estado).toBe("invitada");
   });
 });
+
+describe("S16: the stored email changes only from a verified claim", () => {
+  it("emailVerified false keeps the stored email (name still updates); true updates it", async () => {
+    const f = await setup();
+    await f
+      .asIdentity("mozo", { email: "otro@example.com", emailVerified: false, name: "Nuevo Nombre" })
+      .mutation(ensureUser, {});
+    let row = (await f.snapshot()).users.find((u) => u.tokenIdentifier.endsWith("|mozo"))!;
+    expect(row).toMatchObject({ email: "mozo@example.com", nombre: "Nuevo Nombre" });
+    await f
+      .asIdentity("mozo", { email: "otro@example.com", emailVerified: true, name: "Nuevo Nombre" })
+      .mutation(ensureUser, {});
+    row = (await f.snapshot()).users.find((u) => u.tokenIdentifier.endsWith("|mozo"))!;
+    expect(row.email).toBe("otro@example.com");
+  });
+});

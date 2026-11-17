@@ -255,11 +255,16 @@ describe("staff:deactivate / reactivate / revokeInvitation", () => {
     await expectRejectedUnchanged(f, f.as("gestor").mutation(m("deactivate"), { membershipId: f.memberships.gestor }), "FORBIDDEN", MSG.self);
   });
 
-  it("R3 rule 3: a gestor cannot deactivate or reactivate a member with more permissions", async () => {
+  it("R3 rule 3: a gestor cannot deactivate a member with more permissions", async () => {
     const f = await setup();
     const owner2 = await secondOwner(f);
     await expectRejectedUnchanged(f, f.as("gestor").mutation(m("deactivate"), { membershipId: owner2 }), "FORBIDDEN", MSG.higher);
-    await f.as("dueno").mutation(m("deactivate"), { membershipId: owner2 });
+  });
+
+  it("R3 rule 3: a gestor cannot reactivate a desactivada dueno", async () => {
+    const f = await setup();
+    const owner2 = await secondOwner(f);
+    await f.t.run((ctx) => ctx.db.patch(owner2, { estado: "desactivada" }));
     await expectRejectedUnchanged(f, f.as("gestor").mutation(m("reactivate"), { membershipId: owner2 }), "FORBIDDEN", MSG.higher);
   });
 

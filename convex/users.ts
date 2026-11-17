@@ -29,9 +29,13 @@ export const ensureUser = identityMutation({
         nombre,
       });
       user = (await ctx.db.get(userId))!;
-    } else if (user.email !== email || user.nombre !== nombre) {
-      await ctx.db.patch(user._id, { email, nombre });
-      user = { ...user, email, nombre };
+    } else {
+      // An unverified claim must not rewrite the stored email (E1, S16).
+      const nextEmail = identity.emailVerified === true ? email : user.email;
+      if (user.email !== nextEmail || user.nombre !== nombre) {
+        await ctx.db.patch(user._id, { email: nextEmail, nombre });
+        user = { ...user, email: nextEmail, nombre };
+      }
     }
 
     let membership = await findMembershipOf(ctx, user._id);
