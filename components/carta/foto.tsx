@@ -41,7 +41,13 @@ export function FotoProducto({ producto, copy }: { producto: Producto; copy: Bar
     <div className="flex flex-wrap items-center gap-4">
       {producto.fotoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Convex Storage, sin dominio fijo para next/image
-        <img src={producto.fotoUrl} alt={rellenar(t.alt, { nombre: producto.nombre })} className="size-20 rounded-md border border-rule object-cover" />
+        <img
+          src={producto.fotoUrl}
+          alt={rellenar(t.alt, { nombre: producto.nombre })}
+          width={80}
+          height={80}
+          className="size-20 shrink-0 rounded-md border border-rule object-cover"
+        />
       ) : (
         <div className="flex size-20 items-center justify-center rounded-md border border-dashed border-rule text-center text-xs text-text-muted">
           {t.sinFoto}
