@@ -18,7 +18,9 @@ const ref = {
   register: makeFunctionReference<"mutation", RegisterArgs, Own>("customers:register"),
   me: makeFunctionReference<"query", Record<string, never>, Own | null>("customers:me"),
   update: makeFunctionReference<"mutation", UpdateArgs, Own>("customers:update"),
-  requestDeletion: makeFunctionReference<"mutation", Record<string, never>, null>("customers:requestDeletion"),
+  requestDeletion: makeFunctionReference<"mutation", Record<string, never>, { esPersonal: boolean }>(
+    "customers:requestDeletion",
+  ),
   currentPolicy: makeFunctionReference<"query", Record<string, never>, { version: string }>(
     "customers:currentPolicy",
   ),
@@ -197,7 +199,10 @@ describe("staff are not customers and customers are not staff", () => {
       await ana.mutation(ref.register, ok);
       expect(await f.as(key).query(ref.me, {})).toBeNull();
       await rejectedUnchanged(f, f.as(key).mutation(ref.update, { nombre: "Hack" }), "NOT_FOUND");
-      await rejectedUnchanged(f, f.as(key).mutation(ref.requestDeletion, {}), "NOT_FOUND");
+      const before = await world(f);
+      // Idempotent: no customer to anonymize, the staff member and their membership stay.
+      expect(await f.as(key).mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+      expect(await world(f)).toEqual(before);
     },
   );
 
@@ -241,7 +246,7 @@ describe("R7 / S19.5: pedir la eliminación anonimiza y conserva pagos y auditor
   it("blanks personal fields, keeps the row, the consent and every payment and audit reference", async () => {
     const { f, ana, anaRow } = await withHistory();
     const before = await world(f);
-    expect(await ana.mutation(ref.requestDeletion, {})).toBeNull();
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
     const after = await world(f);
     const row = after.customers.find((c) => c._id === anaRow._id)!;
     expect(row.nombre).toBe("Cliente anonimizado");
@@ -263,10 +268,10 @@ describe("R7 / S19.5: pedir la eliminación anonimiza y conserva pagos y auditor
     expect((await customers(f)).find((c) => c._id === betoRow._id)).toEqual(betoRow);
   });
 
-  it("afterwards the old profile is unreachable: me null, update and delete NOT_FOUND, unchanged", async () => {
+  it("afterwards the old profile is unreachable: me, update and delete NOT_FOUND (no users row), unchanged", async () => {
     const { f, ana } = await withHistory();
     await ana.mutation(ref.requestDeletion, {});
-    expect(await ana.query(ref.me, {})).toBeNull();
+    await rejectedUnchanged(f, ana.query(ref.me, {}), "NOT_FOUND");
     await rejectedUnchanged(f, ana.mutation(ref.update, { nombre: "Ana" }), "NOT_FOUND");
     await rejectedUnchanged(f, ana.mutation(ref.requestDeletion, {}), "NOT_FOUND");
   });
@@ -276,6 +281,7 @@ describe("R7 / S19.5: pedir la eliminación anonimiza y conserva pagos y auditor
     await ana.mutation(ref.requestDeletion, {});
     const anonymized = (await customers(f)).find((c) => c._id === anaRow._id)!;
     await ana.mutation(ref.ensureUser, {});
+    expect((await world(f)).users.some((u) => u.email === "ana@cliente.com")).toBe(true);
     expect(await ana.query(ref.me, {})).toBeNull();
     await ana.mutation(ref.register, { nombre: "Ana Otra Vez", politicaVersion: PRIVACY_POLICY_VERSION });
     const all = await customers(f);
@@ -284,5 +290,105 @@ describe("R7 / S19.5: pedir la eliminación anonimiza y conserva pagos y auditor
     expect(await ana.query(ref.me, {})).toMatchObject({ nombre: "Ana Otra Vez", telefono: null });
     const payments = (await world(f)).payments.filter((p) => p.customerId === anaRow._id);
     expect(payments).toHaveLength(2);
+  });
+});
+
+describe("R7 / S7 (L6): la baja borra también la fila de users salvo que sea personal", () => {
+  const userRows = async (f: Fixture, key: string) =>
+    (await world(f)).users.filter((u) => u.email.startsWith(`${key}@`));
+
+  async function withHistory() {
+    const f = await setup();
+    const ana = await signIn(f, "ana");
+    await ana.mutation(ref.register, ok);
+    const [anaRow] = await customers(f);
+    await f.t.run(async (ctx) => {
+      await ctx.db.insert("testPayments", { customerId: anaRow._id, monto: 150000 });
+      await ctx.db.insert("testAudit", { customerId: anaRow._id, accion: "pago" });
+    });
+    return { f, ana, anaRow };
+  }
+
+  it("a non-staff customer: users row deleted, customer anonymized, payments and audit intact, esPersonal false", async () => {
+    const { f, ana, anaRow } = await withHistory();
+    const before = await world(f);
+    expect(await userRows(f, "ana")).toHaveLength(1);
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    const after = await world(f);
+    expect(await userRows(f, "ana")).toEqual([]);
+    expect(after.users).toHaveLength(before.users.length - 1);
+    const row = after.customers.find((c) => c._id === anaRow._id)!;
+    expect(row.nombre).toBe("Cliente anonimizado");
+    expect(row.userId).toBeUndefined();
+    expect(after.payments).toEqual(before.payments);
+    expect(after.audit).toEqual(before.audit);
+    expect(after.memberships).toEqual(before.memberships);
+  });
+
+  it("deletes nothing but the caller's row: other users and customers stay", async () => {
+    const { f, ana } = await withHistory();
+    const beto = await signIn(f, "beto");
+    await beto.mutation(ref.register, { nombre: "Beto", politicaVersion: PRIVACY_POLICY_VERSION });
+    const before = await world(f);
+    await ana.mutation(ref.requestDeletion, {});
+    const after = await world(f);
+    expect(after.users).toEqual(before.users.filter((u) => !u.email.startsWith("ana@")));
+    expect(after.customers.filter((c) => c.nombre === "Beto")).toEqual(
+      before.customers.filter((c) => c.nombre === "Beto"),
+    );
+  });
+
+  it.each(["mozo", "encargado", "cocina", "dueno", "desactivado"] as const)(
+    "staff (%s) who is also a customer keeps the users row and the membership; only the customer is anonymized",
+    async (key) => {
+      const f = await setup();
+      await f.as(key).mutation(ref.register, ok);
+      const before = await world(f);
+      expect(await f.as(key).mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+      const after = await world(f);
+      expect(after.users).toEqual(before.users);
+      expect(after.memberships).toEqual(before.memberships);
+      expect(after.customers.filter((c) => c.nombre === "Cliente anonimizado")).toHaveLength(1);
+      expect(await f.as(key).query(ref.me, {})).toBeNull();
+    },
+  );
+
+  it("a pending invitation for the same email is not staff yet: users row goes, invitation stays", async () => {
+    const { f, ana } = await withHistory();
+    const roleId = (await world(f)).memberships[0].roleId;
+    await f.t.run((ctx) =>
+      ctx.db.insert("memberships", { roleId, permisosExtra: [], estado: "invitada", email: "ana@cliente.com" }),
+    );
+    const before = await world(f);
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    expect((await world(f)).memberships).toEqual(before.memberships);
+    expect(await userRows(f, "ana")).toEqual([]);
+  });
+
+  it("a signed-in user with no customer profile and no membership: the users row is deleted", async () => {
+    const f = await setup();
+    const ana = await signIn(f, "ana");
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    expect(await userRows(f, "ana")).toEqual([]);
+  });
+
+  it("retry: staff can call it again with the same answer and no change", async () => {
+    const f = await setup();
+    await f.as("mozo").mutation(ref.register, ok);
+    await f.as("mozo").mutation(ref.requestDeletion, {});
+    const before = await world(f);
+    expect(await f.as("mozo").mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+    expect(await world(f)).toEqual(before);
+  });
+
+  it("retry: a non-staff second call is NOT_FOUND (no users row) and changes nothing", async () => {
+    const { f, ana } = await withHistory();
+    await ana.mutation(ref.requestDeletion, {});
+    await rejectedUnchanged(f, ana.mutation(ref.requestDeletion, {}), "NOT_FOUND");
+  });
+
+  it("without a session: UNAUTHENTICATED and nothing changes", async () => {
+    const { f } = await withHistory();
+    await rejectedUnchanged(f, f.t.mutation(ref.requestDeletion, {}), "UNAUTHENTICATED");
   });
 });

@@ -9,7 +9,7 @@ import {
 } from "./_lib/customers";
 import { validEmail } from "./_lib/manage";
 import { PRIVACY_POLICY_VERSION } from "./_lib/privacy";
-import { findCustomerOf } from "./_lib/resolve";
+import { findCustomerOf, findMembershipOf } from "./_lib/resolve";
 import { customerMutation, publicQuery, userMutation, userQuery } from "./_lib/wrappers";
 
 /**
@@ -81,13 +81,23 @@ export const update = customerMutation({
 });
 
 /**
- * R7: anonymizes the caller's personal data. The row stays so payments and audit keep
- * their reference. Once the `auditoria` ledger exists, record the request there.
+ * R7 + L6: anonymizes the caller's personal data (the row stays so payments and audit
+ * keep their reference) and, unless the caller is staff (a membership in any estado),
+ * deletes their `users` row too. Staff keep it: the membership points at it.
+ *
+ * Idempotent for retries: with no customer profile it only skips the anonymization.
+ * After a non-staff deletion there is no `users` row, so a retry is NOT_FOUND from the
+ * wrapper; the caller (the Next server action) treats that as "not staff". Returns
+ * `esPersonal` so it knows whether the Clerk account may be deleted as well.
+ * Once the `auditoria` ledger exists, record the request there.
  */
-export const requestDeletion = customerMutation({
+export const requestDeletion = userMutation({
   args: {},
   handler: async (ctx) => {
-    await ctx.db.patch(ctx.customer._id, anonymizedFields(Date.now()));
-    return null;
+    const customer = await findCustomerOf(ctx, ctx.user._id);
+    if (customer !== null) await ctx.db.patch(customer._id, anonymizedFields(Date.now()));
+    const esPersonal = (await findMembershipOf(ctx, ctx.user._id)) !== null;
+    if (!esPersonal) await ctx.db.delete(ctx.user._id);
+    return { esPersonal };
   },
 });

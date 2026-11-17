@@ -104,6 +104,49 @@ export interface TextosRoles {
   hecho: { actualizado: string };
 }
 
+/** Mi cuenta del comensal (RF3, R6, R7). Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosCuenta {
+  cargando: string;
+  sinSesion: { titulo: string; texto: string; accion: string };
+  registro: {
+    titulo: string;
+    texto: string;
+    nombre: string;
+    telefono: string;
+    telefonoAyuda: string;
+    acepto: string;
+    /** Pendiente: todavía no existe el texto legal de la política (ver docs/features/roles-y-acceso.md §14). */
+    politicaEnlace: string;
+    politicaPendiente: string;
+    accion: string;
+    hecho: string;
+  };
+  datos: {
+    titulo: string;
+    nombre: string;
+    telefono: string;
+    sinTelefono: string;
+    email: string;
+    consentimiento: string;
+    editar: string;
+    guardar: string;
+    cancelar: string;
+    hecho: string;
+  };
+  baja: {
+    titulo: string;
+    texto: string;
+    accion: string;
+    confirmarTitulo: string;
+    confirmarTexto: string;
+    confirmarPersonal: string;
+    confirmarAccion: string;
+    cancelar: string;
+    enCurso: string;
+    error: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -123,7 +166,9 @@ export interface BarCopy {
     sinSesion: { titulo: string; texto: string; accion: string };
     sinAcceso: { titulo: string; texto: string; volver: string };
     errorIngreso: string;
+    continuando: string;
   };
+  cuenta: TextosCuenta;
   erroresApi: MensajesApi;
   permisos: TextosPermisos;
   usuarios: TextosUsuarios;

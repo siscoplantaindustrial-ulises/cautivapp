@@ -31,7 +31,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 - R4. Debe existir siempre al menos un dueño activo.
 - R5. Un usuario desactivado pierde el acceso en su siguiente llamada.
 - R6. Registrarse como cliente exige aceptar la política de privacidad vigente.
-- R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría.
+- R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría. Además se borran su fila de `users` y su cuenta de Clerk, salvo que también sea personal (membresía en cualquier estado): en ese caso ambas se conservan.
 
 ## 6. Validaciones
 Email válido, rol existente, permisos dentro del catálogo.
@@ -63,4 +63,4 @@ Escalamiento de privilegios por edición de roles.
 
 ## 14. Decisiones pendientes
 - Política de privacidad vigente (R6): los docs no dicen dónde viven el texto ni la versión. Por ahora la versión es la constante `PRIVACY_POLICY_VERSION` en `convex/_lib/privacy.ts` y no hay texto legal en el repo. Pendiente de decidir: ¿dónde se guarda el texto y su versión (por ejemplo en `configuracion`), quién lo redacta y cuándo se pide re-aceptar a clientes ya registrados?
-- Eliminación de cliente (R7): ¿la fila de `users` (email y nombre que vienen de Clerk) también se anonimiza o se borra, y se borra la cuenta en Clerk? Hoy solo se anonimiza el perfil `customers`.
+- Eliminación de cliente (R7): resuelta por el dueño (L6): se borran la fila de `users` y la cuenta de Clerk, salvo personal; pagos y auditoría se conservan.

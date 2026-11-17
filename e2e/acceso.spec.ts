@@ -32,3 +32,20 @@ test("S1: the staff users screen shows 'sin acceso' instead of crashing when the
   await page.goto("/panel/usuarios");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
 });
+
+// S7: "Mi cuenta" signed out invites to sign in (no Clerk in CI e2e, so there is never a session).
+test("S7: /cuenta signed out invites to sign in", async ({ page }) => {
+  const response = await page.goto("/cuenta");
+  expect(response?.status()).toBe(200);
+  const { sinSesion } = copy.cuenta;
+  await expect(page.getByRole("heading", { name: sinSesion.titulo })).toBeVisible();
+  await page.getByRole("link", { name: sinSesion.accion }).click();
+  await expect(page).toHaveURL(/\/ingresar$/);
+});
+
+// T5: the landing route does not break without Clerk.
+test("T5: /continuar without Clerk shows the notice and a way home", async ({ page }) => {
+  const response = await page.goto("/continuar");
+  expect(response?.status()).toBe(200);
+  await expect(page.getByText(copy.acceso.ingresar.sinConfigurar)).toBeVisible();
+});
