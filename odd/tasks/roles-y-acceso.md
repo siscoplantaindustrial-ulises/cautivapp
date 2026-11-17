@@ -1,0 +1,40 @@
+# Feature: roles-y-acceso
+
+Source spec: `docs/features/roles-y-acceso.md` + `docs/decisiones/ADR-007-roles-y-acceso.md` (E1–E7, R3/R4 rules, S5), `docs/arquitectura.md` (## Permisos, matrix), `docs/modelo-datos.md` (users, memberships, roles), `docs/decisiones/ADR-008-un-bar-por-repo.md` (no tenancy).
+Branch: `feature/roles-y-acceso` (from `feature/project-scaffold`). Read everything until `## Log`.
+
+## Specs
+
+- S1 (§1): "Que cada persona vea y haga solo lo que sus permisos habilitan, verificado en el servidor."
+- S2 (§2): "Ingreso con Clerk: Google o código por email."
+- S3 (§2): "Membresías del personal con rol: mozo, encargado, cocina, dueño." / "Roles como conjuntos de permisos granulares (matriz en `docs/arquitectura.md`), editables por el dueño."
+- S4 (§2): "Helper `can(ctx, permiso)` y `require(ctx, permiso)`." (`requirePermission` in arquitectura)
+- S5 (§2, E7): "Wrappers de identidad y permiso (`authQuery`, `authMutation`, `authAction` e `internal*`) que resuelven el usuario y sus permisos efectivos en el servidor antes del handler (ADR-007, E7)." Plus `publicQuery`, `internalRecord*`, permission markers `"member"`/`"none"`, lint + test that fail on an unwrapped exported function.
+- S6 (§2, RF1): "Alta, edición y desactivación del personal desde el panel." / "El dueño invita personal por email y le asigna rol."
+- S7 (§2, RF3, R6, R7): "Registro de clientes con consentimiento de privacidad (versión y fecha)." / "El cliente puede ver, corregir y pedir la eliminación de sus datos." / "Registrarse como cliente exige aceptar la política de privacidad vigente." / "Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría."
+- S8 (§2, RF2): "Navegación adaptada al rol." / "Cada rol ve solo las secciones que su permiso habilita."
+- S9 (§2, S5 of ADR-007): "Comando de inicialización del primer dueño." → `bootstrapOwner({ email })` internal mutation (CLI only).
+- S10 (R1): "Toda query y mutation que no sea pública exige un permiso concreto, no un nombre de rol."
+- S11 (R2): "Solo quien tenga `users.manage` crea, edita o desactiva personal."
+- S12 (R3 + ADR-007 three rules): "Nadie puede darse a sí mismo un permiso que no tiene." Exact messages: "No podés otorgar permisos que no tenés." / "No podés modificar tu propia membresía." / "No podés modificar a alguien con más permisos que vos."
+- S13 (R4): "Debe existir siempre al menos un dueño activo." → `INVALID_TRANSITION` "Tiene que quedar al menos un dueño activo.", evaluated before R3.
+- S14 (R5): "Un usuario desactivado pierde el acceso en su siguiente llamada."
+- S15 (§6): "Email válido, rol existente, permisos dentro del catálogo." (`INVALID_INPUT`; duplicates `CONFLICT`)
+- S16 (§8): "Membresía: `invitada` → `activa` ↔ `desactivada`." Activation by `ensureUser` only with `emailVerified === true` (E1, E2).
+- S17 (§9, E4): "Sin permiso: mensaje \"No tenés permiso para esto\" y registro del intento." (structured log `access_denied`, ids only, until auditoria)
+- S18 (E6): default roles `mozo`, `encargado`, `cocina`, `dueno` per matrix; `dueno` is a system role, not editable: "El rol Dueño es de sistema y no se puede editar."
+- S19 (§11 scenarios, verbatim): "Mozo llama a una mutation de precios → rechazada." / "Encargado intenta asignarse `users.manage` → rechazado." / "Desactivar al único dueño → rechazado." / "Usuario desactivado con sesión abierta → rechazado en la siguiente acción." / "Cliente pide eliminación → datos anonimizados, pagos intactos." Criterion: "Reglas con test; probado con un usuario de cada rol."
+
+Out of scope (§3): "Acceso de mesa del invitado (mesas-y-sesiones)."
+
+## Tasks
+
+- [ ] T1 — Entrega 1 (backend permisos y personal): S1, S3–S5, S9–S19 except customer parts. Schema users/memberships/roles, permission catalog, wrappers + markers + lint + coverage test, `ensureUser`, staff:* and roles:* functions, `bootstrapOwner`, default roles seeding. Route: gentle-ai-worker. Commit: —
+- [ ] T2 — Entrega 2 (clientes): S7, S19 scenario 5. Route: TBD after T1. Commit: —
+- [ ] T3 — Entrega 3 (UI): S2, S6, S8 — Clerk sign-in (Google + email code), `ensureUser` on login, Clerk proxy for protected entries, nav by permission, panel staff screens. Route: TBD after T1. Commit: —
+- [ ] T4 — Verify (Risk item 2: auth/permissions). Route: gentle-ai-verify. Commit: —
+
+## Log
+
+- L1 (user, verbatim): "no hace falta. arranca a laburar con auditoria" → parent flagged auditoria depends on roles-y-acceso; user chose "Primero roles-y-acceso, después auditoría (recomendado)".
+- L2 (context): tenancy discarded (ADR-008); archived tag `archive/tenancy` holds reusable patterns (wrapper markers via non-enumerable property, coverage test with import.meta.glob over /convex/**, R1 validator walk, convex-test fixture with multi-dot filenames). Reuse ideas, not tenancy semantics.
