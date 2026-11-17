@@ -1,5 +1,6 @@
+import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
-import { normalizeEmail } from "./_lib/manage";
+import { membershipView, normalizeEmail } from "./_lib/manage";
 import { findMembershipOf, findUserByToken } from "./_lib/resolve";
 import { ownData } from "./_lib/self";
 import { authQuery, identityMutation } from "./_lib/wrappers";
@@ -55,9 +56,34 @@ export const ensureUser = identityMutation({
             email: undefined,
           });
           membership = (await ctx.db.get(invitation._id))!;
+          const invitedRole = await ctx.db.get(invitation.roleId);
+          if (invitedRole === null) throw accessError("INTERNAL");
+          // The activating user is the actor: ensureUser has no member ctx.
+          await audit(
+            { ...ctx, user },
+            {
+              accion: "staff.activateInvitation",
+              entidad: "memberships",
+              id: invitation._id,
+              antes: membershipView(invitation, invitedRole),
+              despues: membershipView(membership, invitedRole),
+            },
+          );
         } else {
           // A user has one membership: the redundant invitation is discarded.
+          const discardedRole = await ctx.db.get(invitation.roleId);
+          if (discardedRole === null) throw accessError("INTERNAL");
           await ctx.db.delete(invitation._id);
+          await audit(
+            { ...ctx, user },
+            {
+              accion: "staff.discardInvitation",
+              entidad: "memberships",
+              id: invitation._id,
+              antes: membershipView(invitation, discardedRole),
+              despues: null,
+            },
+          );
         }
       }
     }

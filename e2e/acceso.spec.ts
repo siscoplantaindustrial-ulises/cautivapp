@@ -49,3 +49,11 @@ test("T5: /continuar without Clerk shows the notice and a way home", async ({ pa
   expect(response?.status()).toBe(200);
   await expect(page.getByText(copy.acceso.ingresar.sinConfigurar)).toBeVisible();
 });
+
+test("S4: panel nav lists Auditoría and the screen shows 'sin acceso' without a session", async ({ page }) => {
+  await page.goto("/panel");
+  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  await expect(nav.getByRole("link", { name: copy.auditoria.titulo })).toBeVisible();
+  await page.goto("/panel/auditoria");
+  await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
+});

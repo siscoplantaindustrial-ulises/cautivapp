@@ -54,4 +54,29 @@ export default defineSchema({
     actualizadoEn: v.number(),
     anonimizadoEn: v.optional(v.number()),
   }).index("by_user", ["userId"]),
+
+  /**
+   * Audit ledger (docs/features/auditoria.md). Insert-only: nothing patches or deletes
+   * it (R1); written only by `_lib/audit.ts`, in the same transaction as the audited
+   * action (R2). `userId` is absent for system/CLI actions. `accion` and `entidad` are
+   * checked against the closed catalog (`_lib/auditCatalog.ts`) when written, so a
+   * retired action never invalidates old rows. `antes`/`despues` are plain snapshots
+   * with no secrets. `fecha` is the server time (ms). Always read paginated; each
+   * index ends in `fecha` so every filter combines with the date range.
+   */
+  auditLog: defineTable({
+    userId: v.optional(v.id("users")),
+    accion: v.string(),
+    entidad: v.string(),
+    entidadId: v.string(),
+    antes: v.any(),
+    despues: v.any(),
+    motivo: v.optional(v.string()),
+    autorizadoPor: v.optional(v.id("users")),
+    fecha: v.number(),
+  })
+    .index("by_fecha", ["fecha"])
+    .index("by_user", ["userId", "fecha"])
+    .index("by_accion", ["accion", "fecha"])
+    .index("by_entidad", ["entidad", "fecha"]),
 });

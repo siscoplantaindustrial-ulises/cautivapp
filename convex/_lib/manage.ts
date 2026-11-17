@@ -12,6 +12,24 @@ import { deny, effectivePermissions, type PermissionCtx } from "./permissions";
 
 type Actor = PermissionCtx & { user: { _id: string } };
 
+/** Plain snapshot of a membership for `antes`/`despues` of the audit ledger. */
+export const membershipView = (m: Doc<"memberships">, role: Doc<"roles">) => ({
+  userId: m.userId ?? null,
+  email: m.email ?? null,
+  roleId: m.roleId,
+  rolClave: role.clave,
+  permisosExtra: m.permisosExtra,
+  estado: m.estado,
+});
+
+/** Plain snapshot of a role for the audit ledger. */
+export const roleView = (r: Pick<Doc<"roles">, "clave" | "nombre" | "permisos" | "sistema">) => ({
+  clave: r.clave,
+  nombre: r.nombre,
+  permisos: r.permisos,
+  sistema: r.sistema,
+});
+
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

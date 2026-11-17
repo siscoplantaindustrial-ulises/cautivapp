@@ -3,6 +3,7 @@
  * Components never hard-code brand names, colors or copy: they read them from here.
  */
 
+import type { AuditAccion, AuditEntidad } from "../convex/_lib/auditCatalog";
 import type { Permission } from "../convex/_lib/catalog";
 
 export type Clima = "dia" | "noche";
@@ -104,6 +105,39 @@ export interface TextosRoles {
   hecho: { actualizado: string };
 }
 
+/** Panel > Auditoría (RF2). One label per catalog action and entity: a new one without label does not compile. */
+export interface TextosAuditoria {
+  titulo: string;
+  intro: string;
+  cargando: string;
+  vacio: string;
+  error: string;
+  reintentar: string;
+  sistema: string;
+  sinNombre: string;
+  filtros: {
+    titulo: string;
+    desde: string;
+    hasta: string;
+    usuario: string;
+    accion: string;
+    entidad: string;
+    todos: string;
+    todas: string;
+    limpiar: string;
+    rangoInvalido: string;
+  };
+  columnas: { fecha: string; usuario: string; accion: string; entidad: string; motivo: string; autorizadoPor: string };
+  detalle: { ver: string; ocultar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };
+  masResultados: string;
+  cargandoMas: string;
+  fin: string;
+  acciones: Record<AuditAccion, string>;
+  entidades: Record<AuditEntidad, string>;
+  /** Labels of the fields stored in `antes` / `después`. */
+  claves: Record<string, string>;
+}
+
 /** Mi cuenta del comensal (RF3, R6, R7). Los textos con {llaves} se rellenan con rellenar(). */
 export interface TextosCuenta {
   cargando: string;
@@ -175,6 +209,7 @@ export interface BarCopy {
   permisos: TextosPermisos;
   usuarios: TextosUsuarios;
   roles: TextosRoles;
+  auditoria: TextosAuditoria;
   conexion: { sinConexion: string; detalle: string };
   errores: {
     noEncontradoTitulo: string;

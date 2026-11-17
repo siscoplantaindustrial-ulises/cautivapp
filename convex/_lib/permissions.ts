@@ -22,7 +22,8 @@ export function can(ctx: { permissions: ReadonlySet<string> }, permission: Permi
 
 /**
  * E4: structured log of a denied attempt. Ids and rule names only, never personal
- * data. Moves to `auditLog` when `auditoria` exists.
+ * data. Stays a log, never the audit ledger: a rejected mutation rolls back every
+ * write, including an audit insert (L2 of odd/tasks/auditoria.md; ADR-007).
  */
 function logAccessDenied(
   ctx: PermissionCtx,
