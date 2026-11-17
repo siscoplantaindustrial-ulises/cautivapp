@@ -27,8 +27,8 @@ Out of scope (§3): "Stock por unidades (stock). Recetas."
 ## Tasks
 
 - [x] T1 — S1–S15 backend: `configuracion` single row (defaults from L2), `productionSectors`, categories/products/modifierGroups/modifierOptions with CRUD + reorder, availability, mass increase preview/apply with rounding, photo upload + validation, price-change audit, delete-vs-deactivate, last-write-wins notice. Route: gentle-ai-worker. Commit: f4d846d, 47f45fe
-- [ ] T2 — S1–S7, S13, S14 UI: `/panel/carta` (editor for products.write, availability toggles for products.availability), variants editor, photo upload, mass increase with preview. Route: gentle-ai-worker after T1. Commit: —
-- [ ] T3 — Verify (Risk item 1: bulk rewrite of stored prices). Route: gentle-ai-verify. Commit: —
+- [x] T2 — S1–S7, S13, S14 UI: `/panel/carta` (editor for products.write, availability toggles for products.availability), variants editor, photo upload, mass increase with preview. Route: gentle-ai-worker after T1. Commit: b34b6bd
+- [x] T3 — Verify (Risk item 1: bulk rewrite of stored prices). Route: gentle-ai-verify (backend) + fixes. Commit: 5c11f6d
 - [ ] T4 — S16: load the real menu in staging (needs the menu from the owner). Route: inline/human. Commit: —
 
 ## Log
@@ -37,4 +37,5 @@ Out of scope (§3): "Stock por unidades (stock). Recetas."
 - L2 (user decisions): sectores de producción = "Cocina, parrilla y barra"; the bar's day ends at "04:00" (agotado expires at the next 04:00 in the bar's time zone). Defaults for `configuracion`: zonaHoraria America/Argentina/Buenos_Aires, moneda ARS, redondeo de aumentos $10 (1000 centavos), cierre del día 04:00. Settings UI is out of scope (Configuración feature); reading falls back to these defaults when the row does not exist.
 - L3 (parent decision): `orderItems` does not exist yet (pedidos-core). R4 "con ventas" is answered by a single `_lib` hook (`productoTieneVentas`) that returns false until pedidos-core implements it against `orderItems`; tested through a test-only table. R5 needs no code here (pedidos snapshots items) — record in docs.
 - L4 (evidence): T1 done — 441 tests, vitest exit 0, typecheck/eslint clean (parent added the two audit labels to copy.ts). Design: rounding nearest half-up to redondeoCentavos; porcentaje non-zero in [-90, 100], ≤2 decimals; increase covers product prices only; agotado sentinel SIN_VENCIMIENTO = MAX_SAFE_INTEGER; `version` + `versionVista` → `{sobrescribio}`; `asignarFoto` is an action (bad uploads deleted only if <10 min old and unused); sectors seeded by bootstrapOwner and `sectores:asegurar`. Open: products without sectors allowed; `obligatorio` not tied to minimo; aplicarAumento has no guard against a stale preview.
+- L5 (evidence): gentle-ai-verify on backend: S1–S15 met, no blockers. Fixed in 5c11f6d: aplicarAumento requires `esperado` (preview rows) and rejects CONFLICT on any drift (RED observed); redondeoCentavos falls back to 1000 if invalid. T2 UI in b34b6bd: /panel/carta (Carta nav item now products.read so cocina/encargado reach availability). 492 tests (vitest exit 0), 48 e2e; DEV deployment updated. Not exercised with a live session: photo upload, S14 notice, mass increase CONFLICT refresh, cocina/encargado gating.
 
