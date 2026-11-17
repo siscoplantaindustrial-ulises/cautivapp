@@ -107,6 +107,8 @@ export interface TextosRoles {
 /** Mi cuenta del comensal (RF3, R6, R7). Los textos con {llaves} se rellenan con rellenar(). */
 export interface TextosCuenta {
   cargando: string;
+  /** Cerrar la sesión desde Mi cuenta. */
+  salir: string;
   sinSesion: { titulo: string; texto: string; accion: string };
   registro: {
     titulo: string;

@@ -94,6 +94,7 @@ export const copy = {
   },
   cuenta: {
     cargando: "Cargando tu cuenta…",
+    salir: "Salir",
     sinSesion: {
       titulo: "Ingresá para ver tu cuenta",
       texto: "Con tu cuenta vas a poder ver y corregir tus datos. Ingresá con Google o con un código por email.",

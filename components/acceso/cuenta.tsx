@@ -118,15 +118,33 @@ function ConSesion(props: Props) {
     );
   }
   if (asegurado === null || asegurado.userId !== userId) return <Cargando mensaje={textos.cargando} />;
+  const salir = (
+    <button
+      type="button"
+      className={`${botonSecundario} self-start`}
+      onClick={() => {
+        olvidarSesiones();
+        void signOut({ redirectUrl: "/" });
+      }}
+    >
+      {textos.salir}
+    </button>
+  );
   if ("error" in asegurado) {
     return (
-      <p role="alert" className="font-semibold text-danger">
-        {asegurado.error}
-      </p>
+      <>
+        <p role="alert" className="font-semibold text-danger">
+          {asegurado.error}
+        </p>
+        {salir}
+      </>
     );
   }
   return (
-    <Perfil {...props} esPersonal={asegurado.datos.estado !== null} onBaja={() => void darDeBaja()} />
+    <>
+      <Perfil {...props} esPersonal={asegurado.datos.estado !== null} onBaja={() => void darDeBaja()} />
+      {salir}
+    </>
   );
 }
 
