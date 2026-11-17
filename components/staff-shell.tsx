@@ -29,7 +29,8 @@ export function StaffShell({
   const cabecera = (
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-4 py-2">
       <Link href={inicio} className="flex items-baseline gap-3">
-        <Logotipo nombre={bar.nombre} tamano="sm" />
+        <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
+        <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
         <span className="cartel text-2xl text-primary">{titulo}</span>
       </Link>
       <ClimaToggle config={{ zonaHoraria: bar.zonaHoraria, ...theme.horario }} labels={copy.clima} />
