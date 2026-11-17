@@ -61,7 +61,15 @@ test("S4: panel nav lists Auditoría and the screen shows 'sin acceso' without a
 test("carta-admin: panel nav lists Carta and the screen shows 'sin acceso' without a session", async ({ page }) => {
   await page.goto("/panel");
   const nav = page.getByRole("navigation", { name: copy.panel.titulo });
-  await expect(nav.getByRole("link", { name: copy.carta.titulo })).toBeVisible();
+  await expect(nav.getByRole("link", { name: copy.carta.titulo, exact: true })).toBeVisible();
   await page.goto("/panel/carta");
+  await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
+});
+
+test("carta-publica S5: panel nav lists 'QR de la carta' and the screen shows 'sin acceso' without a session", async ({ page }) => {
+  await page.goto("/panel");
+  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  await expect(nav.getByRole("link", { name: copy.qr.titulo })).toBeVisible();
+  await page.goto("/panel/qr");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
 });

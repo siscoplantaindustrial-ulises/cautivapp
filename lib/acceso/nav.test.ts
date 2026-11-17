@@ -53,6 +53,6 @@ describe("nav of the bar", () => {
   });
   it("a cook (orders.read, orders.prepare, products) does not see the owner sections", () => {
     const visibles = filtrarNav(copy.panel.nav, ["products.read", "products.availability", "orders.read", "orders.prepare"]);
-    expect(visibles.map((i) => i.label)).toEqual(["Hoy", "Pedidos", "Viandas", "Carta", "Stock"]);
+    expect(visibles.map((i) => i.label)).toEqual(["Hoy", "Pedidos", "Viandas", "Carta", "QR de la carta", "Stock"]);
   });
 });

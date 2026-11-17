@@ -103,3 +103,33 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* S5 (carta-publica): the QR is dark-on-light in every theme so it always scans. */
+.qr-claro {
+  background: white;
+  color: black;
+}
+
+/* Print: only the QR card (marked data-imprimible) stays; the staff chrome is hidden. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  [data-imprimible],
+  [data-imprimible] * {
+    visibility: visible;
+  }
+  [data-imprimible] {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    margin-inline: auto;
+    box-shadow: none;
+  }
+  /* Paper is white: print the whole card dark-on-light even in the night theme. */
+  [data-imprimible],
+  [data-imprimible] * {
+    background: white;
+    color: black;
+  }
+}

@@ -293,6 +293,18 @@ export interface TextosCuenta {
   };
 }
 
+/** Panel > QR de la carta (carta-publica, S5). */
+export interface TextosQr {
+  titulo: string;
+  intro: string;
+  instruccion: string;
+  llamado: string;
+  imprimir: string;
+  urlEtiqueta: string;
+  cargando: string;
+  qrAlt: string;
+}
+
 /** Diner-facing carta (carta-publica): the Carta and Plato screens. */
 export interface TextosCartaPublica {
   /** Accessible name of the quick jump by category. */
@@ -349,6 +361,7 @@ export interface BarCopy {
   roles: TextosRoles;
   auditoria: TextosAuditoria;
   carta: TextosCarta;
+  qr: TextosQr;
   conexion: { sinConexion: string; detalle: string };
   errores: {
     noEncontradoTitulo: string;
