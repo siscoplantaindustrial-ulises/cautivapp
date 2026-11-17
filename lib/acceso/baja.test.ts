@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decidirBaja } from "./baja";
 
 describe("decidirBaja: qué hacer con la cuenta de Clerk después de la mutation de Convex", () => {
-  it("no es personal: se borra la cuenta de Clerk", () => {
+  it("Convex dijo explícitamente esPersonal false: se borra la cuenta de Clerk", () => {
     expect(decidirBaja({ ok: true, esPersonal: false })).toBe("borrar-clerk");
   });
 
@@ -11,11 +11,8 @@ describe("decidirBaja: qué hacer con la cuenta de Clerk después de la mutation
     expect(decidirBaja({ ok: true, esPersonal: true })).toBe("conservar");
   });
 
-  it("NOT_FOUND (ya no hay fila de users: un reintento tras la baja) se trata como no personal", () => {
-    expect(decidirBaja({ ok: false, error: new ConvexError({ code: "NOT_FOUND" }) })).toBe("borrar-clerk");
-  });
-
   it.each([
+    ["NOT_FOUND", new ConvexError({ code: "NOT_FOUND" })],
     ["UNAUTHENTICATED", new ConvexError({ code: "UNAUTHENTICATED" })],
     ["INTERNAL", new ConvexError({ code: "INTERNAL" })],
     ["un error cualquiera", new Error("boom")],
@@ -24,4 +21,11 @@ describe("decidirBaja: qué hacer con la cuenta de Clerk después de la mutation
   ])("%s: falla y no se borra nada en Clerk", (_n, error) => {
     expect(decidirBaja({ ok: false, error })).toBe("fallar");
   });
+
+  it.each([undefined, null, "false", 0, "no"])(
+    "una respuesta que no es esPersonal === false (%s) no borra nada",
+    (esPersonal) => {
+      expect(decidirBaja({ ok: true, esPersonal } as never)).not.toBe("borrar-clerk");
+    },
+  );
 });

@@ -6,11 +6,16 @@ export type ModuleMap = Record<string, ModuleLoader>;
 /** The only registered functions allowed outside the access wrappers. */
 export const UNWRAPPED_ALLOWED = ["health:ping"];
 
-/** Identity-level functions (resolve identity themselves): exact list, ADR-007. */
+/**
+ * Identity-level functions (resolve identity themselves): exact list, ADR-007.
+ * `customers:requestDeletion` is here because it must answer for any authenticated
+ * caller, with or without a `users` row (a missing row must never read as "not staff").
+ */
 export const IDENTITY_LEVEL = [
   "_lib/resolve:resolveForAction",
   "_lib/resolve:resolveRecordForAction",
   "bootstrap:bootstrapOwner",
+  "customers:requestDeletion",
   "users:ensureUser",
 ];
 
@@ -65,7 +70,7 @@ export { getAccessMarker };
  * `"customer"` = registered, non-anonymized customer. Exact lists; they act only on
  * the caller's own data (no id argument) and never read membership or permissions.
  */
-export const USER_LEVEL = ["customers:me", "customers:register", "customers:requestDeletion"];
+export const USER_LEVEL = ["customers:me", "customers:register"];
 export const CUSTOMER_LEVEL = ["customers:update"];
 /** Public functions (publicQuery, marker "none"): exact list, public data only. */
 export const PUBLIC_LEVEL = ["customers:currentPolicy"];

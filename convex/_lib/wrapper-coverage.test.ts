@@ -51,12 +51,12 @@ describe("S5/S10: no business function without an access wrapper", () => {
     expect(await findUnwrapped({ "../sneaky.ts": async () => ({ sneaky }) })).toEqual(["sneaky:sneaky"]);
   });
 
-  it("identity-level functions are internal, except ensureUser", async () => {
+  it("identity-level functions are internal, except the ones callable by a signed-in user", async () => {
     const found = new Map((await scan(deployable)).map((r) => [r.name, r.value]));
     for (const name of IDENTITY_LEVEL) {
       const value = found.get(name) as { isInternal?: boolean } | undefined;
       expect(value, name).toBeDefined();
-      expect(Boolean(value?.isInternal), name).toBe(name !== "users:ensureUser");
+      expect(Boolean(value?.isInternal), name).toBe(!["users:ensureUser", "customers:requestDeletion"].includes(name));
     }
   });
 
@@ -114,7 +114,10 @@ describe("S5/S10: no business function without an access wrapper", () => {
 
   it("customer functions take no id or user argument: they can only act on the caller's own data", async () => {
     const own = (await scan(deployable)).filter((r) => /^customers:/.test(r.name));
-    expect(own.length).toBe(USER_LEVEL.length + CUSTOMER_LEVEL.length + PUBLIC_LEVEL.length);
+    const identity = IDENTITY_LEVEL.filter((n) => n.startsWith("customers:"));
+    expect(own.length).toBe(
+      USER_LEVEL.length + CUSTOMER_LEVEL.length + PUBLIC_LEVEL.length + identity.length,
+    );
     for (const { name, value } of own) {
       const args = JSON.stringify((value as { exportArgs?: () => string }).exportArgs?.() ?? "");
       expect(args, name).not.toMatch(/Id|userId|customerId|v\.id|"id"/);

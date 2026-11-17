@@ -7,10 +7,10 @@ import {
   validNombre,
   validTelefono,
 } from "./_lib/customers";
-import { validEmail } from "./_lib/manage";
+import { normalizeEmail, validEmail } from "./_lib/manage";
 import { PRIVACY_POLICY_VERSION } from "./_lib/privacy";
-import { findCustomerOf, findMembershipOf } from "./_lib/resolve";
-import { customerMutation, publicQuery, userMutation, userQuery } from "./_lib/wrappers";
+import { findCustomerOf, findMembershipOf, findUserByToken } from "./_lib/resolve";
+import { customerMutation, identityMutation, publicQuery, userMutation, userQuery } from "./_lib/wrappers";
 
 /**
  * Customers (RF3, R6, R7). A customer is a signed-in user (Clerk) who registers; staff
@@ -82,22 +82,53 @@ export const update = customerMutation({
 
 /**
  * R7 + L6: anonymizes the caller's personal data (the row stays so payments and audit
- * keep their reference) and, unless the caller is staff (a membership in any estado),
- * deletes their `users` row too. Staff keep it: the membership points at it.
+ * keep their reference) and, unless the caller is staff, deletes their `users` row too.
  *
- * Idempotent for retries: with no customer profile it only skips the anonymization.
- * After a non-staff deletion there is no `users` row, so a retry is NOT_FOUND from the
- * wrapper; the caller (the Next server action) treats that as "not staff". Returns
- * `esPersonal` so it knows whether the Clerk account may be deleted as well.
- * Once the `auditoria` ledger exists, record the request there.
+ * Identity-level: it needs an authenticated identity but NOT a `users` row, and never
+ * answers NOT_FOUND. The caller (the Next server action) deletes the Clerk account only
+ * on an explicit `esPersonal: false`, so "no row" must never be read as "not staff".
+ * `esPersonal` is true if ANY of: the caller's users row has a membership (any estado);
+ * a membership by email equals the identity email (any estado, e.g. an invitation never
+ * activated); any users row with that email has a membership. Then only the customer
+ * profile is anonymized and everything else stays.
+ *
+ * Idempotent: a retry after a non-staff deletion finds nothing to do and answers
+ * `{ esPersonal: false }` again. Once the `auditoria` ledger exists, record the request.
  */
-export const requestDeletion = userMutation({
+export const requestDeletion = identityMutation({
   args: {},
   handler: async (ctx) => {
-    const customer = await findCustomerOf(ctx, ctx.user._id);
-    if (customer !== null) await ctx.db.patch(customer._id, anonymizedFields(Date.now()));
-    const esPersonal = (await findMembershipOf(ctx, ctx.user._id)) !== null;
-    if (!esPersonal) await ctx.db.delete(ctx.user._id);
+    const identity = await ctx.auth.getUserIdentity();
+    if (identity === null) throw accessError("UNAUTHENTICATED");
+    const email = normalizeEmail(identity.email ?? "");
+    const user = await findUserByToken(ctx, identity.tokenIdentifier);
+
+    let esPersonal = user !== null && (await findMembershipOf(ctx, user._id)) !== null;
+    if (!esPersonal && email !== "") {
+      const byEmail = await ctx.db
+        .query("memberships")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .first();
+      esPersonal = byEmail !== null;
+      if (!esPersonal) {
+        const sameEmail = await ctx.db
+          .query("users")
+          .withIndex("by_email", (q) => q.eq("email", email))
+          .collect();
+        for (const other of sameEmail) {
+          if ((await findMembershipOf(ctx, other._id)) !== null) {
+            esPersonal = true;
+            break;
+          }
+        }
+      }
+    }
+
+    if (user !== null) {
+      const customer = await findCustomerOf(ctx, user._id);
+      if (customer !== null) await ctx.db.patch(customer._id, anonymizedFields(Date.now()));
+      if (!esPersonal) await ctx.db.delete(user._id);
+    }
     return { esPersonal };
   },
 });

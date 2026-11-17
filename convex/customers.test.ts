@@ -273,7 +273,10 @@ describe("R7 / S19.5: pedir la eliminación anonimiza y conserva pagos y auditor
     await ana.mutation(ref.requestDeletion, {});
     await rejectedUnchanged(f, ana.query(ref.me, {}), "NOT_FOUND");
     await rejectedUnchanged(f, ana.mutation(ref.update, { nombre: "Ana" }), "NOT_FOUND");
-    await rejectedUnchanged(f, ana.mutation(ref.requestDeletion, {}), "NOT_FOUND");
+    // requestDeletion is identity-level: it answers (nothing left to do) instead of NOT_FOUND.
+    const before = await world(f);
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    expect(await world(f)).toEqual(before);
   });
 
   it("signing in again and registering creates a fresh profile; the anonymized one stays as is", async () => {
@@ -353,16 +356,71 @@ describe("R7 / S7 (L6): la baja borra también la fila de users salvo que sea pe
     },
   );
 
-  it("a pending invitation for the same email is not staff yet: users row goes, invitation stays", async () => {
-    const { f, ana } = await withHistory();
+  const inviteByEmail = async (
+    f: Fixture,
+    email: string,
+    estado: "invitada" | "activa" | "desactivada" = "invitada",
+  ) => {
     const roleId = (await world(f)).memberships[0].roleId;
-    await f.t.run((ctx) =>
-      ctx.db.insert("memberships", { roleId, permisosExtra: [], estado: "invitada", email: "ana@cliente.com" }),
-    );
+    await f.t.run((ctx) => ctx.db.insert("memberships", { roleId, permisosExtra: [], estado, email }));
+  };
+
+  it("staff invited by email only, with a users row (never activated): esPersonal true, everything kept", async () => {
+    const { f, ana } = await withHistory();
+    await inviteByEmail(f, "ana@cliente.com");
     const before = await world(f);
-    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
-    expect((await world(f)).memberships).toEqual(before.memberships);
-    expect(await userRows(f, "ana")).toEqual([]);
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+    const after = await world(f);
+    expect(after.memberships).toEqual(before.memberships);
+    expect(after.users).toEqual(before.users);
+    expect(after.payments).toEqual(before.payments);
+    expect(after.customers.find((c) => c.nombre === "Cliente anonimizado")).toBeDefined();
+  });
+
+  it("staff invited by email only, with NO users row (never ran ensureUser): esPersonal true, no NOT_FOUND, nothing changes", async () => {
+    const f = await setup();
+    await inviteByEmail(f, "nuevo@staff.com");
+    const nuevo = f.asIdentity("nuevo", { email: "Nuevo@Staff.com", emailVerified: true });
+    const before = await world(f);
+    expect(await nuevo.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+    expect(await world(f)).toEqual(before);
+  });
+
+  it.each(["activa", "desactivada"] as const)(
+    "a %s membership by email for the identity email counts as staff even with no users row",
+    async (estado) => {
+      const f = await setup();
+      await inviteByEmail(f, "nuevo@staff.com", estado);
+      const before = await world(f);
+      const nuevo = f.asIdentity("nuevo", { email: "nuevo@staff.com", emailVerified: true });
+      expect(await nuevo.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+      expect(await world(f)).toEqual(before);
+    },
+  );
+
+  it("staff whose users row sits under a different token but the same email: esPersonal true, all rows kept", async () => {
+    const f = await setup();
+    const before = await world(f);
+    const otro = f.asIdentity("otro-token", { email: "MOZO@example.com", emailVerified: true });
+    expect(await otro.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+    expect(await world(f)).toEqual(before);
+  });
+
+  it("the caller's own users row (other token) is kept when the email matches staff", async () => {
+    const f = await setup();
+    const otro = f.asIdentity("otro-token", { email: "mozo@example.com", emailVerified: true });
+    await otro.mutation(ref.ensureUser, {});
+    const before = await world(f);
+    expect(await otro.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: true });
+    expect(await world(f)).toEqual(before);
+  });
+
+  it("a plain customer with no staff trace and no users row: esPersonal false, nothing to do", async () => {
+    const f = await setup();
+    const before = await world(f);
+    const nadie = f.asIdentity("nadie", { email: "nadie@cliente.com", emailVerified: true });
+    expect(await nadie.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    expect(await world(f)).toEqual(before);
   });
 
   it("a signed-in user with no customer profile and no membership: the users row is deleted", async () => {
@@ -381,10 +439,12 @@ describe("R7 / S7 (L6): la baja borra también la fila de users salvo que sea pe
     expect(await world(f)).toEqual(before);
   });
 
-  it("retry: a non-staff second call is NOT_FOUND (no users row) and changes nothing", async () => {
+  it("retry: a non-staff second call answers esPersonal false again, no error, nothing changes", async () => {
     const { f, ana } = await withHistory();
-    await ana.mutation(ref.requestDeletion, {});
-    await rejectedUnchanged(f, ana.mutation(ref.requestDeletion, {}), "NOT_FOUND");
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    const before = await world(f);
+    expect(await ana.mutation(ref.requestDeletion, {})).toEqual({ esPersonal: false });
+    expect(await world(f)).toEqual(before);
   });
 
   it("without a session: UNAUTHENTICATED and nothing changes", async () => {
