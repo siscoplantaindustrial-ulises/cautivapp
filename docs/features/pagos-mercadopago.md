@@ -1,0 +1,66 @@
+# pagos-mercadopago
+
+Etapa: 3 · Riesgo: alto
+
+## 1. Objetivo
+Cobrar online con Mercado Pago sin cobrar de más, sin duplicar y sin perder cobros.
+
+## 2. Alcance
+- Prueba técnica previa: preferencia + webhook en HTTP action de Convex + consulta de pago.
+- Crear preferencia de Checkout Pro con monto del servidor y `external_reference` propia.
+- Webhook: validar firma, guardar evento, consultar el pago, verificar monto, moneda, referencia y tenant.
+- Pagos manuales: efectivo y transferencia al alias, registrados por el personal.
+- Devoluciones totales y parciales desde el panel.
+- Conciliación: tarea programada que reconsulta pagos pendientes y procesa eventos fallidos.
+- Habilitar pago online en take-away y viandas.
+- Credenciales por tenant en `tenantSecrets`.
+
+## 3. Fuera de alcance
+Pago en mesa y reservas de saldo (pago-en-mesa). Propina (pago-en-mesa). Checkout Bricks.
+
+## 4. Requisitos funcionales
+- RF1. Iniciar pago y redirigir a Checkout Pro.
+- RF2. Mostrar "procesando" al volver, y el resultado real cuando llega.
+- RF3. Registrar pago manual.
+- RF4. Devolver total o parcialmente con motivo.
+
+## 5. Reglas de negocio
+- R1. Un pago queda `approved` solo tras consultar su estado en la API a partir del webhook.
+- R2. La URL de retorno nunca cambia el estado de un pago.
+- R3. El mismo id de pago procesado dos veces no crea efectos dobles.
+- R4. Webhook con firma inválida: rechazado y registrado.
+- R5. Monto, moneda o referencia que no coinciden: el pago queda en revisión y se avisa al dueño.
+- R6. Un pago aprobado no vuelve a pendiente.
+- R7. La suma devuelta nunca supera lo cobrado; la devolución referencia el pago y no lo borra.
+- R8. Un pago manual registra quién lo cargó y el medio; no es una confirmación externa.
+
+## 6. Validaciones
+Monto > 0; idempotencyKey por intento; firma del webhook.
+
+## 7. Permisos
+Público para iniciar el propio pago; `payments.register` para manuales; `payments.refund` para devoluciones.
+
+## 8. Estados y transiciones
+`created` → `pending` → `processing` → `approved` | `rejected`; `pending` → `expired` | `cancelled`; `approved` → `partially_refunded` → `refunded`. Ninguna otra.
+
+## 9. Manejo de errores
+Mercado Pago no responde: el pago queda pendiente y la conciliación lo reintenta. Al cliente se le ofrece pagar en el local.
+
+## 10. Criterios de aceptación
+Reglas y transiciones con test; probado con credenciales de prueba: aprobado, rechazado, pendiente, devolución parcial y total.
+
+## 11. Escenarios de prueba
+- Webhook duplicado → un solo movimiento.
+- Webhook con monto distinto → en revisión.
+- Retorno con `status=approved` en la URL sin webhook → sigue pendiente.
+- Devolución mayor a lo cobrado → rechazada.
+- Webhook llega antes que el retorno del usuario.
+
+## 12. Dependencias
+pedidos-core, auditoria, avisos.
+
+## 13. Riesgos conocidos
+Cambios en la API o en la firma de webhooks de Mercado Pago: revisar documentación vigente al implementar.
+
+## 14. Decisiones pendientes
+Cuenta y credenciales de Mercado Pago del bar.

@@ -1,0 +1,64 @@
+# roles-y-acceso
+
+Etapa: 1 · Riesgo: alto
+
+## 1. Objetivo
+Que cada persona vea y haga solo lo que sus permisos habilitan, verificado en el servidor.
+
+## 2. Alcance
+- Ingreso con Clerk: Google o código por email.
+- Membresías del personal por tenant con rol: mozo, encargado, cocina, dueño.
+- Roles como conjuntos de permisos granulares (matriz en `docs/arquitectura.md`), editables por el dueño.
+- Helper `can(ctx, permiso)` y `require(ctx, permiso)`.
+- Alta, edición y desactivación del personal desde el panel.
+- Registro de clientes con consentimiento de privacidad (versión y fecha).
+- Navegación adaptada al rol.
+- Comando de inicialización del primer dueño.
+
+## 3. Fuera de alcance
+Acceso de mesa del invitado (mesas-y-sesiones).
+
+## 4. Requisitos funcionales
+- RF1. El dueño invita personal por email y le asigna rol.
+- RF2. Cada rol ve solo las secciones que su permiso habilita.
+- RF3. El cliente puede ver, corregir y pedir la eliminación de sus datos.
+
+## 5. Reglas de negocio
+- R1. Toda query y mutation que no sea pública exige un permiso concreto, no un nombre de rol.
+- R2. Solo quien tenga `users.manage` crea, edita o desactiva personal.
+- R3. Nadie puede darse a sí mismo un permiso que no tiene.
+- R4. Debe existir siempre al menos un dueño activo.
+- R5. Un usuario desactivado pierde el acceso en su siguiente llamada.
+- R6. Registrarse como cliente exige aceptar la política de privacidad vigente.
+- R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría.
+
+## 6. Validaciones
+Email válido, rol existente del tenant, permisos dentro del catálogo.
+
+## 7. Permisos
+`users.manage` para personal; el cliente sobre sus propios datos.
+
+## 8. Estados y transiciones
+Membresía: `invitada` → `activa` ↔ `desactivada`.
+
+## 9. Manejo de errores
+Sin permiso: mensaje "No tenés permiso para esto" y registro del intento.
+
+## 10. Criterios de aceptación
+Reglas con test; probado con un usuario de cada rol.
+
+## 11. Escenarios de prueba
+- Mozo llama a una mutation de precios → rechazada.
+- Encargado intenta asignarse `users.manage` → rechazado.
+- Desactivar al único dueño → rechazado.
+- Usuario desactivado con sesión abierta → rechazado en la siguiente acción.
+- Cliente pide eliminación → datos anonimizados, pagos intactos.
+
+## 12. Dependencias
+tenancy.
+
+## 13. Riesgos conocidos
+Escalamiento de privilegios por edición de roles.
+
+## 14. Decisiones pendientes
+Ninguna.

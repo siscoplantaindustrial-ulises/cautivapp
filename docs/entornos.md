@@ -1,0 +1,50 @@
+# Entornos
+
+Tres entornos, cada uno con su deployment de Convex, su instancia de Clerk y sus variables. Sin datos reales fuera de producción.
+
+| Entorno | Rama | `APP_ENV` | Convex | Clerk | Vercel |
+| --- | --- | --- | --- | --- | --- |
+| Desarrollo | `feature/*` (local) | `development` | Local (`npx convex dev`) | Instancia de desarrollo o modo keyless | — |
+| Staging | `staging` | `staging` | Deployment de staging | Instancia de desarrollo | Preview de la rama `staging` |
+| Producción | `main` | `production` | Deployment de producción | Instancia de producción | Producción |
+
+## Variables
+
+Se validan al arrancar (`lib/env.ts`, llamado desde `next.config.ts`): `next dev`, `next build` y `next start` fallan con un mensaje que nombra la variable que falta. Los mensajes nunca muestran valores.
+
+| Variable | Dónde | Obligatoria | Qué es |
+| --- | --- | --- | --- |
+| `BAR_ID` | Next | Siempre | Carpeta de marca en `bars/<bar>/` registrada en `bars/index.ts`. Un valor inexistente impide arrancar. |
+| `APP_ENV` | Next | No (default `development`) | `development`, `staging` o `production`. |
+| `NEXT_PUBLIC_CONVEX_URL` | Next | Siempre | URL del deployment de Convex. `npx convex dev` la escribe en `.env.local`. |
+| `CONVEX_DEPLOYMENT` | CLI de Convex | En desarrollo | La escribe `npx convex dev`. |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Next | Staging y producción | Clave pública de Clerk. En desarrollo, sin clave, Clerk usa modo keyless. |
+| `CLERK_SECRET_KEY` | Next (servidor) | Staging y producción | Clave secreta de Clerk. Solo como secreto. |
+| `CLERK_JWT_ISSUER_DOMAIN` | Convex (`npx convex env set`) | En cada deployment | Issuer del template JWT "convex" de Clerk. Sin ella Convex rechaza el push de `convex/auth.config.ts`. |
+
+Los valores van en `.env.local` (ignorado por git), en las variables de Vercel o en los Environments de GitHub. Nunca en el repositorio.
+
+## Desarrollo local
+
+1. `npm install`
+2. `npx convex dev`: crea o vincula el deployment (sin cuenta: `CONVEX_AGENT_MODE=anonymous npx convex dev` usa un backend local) y escribe `.env.local`.
+3. Crear la aplicación de Clerk de desarrollo, activar la integración con Convex y cargar el issuer: `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<instancia>.clerk.accounts.dev`.
+4. Agregar `BAR_ID=la-cautiva` a `.env.local`.
+5. `npm run dev`.
+
+## Checks
+
+| Comando | Qué corre |
+| --- | --- |
+| `npm run lint` | ESLint (Next core-web-vitals + TypeScript) |
+| `npm run typecheck` | `tsc --noEmit` estricto |
+| `npm test` | Vitest: dominio, marca, contraste, literales y `convex-test` |
+| `npm run test:e2e` | Playwright contra un build de producción, en celular y escritorio |
+
+## CI (GitHub Actions)
+
+`.github/workflows/ci.yml` corre en cada PR y en cada push a `staging` y `main`: lint, typecheck, Vitest + convex-test, un build con `BAR_ID` inexistente que debe fallar y Playwright. En `staging` y `main` además compila con las variables del Environment de GitHub correspondiente (`staging`, `production`): `BAR_ID`, `NEXT_PUBLIC_CONVEX_URL` y `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` como variables, `CLERK_SECRET_KEY` como secreto. Hasta cargarlos, ese job falla a propósito.
+
+## Pendiente de cuentas
+
+Crear los deployments de Convex de staging y producción, las instancias de Clerk, el proyecto de Vercel (plan pago) y los Environments de GitHub, todos a nombre del dueño del bar (ver `docs/producto.md`).
