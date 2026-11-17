@@ -15,7 +15,7 @@ import { getAccessMarker, isIdentityLevel, markIdentityLevel } from "./marker";
  * Same rules as the Convex bundler: every extension it accepts, no `_generated`,
  * no `schema.*`, no dotfiles, and files with more than one dot are not deployed.
  */
-const deployable: ModuleMap = import.meta.glob([
+const deployable: ModuleMap = import.meta.glob<Record<string, unknown>>([
   "/convex/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
   "!/convex/**/*.*.*",
   "!/convex/_generated/**",

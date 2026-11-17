@@ -355,7 +355,7 @@ const sources = import.meta.glob(["/convex/**/*.ts", "!/convex/**/*.*.*", "!/con
   import: "default",
   eager: true,
 }) as Record<string, string>;
-const deployable: ModuleMap = import.meta.glob([
+const deployable: ModuleMap = import.meta.glob<Record<string, unknown>>([
   "/convex/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
   "!/convex/**/*.*.*",
   "!/convex/_generated/**",
