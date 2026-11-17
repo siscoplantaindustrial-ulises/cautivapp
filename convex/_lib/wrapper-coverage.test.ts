@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CUSTOMER_LEVEL,
   IDENTITY_LEVEL,
   MEMBER_LEVEL,
+  PUBLIC_LEVEL,
+  USER_LEVEL,
   findUnwrapped,
   scan,
   type ModuleMap,
@@ -82,6 +85,39 @@ describe("S5/S10: no business function without an access wrapper", () => {
       if (m?.kind !== "wrapper") continue;
       const processor = /^(internalRecord|publicQuery)/.test(m.wrapper);
       expect(m.permission === "none", name).toBe(processor);
+    }
+  });
+
+  it("customer-level markers ('user', 'customer') are only used by the listed functions", async () => {
+    const byMarker = async (permission: string) =>
+      (await scan(deployable))
+        .filter((r) => {
+          const m = getAccessMarker(r.value);
+          return m?.kind === "wrapper" && m.permission === permission;
+        })
+        .map((r) => r.name)
+        .sort();
+    expect(await byMarker("user")).toEqual([...USER_LEVEL].sort());
+    expect(await byMarker("customer")).toEqual([...CUSTOMER_LEVEL].sort());
+  });
+
+  it("publicQuery functions are exactly the listed ones", async () => {
+    const found = (await scan(deployable))
+      .filter((r) => {
+        const m = getAccessMarker(r.value);
+        return m?.kind === "wrapper" && m.wrapper === "publicQuery";
+      })
+      .map((r) => r.name)
+      .sort();
+    expect(found).toEqual([...PUBLIC_LEVEL].sort());
+  });
+
+  it("customer functions take no id or user argument: they can only act on the caller's own data", async () => {
+    const own = (await scan(deployable)).filter((r) => /^customers:/.test(r.name));
+    expect(own.length).toBe(USER_LEVEL.length + CUSTOMER_LEVEL.length + PUBLIC_LEVEL.length);
+    for (const { name, value } of own) {
+      const args = JSON.stringify((value as { exportArgs?: () => string }).exportArgs?.() ?? "");
+      expect(args, name).not.toMatch(/Id|userId|customerId|v\.id|"id"/);
     }
   });
 

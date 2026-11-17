@@ -62,4 +62,5 @@ Ninguna.
 Escalamiento de privilegios por edición de roles.
 
 ## 14. Decisiones pendientes
-Ninguna.
+- Política de privacidad vigente (R6): los docs no dicen dónde viven el texto ni la versión. Por ahora la versión es la constante `PRIVACY_POLICY_VERSION` en `convex/_lib/privacy.ts` y no hay texto legal en el repo. Pendiente de decidir: ¿dónde se guarda el texto y su versión (por ejemplo en `configuracion`), quién lo redacta y cuándo se pide re-aceptar a clientes ya registrados?
+- Eliminación de cliente (R7): ¿la fila de `users` (email y nombre que vienen de Clerk) también se anonimiza o se borra, y se borra la cuenta en Clerk? Hoy solo se anonimiza el perfil `customers`.

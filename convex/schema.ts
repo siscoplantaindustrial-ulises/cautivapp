@@ -3,7 +3,6 @@ import { v } from "convex/values";
 
 /**
  * Data model (docs/modelo-datos.md). One bar per repo (ADR-008): no tenant anywhere.
- * `customers` (registro de clientes) arrives with the next delivery of roles-y-acceso.
  */
 export default defineSchema({
   /** Who signs in. Created and updated by `users:ensureUser` (ADR-007, E1). */
@@ -38,4 +37,21 @@ export default defineSchema({
     permisos: v.array(v.string()),
     sistema: v.boolean(),
   }).index("by_clave", ["clave"]),
+
+  /**
+   * Registered customer (RF3). Independent of staff membership: a user may have a
+   * customer profile, a membership, both or neither. Anonymizing (R7) keeps the row
+   * (payments and audit reference it) and blanks only personal fields; `anonimizadoEn`
+   * marks it and `userId` is dropped so the profile can never be reached again.
+   */
+  customers: defineTable({
+    userId: v.optional(v.id("users")),
+    nombre: v.string(),
+    telefono: v.optional(v.string()),
+    email: v.optional(v.string()),
+    /** Privacy policy accepted at registration (R6). Not personal data: kept on anonymizing. */
+    consentimiento: v.object({ version: v.string(), fecha: v.number() }),
+    actualizadoEn: v.number(),
+    anonimizadoEn: v.optional(v.number()),
+  }).index("by_user", ["userId"]),
 });

@@ -63,6 +63,23 @@ export async function resolveMember(ctx: Reader, tokenIdentifier: string): Promi
   return { user, membership, role };
 }
 
+/** Signed-in user, no membership needed. NOT_FOUND if `ensureUser` never ran. */
+export async function resolveUser(ctx: Reader, tokenIdentifier: string): Promise<Doc<"users">> {
+  const user = await findUserByToken(ctx, tokenIdentifier);
+  if (user === null) throw accessError("NOT_FOUND");
+  return user;
+}
+
+/** The caller's own live customer profile (an anonymized one has no `userId`), or null. */
+export async function findCustomerOf(ctx: Reader, userId: Doc<"users">["_id"]) {
+  return one(
+    await ctx.db
+      .query("customers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .take(2),
+  );
+}
+
 /** Record processors: no member; the record id comes from a job or a webhook. */
 export async function resolveRecord(
   ctx: Reader,

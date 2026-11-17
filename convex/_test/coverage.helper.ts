@@ -59,3 +59,13 @@ export async function findUnwrapped(modules: ModuleMap) {
 }
 
 export { getAccessMarker };
+
+/**
+ * Customer-level wrappers (a customer is not staff): `"user"` = any signed-in user,
+ * `"customer"` = registered, non-anonymized customer. Exact lists; they act only on
+ * the caller's own data (no id argument) and never read membership or permissions.
+ */
+export const USER_LEVEL = ["customers:me", "customers:register"];
+export const CUSTOMER_LEVEL = ["customers:requestDeletion", "customers:update"];
+/** Public functions (publicQuery, marker "none"): exact list, public data only. */
+export const PUBLIC_LEVEL = ["customers:currentPolicy"];

@@ -14,7 +14,17 @@ import {
 import { isPermission, type Permission } from "./catalog";
 import { markIdentityLevel, markWrapped } from "./marker";
 import { effectivePermissions, requirePermission } from "./permissions";
-import { resolveMember, resolveRecord, tokenOf, type Member, type RecordDoc } from "./resolve";
+import type { Doc } from "../_generated/dataModel";
+import { accessError } from "./errors";
+import {
+  findCustomerOf,
+  resolveMember,
+  resolveRecord,
+  resolveUser,
+  tokenOf,
+  type Member,
+  type RecordDoc,
+} from "./resolve";
 
 export { can, requirePermission } from "./permissions";
 export { accessError, MESSAGES } from "./errors";
@@ -224,6 +234,62 @@ export function publicQuery<Args extends PropertyValidators, R>(def: PlainDef<Qu
     }),
     "publicQuery",
     "none",
+  );
+}
+
+/**
+ * Customer-level wrappers (RF3, R6, R7). A customer is a signed-in user, not a staff
+ * member: these resolve the caller's own user (and own customer profile) from the
+ * identity, never from an argument, and never read membership, role or permissions.
+ * Handlers act only on `ctx.user` / `ctx.customer`. Markers: `"user"` (any signed-in
+ * user) and `"customer"` (a registered, non-anonymized customer); both lists are
+ * pinned by `wrapper-coverage.test.ts`.
+ */
+export type UserQueryCtx = QueryCtx & { user: Doc<"users"> };
+export type UserMutationCtx = MutationCtx & { user: Doc<"users"> };
+export type CustomerMutationCtx = MutationCtx & { user: Doc<"users">; customer: Doc<"customers"> };
+
+export function userQuery<Args extends PropertyValidators, R>(def: PlainDef<UserQueryCtx, Args, R>) {
+  return markWrapped(
+    query({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) =>
+        def.handler({ ...ctx, user: await resolveUser(ctx, await tokenOf(ctx)) }, args),
+    }),
+    "userQuery",
+    "user",
+  );
+}
+
+export function userMutation<Args extends PropertyValidators, R>(
+  def: PlainDef<UserMutationCtx, Args, R>,
+) {
+  return markWrapped(
+    mutation({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) =>
+        def.handler({ ...ctx, user: await resolveUser(ctx, await tokenOf(ctx)) }, args),
+    }),
+    "userMutation",
+    "user",
+  );
+}
+
+export function customerMutation<Args extends PropertyValidators, R>(
+  def: PlainDef<CustomerMutationCtx, Args, R>,
+) {
+  return markWrapped(
+    mutation({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) => {
+        const user = await resolveUser(ctx, await tokenOf(ctx));
+        const customer = await findCustomerOf(ctx, user._id);
+        if (customer === null) throw accessError("NOT_FOUND");
+        return def.handler({ ...ctx, user, customer }, args);
+      },
+    }),
+    "customerMutation",
+    "customer",
   );
 }
 
