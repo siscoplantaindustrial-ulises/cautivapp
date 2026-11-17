@@ -255,7 +255,6 @@ export const copy = {
       todas: "Todas",
       limpiar: "Limpiar filtros",
       rangoInvalido: "La fecha «Desde» es posterior a «Hasta».",
-      usuariosAyuda: "Solo aparecen quienes ya figuran en los registros cargados.",
     },
     columnas: {
       fecha: "Fecha y hora",
@@ -284,6 +283,7 @@ export const copy = {
       "staff.deactivate": "Desactivó una cuenta",
       "staff.reactivate": "Reactivó una cuenta",
       "staff.revokeInvitation": "Revocó una invitación",
+      "staff.discardInvitation": "Descartó una invitación repetida",
       "staff.setExtraPermissions": "Cambió los permisos extra",
       "staff.activateInvitation": "Activó una invitación",
       "roles.create": "Creó un rol",

@@ -56,4 +56,6 @@ Ninguna.
 - `audit(ctx, {accion, entidad, id, antes, despues, motivo, autorizadoPor})` en `convex/_lib/audit.ts`: solo acepta contexto de mutation, toma el actor de `ctx.user` (nunca de un argumento), valida el catálogo y el motivo (`INVALID_INPUT`) y guarda `antes`/`despues` como valores simples sin claves tipo token o secreto.
 - Consulta: `audit:list` (`audit.read`), paginada, filtros `desde`, `hasta`, `userId`, `accion`, `entidad`; devuelve el nombre del actor.
 - Los rechazos por permiso no se auditan (ver ADR-007, Consecuencias): una mutation que falla revierte el registro; quedan en el log `access_denied`.
+- Los emails de las personas invitadas quedan en `antes`/`despues` del registro: es el costo aceptado para poder identificar a quién se invitó.
+- Las combinaciones de filtros sin índice propio pueden devolver páginas cortas (la paginación sigue siendo correcta); los índices compuestos quedan como optimización futura.
 - Un test recorre el código de todos los módulos desplegables y falla si algo distinto del `insert` del helper escribe en `auditLog`.

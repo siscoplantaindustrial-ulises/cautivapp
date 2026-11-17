@@ -26,6 +26,12 @@ export const list = authQuery({
   },
   permission: "audit.read",
   handler: async (ctx, { paginationOpts, desde, hasta, userId, accion, entidad }) => {
+    if (
+      (desde !== undefined && !Number.isFinite(desde)) ||
+      (hasta !== undefined && !Number.isFinite(hasta))
+    ) {
+      throw accessError("INVALID_INPUT");
+    }
     if (desde !== undefined && hasta !== undefined && desde > hasta) {
       throw accessError("INVALID_INPUT");
     }
@@ -82,5 +88,23 @@ export const list = authQuery({
       });
     }
     return { ...result, page };
+  },
+});
+
+/**
+ * Options for the "usuario" filter: every user with a membership (any estado),
+ * bounded by the staff size. Only id and display name: no email, no tokens.
+ */
+export const actores = authQuery({
+  args: {},
+  permission: "audit.read",
+  handler: async (ctx) => {
+    const out: { userId: Id<"users">; nombre: string }[] = [];
+    for (const m of await ctx.db.query("memberships").collect()) {
+      if (m.userId === undefined) continue;
+      const user = await ctx.db.get(m.userId);
+      if (user !== null) out.push({ userId: user._id, nombre: user.nombre });
+    }
+    return out.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   },
 });

@@ -31,6 +31,9 @@ type ListArgs = {
   entidad?: string;
 };
 const list = makeFunctionReference<"query", ListArgs, Page>("audit:list");
+const actores = makeFunctionReference<"query", Record<string, never>, { userId: string; nombre: string }[]>(
+  "audit:actores",
+);
 const first = { numItems: 100, cursor: null };
 
 const auditRows = (f: Fixture) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
@@ -46,6 +49,7 @@ describe("S9: closed catalog", () => {
         "staff.activateInvitation",
         "staff.changeRole",
         "staff.deactivate",
+        "staff.discardInvitation",
         "staff.invite",
         "staff.reactivate",
         "staff.revokeInvitation",
@@ -260,6 +264,43 @@ describe("S10/RF2/S12: audit:list", () => {
     await expectError(q({ desde: base + 3, hasta: base + 1 }), "INVALID_INPUT");
   });
 
+  it("rejects non-finite desde/hasta with INVALID_INPUT", async () => {
+    const f = await setup();
+    await seed(f);
+    for (const extra of [
+      { desde: NaN },
+      { hasta: NaN },
+      { desde: Infinity },
+      { hasta: Infinity },
+      { desde: -Infinity },
+      { hasta: -Infinity },
+    ]) {
+      await expectError(f.as("dueno").query(list, { paginationOpts: first, ...extra }), "INVALID_INPUT");
+    }
+  });
+
+  it("a row whose actor user was deleted renders with a null name", async () => {
+    const f = await setup();
+    const ghost = await f.t.run(async (ctx) => {
+      const id = await ctx.db.insert("users", { tokenIdentifier: "x|g", email: "g@example.com", nombre: "g" });
+      await ctx.db.insert("auditLog", {
+        userId: id,
+        accion: "roles.create",
+        entidad: "roles",
+        entidadId: "r",
+        antes: null,
+        despues: null,
+        fecha: 5,
+        autorizadoPor: id,
+      });
+      await ctx.db.delete(id);
+      return id;
+    });
+    const page = await f.as("dueno").query(list, { paginationOpts: first });
+    expect(page.page).toHaveLength(1);
+    expect(page.page[0]).toMatchObject({ userId: ghost, actorNombre: null, autorizadoPorNombre: null });
+  });
+
   it("filters by usuario, acción and entidad, alone and combined", async () => {
     const f = await setup();
     const base = await seed(f);
@@ -274,6 +315,32 @@ describe("S10/RF2/S12: audit:list", () => {
     // Filters keep paginating.
     const p = await f.as("dueno").query(list, { paginationOpts: { numItems: 1, cursor: null }, accion: "staff.invite" });
     expect(ids(p)).toEqual(["e5"]);
+  });
+});
+
+describe("S4/S10: audit:actores", () => {
+  it("dueno reads; mozo, encargado, cocina and gestor are rejected", async () => {
+    const f = await setup();
+    await expect(f.as("dueno").query(actores, {})).resolves.toBeDefined();
+    for (const key of ["mozo", "encargado", "cocina", "gestor"] as const) {
+      await expectRejectedUnchanged(
+        f,
+        () => f.as(key).query(actores, {}),
+        "FORBIDDEN",
+        "No tenés permiso para esto",
+      );
+    }
+    await expectError(f.t.query(actores, {}), "UNAUTHENTICATED");
+  });
+
+  it("returns only userId and nombre, sorted by name, including deactivated members", async () => {
+    const f = await setup();
+    const res = await f.as("dueno").query(actores, {});
+    expect(res.map((r) => r.nombre)).toEqual(["cocina", "desactivado", "dueno", "encargado", "gestor", "mozo"]);
+    expect(res.find((r) => r.nombre === "desactivado")?.userId).toBe(f.users.desactivado);
+    for (const r of res) expect(Object.keys(r).sort()).toEqual(["nombre", "userId"]);
+    expect(res.some((r) => r.userId === f.users.sinMembresia)).toBe(false);
+    expect(JSON.stringify(res)).not.toMatch(/@|token|clerk/i);
   });
 });
 
@@ -314,15 +381,15 @@ function findAuditLogViolations(files: Record<string, string>): string[] {
 }
 
 describe("R1/S6/S11: no function edits or deletes audit records", () => {
-  it("the only deployed function of the audit module is audit:list, a query", async () => {
+  it("the only deployed functions of the audit module are audit:actores and audit:list, both queries", async () => {
     const names = (await scan(deployable)).filter((r) => /^(_lib\/)?audit[A-Za-z]*:/.test(r.name));
-    expect(names.map((r) => r.name)).toEqual(["audit:list"]);
-    expect((names[0].value as { isQuery?: boolean }).isQuery).toBe(true);
+    expect(names.map((r) => r.name).sort()).toEqual(["audit:actores", "audit:list"]);
+    for (const n of names) expect((n.value as { isQuery?: boolean }).isQuery).toBe(true);
   });
 
   it("no registered mutation, internal or public, names an audit edit or delete", async () => {
     const found = await scan(deployable);
-    expect(found.map((r) => r.name).filter((n) => /audit/i.test(n) && n !== "audit:list")).toEqual([]);
+    expect(found.map((r) => r.name).filter((n) => /audit/i.test(n) && n !== "audit:list" && n !== "audit:actores")).toEqual([]);
     // Real modules were scanned (guards against an empty glob).
     expect(found.map((r) => r.name)).toEqual(expect.arrayContaining(["audit:list", "staff:invite"]));
   });

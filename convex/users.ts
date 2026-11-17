@@ -71,7 +71,19 @@ export const ensureUser = identityMutation({
           );
         } else {
           // A user has one membership: the redundant invitation is discarded.
+          const discardedRole = await ctx.db.get(invitation.roleId);
+          if (discardedRole === null) throw accessError("INTERNAL");
           await ctx.db.delete(invitation._id);
+          await audit(
+            { ...ctx, user },
+            {
+              accion: "staff.discardInvitation",
+              entidad: "memberships",
+              id: invitation._id,
+              antes: membershipView(invitation, discardedRole),
+              despues: null,
+            },
+          );
         }
       }
     }

@@ -186,6 +186,28 @@ describe("bootstrap and invitation activation are audited", () => {
     expect(await rows(f)).toHaveLength(1);
   });
 
+  it("ensureUser: discarding a redundant invitation writes one row with the signing-in user as actor", async () => {
+    const f = await setup();
+    const email = (await f.t.run((ctx) => ctx.db.get(f.users.mozo)))!.email;
+    const id = await invitation(f, email);
+    await f.as("mozo").mutation(ensureUser, {});
+    expect(await membershipByEmail(f, email)).toBeNull();
+    expect(await only(f)).toMatchObject({
+      userId: f.users.mozo,
+      accion: "staff.discardInvitation",
+      entidad: "memberships",
+      entidadId: id,
+      antes: { email, estado: "invitada", userId: null, rolClave: "mozo" },
+      despues: null,
+    });
+  });
+
+  it("ensureUser: nothing to discard writes no row", async () => {
+    const f = await setup();
+    await f.as("mozo").mutation(ensureUser, {});
+    expect(await rows(f)).toEqual([]);
+  });
+
   it("signing in without an invitation, or with an unverified email, writes no row", async () => {
     const f = await setup();
     await invitation(f, "nueva@example.com");

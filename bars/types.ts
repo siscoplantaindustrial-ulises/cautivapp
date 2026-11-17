@@ -126,7 +126,6 @@ export interface TextosAuditoria {
     todas: string;
     limpiar: string;
     rangoInvalido: string;
-    usuariosAyuda: string;
   };
   columnas: { fecha: string; usuario: string; accion: string; entidad: string; motivo: string; autorizadoPor: string };
   detalle: { ver: string; ocultar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };

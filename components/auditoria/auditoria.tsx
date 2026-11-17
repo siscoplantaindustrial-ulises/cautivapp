@@ -1,6 +1,6 @@
 "use client";
 
-import { usePaginatedQuery } from "convex/react";
+import { usePaginatedQuery, useQuery } from "convex/react";
 import { Component, Fragment, useMemo, useState, type ReactNode } from "react";
 import type { TextosAuditoria } from "@/bars";
 import { api } from "@/convex/_generated/api";
@@ -68,7 +68,6 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
   const [userId, setUserId] = useState("");
   const [accion, setAccion] = useState("");
   const [entidad, setEntidad] = useState("");
-  const [vistos, setVistos] = useState<ReadonlyMap<string, string>>(new Map());
 
   const rango = useMemo(() => rangoDeFechas(desde, hasta, zonaHoraria), [desde, hasta, zonaHoraria]);
   const { results, status, loadMore } = usePaginatedQuery(
@@ -87,15 +86,8 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
     { initialNumItems: TAMANO_PAGINA },
   );
 
-  // Usuarios del filtro: `staff:list` pide users.manage (y no trae userId), así que
-  // las opciones salen de los actores ya vistos en los registros cargados.
-  const nuevos = results.filter((f) => f.userId !== null && !vistos.has(f.userId));
-  if (nuevos.length > 0) {
-    const siguiente = new Map(vistos);
-    for (const f of nuevos) siguiente.set(f.userId as string, f.actorNombre ?? textos.sinNombre);
-    setVistos(siguiente);
-  }
-  const usuarios = [...vistos].sort((a, b) => a[1].localeCompare(b[1], "es"));
+  // Usuarios del filtro: todo el personal con membresía (audit:actores), no solo los vistos.
+  const usuarios = useQuery(api.audit.actores) ?? [];
 
   const detalle: TextosDetalle = useMemo(
     () => ({
@@ -133,7 +125,7 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
             {textos.filtros.usuario}
             <select className={campo} value={userId} onChange={(e) => setUserId(e.target.value)}>
               <option value="">{textos.filtros.todos}</option>
-              {usuarios.map(([id, nombre]) => (
+              {usuarios.map(({ userId: id, nombre }) => (
                 <option key={id} value={id}>
                   {nombre}
                 </option>
@@ -163,7 +155,6 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
             </select>
           </label>
         </div>
-        <p className="text-sm text-text-muted">{textos.filtros.usuariosAyuda}</p>
         {rango.invalido && (
           <p role="alert" className="font-semibold text-danger">
             {textos.filtros.rangoInvalido}
