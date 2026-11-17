@@ -1,7 +1,8 @@
 import { ClerkProvider } from "@clerk/nextjs";
+import { esES } from "@clerk/localizations";
 import type { ReactNode } from "react";
 import { apariencia } from "@/components/acceso/apariencia";
-import { clerkConfigurado, RUTA_INGRESO } from "@/lib/acceso/clerk";
+import { clerkConfigurado, RUTA_CONTINUAR, RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { ConvexConClerk, ConvexSinAuth } from "./convex";
 
 /**
@@ -11,7 +12,12 @@ import { ConvexConClerk, ConvexSinAuth } from "./convex";
 export function Providers({ children }: { children: ReactNode }) {
   if (!clerkConfigurado()) return <ConvexSinAuth>{children}</ConvexSinAuth>;
   return (
-    <ClerkProvider signInUrl={RUTA_INGRESO} appearance={apariencia}>
+    <ClerkProvider
+      signInUrl={RUTA_INGRESO}
+      signInForceRedirectUrl={RUTA_CONTINUAR}
+      localization={esES}
+      appearance={apariencia}
+    >
       <ConvexConClerk>{children}</ConvexConClerk>
     </ClerkProvider>
   );

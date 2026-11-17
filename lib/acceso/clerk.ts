@@ -1,6 +1,9 @@
 /** Ruta del ingreso: la usan el proxy, el proveedor de Clerk y los enlaces. */
 export const RUTA_INGRESO = "/ingresar";
 
+/** Después de ingresar: corre `ensureUser` y lleva a cada rol a lo suyo (L6). */
+export const RUTA_CONTINUAR = "/continuar";
+
 type Entorno = Record<string, string | undefined>;
 
 /**

@@ -4,7 +4,7 @@ import { Guarda } from "@/components/guarda";
 import { Logotipo } from "@/components/logotipo";
 import { botonSecundario } from "@/components/pagina-aviso";
 import { currentBar } from "@/lib/brand/current";
-import { clerkConfigurado, RUTA_INGRESO } from "@/lib/acceso/clerk";
+import { clerkConfigurado, RUTA_CONTINUAR, RUTA_INGRESO } from "@/lib/acceso/clerk";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -28,7 +28,7 @@ export default function IngresarPage() {
           <SignIn
             routing="path"
             path={RUTA_INGRESO}
-            fallbackRedirectUrl="/panel"
+            forceRedirectUrl={RUTA_CONTINUAR}
             withSignUp={false}
           />
         </Suspense>

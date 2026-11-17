@@ -1,6 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
-import { clerkConfigurado, RUTA_INGRESO } from "@/lib/acceso/clerk";
+import { clerkConfigurado, RUTA_CONTINUAR, RUTA_INGRESO } from "@/lib/acceso/clerk";
 
 /**
  * Next 16 proxy (antes `middleware`). Lleva a /ingresar a quien entra sin sesión
@@ -8,7 +8,7 @@ import { clerkConfigurado, RUTA_INGRESO } from "@/lib/acceso/clerk";
  * Convex en cada llamada (ADR-007). Sin Clerk configurado (build local de CI e2e,
  * odd/tasks/project-scaffold.md L6) no hace nada y las pantallas se ven como antes.
  */
-const esDePersonal = createRouteMatcher(["/mozo(.*)", "/cocina(.*)", "/panel(.*)"]);
+const esDePersonal = createRouteMatcher(["/mozo(.*)", "/cocina(.*)", "/panel(.*)", `${RUTA_CONTINUAR}(.*)`]);
 
 const conClerk = clerkMiddleware(
   async (auth, request) => {
@@ -23,5 +23,5 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/mozo/:path*", "/cocina/:path*", "/panel/:path*", "/ingresar/:path*"],
+  matcher: ["/mozo/:path*", "/cocina/:path*", "/panel/:path*", "/continuar/:path*", "/ingresar/:path*"],
 };
