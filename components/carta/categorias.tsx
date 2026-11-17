@@ -131,9 +131,11 @@ function FilaCategoria({
           aria-pressed={elegida}
           aria-label={`${t.verProductos}: ${categoria.nombre}`}
           onClick={onSeleccionar}
-          className={`min-h-12 min-w-40 flex-1 rounded-md border px-3 text-left font-semibold ${
-            elegida ? "border-primary bg-surface text-primary" : "border-rule"
-          } ${categoria.activa ? "" : "text-text-muted"}`}
+          className={`min-h-12 min-w-40 flex-1 rounded-md border border-l-4 px-3 text-left font-semibold transition-colors ${
+            elegida
+              ? "border-primary bg-primary text-on-primary"
+              : `border-rule border-l-ornament bg-surface hover:border-primary ${categoria.activa ? "" : "text-text-muted"}`
+          }`}
         >
           {categoria.nombre}
           {!categoria.activa && <span className="ml-2 text-sm font-normal">· {t.inactiva}</span>}
