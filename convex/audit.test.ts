@@ -44,6 +44,8 @@ describe("S9: closed catalog", () => {
       [
         "bootstrap.owner",
         "customers.anonymize",
+        "modifierOptions.priceChange",
+        "products.priceChange",
         "roles.create",
         "roles.update",
         "staff.activateInvitation",

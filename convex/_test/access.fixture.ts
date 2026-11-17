@@ -99,6 +99,12 @@ export async function setup() {
       roles: await ctx.db.query("roles").collect(),
       prices: await ctx.db.query("prices").collect(),
       auditLog: await ctx.db.query("auditLog").collect(),
+      configuracion: await ctx.db.query("configuracion").collect(),
+      productionSectors: await ctx.db.query("productionSectors").collect(),
+      categories: await ctx.db.query("categories").collect(),
+      products: await ctx.db.query("products").collect(),
+      modifierGroups: await ctx.db.query("modifierGroups").collect(),
+      modifierOptions: await ctx.db.query("modifierOptions").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

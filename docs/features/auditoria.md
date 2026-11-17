@@ -59,3 +59,4 @@ Ninguna.
 - Los emails de las personas invitadas quedan en `antes`/`despues` del registro: es el costo aceptado para poder identificar a quién se invitó.
 - Las combinaciones de filtros sin índice propio pueden devolver páginas cortas (la paginación sigue siendo correcta); los índices compuestos quedan como optimización futura.
 - Un test recorre el código de todos los módulos desplegables y falla si algo distinto del `insert` del helper escribe en `auditLog`.
+- carta-admin agrega al catálogo `products.priceChange` (entidad `products`) y `modifierOptions.priceChange` (entidad `modifierOptions`): una fila por cada cambio de precio, con `antes`/`despues` (`precio` o `precioAdicional`); el aumento masivo escribe una por producto con `motivo` "Aumento masivo de N %".

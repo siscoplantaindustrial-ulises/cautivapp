@@ -284,6 +284,8 @@ export const copy = {
       "staff.reactivate": "Reactivó una cuenta",
       "staff.revokeInvitation": "Revocó una invitación",
       "staff.discardInvitation": "Descartó una invitación repetida",
+      "products.priceChange": "Cambió un precio",
+      "modifierOptions.priceChange": "Cambió el precio de un adicional",
       "staff.setExtraPermissions": "Cambió los permisos extra",
       "staff.activateInvitation": "Activó una invitación",
       "roles.create": "Creó un rol",
@@ -294,6 +296,8 @@ export const copy = {
     },
     entidades: {
       memberships: "Personal",
+      products: "Productos",
+      modifierOptions: "Adicionales",
       roles: "Roles",
       customers: "Clientes",
       users: "Cuentas",

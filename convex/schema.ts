@@ -79,4 +79,73 @@ export default defineSchema({
     .index("by_user", ["userId", "fecha"])
     .index("by_accion", ["accion", "fecha"])
     .index("by_entidad", ["entidad", "fecha"]),
+  /**
+   * Settings of the only bar (ADR-008): a single row. No settings screen yet, so reading
+   * goes through `getConfiguracion` (`_lib/configuracion.ts`), which falls back to the
+   * L2 defaults when the row does not exist. `cierreDia` is "HH:MM" in `zonaHoraria`;
+   * `redondeoCentavos` is the unit of the mass-increase rounding.
+   */
+  configuracion: defineTable({
+    zonaHoraria: v.string(),
+    moneda: v.string(),
+    redondeoCentavos: v.number(),
+    cierreDia: v.string(),
+  }),
+
+  /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
+  productionSectors: defineTable({ nombre: v.string() }).index("by_nombre", ["nombre"]),
+
+  /**
+   * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
+   * counts edits by `actualizar`: an update that carries a stale version still wins but
+   * reports `sobrescribio` (S14). `orden` is 1-based within its scope.
+   */
+  categories: defineTable({
+    nombre: v.string(),
+    orden: v.number(),
+    activa: v.boolean(),
+    version: v.number(),
+  }).index("by_orden", ["orden"]),
+
+  /**
+   * `agotadoHasta`: unset = available; a timestamp (ms) = sold out until then; the
+   * `SIN_VENCIMIENTO` sentinel = until further notice (S5, R6). `fotoId` is a Convex
+   * File Storage id. `modelo3dId` is only a field for now.
+   */
+  products: defineTable({
+    categoryId: v.id("categories"),
+    nombre: v.string(),
+    descripcion: v.optional(v.string()),
+    precio: v.number(),
+    etiquetas: v.array(
+      v.union(v.literal("sin TACC"), v.literal("vegetariano"), v.literal("clásico de la casa")),
+    ),
+    sectores: v.array(v.id("productionSectors")),
+    fotoId: v.optional(v.id("_storage")),
+    modelo3dId: v.optional(v.string()),
+    controlaStock: v.boolean(),
+    activo: v.boolean(),
+    agotadoHasta: v.optional(v.number()),
+    orden: v.number(),
+    version: v.number(),
+  })
+    .index("by_category_orden", ["categoryId", "orden"])
+    .index("by_foto", ["fotoId"]),
+
+  modifierGroups: defineTable({
+    productId: v.id("products"),
+    nombre: v.string(),
+    obligatorio: v.boolean(),
+    minimo: v.number(),
+    maximo: v.number(),
+    version: v.number(),
+  }).index("by_product", ["productId"]),
+
+  modifierOptions: defineTable({
+    groupId: v.id("modifierGroups"),
+    nombre: v.string(),
+    precioAdicional: v.number(),
+    activa: v.boolean(),
+    version: v.number(),
+  }).index("by_group", ["groupId"]),
 });

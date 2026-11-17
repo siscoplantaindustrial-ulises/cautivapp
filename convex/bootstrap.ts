@@ -3,11 +3,12 @@ import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
 import { membershipView, validEmail } from "./_lib/manage";
 import { ensureDefaultRoles } from "./_lib/roles";
+import { ensureDefaultSectors } from "./_lib/sectores";
 import { internalIdentityMutation } from "./_lib/wrappers";
 
 /**
  * S9/S5, CLI only: `npx convex run bootstrap:bootstrapOwner '{"email":"..."}'`.
- * Seeds the default roles if missing and invites the first dueno. The membership
+ * Seeds the default roles and production sectors if missing and invites the first dueno. The membership
  * becomes active on their first sign-in with a verified email (`users:ensureUser`).
  * Rejected with INVALID_TRANSITION if the bar already has an active or invited dueno.
  */
@@ -16,6 +17,8 @@ export const bootstrapOwner = internalIdentityMutation({
   handler: async (ctx, { email: raw }) => {
     const email = validEmail(raw);
     await ensureDefaultRoles(ctx);
+    // Production sectors (carta-admin, L2): seeded with the roles, idempotent.
+    await ensureDefaultSectors(ctx);
     const dueno = await ctx.db
       .query("roles")
       .withIndex("by_clave", (q) => q.eq("clave", "dueno"))
