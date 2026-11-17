@@ -8,7 +8,14 @@
  * @module
  */
 
+import type * as _lib_errors from "../_lib/errors.js";
+import type * as _lib_marker from "../_lib/marker.js";
+import type * as _lib_permissions from "../_lib/permissions.js";
+import type * as _lib_resolve from "../_lib/resolve.js";
+import type * as _lib_tenancy from "../_lib/tenancy.js";
 import type * as health from "../health.js";
+import type * as tenants_admin from "../tenants/admin.js";
+import type * as tenants_session from "../tenants/session.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +24,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/errors": typeof _lib_errors;
+  "_lib/marker": typeof _lib_marker;
+  "_lib/permissions": typeof _lib_permissions;
+  "_lib/resolve": typeof _lib_resolve;
+  "_lib/tenancy": typeof _lib_tenancy;
   health: typeof health;
+  "tenants/admin": typeof tenants_admin;
+  "tenants/session": typeof tenants_session;
 }>;
 
 /**
