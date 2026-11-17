@@ -22,11 +22,11 @@ Read everything until `## Log` before working.
 - Out of scope (§3): "Carrito (take-away). Fotos (cuando existan, se muestran)."
 
 ## Tasks
-- [ ] T1 — S6, S7, S8, S10, S13, S15: public read API. `publicQuery` functions for the carta (active categories/products, sold-out flag, photo URL) and the plato (variants), plus a server price function in `convex/_lib/` that pedidos-core will reuse; register them in `PUBLIC_LEVEL`; convex tests. Route: inline. Commit: —
-- [ ] T2 — S1, S2, S3, S8, S9, S11, S12, S13, S14, S15: Carta screen (`/carta`, quick jump by category) and Plato screen (variants, server-computed final price, sold-out not selectable), offline message with retry. Route: inline. Commit: —
-- [ ] T3 — S4: Hoy screen with vianda/promos/show sections in empty state. Route: inline. Commit: —
-- [ ] T4 — S5: `/panel/qr` printable QR of the public carta URL. Risk: item 5 (new dependency) → own commit. Route: inline. Commit: —
-- [ ] T5 — S1–S15: docs, e2e and verification record. Route: inline. Commit: —
+- [x] T1 — S6, S7, S8, S10, S13, S15: public read API. `publicQuery` functions for the carta (active categories/products, sold-out flag, photo URL) and the plato (variants), plus a server price function in `convex/_lib/` that pedidos-core will reuse; register them in `PUBLIC_LEVEL`; convex tests. Route: inline. Commit: 8affac8
+- [x] T2 — S1, S2, S3, S8, S9, S11, S12, S13, S14, S15: Carta screen (`/carta`, quick jump by category) and Plato screen (variants, server-computed final price, sold-out not selectable), offline message with retry. Route: inline. Commit: 6ac9ae8
+- [x] T3 — S4: Hoy screen with vianda/promos/show sections in empty state. Route: inline. Commit: 3694358
+- [x] T4 — S5: `/panel/qr` printable QR of the public carta URL. Risk: item 5 (new dependency) → own commit. Route: gentle-ai-worker (context backstop) + gentle-ai-verify. Commit: f8f4ffe
+- [x] T5 — S1–S15: docs, e2e and verification record. Route: inline. Commit: the `docs(carta-publica): record implementation…` commit (a commit cannot name its own hash)
 
 ## Log
 - L1 (user, verbatim): "arranca con la feature carta-publica"
@@ -35,3 +35,17 @@ Read everything until `## Log` before working.
 - L4 (evidence): `git push` of `feature/carta-admin` timed out at 30 s (remote reachable via `ls-remote`); not retried automatically.
 - L5 (user, verbatim): "dale de nuevo con el push mandale"
 - L6 (evidence): the hang was a hidden HTTPS credential prompt; pushed with the `gh` credential helper for that command only (`971c1dc`). PR #3 CI `checks` passed; the Vercel deployment fails on PR #2, PR #3 and `main` alike with "Vercel build environment detected but no Convex deployment configuration found" (`CONVEX_DEPLOY_KEY` unset in Vercel) — pre-existing environment config, not code. PR #3 merged as `e916141`; `feature/carta-publica` branched from it.
+- L7 (evidence): T1 RED observed (modules missing), then GREEN: full suite 505/505, lint and `tsc --noEmit` clean. `calcularPrecio` treats an `obligatorio` group as needing at least one option even with `minimo` 0 (the admin stores both independently). `wrapper-coverage.test.ts` now counts only `customers:` entries of `PUBLIC_LEVEL`. Slice boundary: slice 1 = T1 (`8affac8`, ~414 lines); T2 onward start slice 2.
+- L8 (evidence): T2 RED observed for `lib/carta/seleccion.test.ts` (module missing) and the malformed plato id (validator error), then GREEN: suite 511/511, lint, `tsc`, `next build` and Playwright 52/52 (new `e2e/carta-publica.spec.ts` for S11 on `/carta` and `/carta/un-plato`; written after the screens, so no RED observed for it). `plato` now takes the URL id as a string and normalizes it. `/carta/[id]` exports `instant = false`: with `cacheComponents` the diner nav's `usePathname` blocks prerendering a dynamic route. The staff `ConnectionBanner` now uses the extracted `useAvisoConexion` hook (shared code; `e2e/conexion.spec.ts` still passes). Pre-existing, unrelated: `tsc -p convex` reports 2 `ModuleMap` type errors in `wrapper-coverage.test.ts` and `audit.test.ts` on `main` too. Slice 2 = T2 (`6ac9ae8`, ~600 lines, over the ~400 target: screens, copy and e2e of one behavior kept together).
+- L9 (evidence): T3 RED was a build failure (the old page still used the removed `vacio.hoy` copy), not an assertion failure. GREEN: lint, `tsc`, suite 511/511, `next build`, Playwright 54/54 (new S4 test in `e2e/entradas.spec.ts` replaces the old `vacio.hoy` check). The próximo show section is not rendered ("si está cargado"; no data source yet). Commit: `3694358`. Slice 3 = T3.
+- L10 (parent decision): `/panel/qr` uses `products.read`, like `/panel/carta` (whoever sees the carta can print its QR); the cook nav expectation in `lib/acceso/nav.test.ts` gains that item.
+- L11 (evidence): T4 by gentle-ai-worker. RED: `lib/qr.test.ts` failed with the module missing. GREEN: vitest 515/515, lint, `tsc`, build, Playwright 56/56. `e2e/acceso.spec.ts` carta-admin link lookup now uses `exact: true`, because "QR de la carta" also matches "Carta". gentle-ai-verify (Risk: item 5) passed S5: no install scripts, no version bumps, transitive deps of the `qrcode` CLI (`yargs`, `pngjs`) unused but harmless. Its advisory on light text in the printed card under the night theme was fixed: the printed card is forced to dark-on-light. Recheck: 515/515, lint, build, 56/56. Commit `f8f4ffe`, slice 4 (own commit, risk item 5).
+- L12 (evidence): T5 added §15 Implementación to `docs/features/carta-publica.md`. Coverage per spec:
+  - S2, S3, S4, S5, S6, S8, S9 (server side), S10, S11, S13 and S15 (via `formatearPesos`, already tested) are covered by automated tests.
+  - S7 and S14 are covered by the server reading the current price on every query plus `useQuery` subscriptions. No e2e runs against a live backend: e2e has no Convex seeding.
+  - Not verified, pending a manual check with real data on a phone:
+    - S1: "desde el celular" with real data.
+    - S12: "se lee bien en un celular chico de día y de noche".
+    - The S9 visual card without a photo.
+    - S14 live, observed with a price edit in another tab.
+    - That the printed QR scans.
