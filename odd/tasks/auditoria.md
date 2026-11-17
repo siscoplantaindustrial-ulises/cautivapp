@@ -23,12 +23,13 @@ Out of scope (§3): "Exportación a sistemas externos."
 ## Tasks
 
 - [x] T1 — S1–S3, S5–S12 (backend): `auditLog` schema + indices for the filters, closed catalog (acción, entidad, motivo obligatorio flag), `audit()` helper usable only inside mutations, paginated `audit:list` with filters guarded by `audit.read`, wire existing sensitive operations (staff:*, roles:*, bootstrapOwner, invitation activation in ensureUser, customer deletion), tests (incl. coverage test proving no edit/delete function touches auditLog). Route: gentle-ai-worker. Commit: 15b4e45
-- [ ] T2 — S4 (UI): `/panel/auditoria` with filters (fecha, usuario, acción, entidad), pagination, nav item gated by `audit.read`. Route: gentle-ai-worker after T1. Commit: —
-- [ ] T3 — Verify (Risk item 1: integrity of stored records; item 2: permission). Route: gentle-ai-verify. Commit: —
+- [x] T2 — S4 (UI): `/panel/auditoria` with filters (fecha, usuario, acción, entidad), pagination, nav item gated by `audit.read`. Route: gentle-ai-worker after T1. Commit: 714efe3
+- [x] T3 — Verify (Risk item 1: integrity of stored records; item 2: permission). Route: gentle-ai-verify + worker fixes. Commit: e659d02
 
 ## Log
 
 - L1 (user, verbatim): "listo, push y merge y pasamos a auditoria" (PR #1 merged as 4081086 after fixing a CI-only unhandled-rejection test flake).
 - L2 (parent decision, technical): rejected-permission attempts (ADR-007 E4) can NOT be written to `auditLog`: a Convex mutation that throws rolls back every write, including an audit insert. They stay in the structured `access_denied` log; record this in an ADR/Consecuencias. Successful sensitive operations are audited in the same transaction (R2).
 - L3 (evidence): T1 in 15b4e45: 12-action closed catalog (none with mandatory motivo; R3 mechanism tested via test-only catalog), indices by_fecha/by_user/by_accion/by_entidad, audit:list (audit.read, paginated, newest first), wiring in staff/roles/bootstrap/ensureUser activation/customer deletion; source-scan test forbids non-insert writes to auditLog. 285 tests, vitest exit 0. RED observed only for wiring tests (infra tests written after code).
+- L4 (evidence): gentle-ai-verify: S1–S3, S5–S12 met, S4 partial (user filter limited to loaded rows). Fixed in e659d02: `audit:actores` (audit.read, no emails), finite date bounds, `staff.discardInvitation` audited, deleted-actor test; docs note invitee emails kept in audit and short pages on non-indexed filter combos. 322 tests, vitest exit 0, 46 e2e. Not exercised with a live Clerk session.
 
