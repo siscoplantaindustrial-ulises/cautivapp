@@ -1,5 +1,8 @@
 import { accessError } from "./errors";
 
+// No BigInt literals: the app tsconfig targets ES2017 (Next.js default).
+const CERO = BigInt(0);
+const UNO = BigInt(1);
 const enteroNoNegativo = (n: number) => Number.isSafeInteger(n) && n >= 0;
 
 /**
@@ -13,8 +16,8 @@ export function allocate(total: number, pesos: readonly number[]): number[] {
   if (pesos.length === 0 || !enteroNoNegativo(total) || !pesos.every(enteroNoNegativo)) {
     throw accessError("INVALID_INPUT");
   }
-  const suma = pesos.reduce((a, b) => a + BigInt(b), 0n);
-  if (suma === 0n) {
+  const suma = pesos.reduce((a, b) => a + BigInt(b), CERO);
+  if (suma === CERO) {
     if (total === 0) return pesos.map(() => 0);
     throw accessError("INVALID_INPUT");
   }
@@ -23,12 +26,12 @@ export function allocate(total: number, pesos: readonly number[]): number[] {
     const exacto = t * BigInt(peso);
     return { i, base: exacto / suma, resto: exacto % suma };
   });
-  let faltan = t - partes.reduce((a, p) => a + p.base, 0n);
+  let faltan = t - partes.reduce((a, p) => a + p.base, CERO);
   const porResto = [...partes].sort((a, b) => (a.resto === b.resto ? a.i - b.i : a.resto > b.resto ? -1 : 1));
   for (const parte of porResto) {
-    if (faltan === 0n) break;
-    parte.base += 1n;
-    faltan -= 1n;
+    if (faltan === CERO) break;
+    parte.base += UNO;
+    faltan -= UNO;
   }
   return partes.map((p) => Number(p.base));
 }
