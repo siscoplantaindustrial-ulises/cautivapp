@@ -11,14 +11,13 @@ const qry = <R = unknown>(name: string) => makeFunctionReference<"query", Args, 
 export const pedidos = {
   crear: mut<{ id: Id<"orders"> }>("orders:crear"),
   agregarItems: mut("orders:agregarItems"),
-  cambiarEstado: mut("orders:cambiarEstado"),
-  cambiarEstadoItem: mut("orders:cambiarEstadoItem"),
+  atenderPedido: mut("orders:atenderPedido"),
+  prepararPedido: mut("orders:prepararPedido"),
+  prepararItem: mut("orders:prepararItem"),
+  entregarItem: mut("orders:entregarItem"),
   anularItem: mut("orders:anularItem"),
   cancelar: mut("orders:cancelar"),
   obtener: qry<Record<string, unknown> & { items: Record<string, unknown>[] }>("orders:obtener"),
-  totales: qry<{ consumo: number; descuentos: number; total: number; cobrado: number; devuelto: number; saldo: number }>(
-    "orders:totales",
-  ),
 };
 
 export type Carta = Awaited<ReturnType<typeof cartaDePrueba>>;

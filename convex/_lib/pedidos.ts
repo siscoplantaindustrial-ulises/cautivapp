@@ -131,3 +131,50 @@ export async function itemsDelPedido(ctx: { db: DatabaseReader }, orderId: Id<"o
     .withIndex("by_order", (q) => q.eq("orderId", orderId))
     .collect();
 }
+
+/**
+ * §8: order transitions. Forward one step; `cancelado` only through `orders:cancelar`.
+ * "Cada canal puede saltar estados": the extra jumps per canal live here (vianda:
+ * aceptado → listo). Permissions are declared by the mutations in `orders.ts`.
+ */
+export type EstadoPedido = Doc<"orders">["estado"];
+export type Canal = Doc<"orders">["canal"];
+export type EstadoItem = Doc<"orderItems">["estadoPreparacion"];
+
+const SIGUIENTE: Partial<Record<EstadoPedido, EstadoPedido>> = {
+  pendiente: "aceptado",
+  aceptado: "en_preparacion",
+  en_preparacion: "listo",
+  listo: "entregado",
+};
+
+const SALTOS: Record<Canal, readonly [EstadoPedido, EstadoPedido][]> = {
+  mesa: [],
+  takeaway: [],
+  vianda: [["aceptado", "listo"]],
+};
+
+
+export function transicionValida(canal: Canal, desde: EstadoPedido, hacia: EstadoPedido): boolean {
+  return SIGUIENTE[desde] === hacia || SALTOS[canal].some(([a, b]) => a === desde && b === hacia);
+}
+
+/** §8: item `pendiente` → `en_preparacion` → `listo` → `entregado`; `anulado` is separate. */
+const SIGUIENTE_ITEM: Partial<Record<EstadoItem, EstadoItem>> = {
+  pendiente: "en_preparacion",
+  en_preparacion: "listo",
+  listo: "entregado",
+};
+
+
+export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) => SIGUIENTE_ITEM[desde] === hacia;
+
+/** RF2: only a mesa order that is not yet listo, entregado or cancelado takes new items. */
+export const ADMITE_ITEMS: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion"];
+export const AGREGAR_MSG = {
+  soloMesa: "Solo los pedidos de mesa admiten ítems nuevos.",
+  cerrado: "El pedido ya no admite ítems.",
+} as const;
+
+export const subtotal = (item: Pick<Doc<"orderItems">, "precioUnitario" | "cantidad">) =>
+  item.precioUnitario * item.cantidad;
