@@ -105,6 +105,8 @@ export async function setup() {
       products: await ctx.db.query("products").collect(),
       modifierGroups: await ctx.db.query("modifierGroups").collect(),
       modifierOptions: await ctx.db.query("modifierOptions").collect(),
+      orders: await ctx.db.query("orders").collect(),
+      orderItems: await ctx.db.query("orderItems").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

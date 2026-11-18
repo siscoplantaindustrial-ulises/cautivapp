@@ -36,8 +36,8 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 | Tabla | Campos clave |
 | --- | --- |
-| `orders` | canal (`mesa`, `takeaway`, `vianda`), estado, sessionId opcional, customerId opcional, retiroEn, formaDePagoElegida, totales calculados, creadoPor |
-| `orderItems` | orderId, productId, snapshot (nombre, descripción, variantes, precio unitario), cantidad, sector, estadoPreparacion, anulado, motivoAnulacion |
+| `orders` | canal (`mesa`, `takeaway`, `vianda`), estado, creadoPor, motivoCancelacion opcional | Implementado. Los totales no se guardan: se calculan al leer desde los ítems no anulados. Llegan después, como campos opcionales: `sessionId` (mesas-y-sesiones), `customerId`, `retiroEn` y `formaDePagoElegida` (take-away). Índice `by_estado`. |
+| `orderItems` | orderId, productId, nombre, descripción opcional, variantes, precioUnitario, cantidad, notas opcional, sectores, estadoPreparacion, anulado, motivoAnulacion opcional | Implementado. Snapshot del producto al pedir (nunca referencia viva): `variantes` es una lista de `{ grupoId, grupo, opcionId, opcion, precioAdicional }`; `sectores` es una lista de ids de `productionSectors`. `productId` solo sirve para saber si un producto tiene ventas. Índices `by_order` y `by_product`. |
 | `discounts` | alcance (pedido, ítem, sesión), tipo (porcentaje, monto), valor, origen (promo, manual, anfitrión, cupón), motivo, aplicadoPor, autorizadoPor, idempotencyKey |
 | `itemShares` | orderItemId, participante, fracción | Reparto de ítems compartidos al pagar por ítems. |
 

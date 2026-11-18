@@ -322,6 +322,8 @@ export const copy = {
       "bootstrap.owner": "Alta del primer Dueño",
       "customers.anonymize": "Anonimizó a un cliente",
       "users.delete": "Eliminó una cuenta",
+      "orderItems.void": "Anuló un ítem de un pedido",
+      "orders.cancel": "Canceló un pedido",
     },
     entidades: {
       memberships: "Personal",
@@ -330,6 +332,8 @@ export const copy = {
       roles: "Roles",
       customers: "Clientes",
       users: "Cuentas",
+      orders: "Pedidos",
+      orderItems: "Ítems de pedidos",
     },
     claves: {
       email: "Email",

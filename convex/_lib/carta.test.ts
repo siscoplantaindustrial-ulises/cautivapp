@@ -71,11 +71,13 @@ describe("S6/R2: mass increase rounding (nearest unit, half up)", () => {
 });
 
 describe("L3: productoTieneVentas hook", () => {
-  it("returns false until pedidos-core implements it; a test-only override can change it", async () => {
-    expect(await productoTieneVentas({} as never, "x" as never)).toBe(false);
+  // The real lookup over orderItems is tested in convex/orders.test.ts (pedidos-core S24).
+  it("a test-only override forces the answer; null restores the orderItems lookup", async () => {
+    const sinItems = { db: { query: () => ({ withIndex: () => ({ first: async () => null }) }) } } as never;
+    expect(await productoTieneVentas(sinItems, "x" as never)).toBe(false);
     setVentasOverrideForTest(async () => true);
-    expect(await productoTieneVentas({} as never, "x" as never)).toBe(true);
+    expect(await productoTieneVentas(sinItems, "x" as never)).toBe(true);
     setVentasOverrideForTest(null);
-    expect(await productoTieneVentas({} as never, "x" as never)).toBe(false);
+    expect(await productoTieneVentas(sinItems, "x" as never)).toBe(false);
   });
 });

@@ -39,12 +39,14 @@ const first = { numItems: 100, cursor: null };
 const auditRows = (f: Fixture) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
 
 describe("S9: closed catalog", () => {
-  it("lists exactly the actions that exist today, each with its entity and no mandatory motivo", () => {
+  it("lists exactly the actions that exist today, each with its entity; only voids and cancellations need a motivo", () => {
     expect([...AUDIT_ACCIONES].sort()).toEqual(
       [
         "bootstrap.owner",
         "customers.anonymize",
         "modifierOptions.priceChange",
+        "orderItems.void",
+        "orders.cancel",
         "products.priceChange",
         "roles.create",
         "roles.update",
@@ -59,9 +61,11 @@ describe("S9: closed catalog", () => {
         "users.delete",
       ].sort(),
     );
-    for (const def of Object.values(AUDIT_CATALOG)) {
+    // pedidos-core R5: "se anulan con motivo y auditoría".
+    const conMotivo = ["orderItems.void", "orders.cancel"];
+    for (const [accion, def] of Object.entries(AUDIT_CATALOG)) {
       expect(AUDIT_ENTIDADES).toContain(def.entidad);
-      expect(def.motivoObligatorio).toBe(false);
+      expect(def.motivoObligatorio, accion).toBe(conMotivo.includes(accion));
     }
   });
 

@@ -1,0 +1,229 @@
+import { v } from "convex/values";
+import type { Doc, Id } from "./_generated/dataModel";
+import { audit } from "./_lib/audit";
+import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
+import { accessError } from "./_lib/errors";
+import {
+  ADMITE_ITEMS,
+  AGREGAR_MSG,
+  armarItems,
+  type EstadoItem,
+  type EstadoPedido,
+  itemInput,
+  itemsDelPedido,
+  subtotal,
+  transicionItemValida,
+  transicionValida,
+} from "./_lib/pedidos";
+import { calcularTotales } from "./_lib/totales";
+import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
+
+/**
+ * Pedidos (docs/features/pedidos-core.md). Staff only for now (L5): customer and public
+ * channels (take-away, viandas) reuse `_lib/pedidos.ts`. Amounts are computed in the
+ * server; the client never sends them (R1).
+ */
+
+const canal = v.union(v.literal("mesa"), v.literal("takeaway"), v.literal("vianda"));
+
+async function getOrder(ctx: Parameters<typeof itemsDelPedido>[0], id: Doc<"orders">["_id"]) {
+  const order = await ctx.db.get(id);
+  if (order === null) throw accessError("NOT_FOUND");
+  return order;
+}
+
+/** RF1: a new order in `pendiente` with its items; all or nothing. */
+export const crear = authMutation({
+  args: { canal, items: v.array(itemInput) },
+  permission: "orders.create",
+  handler: async (ctx, args) => {
+    const items = await armarItems(ctx, args.items, Date.now());
+    const id = await ctx.db.insert("orders", { canal: args.canal, estado: "pendiente", creadoPor: ctx.user._id });
+    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
+    return { id };
+  },
+});
+
+/** RF2: more items on an open mesa order, validated like a new order; all or nothing. */
+export const agregarItems = authMutation({
+  args: { orderId: v.id("orders"), items: v.array(itemInput) },
+  permission: "orders.create",
+  handler: async (ctx, args) => {
+    const order = await getOrder(ctx, args.orderId);
+    if (order.canal !== "mesa") throw accessError("CONFLICT", AGREGAR_MSG.soloMesa);
+    if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
+    const items = await armarItems(ctx, args.items, Date.now());
+    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id });
+    return null;
+  },
+});
+
+/**
+ * §8: order transitions, split by permission so each wrapper declares it: the floor
+ * accepts and delivers (`orders.create`), the kitchen prepares (`orders.prepare`).
+ */
+async function moverPedido(ctx: AuthMutationCtx, orderId: Id<"orders">, estado: EstadoPedido) {
+  const order = await getOrder(ctx, orderId);
+  if (!transicionValida(order.canal, order.estado, estado)) throw accessError("INVALID_TRANSITION");
+  await ctx.db.patch(order._id, { estado });
+  return null;
+}
+
+export const atenderPedido = authMutation({
+  args: { orderId: v.id("orders"), estado: v.union(v.literal("aceptado"), v.literal("entregado")) },
+  permission: "orders.create",
+  handler: (ctx, args) => moverPedido(ctx, args.orderId, args.estado),
+});
+
+export const prepararPedido = authMutation({
+  args: { orderId: v.id("orders"), estado: v.union(v.literal("en_preparacion"), v.literal("listo")) },
+  permission: "orders.prepare",
+  handler: (ctx, args) => moverPedido(ctx, args.orderId, args.estado),
+});
+
+/** §8: item transitions; a voided item or a cancelled order does not move. */
+async function moverItem(ctx: AuthMutationCtx, itemId: Id<"orderItems">, estado: EstadoItem) {
+  const item = await ctx.db.get(itemId);
+  if (item === null) throw accessError("NOT_FOUND");
+  const order = await getOrder(ctx, item.orderId);
+  if (item.anulado || order.estado === "cancelado" || !transicionItemValida(item.estadoPreparacion, estado)) {
+    throw accessError("INVALID_TRANSITION");
+  }
+  await ctx.db.patch(item._id, { estadoPreparacion: estado });
+  return null;
+}
+
+export const prepararItem = authMutation({
+  args: { itemId: v.id("orderItems"), estado: v.union(v.literal("en_preparacion"), v.literal("listo")) },
+  permission: "orders.prepare",
+  handler: (ctx, args) => moverItem(ctx, args.itemId, args.estado),
+});
+
+export const entregarItem = authMutation({
+  args: { itemId: v.id("orderItems") },
+  permission: "orders.create",
+  handler: (ctx, args) => moverItem(ctx, args.itemId, "entregado"),
+});
+
+/**
+ * RF4 + §7: the order with its items. Amounts (prices, subtotals, totals) are shown only
+ * to who sells or cancels (`orders.create` or `orders.cancel`); the kitchen, which only
+ * reads and prepares, gets the same order without any amount.
+ */
+export const obtener = authQuery({
+  args: { orderId: v.id("orders") },
+  permission: "orders.read",
+  handler: async (ctx, args) => {
+    const order = await getOrder(ctx, args.orderId);
+    const items = await itemsDelPedido(ctx, order._id);
+    const conMontos = can(ctx, "orders.create") || can(ctx, "orders.cancel");
+    const base = {
+      _id: order._id,
+      canal: order.canal,
+      estado: order.estado,
+      creadoEn: order._creationTime,
+      motivoCancelacion: order.motivoCancelacion ?? null,
+    };
+    const itemSinMontos = (i: Doc<"orderItems">) => ({
+      _id: i._id,
+      nombre: i.nombre,
+      descripcion: i.descripcion ?? null,
+      variantes: i.variantes.map((x) => ({ grupo: x.grupo, opcion: x.opcion })),
+      cantidad: i.cantidad,
+      notas: i.notas ?? null,
+      sectores: i.sectores,
+      estadoPreparacion: i.estadoPreparacion,
+      anulado: i.anulado,
+      motivoAnulacion: i.motivoAnulacion ?? null,
+    });
+    if (!conMontos) return { ...base, items: items.map(itemSinMontos) };
+    const { cobrado, devuelto } = await cobrosDelPedido(ctx, order._id);
+    return {
+      ...base,
+      items: items.map((i) => ({
+        ...itemSinMontos(i),
+        variantes: i.variantes.map((x) => ({ grupo: x.grupo, opcion: x.opcion, precioAdicional: x.precioAdicional })),
+        precioUnitario: i.precioUnitario,
+        subtotal: subtotal(i),
+      })),
+      // L2: no discounts until descuentos-puntuales.
+      totales: calcularTotales({
+        items: items.map((i) => ({ subtotal: subtotal(i), anulado: i.anulado })),
+        descuentos: [],
+        cobrado,
+        devuelto,
+      }),
+    };
+  },
+});
+
+const MOTIVO_MSG = "Indicá el motivo.";
+const COBRADO_MSG = "Registrá la devolución antes de anular un ítem cobrado.";
+const MOTIVO_MAX = 500;
+const CANCELABLES: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion"];
+
+/** R5: the motivo is trimmed, mandatory and at most 500 characters; checked before any write. */
+function motivoValido(motivo: string): string {
+  const limpio = motivo.trim();
+  if (limpio === "") throw accessError("INVALID_INPUT", MOTIVO_MSG);
+  if (limpio.length > MOTIVO_MAX) throw accessError("INVALID_INPUT");
+  return limpio;
+}
+
+const vistaItem = (i: Doc<"orderItems">, anulado: boolean) => ({
+  anulado,
+  nombre: i.nombre,
+  cantidad: i.cantidad,
+  precioUnitario: i.precioUnitario,
+  estadoPreparacion: i.estadoPreparacion,
+});
+
+/** RF3/R5/R6: void one item (any preparation state) with motivo and audit; never deleted. */
+export const anularItem = authMutation({
+  args: { itemId: v.id("orderItems"), motivo: v.string() },
+  permission: "orders.cancel",
+  handler: async (ctx, args) => {
+    const motivo = motivoValido(args.motivo);
+    const item = await ctx.db.get(args.itemId);
+    if (item === null) throw accessError("NOT_FOUND");
+    const order = await getOrder(ctx, item.orderId);
+    if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
+    if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
+    await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    await audit(ctx, {
+      accion: "orderItems.void",
+      entidad: "orderItems",
+      id: item._id,
+      antes: vistaItem(item, false),
+      despues: vistaItem(item, true),
+      motivo,
+    });
+    return null;
+  },
+});
+
+/** RF3/R5/S23: cancel the order (no charge): every live item is voided with the same motivo. */
+export const cancelar = authMutation({
+  args: { orderId: v.id("orders"), motivo: v.string() },
+  permission: "orders.cancel",
+  handler: async (ctx, args) => {
+    const motivo = motivoValido(args.motivo);
+    const order = await getOrder(ctx, args.orderId);
+    if (!CANCELABLES.includes(order.estado)) throw accessError("INVALID_TRANSITION");
+    const vivos = (await itemsDelPedido(ctx, order._id)).filter((i) => !i.anulado);
+    for (const item of vivos) {
+      if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
+    }
+    for (const item of vivos) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
+    await audit(ctx, {
+      accion: "orders.cancel",
+      entidad: "orders",
+      id: order._id,
+      antes: { estado: order.estado },
+      despues: { estado: "cancelado" },
+      motivo,
+    });
+    return null;
+  },
+});
