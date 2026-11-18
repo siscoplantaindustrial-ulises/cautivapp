@@ -16,6 +16,9 @@ export const DEFAULT_CONFIGURACION = {
 /** Production sectors seeded by default (L2). */
 export const DEFAULT_SECTORES = ["cocina", "parrilla", "barra"] as const;
 
+/** cocina-y-barra L4: items whose product has no sector are prepared here. */
+export const SECTOR_POR_DEFECTO = "barra";
+
 export type Configuracion = typeof DEFAULT_CONFIGURACION;
 
 /** The stored row's settings, or the defaults when there is no row. */

@@ -169,6 +169,24 @@ const SIGUIENTE_ITEM: Partial<Record<EstadoItem, EstadoItem>> = {
 
 export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) => SIGUIENTE_ITEM[desde] === hacia;
 
+/**
+ * cocina-y-barra R3/RF2 + L3: where the order stands after its items moved. Only forward
+ * and only before `listo`: once one live item is being prepared the order is
+ * `en_preparacion` (from `pendiente` or `aceptado`), and when every live item is `listo`
+ * or `entregado` it is `listo`. Voided items do not count; with no live item nothing moves.
+ */
+export function estadoPorItems(
+  actual: EstadoPedido,
+  items: readonly Pick<Doc<"orderItems">, "estadoPreparacion" | "anulado">[],
+): EstadoPedido {
+  if (!ADMITE_ITEMS.includes(actual)) return actual;
+  const vivos = items.filter((i) => !i.anulado);
+  if (vivos.length === 0) return actual;
+  if (vivos.every((i) => i.estadoPreparacion === "listo" || i.estadoPreparacion === "entregado")) return "listo";
+  if (actual !== "en_preparacion" && vivos.some((i) => i.estadoPreparacion !== "pendiente")) return "en_preparacion";
+  return actual;
+}
+
 /** RF2: only a mesa order that is not yet listo, entregado or cancelado takes new items. */
 export const ADMITE_ITEMS: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion"];
 export const AGREGAR_MSG = {

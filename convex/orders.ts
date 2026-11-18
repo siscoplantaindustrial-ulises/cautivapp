@@ -9,12 +9,14 @@ import {
   armarItems,
   type EstadoItem,
   type EstadoPedido,
+  estadoPorItems,
   itemInput,
   itemsDelPedido,
   subtotal,
   transicionItemValida,
   transicionValida,
 } from "./_lib/pedidos";
+import { rutearItems } from "./_lib/sectores";
 import { calcularTotales } from "./_lib/totales";
 import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
 
@@ -37,7 +39,7 @@ export const crear = authMutation({
   args: { canal, items: v.array(itemInput) },
   permission: "orders.create",
   handler: async (ctx, args) => {
-    const items = await armarItems(ctx, args.items, Date.now());
+    const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
     const id = await ctx.db.insert("orders", { canal: args.canal, estado: "pendiente", creadoPor: ctx.user._id });
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
     return { id };
@@ -52,7 +54,7 @@ export const agregarItems = authMutation({
     const order = await getOrder(ctx, args.orderId);
     if (order.canal !== "mesa") throw accessError("CONFLICT", AGREGAR_MSG.soloMesa);
     if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
-    const items = await armarItems(ctx, args.items, Date.now());
+    const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id });
     return null;
   },
@@ -81,6 +83,12 @@ export const prepararPedido = authMutation({
   handler: (ctx, args) => moverPedido(ctx, args.orderId, args.estado),
 });
 
+/** cocina-y-barra R3 + L3: after an item moves or is voided, the order follows its items. */
+async function seguirItems(ctx: AuthMutationCtx, order: Doc<"orders">) {
+  const estado = estadoPorItems(order.estado, await itemsDelPedido(ctx, order._id));
+  if (estado !== order.estado) await ctx.db.patch(order._id, { estado });
+}
+
 /** §8: item transitions; a voided item or a cancelled order does not move. */
 async function moverItem(ctx: AuthMutationCtx, itemId: Id<"orderItems">, estado: EstadoItem) {
   const item = await ctx.db.get(itemId);
@@ -90,6 +98,7 @@ async function moverItem(ctx: AuthMutationCtx, itemId: Id<"orderItems">, estado:
     throw accessError("INVALID_TRANSITION");
   }
   await ctx.db.patch(item._id, { estadoPreparacion: estado });
+  await seguirItems(ctx, order);
   return null;
 }
 
@@ -190,6 +199,7 @@ export const anularItem = authMutation({
     if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
     if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
     await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    await seguirItems(ctx, order);
     await audit(ctx, {
       accion: "orderItems.void",
       entidad: "orderItems",
