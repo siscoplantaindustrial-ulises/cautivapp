@@ -10,6 +10,8 @@ export default defineSchema({
     tokenIdentifier: v.string(),
     /** Lowercase. */
     email: v.string(),
+    /** avisos §6: the stored email came from a verified Clerk claim. Absent = not verified. */
+    emailVerificado: v.optional(v.boolean()),
     nombre: v.string(),
   })
     .index("by_token", ["tokenIdentifier"])
@@ -225,6 +227,24 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_endpoint", ["endpoint"]),
+
+  /**
+   * avisos §8: one aviso to one recipient through one channel. `clave` identifies the
+   * event; (clave, userId) is unique (R2). `intentos` counts send attempts: the first
+   * plus up to 3 retries.
+   */
+  notificationDeliveries: defineTable({
+    clave: v.string(),
+    userId: v.id("users"),
+    canal: v.union(v.literal("push"), v.literal("email")),
+    titulo: v.string(),
+    cuerpo: v.string(),
+    url: v.optional(v.string()),
+    estado: v.union(v.literal("pendiente"), v.literal("enviado"), v.literal("fallido")),
+    intentos: v.number(),
+    creadoEn: v.number(),
+    actualizadoEn: v.number(),
+  }).index("by_clave_user", ["clave", "userId"]),
 
   /** avisos §2, RF2: channel preferences per user; no row = both channels on. */
   notificationPrefs: defineTable({

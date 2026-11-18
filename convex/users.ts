@@ -27,15 +27,18 @@ export const ensureUser = identityMutation({
       const userId = await ctx.db.insert("users", {
         tokenIdentifier: identity.tokenIdentifier,
         email,
+        emailVerificado: identity.emailVerified === true,
         nombre,
       });
       user = (await ctx.db.get(userId))!;
     } else {
       // An unverified claim must not rewrite the stored email (E1, S16).
       const nextEmail = identity.emailVerified === true ? email : user.email;
-      if (user.email !== nextEmail || user.nombre !== nombre) {
-        await ctx.db.patch(user._id, { email: nextEmail, nombre });
-        user = { ...user, email: nextEmail, nombre };
+      // avisos §6: a verified claim marks the email verified; an unverified one never clears it.
+      const emailVerificado = identity.emailVerified === true || user.emailVerificado === true;
+      if (user.email !== nextEmail || user.nombre !== nombre || user.emailVerificado !== emailVerificado) {
+        await ctx.db.patch(user._id, { email: nextEmail, emailVerificado, nombre });
+        user = { ...user, email: nextEmail, emailVerificado, nombre };
       }
     }
 
