@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { ordenarPersonal, rellenar } from "@/lib/acceso/personal";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "./estilos";
 import { SelectorPermisos } from "./selector-permisos";
+import { SelectorSectores } from "./selector-sectores";
 import { Avisos, useAccion } from "./use-accion";
 
 type Textos = BarCopy["usuarios"];
@@ -113,7 +114,7 @@ function Invitar({ textos, copy, roles }: { textos: Textos; copy: BarCopy; roles
   );
 }
 
-type Modo = "rol" | "permisos" | "desactivar" | "revocar" | null;
+type Modo = "rol" | "permisos" | "sectores" | "desactivar" | "revocar" | null;
 
 function FilaPersonal({
   fila,
@@ -135,6 +136,10 @@ function FilaPersonal({
   const reactivar = useMutation(api.staff.reactivate);
   const revocar = useMutation(api.staff.revokeInvitation);
   const permisosExtra = useMutation(api.staff.setExtraPermissions);
+  const sectoresTodos = useQuery(api.staff.sectores);
+  const fijarSectores = useMutation(api.staff.setSectors);
+  const [sectoresSel, setSectoresSel] = useState<string[]>(fila.sectores);
+  const nombresSectores = (sectoresTodos ?? []).filter((x) => fila.sectores.includes(x._id)).map((x) => x.nombre);
   const quien = fila.nombre ?? fila.email ?? "";
   const id = fila.membershipId;
 
@@ -150,6 +155,9 @@ function FilaPersonal({
           <p className="truncate text-sm text-text-muted">{fila.email}</p>
         </div>
         <p className="text-sm font-semibold">{fila.rolNombre}</p>
+        <p className="text-sm text-text-muted">
+          {nombresSectores.length > 0 ? nombresSectores.join(", ") : textos.sectores.todos}
+        </p>
         <p className="rounded-md border border-rule px-2 py-1 text-sm">{textos.estados[fila.estado]}</p>
       </div>
 
@@ -162,6 +170,16 @@ function FilaPersonal({
               </button>
               <button type="button" className={botonSecundario} onClick={() => setModo("permisos")}>
                 {textos.acciones.permisos}
+              </button>
+              <button
+                type="button"
+                className={botonSecundario}
+                onClick={() => {
+                  setSectoresSel(fila.sectores);
+                  setModo("sectores");
+                }}
+              >
+                {textos.acciones.sectores}
               </button>
               <button type="button" className={botonPeligro} onClick={() => setModo("desactivar")}>
                 {textos.acciones.desactivar}
@@ -226,6 +244,42 @@ function FilaPersonal({
               className={botonPrincipal}
               disabled={accion.pendiente}
               onClick={() => hacer(() => permisosExtra({ membershipId: id, permisos: extra }), textos.hecho.permisos)}
+            >
+              {textos.acciones.guardar}
+            </button>
+            <button type="button" className={botonSecundario} onClick={() => setModo(null)}>
+              {textos.acciones.cancelar}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modo === "sectores" && (
+        <div className="flex flex-col gap-3">
+          {sectoresTodos === undefined ? (
+            <p role="status" className="text-text-muted">
+              {textos.sectores.cargando}
+            </p>
+          ) : (
+            <SelectorSectores
+              legend={textos.sectores.titulo}
+              ayuda={textos.sectores.ayuda}
+              sectores={sectoresTodos}
+              valor={sectoresSel}
+              onCambio={setSectoresSel}
+            />
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente || sectoresTodos === undefined}
+              onClick={() =>
+                hacer(
+                  () => fijarSectores({ membershipId: id, sectores: sectoresSel as Id<"productionSectors">[] }),
+                  textos.hecho.sectores,
+                )
+              }
             >
               {textos.acciones.guardar}
             </button>
