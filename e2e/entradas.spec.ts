@@ -11,7 +11,46 @@ test.describe("RF1: the four entries load with their layout and navigation", () 
       await expect(nav.getByRole("link", { name: item.label })).toBeVisible();
     }
     await expect(nav.getByRole("link", { name: copy.comensal.nav[0].label })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText(copy.comensal.vacio.hoy.titulo)).toBeVisible();
+  });
+
+  test("Hoy shows the bar name once (the hero); other diner screens keep the header logo", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: bar.nombre, exact: true })).toHaveCount(0);
+    await page.goto("/carta");
+    await expect(page.getByRole("link", { name: bar.nombre, exact: true })).toBeVisible();
+  });
+
+  test("Hoy fills tall screens: content is vertically centered and grows with the screen", async ({ page }) => {
+    const tamanoLogo = () =>
+      page.getByRole("heading", { level: 1 }).locator("span").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/");
+    const chico = await tamanoLogo();
+
+    await page.setViewportSize({ width: 412, height: 915 });
+    await page.reload();
+    expect(await tamanoLogo()).toBeGreaterThan(chico);
+
+    const contenido = (await page.getByTestId("hoy").boundingBox())!;
+    const main = (await page.locator("main").boundingBox())!;
+    const nav = (await page.getByRole("navigation", { name: bar.nombre }).boundingBox())!;
+    const arriba = contenido.y - main.y;
+    const abajo = nav.y - (contenido.y + contenido.height);
+    expect(Math.abs(arriba - abajo)).toBeLessThan(48);
+  });
+
+  test("S4: Hoy shows the vianda del día and promos sections, empty until those features load them", async ({ page }) => {
+    await page.goto("/");
+    const { hoy } = copy.comensal;
+    for (const seccion of [hoy.vianda, hoy.promos]) {
+      const region = page.getByRole("region", { name: seccion.titulo });
+      await expect(region).toBeVisible();
+      await expect(region.getByText(seccion.vacio)).toBeVisible();
+    }
+    await page.getByRole("link", { name: hoy.verCarta }).click();
+    await expect(page).toHaveURL(/\/carta$/);
   });
 
   test("diner tabs navigate", async ({ page }) => {

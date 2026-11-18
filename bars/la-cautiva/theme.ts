@@ -33,5 +33,4 @@ export const theme = {
     },
   },
   // Default until the tenant configuration exists (ADR-005).
-  horario: { dia: "07:00", noche: "19:00" },
 } satisfies BarTheme;

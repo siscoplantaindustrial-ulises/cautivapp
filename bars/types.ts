@@ -37,9 +37,8 @@ export interface BarIdentity {
 }
 
 export interface BarTheme {
+  /** The app always renders noche (project-scaffold RF3); the día palette is kept but unused. */
   colores: Record<Clima, Paleta>;
-  /** Local times ("HH:MM", tenant time zone) when each clima starts. */
-  horario: { dia: string; noche: string };
 }
 
 export type Icono = "olla" | "carta" | "mesa" | "pedir" | "cuenta";
@@ -293,6 +292,39 @@ export interface TextosCuenta {
   };
 }
 
+/** Panel > QR de la carta (carta-publica, S5). */
+export interface TextosQr {
+  titulo: string;
+  intro: string;
+  instruccion: string;
+  llamado: string;
+  imprimir: string;
+  urlEtiqueta: string;
+  cargando: string;
+  qrAlt: string;
+}
+
+/** Diner-facing carta (carta-publica): the Carta and Plato screens. */
+export interface TextosCartaPublica {
+  /** Accessible name of the quick jump by category. */
+  categorias: string;
+  agotado: string;
+  cargando: string;
+  /** S11: no connection and nothing loaded yet. */
+  sinConexion: { titulo: string; texto: string; reintentar: string };
+  /** S11: connection lost while the carta is already on screen. */
+  desactualizada: string;
+  plato: {
+    volver: string;
+    noEncontrado: { titulo: string; texto: string };
+    /** Placeholders: exacto {cantidad}; hasta {maximo}; entre {minimo} {maximo}. */
+    regla: { exacto: string; hasta: string; entre: string; obligatorio: string };
+    total: string;
+    incompleto: string;
+    agotado: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -300,7 +332,14 @@ export interface BarCopy {
   };
   comensal: {
     nav: NavItem[];
-    vacio: Record<"hoy" | "carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
+    vacio: Record<"carta" | "mesa" | "pedir" | "cuenta", { titulo: string; texto: string }>;
+    /** S4 (carta-publica): the Hoy screen. The próximo show section only appears once one is loaded. */
+    hoy: {
+      vianda: { titulo: string; vacio: string };
+      promos: { titulo: string; vacio: string };
+      verCarta: string;
+    };
+    carta: TextosCartaPublica;
   };
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
   cocina: { titulo: string; permiso: Permission; vacio: { titulo: string; texto: string } };
@@ -321,6 +360,7 @@ export interface BarCopy {
   roles: TextosRoles;
   auditoria: TextosAuditoria;
   carta: TextosCarta;
+  qr: TextosQr;
   conexion: { sinConexion: string; detalle: string };
   errores: {
     noEncontradoTitulo: string;

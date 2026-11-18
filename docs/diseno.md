@@ -1,6 +1,6 @@
 # Diseño
 
-Dos climas, como el bar: papel de almacén al mediodía y madera con luz ámbar de noche. El cambio es automático por horario (configurable por bar), sin selector manual.
+Dos climas, como el bar: papel de almacén al mediodía y madera con luz ámbar de noche. Hoy la app se muestra siempre en noche (decisión del dueño, 17/11/2026); la paleta de día queda definida pero sin uso.
 
 ## Colores (La Cautiva)
 

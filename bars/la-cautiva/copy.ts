@@ -14,10 +14,6 @@ export const copy = {
       { label: "Mi cuenta", href: "/cuenta", icono: "cuenta", disponible: true },
     ],
     vacio: {
-      hoy: {
-        titulo: "Se está calentando la olla",
-        texto: "Pronto vas a ver acá lo que se cocina hoy, las peñas y las promos.",
-      },
       carta: {
         titulo: "La carta está en la imprenta",
         texto: "En cuanto esté lista, vas a encontrar acá cada plato con su precio.",
@@ -33,6 +29,38 @@ export const copy = {
       cuenta: {
         titulo: "Tu cuenta",
         texto: "Acá vas a ver tus puntos, reservas y pedidos.",
+      },
+    },
+    hoy: {
+      vianda: { titulo: "Vianda del día", vacio: "Se está calentando la olla: todavía no se cargó la vianda de hoy." },
+      promos: { titulo: "Promos", vacio: "Hoy no hay promos cargadas." },
+      verCarta: "Ver la carta",
+    },
+    carta: {
+      categorias: "Ir a la categoría",
+      agotado: "Agotado",
+      cargando: "Cargando la carta…",
+      sinConexion: {
+        titulo: "Sin conexión",
+        texto: "No pudimos traer la carta. Revisá tu conexión y probá de nuevo.",
+        reintentar: "Reintentar",
+      },
+      desactualizada: "Sin conexión: los precios pueden no estar al día.",
+      plato: {
+        volver: "Volver a la carta",
+        noEncontrado: {
+          titulo: "Este plato no está en la carta",
+          texto: "Puede que lo hayan sacado. Fijate en la carta lo que hay hoy.",
+        },
+        regla: {
+          exacto: "Elegí {cantidad}",
+          hasta: "Hasta {maximo}",
+          entre: "Elegí entre {minimo} y {maximo}",
+          obligatorio: "Obligatorio",
+        },
+        total: "Total",
+        incompleto: "Elegí las opciones obligatorias para ver el precio final.",
+        agotado: "Hoy no hay. Volvé a mirar más tarde.",
       },
     },
   },
@@ -60,6 +88,7 @@ export const copy = {
       { label: "Reservas", href: "/panel/reservas", disponible: false, permiso: "reservations.manage" },
       { label: "Caja", href: "/panel/caja", disponible: false, permiso: "cash.open" },
       { label: "Carta", href: "/panel/carta", disponible: true, permiso: "products.read" },
+      { label: "QR de la carta", href: "/panel/qr", disponible: true, permiso: "products.read" },
       { label: "Promos", href: "/panel/promos", disponible: false, permiso: "promos.manage" },
       { label: "Puntos", href: "/panel/puntos", disponible: false, permiso: "points.manage" },
       { label: "Clientes", href: "/panel/clientes", disponible: false, permiso: "reports.read" },
@@ -314,6 +343,16 @@ export const copy = {
       anonimizado: "Anonimizado",
       existe: "Existe",
     },
+  },
+  qr: {
+    titulo: "QR de la carta",
+    intro: "Imprimilo y ponelo en las mesas y en la puerta: abre la carta en el celular, sin cuenta.",
+    instruccion: "Usá la cámara del celular para leerlo.",
+    llamado: "Escaneá para ver la carta",
+    imprimir: "Imprimir",
+    urlEtiqueta: "Dirección de la carta",
+    cargando: "Preparando el QR…",
+    qrAlt: "Código QR que abre la carta",
   },
   carta: {
     titulo: "Carta",

@@ -15,7 +15,7 @@ import { getAccessMarker, isIdentityLevel, markIdentityLevel } from "./marker";
  * Same rules as the Convex bundler: every extension it accepts, no `_generated`,
  * no `schema.*`, no dotfiles, and files with more than one dot are not deployed.
  */
-const deployable: ModuleMap = import.meta.glob([
+const deployable: ModuleMap = import.meta.glob<Record<string, unknown>>([
   "/convex/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
   "!/convex/**/*.*.*",
   "!/convex/_generated/**",
@@ -115,8 +115,9 @@ describe("S5/S10: no business function without an access wrapper", () => {
   it("customer functions take no id or user argument: they can only act on the caller's own data", async () => {
     const own = (await scan(deployable)).filter((r) => /^customers:/.test(r.name));
     const identity = IDENTITY_LEVEL.filter((n) => n.startsWith("customers:"));
+    const publicOwn = PUBLIC_LEVEL.filter((n) => n.startsWith("customers:"));
     expect(own.length).toBe(
-      USER_LEVEL.length + CUSTOMER_LEVEL.length + PUBLIC_LEVEL.length + identity.length,
+      USER_LEVEL.length + CUSTOMER_LEVEL.length + publicOwn.length + identity.length,
     );
     for (const { name, value } of own) {
       const args = JSON.stringify((value as { exportArgs?: () => string }).exportArgs?.() ?? "");

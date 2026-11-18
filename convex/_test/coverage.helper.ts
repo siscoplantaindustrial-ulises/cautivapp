@@ -73,4 +73,9 @@ export { getAccessMarker };
 export const USER_LEVEL = ["customers:me", "customers:register"];
 export const CUSTOMER_LEVEL = ["customers:update"];
 /** Public functions (publicQuery, marker "none"): exact list, public data only. */
-export const PUBLIC_LEVEL = ["customers:currentPolicy"];
+export const PUBLIC_LEVEL = [
+  "cartaPublica:carta",
+  "cartaPublica:plato",
+  "cartaPublica:precio",
+  "customers:currentPolicy",
+];
