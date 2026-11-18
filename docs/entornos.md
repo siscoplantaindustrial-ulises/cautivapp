@@ -21,6 +21,10 @@ Se validan al arrancar (`lib/env.ts`, llamado desde `next.config.ts`): `next dev
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Next | Staging y producción | Clave pública de Clerk. En desarrollo, sin clave, Clerk usa modo keyless. |
 | `CLERK_SECRET_KEY` | Next (servidor) | Staging y producción | Clave secreta de Clerk. Solo como secreto. |
 | `CLERK_JWT_ISSUER_DOMAIN` | Convex (`npx convex env set`) | En cada deployment | Issuer del template JWT "convex" de Clerk. Sin ella Convex rechaza el push de `convex/auth.config.ts`. |
+| `VAPID_PUBLIC_KEY` | Convex | Para avisos push | Clave pública VAPID. Se genera una vez por deployment con `npx web-push generate-vapid-keys`. |
+| `VAPID_PRIVATE_KEY` | Convex | Para avisos push | Clave privada VAPID del mismo par. Solo como secreto. |
+| `VAPID_SUBJECT` | Convex | Para avisos push | Contacto del remitente push, p. ej. `mailto:avisos@<dominio>`. |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Next | Para avisos push | El mismo valor que `VAPID_PUBLIC_KEY`. Sin ella la tarjeta de avisos dice "sin configurar". Se lee en el build. |
 
 Los valores van en `.env.local` (ignorado por git), en las variables de Vercel o en los Environments de GitHub. Nunca en el repositorio.
 

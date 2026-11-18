@@ -112,12 +112,18 @@ describe("S5/S10: no business function without an access wrapper", () => {
     expect(found).toEqual([...PUBLIC_LEVEL].sort());
   });
 
-  it("customer functions take no id or user argument: they can only act on the caller's own data", async () => {
-    const own = (await scan(deployable)).filter((r) => /^customers:/.test(r.name));
-    const identity = IDENTITY_LEVEL.filter((n) => n.startsWith("customers:"));
-    const publicOwn = PUBLIC_LEVEL.filter((n) => n.startsWith("customers:"));
+  it("customer and user-level functions take no id or user argument: they can only act on the caller's own data", async () => {
+    const ownLevel = [...USER_LEVEL, ...CUSTOMER_LEVEL];
+    const own = (await scan(deployable)).filter(
+      (r) => /^customers:/.test(r.name) || ownLevel.includes(r.name),
+    );
+    const inCustomers = (names: string[]) => names.filter((n) => n.startsWith("customers:"));
+    const otherOwn = ownLevel.filter((n) => !n.startsWith("customers:"));
     expect(own.length).toBe(
-      USER_LEVEL.length + CUSTOMER_LEVEL.length + publicOwn.length + identity.length,
+      inCustomers(ownLevel).length +
+        inCustomers(PUBLIC_LEVEL).length +
+        inCustomers(IDENTITY_LEVEL).length +
+        otherOwn.length,
     );
     for (const { name, value } of own) {
       const args = JSON.stringify((value as { exportArgs?: () => string }).exportArgs?.() ?? "");

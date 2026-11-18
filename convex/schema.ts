@@ -211,4 +211,41 @@ export default defineSchema({
   })
     .index("by_order", ["orderId"])
     .index("by_product", ["productId"]),
+
+  /**
+   * avisos RF1: one row per device (browser push endpoint). A device belongs to the
+   * last user who subscribed it. Expired subscriptions are deleted (§9).
+   */
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    creadoEn: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
+
+  /**
+   * avisos §8: one push aviso to one recipient. `clave` identifies the
+   * event; (clave, userId) is unique (R2). `intentos` counts send attempts: the first
+   * plus up to 3 retries.
+   */
+  notificationDeliveries: defineTable({
+    clave: v.string(),
+    userId: v.id("users"),
+    titulo: v.string(),
+    cuerpo: v.string(),
+    url: v.optional(v.string()),
+    estado: v.union(v.literal("pendiente"), v.literal("enviado"), v.literal("fallido")),
+    intentos: v.number(),
+    creadoEn: v.number(),
+    actualizadoEn: v.number(),
+  }).index("by_clave_user", ["clave", "userId"]),
+
+  /** avisos §2, RF2: push preference per user; no row = push on. */
+  notificationPrefs: defineTable({
+    userId: v.id("users"),
+    push: v.boolean(),
+  }).index("by_user", ["userId"]),
 });

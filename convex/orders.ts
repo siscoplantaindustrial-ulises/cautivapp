@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
+import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
 import { accessError } from "./_lib/errors";
 import {
@@ -42,6 +43,8 @@ export const crear = authMutation({
     const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
     const id = await ctx.db.insert("orders", { canal: args.canal, estado: "pendiente", creadoPor: ctx.user._id });
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
+    // avisos S4: enqueued only; the send is scheduled and never reverts the order (R3, R4).
+    await avisarPedidoNuevo(ctx, { _id: id, canal: args.canal }, items);
     return { id };
   },
 });

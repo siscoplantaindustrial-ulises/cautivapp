@@ -7,7 +7,6 @@ Avisar a clientes y personal cuando algo cambia, aunque no tengan la app abierta
 
 ## 2. Alcance
 - Push web (Android; iPhone con la app agregada a la pantalla de inicio).
-- Email con Resend como respaldo.
 - Cliente: pedido aceptado y listo, reserva confirmada, recordatorio de reserva.
 - Personal: pedido nuevo, llamado de mesa, pago en revisión.
 - Dueño: descuento cargado, diferencia de caja.
@@ -21,14 +20,13 @@ WhatsApp y SMS.
 - RF2. Cada evento elige canal según preferencias y suscripciones.
 
 ## 5. Reglas de negocio
-- R1. Sin push disponible, el aviso al cliente sale por email si hay email.
 - R2. Un evento no genera dos avisos al mismo destinatario.
 - R3. Los envíos corren en actions programadas: nunca bloquean la mutación que los origina.
 - R4. Un fallo de envío nunca revierte la operación de negocio.
 - R5. El texto no incluye montos ni datos de otros comensales.
 
 ## 6. Validaciones
-Suscripciones push válidas; emails verificados.
+Suscripciones push válidas.
 
 ## 7. Permisos
 Cada usuario sobre sus preferencias.
@@ -37,14 +35,14 @@ Cada usuario sobre sus preferencias.
 Envío: `pendiente` → `enviado` o `fallido` (con hasta 3 reintentos).
 
 ## 9. Manejo de errores
-Suscripción vencida: se elimina y se usa el respaldo.
+Suscripción vencida: se elimina.
 
 ## 10. Criterios de aceptación
-Reglas con test; push recibido en Android y email recibido.
+Reglas con test; push recibido en Android.
 
 ## 11. Escenarios de prueba
 - Evento repetido → un solo aviso.
-- Resend caído → el pedido queda listo igual y el envío se reintenta.
+- Servicio push caído → el pedido queda listo igual y el envío se reintenta.
 
 ## 12. Dependencias
 pedidos-core.

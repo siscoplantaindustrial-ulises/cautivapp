@@ -118,6 +118,21 @@ export interface TextosCocina {
 }
 
 /** cocina-y-barra S6: orders ready and not delivered yet, for the floor and the counter. */
+/** Avisos (S2, S5, S6): suscripción push de este dispositivo y preferencia de avisos. */
+export interface TextosAvisos {
+  titulo: string;
+  cargando: string;
+  dispositivo: { activo: string; inactivo: string };
+  activar: string;
+  desactivar: string;
+  activado: string;
+  desactivado: string;
+  permisoNegado: string;
+  suscripcionIncompleta: string;
+  soporte: Record<"sin-soporte" | "sin-configurar" | "bloqueado", string>;
+  preferencias: { titulo: string; push: string; guardado: string };
+}
+
 export interface TextosListos {
   titulo: string;
   cantidad: string;
@@ -378,6 +393,7 @@ export interface BarCopy {
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
   cocina: TextosCocina;
   listos: TextosListos;
+  avisos: TextosAvisos;
   panel: { titulo: string; nav: NavItem[]; vacio: { titulo: string; texto: string } };
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };

@@ -70,7 +70,14 @@ export { getAccessMarker };
  * `"customer"` = registered, non-anonymized customer. Exact lists; they act only on
  * the caller's own data (no id argument) and never read membership or permissions.
  */
-export const USER_LEVEL = ["customers:me", "customers:register"];
+export const USER_LEVEL = [
+  "avisos:desuscribirPush",
+  "avisos:guardarPreferencias",
+  "avisos:preferencias",
+  "avisos:suscribirPush",
+  "customers:me",
+  "customers:register",
+];
 export const CUSTOMER_LEVEL = ["customers:update"];
 /** Public functions (publicQuery, marker "none"): exact list, public data only. */
 export const PUBLIC_LEVEL = [

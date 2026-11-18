@@ -100,6 +100,31 @@ export const copy = {
     hecho: "Pedido entregado.",
     cargando: "Buscando pedidos listos…",
   },
+  avisos: {
+    titulo: "Avisos",
+    cargando: "Revisando este dispositivo…",
+    dispositivo: {
+      activo: "Este dispositivo recibe avisos.",
+      inactivo: "Este dispositivo no recibe avisos.",
+    },
+    activar: "Activar avisos",
+    desactivar: "Desactivar avisos",
+    activado: "Listo, este dispositivo ya recibe avisos.",
+    desactivado: "Listo, este dispositivo dejó de recibir avisos.",
+    permisoNegado: "No diste permiso para mostrar notificaciones.",
+    suscripcionIncompleta: "No pudimos registrar este dispositivo. Probá de nuevo.",
+    soporte: {
+      "sin-soporte":
+        "Este navegador no recibe avisos. En iPhone, agregá la app a la pantalla de inicio y abrila desde ahí.",
+      "sin-configurar": "Los avisos todavía no están configurados en este sitio.",
+      bloqueado: "Bloqueaste las notificaciones. Habilitalas desde los ajustes del navegador y volvé a probar.",
+    },
+    preferencias: {
+      titulo: "Cómo querés recibirlos",
+      push: "Notificaciones en el dispositivo",
+      guardado: "Preferencias guardadas.",
+    },
+  },
   panel: {
     titulo: "Panel",
     nav: [
