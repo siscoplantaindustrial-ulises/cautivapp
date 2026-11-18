@@ -13,6 +13,7 @@ import type * as _lib_audit from "../_lib/audit.js";
 import type * as _lib_auditCatalog from "../_lib/auditCatalog.js";
 import type * as _lib_aumento from "../_lib/aumento.js";
 import type * as _lib_avisos from "../_lib/avisos.js";
+import type * as _lib_avisosPedido from "../_lib/avisosPedido.js";
 import type * as _lib_carta from "../_lib/carta.js";
 import type * as _lib_catalog from "../_lib/catalog.js";
 import type * as _lib_cobros from "../_lib/cobros.js";
@@ -66,6 +67,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/auditCatalog": typeof _lib_auditCatalog;
   "_lib/aumento": typeof _lib_aumento;
   "_lib/avisos": typeof _lib_avisos;
+  "_lib/avisosPedido": typeof _lib_avisosPedido;
   "_lib/carta": typeof _lib_carta;
   "_lib/catalog": typeof _lib_catalog;
   "_lib/cobros": typeof _lib_cobros;
