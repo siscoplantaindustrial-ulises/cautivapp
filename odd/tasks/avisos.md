@@ -26,7 +26,7 @@ Read everything until `## Log` before working.
 - [x] T1 — S5, S6, S12, S13: schema `pushSubscriptions`, `notificationPrefs`; mutations subscribe/unsubscribe push, get/set own preferences. Route: inline. Commit: d75cdd9
 - [x] T2 — S7, S8, S9, S10, S12, S14, S15: `notificationDeliveries` + internal dispatch (dedup by event key and recipient, channel choice, scheduled send action with web-push and Resend, up to 3 retries, expired subscription removal and fallback); `users.emailVerificado`. Risk: item 2 (VAPID/Resend secrets), item 5 (new dependency web-push). Route: inline + gentle-ai-verify. Commit: d56fd31
 - [x] T3 — S4, S8, S10, S11: hook "pedido nuevo" on order creation to staff of the items' sectors; text without amounts. Route: inline. Commit: cd40b3a
-- [ ] T4 — S2, S5, S6: service worker push/notificationclick handlers, subscribe button and channel preferences UI for the signed-in user; env vars in docs. Route: inline.
+- [x] T4 — S2, S5, S6: service worker push/notificationclick handlers, subscribe button and channel preferences UI for the signed-in user; env vars in docs. Route: inline (sw + helpers) + gentle-ai-worker (card, after the context backstop). Commits: de60a82, 22b3928
 - [ ] T5 — S16: docs, manual verification (push on Android, email received), close log. Route: inline.
 
 ## Log
@@ -40,3 +40,5 @@ Read everything until `## Log` before working.
 - L8 (evidence, T3): RED 6/7 failing (the `agregarItems` no-aviso test pins unchanged behavior) → GREEN 7/7; suite 644/644, tsc and eslint clean; existing `orders:crear` tests unchanged and green.
 - L9 (parent decision, T4): browser helpers in `lib/avisos/push.ts` (`claveServidor`, `datosSuscripcion`, `estadoSoporte`) and `push`/`notificationclick` handlers in `public/sw.js` (payload `{ titulo, cuerpo, url }`, icon `/icon`, focus an open app window or open a new one). The subscription/preferences card goes on `/cocina` and `/panel` (home), only for an active staff member (`useAcceso()` not null), since only staff receive avisos today; the customer card waits for the first customer event. The public key reaches the browser as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (same value as Convex `VAPID_PUBLIC_KEY`). The service worker registers only in production builds, so in `next dev` the card reads "sin soporte".
 - L10 (evidence, T4 part 1): RED helpers module missing + 4/5 sw tests failing → GREEN 14/14 (`lib/avisos/push.test.ts`, `lib/avisos/sw.test.ts`).
+- L11 (evidence, T4 part 2): worker built `components/avisos/preferencias-avisos.tsx` (+ `TextosAvisos` copy) on `/cocina` and `/panel`; no component test harness, so no RED; tsc, eslint, vitest 658/658 and `npm run build` (/cocina and /panel prerender) pass. e2e skipped: without Clerk the card renders nothing.
+- L12 (evidence, T5): env vars documented in `docs/entornos.md`; final suite 658/658, typecheck and lint clean. Pending: manual S16 check (push received on Android, email received) by the owner.
