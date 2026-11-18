@@ -55,7 +55,7 @@ export const agregarItems = authMutation({
     if (order.canal !== "mesa") throw accessError("CONFLICT", AGREGAR_MSG.soloMesa);
     if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
     const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
-    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id });
+    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true });
     return null;
   },
 });

@@ -92,6 +92,8 @@ export default defineSchema({
     moneda: v.string(),
     redondeoCentavos: v.number(),
     cierreDia: v.string(),
+    /** cocina-y-barra R4: minutes after which an item in the queue is late (default 20). */
+    demoraMinutos: v.optional(v.number()),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
@@ -203,6 +205,8 @@ export default defineSchema({
       v.literal("entregado"),
     ),
     anulado: v.boolean(),
+    /** cocina-y-barra RF3: added to an open order after it was created (`orders:agregarItems`). */
+    agregado: v.optional(v.boolean()),
     motivoAnulacion: v.optional(v.string()),
   })
     .index("by_order", ["orderId"])

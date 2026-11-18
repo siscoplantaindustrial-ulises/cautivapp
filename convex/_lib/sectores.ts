@@ -40,6 +40,7 @@ export function sectoresAsignados(membership: Pick<Doc<"memberships">, "sectores
 }
 
 export const OTRO_SECTOR_MSG = "Ese ítem es de otro sector.";
+export const SECTOR_AJENO_MSG = "No tenés asignado ese sector.";
 
 /** S3: items keep their product's sectors; an item without any goes to the default sector. */
 export async function rutearItems<T extends { sectores: Id<"productionSectors">[] }>(
