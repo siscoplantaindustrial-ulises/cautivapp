@@ -11,10 +11,15 @@ export const DEFAULT_CONFIGURACION = {
   redondeoCentavos: 1000,
   /** End of the bar's day, "HH:MM" in `zonaHoraria`. */
   cierreDia: "04:00",
+  /** cocina-y-barra R4: an item waiting longer than this, in minutes, is late. */
+  demoraMinutos: 20,
 };
 
 /** Production sectors seeded by default (L2). */
 export const DEFAULT_SECTORES = ["cocina", "parrilla", "barra"] as const;
+
+/** cocina-y-barra L4: items whose product has no sector are prepared here. */
+export const SECTOR_POR_DEFECTO = "barra";
 
 export type Configuracion = typeof DEFAULT_CONFIGURACION;
 
@@ -28,5 +33,9 @@ export async function getConfiguracion(ctx: { db: DatabaseReader }): Promise<Con
     // A zero, negative or fractional unit would break the rounding: use the default.
     redondeoCentavos: Number.isSafeInteger(row.redondeoCentavos) && row.redondeoCentavos > 0 ? row.redondeoCentavos : DEFAULT_CONFIGURACION.redondeoCentavos,
     cierreDia: row.cierreDia,
+    demoraMinutos:
+      row.demoraMinutos !== undefined && Number.isSafeInteger(row.demoraMinutos) && row.demoraMinutos > 0
+        ? row.demoraMinutos
+        : DEFAULT_CONFIGURACION.demoraMinutos,
   };
 }

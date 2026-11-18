@@ -14,6 +14,7 @@ describe("L2: defaults of configuracion", () => {
       moneda: "ARS",
       redondeoCentavos: 1000,
       cierreDia: "04:00",
+      demoraMinutos: 20,
     });
     expect(DEFAULT_SECTORES).toEqual(["cocina", "parrilla", "barra"]);
   });

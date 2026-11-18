@@ -19,6 +19,19 @@ describe("L2: getConfiguracion", () => {
       moneda: "USD",
       redondeoCentavos: 100,
       cierreDia: "02:00",
+      demoraMinutos: 20,
     });
+  });
+
+  it("cocina-y-barra R4: demoraMinutos comes from the row when it is a positive integer, else 20", async () => {
+    const f = await setup();
+    const id = await f.t.run((ctx) =>
+      ctx.db.insert("configuracion", { zonaHoraria: "UTC", moneda: "USD", redondeoCentavos: 100, cierreDia: "02:00", demoraMinutos: 35 }),
+    );
+    expect((await f.t.run((ctx) => getConfiguracion(ctx))).demoraMinutos).toBe(35);
+    for (const malo of [0, -5, 7.5]) {
+      await f.t.run((ctx) => ctx.db.patch(id, { demoraMinutos: malo }));
+      expect((await f.t.run((ctx) => getConfiguracion(ctx))).demoraMinutos).toBe(20);
+    }
   });
 });

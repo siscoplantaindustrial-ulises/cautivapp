@@ -58,6 +58,7 @@ describe("S9: closed catalog", () => {
         "staff.reactivate",
         "staff.revokeInvitation",
         "staff.setExtraPermissions",
+        "staff.setSectors",
         "users.delete",
       ].sort(),
     );

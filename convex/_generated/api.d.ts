@@ -8,16 +8,19 @@
  * @module
  */
 
+import type * as _lib_allocate from "../_lib/allocate.js";
 import type * as _lib_audit from "../_lib/audit.js";
 import type * as _lib_auditCatalog from "../_lib/auditCatalog.js";
 import type * as _lib_aumento from "../_lib/aumento.js";
 import type * as _lib_carta from "../_lib/carta.js";
 import type * as _lib_catalog from "../_lib/catalog.js";
+import type * as _lib_cobros from "../_lib/cobros.js";
 import type * as _lib_configuracion from "../_lib/configuracion.js";
 import type * as _lib_customers from "../_lib/customers.js";
 import type * as _lib_errors from "../_lib/errors.js";
 import type * as _lib_manage from "../_lib/manage.js";
 import type * as _lib_marker from "../_lib/marker.js";
+import type * as _lib_pedidos from "../_lib/pedidos.js";
 import type * as _lib_permissions from "../_lib/permissions.js";
 import type * as _lib_precio from "../_lib/precio.js";
 import type * as _lib_privacy from "../_lib/privacy.js";
@@ -26,6 +29,7 @@ import type * as _lib_roles from "../_lib/roles.js";
 import type * as _lib_sectores from "../_lib/sectores.js";
 import type * as _lib_self from "../_lib/self.js";
 import type * as _lib_tiempo from "../_lib/tiempo.js";
+import type * as _lib_totales from "../_lib/totales.js";
 import type * as _lib_ventas from "../_lib/ventas.js";
 import type * as _lib_wrappers from "../_lib/wrappers.js";
 import type * as audit from "../audit.js";
@@ -33,11 +37,13 @@ import type * as aumento from "../aumento.js";
 import type * as bootstrap from "../bootstrap.js";
 import type * as cartaPublica from "../cartaPublica.js";
 import type * as categories from "../categories.js";
+import type * as cocina from "../cocina.js";
 import type * as customers from "../customers.js";
 import type * as disponibilidad from "../disponibilidad.js";
 import type * as fotos from "../fotos.js";
 import type * as health from "../health.js";
 import type * as modifiers from "../modifiers.js";
+import type * as orders from "../orders.js";
 import type * as products from "../products.js";
 import type * as roles from "../roles.js";
 import type * as sectores from "../sectores.js";
@@ -51,16 +57,19 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  "_lib/allocate": typeof _lib_allocate;
   "_lib/audit": typeof _lib_audit;
   "_lib/auditCatalog": typeof _lib_auditCatalog;
   "_lib/aumento": typeof _lib_aumento;
   "_lib/carta": typeof _lib_carta;
   "_lib/catalog": typeof _lib_catalog;
+  "_lib/cobros": typeof _lib_cobros;
   "_lib/configuracion": typeof _lib_configuracion;
   "_lib/customers": typeof _lib_customers;
   "_lib/errors": typeof _lib_errors;
   "_lib/manage": typeof _lib_manage;
   "_lib/marker": typeof _lib_marker;
+  "_lib/pedidos": typeof _lib_pedidos;
   "_lib/permissions": typeof _lib_permissions;
   "_lib/precio": typeof _lib_precio;
   "_lib/privacy": typeof _lib_privacy;
@@ -69,6 +78,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/sectores": typeof _lib_sectores;
   "_lib/self": typeof _lib_self;
   "_lib/tiempo": typeof _lib_tiempo;
+  "_lib/totales": typeof _lib_totales;
   "_lib/ventas": typeof _lib_ventas;
   "_lib/wrappers": typeof _lib_wrappers;
   audit: typeof audit;
@@ -76,11 +86,13 @@ declare const fullApi: ApiFromModules<{
   bootstrap: typeof bootstrap;
   cartaPublica: typeof cartaPublica;
   categories: typeof categories;
+  cocina: typeof cocina;
   customers: typeof customers;
   disponibilidad: typeof disponibilidad;
   fotos: typeof fotos;
   health: typeof health;
   modifiers: typeof modifiers;
+  orders: typeof orders;
   products: typeof products;
   roles: typeof roles;
   sectores: typeof sectores;

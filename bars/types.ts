@@ -85,12 +85,46 @@ export interface TextosUsuarios {
     reactivar: string;
     revocar: string;
     permisos: string;
+    sectores: string;
     guardar: string;
     cancelar: string;
   };
   confirmarDesactivar: { pregunta: string; aviso: string; si: string };
   confirmarRevocar: { pregunta: string; si: string };
-  hecho: { rol: string; desactivada: string; reactivada: string; revocada: string; permisos: string };
+  hecho: { rol: string; desactivada: string; reactivada: string; revocada: string; permisos: string; sectores: string };
+  /** cocina-y-barra S14: sectors a member prepares; none marked = every sector. */
+  sectores: { titulo: string; ayuda: string; todos: string; cargando: string };
+}
+
+/** cocina-y-barra: the kitchen/bar queue (`/cocina`). `{minutos}` is replaced. */
+export interface TextosCocina {
+  titulo: string;
+  permiso: Permission;
+  vacio: { titulo: string; texto: string };
+  cargando: string;
+  sector: { etiqueta: string; todos: string };
+  canales: Record<"mesa" | "takeaway" | "vianda", string>;
+  estadosPedido: Record<"pendiente" | "aceptado" | "en_preparacion", string>;
+  estadosItem: Record<"pendiente" | "en_preparacion" | "listo" | "entregado", string>;
+  acciones: { preparar: string; listo: string };
+  hace: string;
+  recien: string;
+  demorado: string;
+  anulado: string;
+  agregado: string;
+  nota: string;
+  sonido: { activar: string; silenciar: string };
+  pedidoNuevo: string;
+}
+
+/** cocina-y-barra S6: orders ready and not delivered yet, for the floor and the counter. */
+export interface TextosListos {
+  titulo: string;
+  cantidad: string;
+  vacio: string;
+  entregar: string;
+  hecho: string;
+  cargando: string;
 }
 
 export interface TextosRoles {
@@ -342,7 +376,8 @@ export interface BarCopy {
     carta: TextosCartaPublica;
   };
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
-  cocina: { titulo: string; permiso: Permission; vacio: { titulo: string; texto: string } };
+  cocina: TextosCocina;
+  listos: TextosListos;
   panel: { titulo: string; nav: NavItem[]; vacio: { titulo: string; texto: string } };
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };
