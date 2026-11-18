@@ -211,4 +211,25 @@ export default defineSchema({
   })
     .index("by_order", ["orderId"])
     .index("by_product", ["productId"]),
+
+  /**
+   * avisos RF1: one row per device (browser push endpoint). A device belongs to the
+   * last user who subscribed it. Expired subscriptions are deleted (§9).
+   */
+  pushSubscriptions: defineTable({
+    userId: v.id("users"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    creadoEn: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_endpoint", ["endpoint"]),
+
+  /** avisos §2, RF2: channel preferences per user; no row = both channels on. */
+  notificationPrefs: defineTable({
+    userId: v.id("users"),
+    push: v.boolean(),
+    email: v.boolean(),
+  }).index("by_user", ["userId"]),
 });
