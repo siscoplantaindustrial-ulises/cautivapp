@@ -25,6 +25,8 @@ export default defineSchema({
     roleId: v.id("roles"),
     permisosExtra: v.array(v.string()),
     estado: v.union(v.literal("invitada"), v.literal("activa"), v.literal("desactivada")),
+    /** cocina-y-barra S14: sectors whose items this member prepares; absent or empty = all. */
+    sectores: v.optional(v.array(v.id("productionSectors"))),
   })
     .index("by_user", ["userId"])
     .index("by_email", ["email"])

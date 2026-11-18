@@ -1,5 +1,5 @@
 import type { DatabaseWriter } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { DEFAULT_SECTORES, SECTOR_POR_DEFECTO } from "./configuracion";
 
 /**
@@ -29,6 +29,17 @@ export async function sectorPorDefecto(ctx: { db: DatabaseWriter }): Promise<Id<
     .first();
   return existing?._id ?? (await ctx.db.insert("productionSectors", { nombre: SECTOR_POR_DEFECTO }));
 }
+
+/**
+ * cocina-y-barra S14: the sectors a member prepares, or `null` when none is assigned
+ * (every sector). Only meaningful together with `orders.prepare`.
+ */
+export function sectoresAsignados(membership: Pick<Doc<"memberships">, "sectores">): Set<string> | null {
+  const sectores = membership.sectores ?? [];
+  return sectores.length === 0 ? null : new Set<string>(sectores);
+}
+
+export const OTRO_SECTOR_MSG = "Ese ítem es de otro sector.";
 
 /** S3: items keep their product's sectors; an item without any goes to the default sector. */
 export async function rutearItems<T extends { sectores: Id<"productionSectors">[] }>(

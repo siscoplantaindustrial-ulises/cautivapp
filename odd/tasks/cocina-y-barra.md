@@ -24,7 +24,7 @@ Read everything until `## Log` before working.
 - Out of scope (§3): "Comandera impresa. Tiempos estimados por plato."
 
 ## Tasks
-- [ ] T1 — S3, S4, S8, S13, S16 (último ítem listo; anulado no cuenta): default `barra` routing on create/add, order auto-advance on item transitions and on voiding. Route: inline. Commit: —
+- [x] T1 — S3, S4, S8, S13, S16 (último ítem listo; anulado no cuenta): default `barra` routing on create/add, order auto-advance on item transitions and on voiding. Route: inline. Commit: aa70033
 - [ ] T2 — S11, S14: `memberships.sectores`, audited sector assignment mutation, sector check on `orders:prepararItem`. Risk: item 2 (permissions). Route: inline + gentle-ai-verify. Commit: —
 - [ ] T3 — S2, S6, S7, S9, S10, S12, S16 (dividido por sector; sin importes): `cocina:cola`, `orders:listosParaEntregar`, `configuracion.demoraMinutos`. Route: inline. Commit: —
 - [ ] T4 — S2, S4, S5, S9, S12, S15: `/cocina` screen (sector selector, queue, item buttons, demora highlight, sound). Route: TBD. Commit: —
@@ -37,3 +37,4 @@ Read everything until `## Log` before working.
 - L3 (user decision): entrada a cola — "Desde pendiente": todo lo creado entra directo. Al preparar, el pedido avanza solo pendiente → aceptado → en_preparacion.
 - L4 (user decision): ítems sin sector — "Van a un sector por defecto": se rutean a barra si no tienen sector.
 - L5 (parent decisions): delay threshold is `configuracion.demoraMinutos` (optional, default 20; no settings screen). Listo orders leave the kitchen queue and appear in the ready indicator (`/mozo`, `orders.create`). Sound is synthesized with Web Audio and enabled by a button (browser autoplay policy). The offline banner is the existing `StaffShell` `ConnectionBanner`. Items added after the order was created are marked as added (RF3 "cambios").
+- L6 (evidence, T1): RED — `convex/cocinaFlujo.test.ts` 7 failed / 2 passed; GREEN — 9/9, full suite 579/579, `tsc -p convex` and eslint clean. Parent decisions: routing happens at snapshot time (`_lib/sectores.ts` `rutearItems`, seeding `barra` if missing); `_lib/pedidos.ts` `estadoPorItems` only moves forward and only while the order is pendiente/aceptado/en_preparacion (delivered items count as done; with no live item nothing moves); it runs after every item transition and after `anularItem`, not after `cancelar`. Manual `prepararPedido` stays available.

@@ -316,6 +316,7 @@ export const copy = {
       "products.priceChange": "Cambió un precio",
       "modifierOptions.priceChange": "Cambió el precio de un adicional",
       "staff.setExtraPermissions": "Cambió los permisos extra",
+      "staff.setSectors": "Cambió los sectores asignados",
       "staff.activateInvitation": "Activó una invitación",
       "roles.create": "Creó un rol",
       "roles.update": "Editó un rol",

@@ -32,6 +32,7 @@ export const AUDIT_CATALOG = {
   "staff.revokeInvitation": { entidad: "memberships", motivoObligatorio: false },
   "staff.discardInvitation": { entidad: "memberships", motivoObligatorio: false },
   "staff.setExtraPermissions": { entidad: "memberships", motivoObligatorio: false },
+  "staff.setSectors": { entidad: "memberships", motivoObligatorio: false },
   "staff.activateInvitation": { entidad: "memberships", motivoObligatorio: false },
   "roles.create": { entidad: "roles", motivoObligatorio: false },
   "roles.update": { entidad: "roles", motivoObligatorio: false },

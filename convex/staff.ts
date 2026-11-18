@@ -39,6 +39,7 @@ export const list = authQuery({
           rolClave: role?.clave ?? null,
           rolNombre: role?.nombre ?? null,
           permisosExtra: m.permisosExtra,
+          sectores: m.sectores ?? [],
         };
       }),
     );
@@ -194,6 +195,33 @@ export const setExtraPermissions = authMutation({
       id: target.membership._id,
       antes: membershipView(target.membership, target.role),
       despues: membershipView({ ...target.membership, permisosExtra: permisos }, target.role),
+    });
+    return null;
+  },
+});
+
+/**
+ * cocina-y-barra S14: the production sectors whose items this member prepares; an empty
+ * list means every sector. Same guards as the other staff changes.
+ */
+export const setSectors = authMutation({
+  args: { membershipId: v.id("memberships"), sectores: v.array(v.id("productionSectors")) },
+  permission: "users.manage",
+  handler: async (ctx, args) => {
+    const target = await loadTarget(ctx, args.membershipId);
+    const sectores = [...new Set(args.sectores)];
+    for (const id of sectores) {
+      if ((await ctx.db.get(id)) === null) throw accessError("NOT_FOUND");
+    }
+    assertNotSelf(ctx, target.membership);
+    assertNotHigher(ctx, target.permisos, target.membership._id);
+    await ctx.db.patch(target.membership._id, { sectores });
+    await audit(ctx, {
+      accion: "staff.setSectors",
+      entidad: "memberships",
+      id: target.membership._id,
+      antes: { ...membershipView(target.membership, target.role), sectores: target.membership.sectores ?? [] },
+      despues: { ...membershipView(target.membership, target.role), sectores },
     });
     return null;
   },

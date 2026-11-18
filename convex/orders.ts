@@ -16,7 +16,7 @@ import {
   transicionItemValida,
   transicionValida,
 } from "./_lib/pedidos";
-import { rutearItems } from "./_lib/sectores";
+import { OTRO_SECTOR_MSG, rutearItems, sectoresAsignados } from "./_lib/sectores";
 import { calcularTotales } from "./_lib/totales";
 import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
 
@@ -80,7 +80,11 @@ export const atenderPedido = authMutation({
 export const prepararPedido = authMutation({
   args: { orderId: v.id("orders"), estado: v.union(v.literal("en_preparacion"), v.literal("listo")) },
   permission: "orders.prepare",
-  handler: (ctx, args) => moverPedido(ctx, args.orderId, args.estado),
+  handler: (ctx, args) => {
+    // S14: a whole order spans sectors, so only a member without assigned sectors moves it.
+    if (sectoresAsignados(ctx.membership) !== null) throw accessError("FORBIDDEN", OTRO_SECTOR_MSG);
+    return moverPedido(ctx, args.orderId, args.estado);
+  },
 });
 
 /** cocina-y-barra R3 + L3: after an item moves or is voided, the order follows its items. */
@@ -105,7 +109,17 @@ async function moverItem(ctx: AuthMutationCtx, itemId: Id<"orderItems">, estado:
 export const prepararItem = authMutation({
   args: { itemId: v.id("orderItems"), estado: v.union(v.literal("en_preparacion"), v.literal("listo")) },
   permission: "orders.prepare",
-  handler: (ctx, args) => moverItem(ctx, args.itemId, args.estado),
+  handler: async (ctx, args) => {
+    // S14: a member with assigned sectors prepares only items routed to one of them.
+    const asignados = sectoresAsignados(ctx.membership);
+    if (asignados !== null) {
+      const item = await ctx.db.get(args.itemId);
+      if (item !== null && !item.sectores.some((s) => asignados.has(s))) {
+        throw accessError("FORBIDDEN", OTRO_SECTOR_MSG);
+      }
+    }
+    return moverItem(ctx, args.itemId, args.estado);
+  },
 });
 
 export const entregarItem = authMutation({
