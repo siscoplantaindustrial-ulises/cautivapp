@@ -28,7 +28,7 @@ Read everything until `## Log` before working.
 - [x] T3 — S4, S8, S10, S11: hook "pedido nuevo" on order creation to staff of the items' sectors; text without amounts. Route: inline. Commit: cd40b3a
 - [x] T4 — S2, S5, S6: service worker push/notificationclick handlers, subscribe button and channel preferences UI for the signed-in user; env vars in docs. Route: inline (sw + helpers) + gentle-ai-worker (card, after the context backstop). Commits: de60a82, 22b3928
 - [ ] T5 — S16: docs, manual verification (push on Android), close log. Route: inline.
-- [x] T6 — S3, S5, S7, S10, S12, S15, S16 (per L13): remove the email channel everywhere (Resend sender, email fallback, `canal`, `notificationPrefs.email`, `users.emailVerificado`, email UI toggle and copy, Resend env docs) and update `docs/features/avisos.md` to match. Route: gentle-ai-worker (context backstop).
+- [x] T6 — S3, S5, S7, S10, S12, S15, S16 (per L13): remove the email channel everywhere (Resend sender, email fallback, `canal`, `notificationPrefs.email`, `users.emailVerificado`, email UI toggle and copy, Resend env docs) and update `docs/features/avisos.md` to match. Route: gentle-ai-worker (context backstop). Commit: 0a1d27f
 
 ## Log
 - L1 (user): "seguimos con la feat avisos"
