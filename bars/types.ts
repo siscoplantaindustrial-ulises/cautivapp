@@ -37,9 +37,8 @@ export interface BarIdentity {
 }
 
 export interface BarTheme {
+  /** The app always renders noche (project-scaffold RF3); the día palette is kept but unused. */
   colores: Record<Clima, Paleta>;
-  /** Local times ("HH:MM", tenant time zone) when each clima starts. */
-  horario: { dia: string; noche: string };
 }
 
 export type Icono = "olla" | "carta" | "mesa" | "pedir" | "cuenta";

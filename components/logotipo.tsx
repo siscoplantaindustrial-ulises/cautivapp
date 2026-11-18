@@ -8,13 +8,19 @@ export function Logotipo({
   enLinea = false,
 }: {
   nombre: string;
-  tamano?: "sm" | "md" | "xl";
+  /** `hero` grows with the screen (height and width), capped so it always fits. */
+  tamano?: "sm" | "md" | "xl" | "hero";
   /** Article and name on one line, for compact staff headers. */
   enLinea?: boolean;
 }) {
   const [articulo, ...resto] = nombre.split(" ");
   const tieneArticulo = resto.length > 0 && articulo.length <= 3;
-  const size = { sm: "text-2xl", md: "text-4xl", xl: "text-7xl sm:text-8xl" }[tamano];
+  const size = {
+    sm: "text-2xl",
+    md: "text-4xl",
+    xl: "text-7xl sm:text-8xl",
+    hero: "text-[clamp(4.5rem,min(9.5dvh,22vw),8rem)]",
+  }[tamano];
   // Stacked article relative to the name: small logotypes need a bigger ratio to stay legible.
   const articuloSize = enLinea ? "text-[0.7em]" : tamano === "sm" ? "text-[0.6em]" : "text-[0.38em]";
 
