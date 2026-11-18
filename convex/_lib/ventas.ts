@@ -2,15 +2,15 @@ import type { Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 
 /**
- * R4 / L3: "does this product have sales?". `orderItems` does not exist yet
- * (pedidos-core), so this answers false. pedidos-core replaces the body with a lookup
- * of `orderItems` by product. This is the ONLY place carta-admin asks the question.
+ * R4 / L3 (carta-admin): "does this product have sales?". Answered by pedidos-core:
+ * a product has sales when any order item references it, voided or not (the item
+ * keeps pointing at it). This is the ONLY place carta-admin asks the question.
  */
 type Hook = (ctx: { db: DatabaseReader }, productId: Id<"products">) => Promise<boolean>;
 
 let override: Hook | null = null;
 
-/** Test-only: stands in for pedidos-core. Pass `null` to restore the default. */
+/** Test-only: forces the answer without creating orders. Pass `null` to restore it. */
 export function setVentasOverrideForTest(hook: Hook | null): void {
   override = hook;
 }
@@ -20,5 +20,9 @@ export async function productoTieneVentas(
   productId: Id<"products">,
 ): Promise<boolean> {
   if (override !== null) return override(ctx, productId);
-  return false;
+  const item = await ctx.db
+    .query("orderItems")
+    .withIndex("by_product", (q) => q.eq("productId", productId))
+    .first();
+  return item !== null;
 }

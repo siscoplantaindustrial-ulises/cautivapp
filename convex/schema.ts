@@ -148,4 +148,61 @@ export default defineSchema({
     activa: v.boolean(),
     version: v.number(),
   }).index("by_group", ["groupId"]),
+
+  /**
+   * Pedidos (docs/features/pedidos-core.md): one model for mesa, take away and vianda.
+   * Amounts are never stored here: totals are computed on read from the items (L6).
+   * `sessionId`, `customerId`, `retiroEn` and `formaDePagoElegida` arrive as optional
+   * fields with mesas-y-sesiones and take-away (L4). Never deleted (R5): a cancelled
+   * order keeps its `motivoCancelacion`.
+   */
+  orders: defineTable({
+    canal: v.union(v.literal("mesa"), v.literal("takeaway"), v.literal("vianda")),
+    estado: v.union(
+      v.literal("pendiente"),
+      v.literal("aceptado"),
+      v.literal("en_preparacion"),
+      v.literal("listo"),
+      v.literal("entregado"),
+      v.literal("cancelado"),
+    ),
+    creadoPor: v.id("users"),
+    motivoCancelacion: v.optional(v.string()),
+  }).index("by_estado", ["estado"]),
+
+  /**
+   * R2: a snapshot of the product and its variants at ordering time, never a live
+   * reference for name or price (carta-admin R5). `productId` only links back for
+   * "has sales" (carta-admin R4). `precioUnitario` = base + options, in cents.
+   * `anulado` is the item's terminal state besides `estadoPreparacion` (§8).
+   */
+  orderItems: defineTable({
+    orderId: v.id("orders"),
+    productId: v.id("products"),
+    nombre: v.string(),
+    descripcion: v.optional(v.string()),
+    variantes: v.array(
+      v.object({
+        grupoId: v.id("modifierGroups"),
+        grupo: v.string(),
+        opcionId: v.id("modifierOptions"),
+        opcion: v.string(),
+        precioAdicional: v.number(),
+      }),
+    ),
+    precioUnitario: v.number(),
+    cantidad: v.number(),
+    notas: v.optional(v.string()),
+    sectores: v.array(v.id("productionSectors")),
+    estadoPreparacion: v.union(
+      v.literal("pendiente"),
+      v.literal("en_preparacion"),
+      v.literal("listo"),
+      v.literal("entregado"),
+    ),
+    anulado: v.boolean(),
+    motivoAnulacion: v.optional(v.string()),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_product", ["productId"]),
 });
