@@ -9,6 +9,7 @@ import type { Id } from "./_generated/dataModel";
 
 const setSectors = makeFunctionReference<"mutation">("staff:setSectors");
 const list = makeFunctionReference<"query">("staff:list");
+const staffSectores = makeFunctionReference<"query">("staff:sectores");
 const OTRO_SECTOR = "Ese ítem es de otro sector.";
 
 const asignar = (f: Fixture, membershipId: Id<"memberships">, sectores: Id<"productionSectors">[], who: "dueno" | "mozo" | "encargado" = "dueno") =>
@@ -80,6 +81,22 @@ describe("S14: staff:setSectors", () => {
       "FORBIDDEN",
       MSG.higher,
     );
+  });
+});
+
+describe("S14: staff:sectores (choices for the assignment)", () => {
+  it("lists every production sector to who manages staff, and only to them", async () => {
+    const f = await setup();
+    const c = await cartaDePrueba(f);
+    const sectores = (await f.as("gestor").query(staffSectores, {})) as { _id: string; nombre: string }[];
+    expect(sectores.map((s) => [s._id, s.nombre]).sort()).toEqual(
+      [
+        [c.sectores.barra, "barra"],
+        [c.sectores.cocina, "cocina"],
+        [c.sectores.parrilla, "parrilla"],
+      ].sort(),
+    );
+    await expectRejectedUnchanged(f, () => f.as("mozo").query(staffSectores, {}), "FORBIDDEN", MSG.noPermission);
   });
 });
 

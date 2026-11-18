@@ -200,6 +200,14 @@ export const setExtraPermissions = authMutation({
   },
 });
 
+/** cocina-y-barra S14: the sectors to choose from when assigning them (`staff:setSectors`). */
+export const sectores = authQuery({
+  args: {},
+  permission: "users.manage",
+  handler: async (ctx) =>
+    (await ctx.db.query("productionSectors").collect()).map((s) => ({ _id: s._id, nombre: s.nombre })),
+});
+
 /**
  * cocina-y-barra S14: the production sectors whose items this member prepares; an empty
  * list means every sector. Same guards as the other staff changes.
