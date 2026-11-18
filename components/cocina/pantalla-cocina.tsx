@@ -24,11 +24,20 @@ const CLAVE_SECTOR = "cocina.sector";
 const CLAVE_SONIDO = "cocina.sonido";
 const CADA_30S = 30_000;
 
-function useAhora() {
-  const [ahora, setAhora] = useState(() => Date.now());
+/**
+ * Current time for elapsed and late marks. `null` until mounted: reading the clock during
+ * render breaks the production prerender of `/cocina` (Next.js blocking-prerender-current-time).
+ */
+function useAhora(): number | null {
+  const [ahora, setAhora] = useState<number | null>(null);
   useEffect(() => {
-    const id = setInterval(() => setAhora(Date.now()), CADA_30S);
-    return () => clearInterval(id);
+    const tick = () => setAhora(Date.now());
+    const primero = setTimeout(tick, 0);
+    const id = setInterval(tick, CADA_30S);
+    return () => {
+      clearTimeout(primero);
+      clearInterval(id);
+    };
   }, []);
   return ahora;
 }
@@ -151,13 +160,15 @@ function TarjetaPedido({
   copy,
 }: {
   pedido: Pedido;
-  ahora: number;
+  ahora: number | null;
   demora: number;
   textos: Textos;
   copy: BarCopy;
 }) {
-  const minutos = minutosTranscurridos(pedido.creadoEn, ahora);
-  const demorado = pedido.items.some((i) => esDemorado(i, ahora, demora));
+  // Before the clock is read (first render), nothing has elapsed and nothing is late.
+  const reloj = ahora ?? pedido.creadoEn;
+  const minutos = minutosTranscurridos(pedido.creadoEn, reloj);
+  const demorado = pedido.items.some((i) => esDemorado(i, reloj, demora));
   return (
     <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${demorado ? "border-danger" : "border-rule"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -170,7 +181,7 @@ function TarjetaPedido({
       </p>
       <ul className="flex flex-col divide-y divide-rule">
         {pedido.items.map((item) => (
-          <FilaItem key={item._id} item={item} demorado={esDemorado(item, ahora, demora)} textos={textos} copy={copy} />
+          <FilaItem key={item._id} item={item} demorado={esDemorado(item, reloj, demora)} textos={textos} copy={copy} />
         ))}
       </ul>
     </li>
