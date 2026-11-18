@@ -38,21 +38,21 @@ export const desuscribirPush = userMutation({
   },
 });
 
-/** §2: the caller's channel preferences (both on by default). */
+/** §2: the caller's push preference (on by default). */
 export const preferencias = userQuery({
   args: {},
   handler: async (ctx) => preferenciasOf(ctx, ctx.user._id),
 });
 
-/** §2, §7: save the caller's own channel preferences. */
+/** §2, §7: save the caller's own push preference. */
 export const guardarPreferencias = userMutation({
-  args: { push: v.boolean(), email: v.boolean() },
+  args: { push: v.boolean() },
   handler: async (ctx, args) => {
     const row = await findPrefsOf(ctx, ctx.user._id);
     if (row === null) {
-      await ctx.db.insert("notificationPrefs", { userId: ctx.user._id, push: args.push, email: args.email });
+      await ctx.db.insert("notificationPrefs", { userId: ctx.user._id, push: args.push });
     } else {
-      await ctx.db.patch(row._id, { push: args.push, email: args.email });
+      await ctx.db.patch(row._id, { push: args.push });
     }
     return null;
   },

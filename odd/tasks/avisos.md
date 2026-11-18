@@ -6,20 +6,20 @@ Read everything until `## Log` before working.
 ## Specs
 - S1 (§1): "Avisar a clientes y personal cuando algo cambia, aunque no tengan la app abierta."
 - S2 (§2): "Push web (Android; iPhone con la app agregada a la pantalla de inicio)." — per L3: web-push with VAPID keys from env; service worker `public/sw.js` handles `push` and `notificationclick`.
-- S3 (§2): "Email con Resend como respaldo." — per L3: Resend sandbox sender `onboarding@resend.dev` until the owner sets key and domain; tests mock the senders.
+- S3 (§2): REMOVED per L13 ("mail no se va a usar al final, quita todo lo relacionado a eso"): no email channel, no Resend.
 - S4 (§2): "Personal: pedido nuevo, llamado de mesa, pago en revisión." — per L2: only "pedido nuevo" is wired now; recipients are active staff whose sectors include a sector of any item of the order (no sectors assigned = all sectors, as in cocina-y-barra S14). The other events (cliente: "pedido aceptado y listo, reserva confirmada, recordatorio de reserva"; personal: "llamado de mesa, pago en revisión"; dueño: "descuento cargado, diferencia de caja") are hooked by their own features through the same dispatch entry point.
-- S5 (§2, RF2): "Preferencias por usuario." / "Cada evento elige canal según preferencias y suscripciones." — per L2: preferences per channel (push on/off, email on/off), both on by default.
+- S5 (§2, RF2): "Preferencias por usuario." / "Cada evento elige canal según preferencias y suscripciones." — per L13/L14: push is the only channel; the preference is push on/off per user (on by default); an aviso is enqueued only when push is on and the user has at least one subscription.
 - S6 (RF1): "Suscribirse y desuscribirse a push."
-- S7 (R1): "Sin push disponible, el aviso al cliente sale por email si hay email."
+- S7 (R1): REMOVED per L13: no email fallback; without push available there is no aviso.
 - S8 (R2, §11): "Un evento no genera dos avisos al mismo destinatario." / "Evento repetido → un solo aviso."
 - S9 (R3): "Los envíos corren en actions programadas: nunca bloquean la mutación que los origina."
-- S10 (R4, §11): "Un fallo de envío nunca revierte la operación de negocio." / "Resend caído → el pedido queda listo igual y el envío se reintenta."
+- S10 (R4, §11): "Un fallo de envío nunca revierte la operación de negocio." — per L13: example becomes "servicio push caído → el pedido queda igual y el envío se reintenta".
 - S11 (R5): "El texto no incluye montos ni datos de otros comensales."
-- S12 (§6): "Suscripciones push válidas; emails verificados."
+- S12 (§6): "Suscripciones push válidas" — per L13: "emails verificados" removed (no `users.emailVerificado`; `ensureUser` back to its previous behavior).
 - S13 (§7): "Cada usuario sobre sus preferencias."
 - S14 (§8): "Envío: `pendiente` → `enviado` o `fallido` (con hasta 3 reintentos)."
-- S15 (§9): "Suscripción vencida: se elimina y se usa el respaldo."
-- S16 (§10): "Reglas con test; push recibido en Android y email recibido."
+- S15 (§9): "Suscripción vencida: se elimina" — per L13: no fallback; if every device of the recipient expired, the aviso ends `fallido` without retries.
+- S16 (§10): "Reglas con test; push recibido en Android" — per L13: "email recibido" removed.
 - Out of scope (§3, §13): "WhatsApp y SMS." / "Entrega de push en iOS."
 
 ## Tasks
@@ -27,7 +27,8 @@ Read everything until `## Log` before working.
 - [x] T2 — S7, S8, S9, S10, S12, S14, S15: `notificationDeliveries` + internal dispatch (dedup by event key and recipient, channel choice, scheduled send action with web-push and Resend, up to 3 retries, expired subscription removal and fallback); `users.emailVerificado`. Risk: item 2 (VAPID/Resend secrets), item 5 (new dependency web-push). Route: inline + gentle-ai-verify. Commit: d56fd31
 - [x] T3 — S4, S8, S10, S11: hook "pedido nuevo" on order creation to staff of the items' sectors; text without amounts. Route: inline. Commit: cd40b3a
 - [x] T4 — S2, S5, S6: service worker push/notificationclick handlers, subscribe button and channel preferences UI for the signed-in user; env vars in docs. Route: inline (sw + helpers) + gentle-ai-worker (card, after the context backstop). Commits: de60a82, 22b3928
-- [ ] T5 — S16: docs, manual verification (push on Android, email received), close log. Route: inline.
+- [ ] T5 — S16: docs, manual verification (push on Android), close log. Route: inline.
+- [x] T6 — S3, S5, S7, S10, S12, S15, S16 (per L13): remove the email channel everywhere (Resend sender, email fallback, `canal`, `notificationPrefs.email`, `users.emailVerificado`, email UI toggle and copy, Resend env docs) and update `docs/features/avisos.md` to match. Route: gentle-ai-worker (context backstop).
 
 ## Log
 - L1 (user): "seguimos con la feat avisos"
@@ -42,3 +43,6 @@ Read everything until `## Log` before working.
 - L10 (evidence, T4 part 1): RED helpers module missing + 4/5 sw tests failing → GREEN 14/14 (`lib/avisos/push.test.ts`, `lib/avisos/sw.test.ts`).
 - L11 (evidence, T4 part 2): worker built `components/avisos/preferencias-avisos.tsx` (+ `TextosAvisos` copy) on `/cocina` and `/panel`; no component test harness, so no RED; tsc, eslint, vitest 658/658 and `npm run build` (/cocina and /panel prerender) pass. e2e skipped: without Clerk the card renders nothing.
 - L12 (evidence, T5): env vars documented in `docs/entornos.md`; final suite 658/658, typecheck and lint clean. Pending: manual S16 check (push received on Android, email received) by the owner.
+- L13 (user): "mail no se va a usar al final, quita todo lo relacionado a eso"
+- L14 (parent decision, T6): keep "Preferencias por usuario" as a single push on/off toggle; drop the `canal` field from `notificationDeliveries` (push only); revert `ensureUser`/`users.emailVerificado` from T2; `docs/arquitectura.md` keeps Resend for other features (recibos, confirmaciones) and is not touched.
+- L15 (evidence, T6): worker removed the email channel (`marcarVencido` replaces `pasarAEmail`; prefs `{ push }`; schema without `canal`, `notificationPrefs.email`, `users.emailVerificado`); `convex/users.ts` identical to d75cdd9; vitest 653/653, typecheck, lint and build pass; `git grep` for resend/email in avisos code and docs returns nothing. RED not applicable (removal: tests narrowed).

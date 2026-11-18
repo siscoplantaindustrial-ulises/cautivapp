@@ -118,7 +118,7 @@ export interface TextosCocina {
 }
 
 /** cocina-y-barra S6: orders ready and not delivered yet, for the floor and the counter. */
-/** Avisos (S2, S5, S6): suscripción push de este dispositivo y preferencias por canal. */
+/** Avisos (S2, S5, S6): suscripción push de este dispositivo y preferencia de avisos. */
 export interface TextosAvisos {
   titulo: string;
   cargando: string;
@@ -130,7 +130,7 @@ export interface TextosAvisos {
   permisoNegado: string;
   suscripcionIncompleta: string;
   soporte: Record<"sin-soporte" | "sin-configurar" | "bloqueado", string>;
-  preferencias: { titulo: string; push: string; email: string; guardado: string };
+  preferencias: { titulo: string; push: string; guardado: string };
 }
 
 export interface TextosListos {

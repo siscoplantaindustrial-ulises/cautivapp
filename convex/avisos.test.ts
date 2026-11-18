@@ -74,24 +74,23 @@ describe("S12 (§6): suscripciones push válidas", () => {
   });
 });
 
-describe("S5, S13 (§2, §7): preferencias por canal, cada usuario sobre las suyas", () => {
-  it("defaults to push and email on", async () => {
+describe("S5, S13 (§2, §7): preferencia de push, cada usuario sobre las suyas", () => {
+  it("defaults to push on", async () => {
     const f = await setup();
-    expect(await f.as("mozo").query(fn.preferencias, {})).toEqual({ push: true, email: true });
+    expect(await f.as("mozo").query(fn.preferencias, {})).toEqual({ push: true });
   });
 
   it("saves the caller's own preferences without touching anyone else's", async () => {
     const f = await setup();
-    await f.as("mozo").mutation(fn.guardar, { push: false, email: true });
-    await f.as("mozo").mutation(fn.guardar, { push: false, email: false });
-    expect(await f.as("mozo").query(fn.preferencias, {})).toEqual({ push: false, email: false });
-    expect(await f.as("cocina").query(fn.preferencias, {})).toEqual({ push: true, email: true });
+    await f.as("mozo").mutation(fn.guardar, { push: false });
+    expect(await f.as("mozo").query(fn.preferencias, {})).toEqual({ push: false });
+    expect(await f.as("cocina").query(fn.preferencias, {})).toEqual({ push: true });
     const rows = await f.t.run((ctx) => ctx.db.query("notificationPrefs").collect());
     expect(rows.map((r) => r.userId)).toEqual([f.users.mozo]);
   });
 
   it("rejects an anonymous caller and changes nothing", async () => {
     const f = await setup();
-    await expectRejectedUnchanged(f, () => f.t.mutation(fn.guardar, { push: false, email: false }), "UNAUTHENTICATED");
+    await expectRejectedUnchanged(f, () => f.t.mutation(fn.guardar, { push: false }), "UNAUTHENTICATED");
   });
 });

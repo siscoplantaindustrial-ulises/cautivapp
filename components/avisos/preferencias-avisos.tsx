@@ -13,7 +13,7 @@ import { claveServidor, datosSuscripcion, estadoSoporte, type Soporte } from "@/
 
 type Dispositivo = { soporte: Soporte; suscrito: boolean };
 
-/** Suscripción push de este dispositivo y preferencias por canal (S2, S5, S6). Solo para personal activo. */
+/** Suscripción push de este dispositivo y preferencia de avisos (S2, S5, S6). Solo para personal activo. */
 export function PreferenciasAvisos({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: MensajesApi }) {
   if (useAcceso() === null) return null;
   return <Tarjeta copy={copy} erroresApi={erroresApi} />;
@@ -82,9 +82,9 @@ function Tarjeta({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: Mensaje
     await actualizar();
   };
 
-  const cambiar = (canal: "push" | "email", valor: boolean) => {
+  const cambiar = (valor: boolean) => {
     if (!preferencias) return;
-    void accion.correr(() => guardar({ ...preferencias, [canal]: valor }), copy.preferencias.guardado);
+    void accion.correr(() => guardar({ push: valor }), copy.preferencias.guardado);
   };
 
   return (
@@ -116,18 +116,16 @@ function Tarjeta({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: Mensaje
       )}
       <fieldset className="flex flex-col gap-2 border-t border-rule pt-3">
         <legend className="font-semibold">{copy.preferencias.titulo}</legend>
-        {(["push", "email"] as const).map((canal) => (
-          <label key={canal} className="flex min-h-12 items-center gap-3">
-            <input
-              type="checkbox"
-              className="size-5"
-              checked={preferencias?.[canal] ?? false}
-              disabled={!preferencias || accion.pendiente}
-              onChange={(e) => cambiar(canal, e.target.checked)}
-            />
-            {copy.preferencias[canal]}
-          </label>
-        ))}
+        <label className="flex min-h-12 items-center gap-3">
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={preferencias?.push ?? false}
+            disabled={!preferencias || accion.pendiente}
+            onChange={(e) => cambiar(e.target.checked)}
+          />
+          {copy.preferencias.push}
+        </label>
       </fieldset>
       <Avisos error={accion.error} hecho={accion.hecho} />
     </section>

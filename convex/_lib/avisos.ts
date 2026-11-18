@@ -15,9 +15,9 @@ export const MAX_INTENTOS = 4;
 /** Delay before retry n (1-based): 30 s, 2 min, 8 min. */
 export const backoffMs = (intentos: number) => 30_000 * 4 ** (intentos - 1);
 
-/** Channel preferences (avisos §2, RF2). No stored row means both channels on. */
-export type Preferencias = { push: boolean; email: boolean };
-export const DEFAULT_PREFERENCIAS: Preferencias = { push: true, email: true };
+/** Push preference (avisos §2, RF2). No stored row means push on. */
+export type Preferencias = { push: boolean };
+export const DEFAULT_PREFERENCIAS: Preferencias = { push: true };
 
 export async function findPrefsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">) {
   return ctx.db
@@ -28,7 +28,7 @@ export async function findPrefsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">
 
 export async function preferenciasOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">): Promise<Preferencias> {
   const row = await findPrefsOf(ctx, userId);
-  return row === null ? DEFAULT_PREFERENCIAS : { push: row.push, email: row.email };
+  return row === null ? DEFAULT_PREFERENCIAS : { push: row.push };
 }
 
 export async function subscriptionsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">) {
@@ -38,21 +38,10 @@ export async function subscriptionsOf(ctx: Pick<QueryCtx, "db">, userId: Id<"use
     .collect();
 }
 
-/** §6: email only to a verified address. */
-export async function verifiedEmailOf(ctx: Pick<QueryCtx, "db">, userId: Id<"users">) {
-  const user = await ctx.db.get(userId);
-  return user !== null && user.emailVerificado === true && user.email !== "" ? user.email : null;
-}
-
-/** RF2, R1: push when allowed and subscribed; otherwise email when allowed and verified. */
-export async function elegirCanal(
-  ctx: Pick<QueryCtx, "db">,
-  userId: Id<"users">,
-): Promise<"push" | "email" | null> {
+/** RF2: an aviso exists only when push is on and the user has at least one subscription. */
+export async function elegirCanal(ctx: Pick<QueryCtx, "db">, userId: Id<"users">): Promise<boolean> {
   const prefs = await preferenciasOf(ctx, userId);
-  if (prefs.push && (await subscriptionsOf(ctx, userId)).length > 0) return "push";
-  if (prefs.email && (await verifiedEmailOf(ctx, userId)) !== null) return "email";
-  return null;
+  return prefs.push && (await subscriptionsOf(ctx, userId)).length > 0;
 }
 
 /**
@@ -68,13 +57,11 @@ export async function encolarAviso(ctx: MutationCtx, aviso: Aviso, destinatarios
       .withIndex("by_clave_user", (q) => q.eq("clave", aviso.clave).eq("userId", userId))
       .first();
     if (existing !== null) continue;
-    const canal = await elegirCanal(ctx, userId);
-    if (canal === null) continue;
+    if (!(await elegirCanal(ctx, userId))) continue;
     const now = Date.now();
     const id = await ctx.db.insert("notificationDeliveries", {
       clave: aviso.clave,
       userId,
-      canal,
       titulo: aviso.titulo,
       cuerpo: aviso.cuerpo,
       url: aviso.url,

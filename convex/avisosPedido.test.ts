@@ -1,18 +1,29 @@
 // @vitest-environment edge-runtime
+import { createECDH, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import webpush from "web-push";
 import { setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, ordersOf, pedidos, type Carta } from "./_test/orders.helper";
 
 const setSectors = (f: Fixture, membershipId: Id<"memberships">, sectores: Id<"productionSectors">[]) =>
   f.t.run((ctx) => ctx.db.patch(membershipId, { sectores }));
 
-/** Every user gets a verified email, so each recipient has a channel (email). */
+/** A real browser-shaped subscription (valid P-256 key) so web-push can encrypt. */
+function deviceKeys() {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return { p256dh: ecdh.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
+}
+
+/** Every user gets a push subscription, so each recipient has a channel. */
 async function bar() {
   const f = await setup();
   const c = await cartaDePrueba(f);
   await f.t.run(async (ctx) => {
-    for (const id of Object.values(f.users)) await ctx.db.patch(id, { emailVerificado: true });
+    for (const [n, userId] of Object.values(f.users).entries()) {
+      await ctx.db.insert("pushSubscriptions", { userId, endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, ...deviceKeys(), creadoEn: 0 });
+    }
   });
   await setSectors(f, f.memberships.cocina, [c.sectores.cocina]);
   await setSectors(f, f.memberships.encargado, [c.sectores.barra]);
@@ -27,10 +38,11 @@ const milanesa = (c: Carta) => ({ productId: c.milanesa, opciones: [c.jugosa], c
 const deliveries = (f: Fixture) => f.t.run((ctx) => ctx.db.query("notificationDeliveries").collect());
 const recipients = async (f: Fixture) => (await deliveries(f)).map((d) => d.userId).sort();
 
-let sent: string[];
 beforeEach(() => {
-  sent = [];
-  vi.stubEnv("RESEND_API_KEY", "re_test_key");
+  const keys = webpush.generateVAPIDKeys();
+  vi.stubEnv("VAPID_PUBLIC_KEY", keys.publicKey);
+  vi.stubEnv("VAPID_PRIVATE_KEY", keys.privateKey);
+  vi.stubEnv("VAPID_SUBJECT", "mailto:avisos@example.com");
   vi.useFakeTimers();
 });
 afterEach(() => {
@@ -38,13 +50,10 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
-const stubResend = (status: number) =>
+const stubPushDown = (status: number) =>
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (_url: string, init: RequestInit) => {
-      sent.push(init.body as string);
-      return new Response(null, { status });
-    }),
+    vi.fn(async () => new Response(null, { status })),
   );
 
 describe("S4: pedido nuevo → personal de los sectores de sus ítems", () => {
@@ -99,14 +108,13 @@ describe("S8, S11 (R2, R5): one aviso per recipient, text without amounts or din
 });
 
 describe("S10 (R4, §11): un fallo de envío nunca revierte el pedido", () => {
-  it("with Resend down the order stays and the avisos end fallido after the retries", async () => {
+  it("with the push service down the order stays and the avisos end fallido after the retries", async () => {
     const { f, c } = await bar();
-    stubResend(500);
+    stubPushDown(500);
     const { id } = await crear(f, [flan(c)]);
     await f.t.finishAllScheduledFunctions(() => vi.runAllTimers());
     const { orders } = await ordersOf(f);
     expect(orders.map((o) => [o._id, o.estado])).toEqual([[id, "pendiente"]]);
     expect(new Set((await deliveries(f)).map((d) => d.estado))).toEqual(new Set(["fallido"]));
-    expect(sent.every((body) => !/\$|8500|3000|850000|300000/.test(body))).toBe(true);
   });
 });

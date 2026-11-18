@@ -122,7 +122,6 @@ export const copy = {
     preferencias: {
       titulo: "Cómo querés recibirlos",
       push: "Notificaciones en el dispositivo",
-      email: "Email",
       guardado: "Preferencias guardadas.",
     },
   },
