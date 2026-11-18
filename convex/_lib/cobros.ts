@@ -9,6 +9,7 @@ import type { DatabaseReader } from "../_generated/server";
 type Ctx = { db: DatabaseReader };
 export type CobrosHooks = {
   cobrosDelPedido?: (ctx: Ctx, orderId: Id<"orders">) => Promise<{ cobrado: number; devuelto: number }>;
+  itemCobrado?: (ctx: Ctx, itemId: Id<"orderItems">) => Promise<boolean>;
 };
 
 let override: CobrosHooks = {};
@@ -21,4 +22,10 @@ export function setCobrosOverrideForTest(hooks: CobrosHooks): void {
 export async function cobrosDelPedido(ctx: Ctx, orderId: Id<"orders">): Promise<{ cobrado: number; devuelto: number }> {
   if (override.cobrosDelPedido) return override.cobrosDelPedido(ctx, orderId);
   return { cobrado: 0, devuelto: 0 };
+}
+
+/** R6: whether money was collected for this item (false until payments exist). */
+export async function itemCobrado(ctx: Ctx, itemId: Id<"orderItems">): Promise<boolean> {
+  if (override.itemCobrado) return override.itemCobrado(ctx, itemId);
+  return false;
 }

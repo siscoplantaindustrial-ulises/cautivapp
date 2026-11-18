@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { cobrosDelPedido } from "./_lib/cobros";
+import { audit } from "./_lib/audit";
+import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
 import { accessError } from "./_lib/errors";
 import {
   ADMITE_ITEMS,
@@ -153,5 +154,76 @@ export const obtener = authQuery({
         devuelto,
       }),
     };
+  },
+});
+
+const MOTIVO_MSG = "Indicá el motivo.";
+const COBRADO_MSG = "Registrá la devolución antes de anular un ítem cobrado.";
+const MOTIVO_MAX = 500;
+const CANCELABLES: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion"];
+
+/** R5: the motivo is trimmed, mandatory and at most 500 characters; checked before any write. */
+function motivoValido(motivo: string): string {
+  const limpio = motivo.trim();
+  if (limpio === "") throw accessError("INVALID_INPUT", MOTIVO_MSG);
+  if (limpio.length > MOTIVO_MAX) throw accessError("INVALID_INPUT");
+  return limpio;
+}
+
+const vistaItem = (i: Doc<"orderItems">, anulado: boolean) => ({
+  anulado,
+  nombre: i.nombre,
+  cantidad: i.cantidad,
+  precioUnitario: i.precioUnitario,
+  estadoPreparacion: i.estadoPreparacion,
+});
+
+/** RF3/R5/R6: void one item (any preparation state) with motivo and audit; never deleted. */
+export const anularItem = authMutation({
+  args: { itemId: v.id("orderItems"), motivo: v.string() },
+  permission: "orders.cancel",
+  handler: async (ctx, args) => {
+    const motivo = motivoValido(args.motivo);
+    const item = await ctx.db.get(args.itemId);
+    if (item === null) throw accessError("NOT_FOUND");
+    const order = await getOrder(ctx, item.orderId);
+    if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
+    if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
+    await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    await audit(ctx, {
+      accion: "orderItems.void",
+      entidad: "orderItems",
+      id: item._id,
+      antes: vistaItem(item, false),
+      despues: vistaItem(item, true),
+      motivo,
+    });
+    return null;
+  },
+});
+
+/** RF3/R5/S23: cancel the order (no charge): every live item is voided with the same motivo. */
+export const cancelar = authMutation({
+  args: { orderId: v.id("orders"), motivo: v.string() },
+  permission: "orders.cancel",
+  handler: async (ctx, args) => {
+    const motivo = motivoValido(args.motivo);
+    const order = await getOrder(ctx, args.orderId);
+    if (!CANCELABLES.includes(order.estado)) throw accessError("INVALID_TRANSITION");
+    const vivos = (await itemsDelPedido(ctx, order._id)).filter((i) => !i.anulado);
+    for (const item of vivos) {
+      if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
+    }
+    for (const item of vivos) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
+    await audit(ctx, {
+      accion: "orders.cancel",
+      entidad: "orders",
+      id: order._id,
+      antes: { estado: order.estado },
+      despues: { estado: "cancelado" },
+      motivo,
+    });
+    return null;
   },
 });

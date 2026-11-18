@@ -6,8 +6,9 @@ import { v, type VLiteral, type VUnion } from "convex/values";
  *
  * Only the actions of features that exist today live here; each new feature adds its
  * own (RF1: precios, descuentos, anulaciones, devoluciones, caja, puntos, stock,
- * configuración, aperturas y cierres). No spec marks a current action with a
- * mandatory motivo, so none is: the mechanism is tested with a test-only catalog.
+ * configuración, aperturas y cierres). Only actions a spec marks with a mandatory
+ * motivo set it: pedidos-core R5 (void an item, cancel an order). The mechanism is also
+ * tested with a test-only catalog.
  */
 export const AUDIT_ENTIDADES = [
   "memberships",
@@ -16,6 +17,8 @@ export const AUDIT_ENTIDADES = [
   "users",
   "products",
   "modifierOptions",
+  "orders",
+  "orderItems",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -38,6 +41,9 @@ export const AUDIT_CATALOG = {
   // carta-admin (R3): every price change, single edit or mass increase.
   "products.priceChange": { entidad: "products", motivoObligatorio: false },
   "modifierOptions.priceChange": { entidad: "modifierOptions", motivoObligatorio: false },
+  // pedidos-core (R5): voiding and cancelling always carry a motivo.
+  "orderItems.void": { entidad: "orderItems", motivoObligatorio: true },
+  "orders.cancel": { entidad: "orders", motivoObligatorio: true },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;
