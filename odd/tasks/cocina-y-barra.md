@@ -47,3 +47,4 @@ Read everything until `## Log` before working.
 - L13 (slice boundary): slice 3 = f3db953 + T4 + T5 (c17f7f4, 9ca62e4). Next: T6 docs.
 - L14 (evidence, T6): worker added `## 15. Implementación` to `docs/features/cocina-y-barra.md` (§1–14 untouched), aligned `docs/modelo-datos.md` (memberships.sectores, orderItems.agregado, configuracion.demoraMinutos) and added one note to pedidos-core §15. Docs-only, no tests apply. Feature closes with this commit.
 - L15 (pending, user): manual check in a browser (two screens, cocina and barra, with a mixed order; sound; tablet), then push/PR/merge, all the user's decision.
+- L16 (user): "funciona todo bien, ya lo probe, push y merge directamente hace" — manual check passed (sectors seeded by hand in the dev deployment: no panel button calls `sectores:asegurar`, a carta-admin gap left as follow-up); push and merge authorized.
