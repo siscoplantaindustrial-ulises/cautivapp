@@ -59,3 +59,35 @@ Errores de redondeo: concentrados en `allocate`.
 
 ## 14. Decisiones pendientes
 Política de cancelación con cargo (por defecto: sin cargo).
+
+## 15. Implementación (backend)
+- **Funciones públicas (S6, S7, S17, S18)**: `convex/orders.ts`, solo para el personal (los canales públicos de take-away y viandas reutilizarán `_lib/pedidos.ts`).
+
+  | Función | Permiso | Qué hace |
+  | --- | --- | --- |
+  | `orders:crear` {canal, items} | `orders.create` | Crea el pedido en `pendiente` con sus ítems, todo o nada. |
+  | `orders:agregarItems` {orderId, items} | `orders.create` | Solo canal `mesa` en `pendiente`, `aceptado` o `en_preparacion`; si no, `CONFLICT`. |
+  | `orders:atenderPedido` {orderId, estado} | `orders.create` | Pasa a `aceptado` o `entregado`. |
+  | `orders:prepararPedido` {orderId, estado} | `orders.prepare` | Pasa a `en_preparacion` o `listo`. |
+  | `orders:prepararItem` {itemId, estado} | `orders.prepare` | Ítem a `en_preparacion` o `listo`. |
+  | `orders:entregarItem` {itemId} | `orders.create` | Ítem a `entregado`. |
+  | `orders:anularItem` {itemId, motivo} | `orders.cancel` | Anula un ítem. |
+  | `orders:cancelar` {orderId, motivo} | `orders.cancel` | Cancela el pedido. |
+  | `orders:obtener` {orderId} | `orders.read` | Pedido con ítems; con montos y `totales` solo si corresponde. |
+
+  Las transiciones se dividen por permiso (en vez de un permiso genérico) para que cada wrapper declare el suyo.
+- **Entrada estricta (R1, S9, S21)**: `itemInput` (`_lib/pedidos.ts`) acepta solo `productId`, `opciones` (ids), `cantidad` y `notas`. El validador es estricto: un precio o total en el payload se rechaza antes de ejecutar el handler.
+- **Snapshot (R2, S10, S21)**: cada ítem guarda `nombre`, `descripcion`, `variantes` (`grupoId`, `grupo`, `opcionId`, `opcion`, `precioAdicional`), `precioUnitario` (base + adicionales, con `calcularPrecio` de carta-publica), `cantidad`, `notas`, `sectores` y `estadoPreparacion`. `productId` solo sirve para "tiene ventas". Cambiar la carta después no altera el pedido.
+- **Validaciones (S15, S16, S19)**: cantidad entera 1–99, notas recortadas hasta 140, variantes según `calcularPrecio` (`INVALID_INPUT` si faltan elecciones). Producto o categoría inactivos, o producto agotado: `CONFLICT` con el nombre (`"Flan" está agotado.`). Se valida todo antes de escribir: un ítem inválido falla el pedido entero.
+- **Importes (R3, R4, S4, S11, S12, S22)**: `_lib/allocate.ts` `allocate(total, pesos)` es el único lugar donde se reparte un importe: mayor resto con `BigInt`, empates por posición; rechaza entradas vacías, negativas o no enteras, y pesos todos en cero con total positivo. `_lib/totales.ts` tiene `montoDescuento`, `repartirDescuento` (reparte con `allocate`, tope en el consumo) y `calcularTotales`. Cada descuento porcentual se aplica sobre el consumo (no se componen), redondeado al centavo, y su suma nunca supera el consumo (total ≥ 0). Casos fijos de `docs/testing.md` (100,00 / 3, 10.000,00 / 3, 15 %) en `convex/_lib/totales.test.ts`.
+- **Totales al leer (S2, S8)**: no se guardan importes en `orders`; `orders:obtener` calcula `{ consumo, descuentos, total, cobrado, devuelto, saldo }` desde los ítems no anulados. Hoy `descuentos` y `cobrado` son 0 (aún no existen esos módulos).
+- **Cocina sin montos (S17)**: `obtener` devuelve precios, subtotales, adicionales y `totales` solo con `orders.create` o `orders.cancel`. Con solo `orders.read`/`orders.prepare` el mismo pedido sale sin ningún importe.
+- **Transiciones (S18, S21)**: pedido, un paso adelante: `pendiente` → `aceptado` → `en_preparacion` → `listo` → `entregado`. Salto por canal (`_lib/pedidos.ts`): solo vianda `aceptado` → `listo`. `cancelado` se alcanza únicamente con `orders:cancelar`. Ítem: `pendiente` → `en_preparacion` → `listo` → `entregado`; un ítem anulado o de un pedido cancelado no se mueve. Una transición inválida responde `INVALID_TRANSITION` (p. ej. `entregado` → `en_preparacion`).
+- **Anulación y cancelación (S5, S13, S14, S21, S23)**: nada se borra. El `motivo` se recorta, es obligatorio (`INVALID_INPUT` "Indicá el motivo.") y admite hasta 500 caracteres. `anularItem` vale en cualquier `estadoPreparacion` (incluso `entregado`); un ítem ya anulado o de un pedido cancelado da `INVALID_TRANSITION`. Si `itemCobrado` es verdadero: `CONFLICT` "Registrá la devolución antes de anular un ítem cobrado." (R6). `cancelar` solo desde `pendiente`, `aceptado` o `en_preparacion`; aplica R6 a todos los ítems vivos, anula cada uno con el mismo motivo (conserva el motivo de los ya anulados), guarda `motivoCancelacion` y deja el estado en `cancelado`. Auditoría (`motivoObligatorio`): `orderItems.void` (entidad `orderItems`; `antes`/`despues` con `anulado`, `nombre`, `cantidad`, `precioUnitario`, `estadoPreparacion`) y `orders.cancel` (entidad `orders`; `antes` `{ estado }`, `despues` `{ estado: "cancelado" }`, una sola fila por cancelación).
+- **§14 resuelta por defecto (S23)**: sin cargo. Cancelar anula todos los ítems, así el total queda en 0. Si el dueño decide cobrar un cargo por cancelar, hay que cambiar esta regla.
+- **Ventas (S24)**: `productoTieneVentas` (`_lib/ventas.ts`) responde desde `orderItems` (índice `by_product`).
+- **Tablas (S2, S3)**: `orders` (`canal`, `estado`, `creadoPor`, `motivoCancelacion`) y `orderItems`, sin `tenantId`. Nunca se borran filas.
+- **Puntos de conexión para otras features**:
+  - `_lib/cobros.ts`: `cobrosDelPedido` (devuelve `{ cobrado: 0, devuelto: 0 }`) e `itemCobrado` (`false`). pagos-mercadopago y pago-en-mesa reemplazan estos cuerpos; es el único lugar donde pedidos-core pregunta por pagos. En tests se simulan con `setCobrosOverrideForTest`.
+  - Descuentos: `calcularTotales` y `repartirDescuento` reciben los descuentos como parámetro; `obtener` pasa una lista vacía. descuentos-puntuales agrega la tabla y la pasa.
+  - Campos opcionales a agregar: `sessionId` (mesas-y-sesiones); `customerId`, `retiroEn` y `formaDePagoElegida` (take-away). Mientras no exista `sessionId`, un pedido de `mesa` admite ítems mientras no esté `listo`, `entregado` ni `cancelado`.
