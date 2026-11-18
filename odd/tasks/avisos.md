@@ -27,7 +27,7 @@ Read everything until `## Log` before working.
 - [x] T2 — S7, S8, S9, S10, S12, S14, S15: `notificationDeliveries` + internal dispatch (dedup by event key and recipient, channel choice, scheduled send action with web-push and Resend, up to 3 retries, expired subscription removal and fallback); `users.emailVerificado`. Risk: item 2 (VAPID/Resend secrets), item 5 (new dependency web-push). Route: inline + gentle-ai-verify. Commit: d56fd31
 - [x] T3 — S4, S8, S10, S11: hook "pedido nuevo" on order creation to staff of the items' sectors; text without amounts. Route: inline. Commit: cd40b3a
 - [x] T4 — S2, S5, S6: service worker push/notificationclick handlers, subscribe button and channel preferences UI for the signed-in user; env vars in docs. Route: inline (sw + helpers) + gentle-ai-worker (card, after the context backstop). Commits: de60a82, 22b3928
-- [ ] T5 — S16: docs, manual verification (push on Android), close log. Route: inline.
+- [x] T5 — S16: docs, manual verification (push on Android), close log. Route: inline. Commit: this closing commit
 - [x] T6 — S3, S5, S7, S10, S12, S15, S16 (per L13): remove the email channel everywhere (Resend sender, email fallback, `canal`, `notificationPrefs.email`, `users.emailVerificado`, email UI toggle and copy, Resend env docs) and update `docs/features/avisos.md` to match. Route: gentle-ai-worker (context backstop). Commit: 0a1d27f
 
 ## Log
@@ -46,3 +46,5 @@ Read everything until `## Log` before working.
 - L13 (user): "mail no se va a usar al final, quita todo lo relacionado a eso"
 - L14 (parent decision, T6): keep "Preferencias por usuario" as a single push on/off toggle; drop the `canal` field from `notificationDeliveries` (push only); revert `ensureUser`/`users.emailVerificado` from T2; `docs/arquitectura.md` keeps Resend for other features (recibos, confirmaciones) and is not touched.
 - L15 (evidence, T6): worker removed the email channel (`marcarVencido` replaces `pasarAEmail`; prefs `{ push }`; schema without `canal`, `notificationPrefs.email`, `users.emailVerificado`); `convex/users.ts` identical to d75cdd9; vitest 653/653, typecheck, lint and build pass; `git grep` for resend/email in avisos code and docs returns nothing. RED not applicable (removal: tests narrowed).
+- L16 (user): "funciona todo, commit push y merge asi cerramos por hoy"
+- L17 (evidence, T5): owner ran orders:crear in the dev deployment and received the push (S16); stale users.emailVerificado field removed from dev data by the owner. Feature closed.
