@@ -16,6 +16,7 @@ export const IDENTITY_LEVEL = [
   "_lib/resolve:resolveRecordForAction",
   "bootstrap:bootstrapOwner",
   "customers:requestDeletion",
+  "takeawayPanel:marcarRevision",
   "users:ensureUser",
 ];
 
@@ -85,4 +86,11 @@ export const PUBLIC_LEVEL = [
   "cartaPublica:plato",
   "cartaPublica:precio",
   "customers:currentPolicy",
+  "takeaway:estado",
+  "takeaway:seguimiento",
 ];
+/**
+ * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
+ * each validates every input itself and returns only what the caller created.
+ */
+export const PUBLIC_MUTATIONS = ["takeaway:cancelarPorCliente", "takeaway:confirmar"];

@@ -9,7 +9,8 @@ export const SIN_VENCIMIENTO = Number.MAX_SAFE_INTEGER;
 
 type Wall = { y: number; m: number; d: number; h: number; mi: number; s: number };
 
-function wallClock(ms: number, zonaHoraria: string): Wall {
+/** Wall-clock reading of an instant in the zone. */
+export function wallClock(ms: number, zonaHoraria: string): Wall {
   const out = { y: 0, m: 0, d: 0, h: 0, mi: 0, s: 0 };
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: zonaHoraria,
@@ -41,7 +42,7 @@ function offsetAt(ms: number, zonaHoraria: string): number {
 }
 
 /** UTC instant of a wall-clock time in the zone (two passes handle the DST edge). */
-function wallToUtc(y: number, m: number, d: number, h: number, mi: number, zonaHoraria: string): number {
+export function wallToUtc(y: number, m: number, d: number, h: number, mi: number, zonaHoraria: string): number {
   const guess = Date.UTC(y, m - 1, d, h, mi);
   const first = guess - offsetAt(guess, zonaHoraria);
   return guess - offsetAt(first, zonaHoraria);

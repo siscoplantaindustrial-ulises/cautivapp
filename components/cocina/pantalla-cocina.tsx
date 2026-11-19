@@ -9,9 +9,8 @@ import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import type { Id } from "@/convex/_generated/dataModel";
-import { rellenar } from "@/lib/acceso/personal";
 import { useAlmacenado } from "@/lib/cocina/almacen";
-import { esDemorado, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
+import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
 
 type Textos = BarCopy["cocina"];
@@ -42,7 +41,10 @@ function useAhora(): number | null {
   return ahora;
 }
 
-const formatoHora = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" });
+const formatoHora = new Intl.DateTimeFormat("es-AR", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 /** `/cocina`: cola de trabajo por sector, sin importes (R1) y sin anular ni borrar (R2). */
 export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy }) {
@@ -137,14 +139,7 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {cola.pedidos.map((pedido) => (
-            <TarjetaPedido
-              key={pedido._id}
-              pedido={pedido}
-              ahora={ahora}
-              demora={cola.demoraMinutos}
-              textos={textos}
-              copy={copy}
-            />
+            <TarjetaPedido key={pedido._id} pedido={pedido} ahora={ahora} demora={cola.demoraMinutos} textos={textos} copy={copy} />
           ))}
         </ul>
       )}
@@ -176,8 +171,12 @@ function TarjetaPedido({
         <p className="text-sm font-semibold">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
       </div>
       <p className="text-text-muted">
-        {formatoHora.format(pedido.creadoEn)} · {minutos < 1 ? textos.recien : rellenar(textos.hace, { minutos })}
-        {demorado && <span className="ml-2 font-bold text-danger">{textos.demorado}</span>}
+        {formatoHora.format(pedido.creadoEn)} · {minutos < 1 ? textos.recien : haceMinutos(minutos)}
+        {demorado && (
+          <span className="ml-3 inline-block rounded-md border border-danger px-2 py-0.5 text-sm font-bold text-danger">
+            {textos.demorado}
+          </span>
+        )}
       </p>
       <ul className="flex flex-col divide-y divide-rule">
         {pedido.items.map((item) => (

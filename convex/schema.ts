@@ -94,6 +94,18 @@ export default defineSchema({
     cierreDia: v.string(),
     /** cocina-y-barra R4: minutes after which an item in the queue is late (default 20). */
     demoraMinutos: v.optional(v.number()),
+    /**
+     * take-away S4 S9: franjas per day of the week (`dia` 0 = domingo), pause and minutes.
+     * Read through `getTakeAway` (`_lib/takeaway.ts`); absent = closed with the defaults.
+     */
+    takeAway: v.optional(
+      v.object({
+        horario: v.array(v.object({ dia: v.number(), desde: v.string(), hasta: v.string() })),
+        pausado: v.boolean(),
+        preparacionMinutos: v.number(),
+        anticipacionMinutos: v.number(),
+      }),
+    ),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
@@ -170,9 +182,32 @@ export default defineSchema({
       v.literal("entregado"),
       v.literal("cancelado"),
     ),
-    creadoPor: v.id("users"),
+    /** Staff member who created it; absent for public take away orders (take-away S1). */
+    creadoPor: v.optional(v.id("users")),
     motivoCancelacion: v.optional(v.string()),
-  }).index("by_estado", ["estado"]),
+    /**
+     * take-away S3 S4 S5 S6: customer data and pickup of a public order. `token` is the
+     * random tracking token (R4); `telefono` is normalized ("+54" + 10 digits, R6).
+     */
+    takeAway: v.optional(
+      v.object({
+        token: v.string(),
+        nombre: v.string(),
+        telefono: v.string(),
+        retiroEn: v.number(),
+        loAntesPosible: v.boolean(),
+        pago: v.literal("al_retirar"),
+        /** T4: cash collected at pickup (no payments table yet, cobros L3). */
+        cobradoEn: v.optional(v.number()),
+        cobradoPor: v.optional(v.id("users")),
+        /** R5: open past the end of the bar day of its pickup; staff must resolve it. */
+        revision: v.optional(v.boolean()),
+      }),
+    ),
+  })
+    .index("by_estado", ["estado"])
+    .index("by_takeaway_token", ["takeAway.token"])
+    .index("by_takeaway_telefono", ["takeAway.telefono"]),
 
   /**
    * R2: a snapshot of the product and its variants at ordering time, never a live

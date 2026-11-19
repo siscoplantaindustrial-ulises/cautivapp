@@ -4,6 +4,7 @@ import {
   IDENTITY_LEVEL,
   MEMBER_LEVEL,
   PUBLIC_LEVEL,
+  PUBLIC_MUTATIONS,
   USER_LEVEL,
   findUnwrapped,
   scan,
@@ -83,7 +84,7 @@ describe("S5/S10: no business function without an access wrapper", () => {
     for (const { name, value } of await scan(deployable)) {
       const m = getAccessMarker(value);
       if (m?.kind !== "wrapper") continue;
-      const processor = /^(internalRecord|publicQuery)/.test(m.wrapper);
+      const processor = /^(internalRecord|publicQuery|publicMutation)/.test(m.wrapper);
       expect(m.permission === "none", name).toBe(processor);
     }
   });
@@ -99,6 +100,17 @@ describe("S5/S10: no business function without an access wrapper", () => {
         .sort();
     expect(await byMarker("user")).toEqual([...USER_LEVEL].sort());
     expect(await byMarker("customer")).toEqual([...CUSTOMER_LEVEL].sort());
+  });
+
+  it("publicMutation functions are exactly the listed ones", async () => {
+    const found = (await scan(deployable))
+      .filter((r) => {
+        const m = getAccessMarker(r.value);
+        return m?.kind === "wrapper" && m.wrapper === "publicMutation";
+      })
+      .map((r) => r.name)
+      .sort();
+    expect(found).toEqual([...PUBLIC_MUTATIONS].sort());
   });
 
   it("publicQuery functions are exactly the listed ones", async () => {

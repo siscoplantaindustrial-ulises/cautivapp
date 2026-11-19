@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "convex/react";
+import type { ReactNode } from "react";
 import type { TextosCartaPublica } from "@/bars/types";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { Vacio } from "@/components/vacio";
@@ -16,10 +17,16 @@ export function CartaPublica({
   t,
   tarjeta,
   vacio,
+  base,
+  pie,
 }: {
   t: TextosCartaPublica;
   tarjeta: TextosTarjeta;
   vacio: { titulo: string; texto: string };
+  /** Where each product links to; the QR carta uses the default. */
+  base?: string;
+  /** Extra content after the categories (the take away tab puts its cart shortcut here). */
+  pie?: ReactNode;
 }) {
   const categorias = useQuery(api.cartaPublica.carta, {});
   const sinConexion = useAvisoConexion();
@@ -53,11 +60,12 @@ export function CartaPublica({
           </h2>
           <ul>
             {c.productos.map((p) => (
-              <TarjetaProducto key={p._id} producto={p} t={tarjeta} />
+              <TarjetaProducto key={p._id} producto={p} t={tarjeta} base={base} />
             ))}
           </ul>
         </section>
       ))}
+      {pie}
     </div>
   );
 }

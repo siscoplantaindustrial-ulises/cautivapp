@@ -1,0 +1,275 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { MensajesApi } from "@/bars";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { useAcceso } from "@/components/acceso/contexto";
+import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { useAlmacenado } from "@/lib/cocina/almacen";
+import { pedidosNuevos } from "@/lib/cocina/cola";
+import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
+import { SECCIONES, accionesDe, etiquetaRetiro, precioTexto, tiempoTranscurrido } from "@/lib/pedidos-takeaway/logica";
+
+type Cola = FunctionReturnType<typeof api.takeawayPanel.cola>;
+type Pedido = Cola["pendiente"][number];
+
+const CLAVE_SONIDO = "pedidos.sonido";
+const CADA_30S = 30_000;
+
+/** Reloj para los tiempos transcurridos; `null` hasta montar (Date.now() en render rompe el prerender). */
+function useAhora(): number | null {
+  const [ahora, setAhora] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setAhora(Date.now());
+    const primero = setTimeout(tick, 0);
+    const id = setInterval(tick, CADA_30S);
+    return () => {
+      clearTimeout(primero);
+      clearInterval(id);
+    };
+  }, []);
+  return ahora;
+}
+
+/** `/panel/pedidos`: cola de take away por estado, con aviso sonoro (S8) y pausa (S9). */
+export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
+  const acceso = useAcceso();
+  const puedeGestionar = acceso?.permisos.includes("orders.cancel") ?? false;
+  const puedeConfigurar = acceso?.permisos.includes("settings.manage") ?? false;
+  const ahora = useAhora();
+  const cola = useQuery(api.takeawayPanel.cola, {});
+  const [sonidoGuardado, guardarSonido] = useAlmacenado(CLAVE_SONIDO);
+  const sonidoActivo = sonidoGuardado === "1";
+  const audio = useRef<AudioContext | null>(null);
+  const [anuncio, setAnuncio] = useState("");
+
+  // La primera lectura es la línea de base; solo los recibidos posteriores avisan.
+  const visto = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    if (cola === undefined) return;
+    const ids = cola.pendiente.map((p) => p._id as string);
+    const nuevos = pedidosNuevos(visto.current, ids);
+    visto.current = new Set(ids);
+    if (nuevos.length === 0) return;
+    setAnuncio((a) => (a === "Pedido nuevo" ? "Pedido nuevo " : "Pedido nuevo"));
+    if (sonidoActivo && audio.current) beep(audio.current);
+  }, [cola, sonidoActivo]);
+
+  function alternarSonido() {
+    if (sonidoActivo) {
+      guardarSonido("0");
+      return;
+    }
+    audio.current ??= crearContextoAudio();
+    if (audio.current) beep(audio.current);
+    guardarSonido("1");
+  }
+
+  // Sonido recordado de una visita anterior: el navegador exige un gesto para audio.
+  useEffect(() => {
+    if (!sonidoActivo) return;
+    const habilitar = () => {
+      audio.current ??= crearContextoAudio();
+      void audio.current?.resume();
+    };
+    window.addEventListener("pointerdown", habilitar, { once: true });
+    return () => window.removeEventListener("pointerdown", habilitar);
+  }, [sonidoActivo]);
+
+  return (
+    <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="text-2xl font-bold">Pedidos take away</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={sonidoActivo}
+            className={sonidoActivo ? botonSecundario : botonPrincipal}
+            onClick={alternarSonido}
+          >
+            {sonidoActivo ? "Silenciar aviso" : "Activar aviso sonoro"}
+          </button>
+          {puedeConfigurar && (
+            <Link href="/panel/pedidos/configuracion" className={botonSecundario}>
+              Configurar take away
+            </Link>
+          )}
+        </div>
+      </div>
+      <PausaTakeAway puedeGestionar={puedeGestionar} mensajes={mensajes} />
+      <p aria-live="polite" role="status" className="sr-only">
+        {anuncio}
+      </p>
+
+      {cola === undefined ? (
+        <p role="status" className="text-text-muted">
+          Cargando pedidos…
+        </p>
+      ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-4">
+          {SECCIONES.filter((s) => s.clave !== "revision" || cola.revision.length > 0).map((s) => (
+            <section key={s.clave} aria-labelledby={`sec-${s.clave}`} className="flex flex-col gap-4">
+              <h2 id={`sec-${s.clave}`} className={`text-lg font-bold ${s.clave === "revision" ? "text-danger" : ""}`}>
+                {s.titulo} ({cola[s.clave].length})
+              </h2>
+              {cola[s.clave].length === 0 ? (
+                <p className="text-text-muted">{s.vacio}</p>
+              ) : (
+                <ul className="flex flex-col gap-4">
+                  {cola[s.clave].map((p) => (
+                    <TarjetaPedido
+                      key={`${s.clave}-${p._id}`}
+                      pedido={p}
+                      ahora={ahora}
+                      zonaHoraria={zonaHoraria}
+                      puedeGestionar={puedeGestionar}
+                      mensajes={mensajes}
+                    />
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PausaTakeAway({ puedeGestionar, mensajes }: { puedeGestionar: boolean; mensajes: MensajesApi }) {
+  const config = useQuery(api.takeaway.configuracion, {});
+  const cambiar = useMutation(api.takeaway.cambiarPausa);
+  const accion = useAccion(mensajes);
+  if (config === undefined) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-rule bg-surface px-4 py-3">
+      <p className={`font-semibold ${config.pausado ? "text-danger" : "text-success"}`} role="status">
+        {config.pausado ? "Take away pausado: no se reciben pedidos." : "Take away activo."}
+      </p>
+      {puedeGestionar && (
+        <button
+          type="button"
+          className={config.pausado ? botonPrincipal : botonPeligro}
+          disabled={accion.pendiente}
+          onClick={() => accion.correr(() => cambiar({ pausado: !config.pausado }), "")}
+        >
+          {config.pausado ? "Reanudar take away" : "Pausar take away"}
+        </button>
+      )}
+      <Avisos error={accion.error} hecho={null} />
+    </div>
+  );
+}
+
+function TarjetaPedido({
+  pedido,
+  ahora,
+  zonaHoraria,
+  puedeGestionar,
+  mensajes,
+}: {
+  pedido: Pedido;
+  ahora: number | null;
+  zonaHoraria: string;
+  puedeGestionar: boolean;
+  mensajes: MensajesApi;
+}) {
+  const aceptar = useMutation(api.takeawayPanel.aceptar);
+  const rechazar = useMutation(api.takeawayPanel.rechazar);
+  const entregar = useMutation(api.takeawayPanel.entregarYCobrar);
+  const accion = useAccion(mensajes);
+  const [rechazando, setRechazando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const id: Id<"orders"> = pedido._id;
+  const acciones = accionesDe(pedido, puedeGestionar);
+
+  return (
+    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pedido.revision ? "border-danger" : "border-rule"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-lg font-bold">{pedido.nombre}</p>
+        <p className="text-sm text-text-muted">{ahora === null ? "" : tiempoTranscurrido(pedido.creadoEn, ahora)}</p>
+      </div>
+      <a href={`tel:${pedido.telefono}`} className="font-semibold underline">
+        {pedido.telefono}
+      </a>
+      <p>
+        <span className="font-semibold">Retiro:</span> {etiquetaRetiro(pedido, zonaHoraria)}
+      </p>
+      {pedido.revision && <p className="font-semibold text-danger">No se retiró al cierre: revisalo.</p>}
+      <ul className="flex flex-col divide-y divide-rule border-y border-rule">
+        {pedido.items.map((item, i) => (
+          <li key={i} className="py-2">
+            <p className="font-semibold">
+              {item.cantidad} × {item.nombre}
+            </p>
+            {item.variantes.map((v) => (
+              <p key={v} className="text-sm">
+                {v}
+              </p>
+            ))}
+            {item.notas && <p className="text-sm italic">Nota: {item.notas}</p>}
+          </li>
+        ))}
+      </ul>
+      {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
+
+      {acciones.length > 0 && !rechazando && (
+        <div className="mt-1 flex flex-wrap gap-3">
+          {acciones.includes("aceptar") && (
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => aceptar({ orderId: id }), "")}
+            >
+              Aceptar
+            </button>
+          )}
+          {acciones.includes("entregar") && (
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => entregar({ orderId: id }), "")}
+            >
+              Entregado y cobrado
+            </button>
+          )}
+          {acciones.includes("rechazar") && (
+            <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => setRechazando(true)}>
+              Rechazar
+            </button>
+          )}
+        </div>
+      )}
+      {rechazando && (
+        <form
+          className="mt-1 flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await accion.correr(() => rechazar({ orderId: id, motivo }), "")) setRechazando(false);
+          }}
+        >
+          <label className={etiqueta}>
+            Motivo del rechazo
+            <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
+          </label>
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" className={botonPeligro} disabled={accion.pendiente}>
+              Confirmar rechazo
+            </button>
+            <button type="button" className={botonSecundario} onClick={() => setRechazando(false)}>
+              Volver
+            </button>
+          </div>
+        </form>
+      )}
+      <Avisos error={accion.error} hecho={null} />
+    </li>
+  );
+}

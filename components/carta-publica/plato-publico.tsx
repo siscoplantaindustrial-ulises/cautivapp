@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useQuery } from "convex/react";
-import { useState } from "react";
+import type { FunctionReturnType } from "convex/server";
+import { useState, type ReactNode } from "react";
 import type { TextosCartaPublica } from "@/bars/types";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { Vacio } from "@/components/vacio";
@@ -18,7 +19,29 @@ import type { TextosTarjeta } from "./tarjeta-producto";
  * S3: one plato with its variants. R3: the final price comes from the server for the
  * current selection. S13: a sold-out plato shows its options but they cannot be chosen.
  */
-export function PlatoPublico({ productId, t, tarjeta }: { productId: string; t: TextosCartaPublica; tarjeta: TextosTarjeta }) {
+export interface AccionPlato {
+  plato: NonNullable<FunctionReturnType<typeof api.cartaPublica.plato>>;
+  /** Chosen modifier option ids. */
+  elegidas: Id<"modifierOptions">[];
+  /** Server price for the selection; null while unknown or incomplete. */
+  precioUnitario: number | null;
+}
+
+export function PlatoPublico({
+  productId,
+  t,
+  tarjeta,
+  volverA = "/carta",
+  accion,
+}: {
+  productId: string;
+  t: TextosCartaPublica;
+  tarjeta: TextosTarjeta;
+  /** The list this plato goes back to; the QR carta uses the default. */
+  volverA?: string;
+  /** Extra footer content (the take away tab adds its "Agregar al pedido" here). */
+  accion?: (a: AccionPlato) => ReactNode;
+}) {
   const plato = useQuery(api.cartaPublica.plato, { productId });
   const sinConexion = useAvisoConexion();
   const [seleccion, setSeleccion] = useState<Seleccion>({});
@@ -33,7 +56,7 @@ export function PlatoPublico({ productId, t, tarjeta }: { productId: string; t: 
   const mostrado = precio ?? ultimoPrecio;
 
   const volver = (
-    <Link href="/carta" className="self-start font-semibold underline underline-offset-4">
+    <Link href={volverA} className="self-start font-semibold underline underline-offset-4">
       ← {t.plato.volver}
     </Link>
   );
@@ -117,7 +140,7 @@ export function PlatoPublico({ productId, t, tarjeta }: { productId: string; t: 
         );
       })}
 
-      <footer className="sticky bottom-24 flex flex-col gap-1 rounded-lg border border-rule bg-surface p-4">
+      <footer className="sticky bottom-24 flex flex-col gap-3 rounded-lg border border-rule bg-surface p-4">
         <p className="flex items-baseline justify-between gap-3">
           <span className="font-semibold">{t.plato.total}</span>
           <span className="cifras text-2xl font-bold" aria-live="polite">
@@ -127,6 +150,7 @@ export function PlatoPublico({ productId, t, tarjeta }: { productId: string; t: 
         {plato.disponible && mostrado && !mostrado.completa && (
           <p className="text-sm text-text-muted">{t.plato.incompleto}</p>
         )}
+        {plato.disponible && accion?.({ plato, elegidas, precioUnitario: precio?.completa ? precio.total : null })}
       </footer>
     </article>
   );

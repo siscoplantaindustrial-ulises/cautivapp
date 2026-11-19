@@ -10,7 +10,7 @@ export const copy = {
       { label: "Hoy", href: "/", icono: "olla", disponible: true },
       { label: "Carta", href: "/carta", icono: "carta", disponible: true },
       { label: "Mi mesa", href: "/mesa", icono: "mesa", disponible: true },
-      { label: "Pedir", href: "/pedir", icono: "pedir", disponible: true },
+      { label: "Take away", href: "/take-away", icono: "pedir", disponible: true },
       { label: "Mi cuenta", href: "/cuenta", icono: "cuenta", disponible: true },
     ],
     vacio: {
@@ -130,7 +130,7 @@ export const copy = {
     nav: [
       { label: "Hoy", href: "/panel", disponible: true, permiso: "orders.read" },
       { label: "Salón", href: "/panel/salon", disponible: false, permiso: "tables.open" },
-      { label: "Pedidos", href: "/panel/pedidos", disponible: false, permiso: "orders.read" },
+      { label: "Pedidos", href: "/panel/pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", disponible: false, permiso: "products.read" },
       { label: "Reservas", href: "/panel/reservas", disponible: false, permiso: "reservations.manage" },
       { label: "Caja", href: "/panel/caja", disponible: false, permiso: "cash.open" },

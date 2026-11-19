@@ -238,6 +238,22 @@ export function publicQuery<Args extends PropertyValidators, R>(def: PlainDef<Qu
 }
 
 /**
+ * Public write (take-away confirmation): no user, no identity. Anyone can call it, so the
+ * handler validates every input itself and returns only what the caller created. The
+ * exact list is pinned by `wrapper-coverage.test.ts` (`PUBLIC_MUTATIONS`).
+ */
+export function publicMutation<Args extends PropertyValidators, R>(def: PlainDef<MutationCtx, Args, R>) {
+  return markWrapped(
+    mutation({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) => def.handler(ctx, args),
+    }),
+    "publicMutation",
+    "none",
+  );
+}
+
+/**
  * Customer-level wrappers (RF3, R6, R7). A customer is a signed-in user, not a staff
  * member: these resolve the caller's own user (and own customer profile) from the
  * identity, never from an argument, and never read membership, role or permissions.
