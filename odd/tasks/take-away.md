@@ -25,9 +25,9 @@ Read everything until `## Log` before working.
 - [x] T2 — S3, S4, S5, S12, S13, S14: public order confirmation: `publicMutation` wrapper (+ wrapper coverage), `orders` fields for take-away (customer name/phone, optional customerId, pickup time, payment at pickup, random tracking token, `creadoPor` optional), validations, R1, R6, agotado error naming the product, "pedido nuevo" aviso. Risk: item 2 (new unauthenticated public mutation), item 3 (`orders.creadoPor` becomes optional for every consumer). Route: inline + gentle-ai-verify. Commit: 6a8a0dd
 - [x] T3 — S6, S7, S10, S14: public tracking query by token (minimal fields, ETA, orders ahead) and customer cancel while `pendiente`. Route: inline. Commit: 9c5d1de (+ 7b200d9 codegen)
 - [x] T4 — S7, S8, S10, S11: panel backend: take-away queue by state, accept, reject with reason, mark delivered and charged; R5 end-of-day review flag (cron). Route: gentle-ai-worker (context backstop). Commit: da8df7e
-- [x] T5 — S2, S3, S4, S6, S13: customer UI: cart from the carta with variants and notes, checkout form (prefilled for accounts), pickup franja picker, confirm, tracking page with saved link. Route: gentle-ai-worker (parallel with T6, context backstop). Commit: `feat(take-away): customer cart, checkout and tracking`
-- [x] T6 — S8, S9, S4: panel UI: `/panel/pedidos` queue by state with sound, actions, pause/resume, take-away settings form. Route: gentle-ai-worker (parallel with T5) + inline nav flag. Commit: `feat(take-away): panel queue, pause and settings`
-- [ ] T7 — S14: docs, end-to-end check with pago al retirar, close log. Route: inline. Commit: —
+- [x] T5 — S2, S3, S4, S6, S13: customer UI: cart from the carta with variants and notes, checkout form (prefilled for accounts), pickup franja picker, confirm, tracking page with saved link. Route: gentle-ai-worker (parallel with T6, context backstop). Commit: cf0683a
+- [x] T6 — S8, S9, S4: panel UI: `/panel/pedidos` queue by state with sound, actions, pause/resume, take-away settings form. Route: gentle-ai-worker (parallel with T5) + inline nav flag. Commit: f8f5b75
+- [ ] T7 — S14: docs, end-to-end check with pago al retirar, close log. Route: inline. Commit: docs in `docs(take-away): record decisions`; pending: manual end-to-end check by the owner.
 
 ## Log
 - L1 (user): "avanzamos con take-away"
@@ -49,3 +49,4 @@ Read everything until `## Log` before working.
 - L17 (evidence, T5): RED (lib/takeaway modules missing) → GREEN 31/31.
 - L18 (worker decisions, T6): `/panel/pedidos` sections Recibidos/Aceptados/En preparación/Listos + "Para revisar" (only when flagged); cards with name, tap-to-call phone, retiro, items, total when present, elapsed time; actions hidden without `orders.cancel`; beep + aria-live on a new pendiente (first read is the baseline), preference `pedidos.sonido`; pause/resume toggle; settings at `/panel/pedidos/configuracion` (`settings.manage`), Monday-first days, client pre-check + server message. Parent enabled the nav entry (`bars/la-cautiva/copy.ts`: Pedidos `disponible: true`).
 - L19 (evidence, T5+T6): RED (lib/pedidos-takeaway missing) → GREEN 15/15; parent re-ran on the combined tree: vitest 760/760, typecheck, lint, `npm run build` (/pedir, /pedido/[token], /panel/pedidos, /panel/pedidos/configuracion) pass.
+- L20 (T7): `docs/features/take-away.md` §14 rewritten as "Decisiones tomadas" (L2–L5, L8, L11, L14). Pending S14 "pedido de punta a punta probado con pago al retirar": manual check by the owner in the dev deployment (needs a horario loaded in /panel/pedidos/configuracion).
