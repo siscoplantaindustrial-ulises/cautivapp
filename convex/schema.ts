@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { medioValidator, paymentEstadoValidator } from "./_lib/pagos";
 
 /**
  * Data model (docs/modelo-datos.md). One bar per repo (ADR-008): no tenant anywhere.
@@ -347,4 +348,78 @@ export default defineSchema({
     guarniciones: v.array(v.string()),
     orden: v.number(),
   }).index("by_menu", ["menuId"]),
+
+  /**
+   * pagos-mercadopago (ADR-004): one payment attempt or one manual payment of an order.
+   * `monto` in integer cents, ARS. `estado` follows the closed transitions of S12
+   * (`_lib/pagos.ts`). Online attempts carry their own random `externalReference` and
+   * `idempotencyKey` (S3, S11); `mpPaymentId` is set only from the API (R1). `revision`
+   * flags a payment the owner must look at (R5). Never deleted: refunds reference it (R7).
+   */
+  payments: defineTable({
+    orderId: v.id("orders"),
+    monto: v.number(),
+    moneda: v.literal("ARS"),
+    medio: medioValidator,
+    estado: paymentEstadoValidator,
+    idempotencyKey: v.string(),
+    externalReference: v.optional(v.string()),
+    mpPreferenceId: v.optional(v.string()),
+    checkoutUrl: v.optional(v.string()),
+    mpPaymentId: v.optional(v.string()),
+    /** Online attempts: when an attempt still `pending` expires (S9). */
+    venceEn: v.optional(v.number()),
+    revision: v.optional(v.object({ motivo: v.string(), en: v.number() })),
+    /** R8: who loaded a manual payment. */
+    registradoPor: v.optional(v.id("users")),
+    creadoEn: v.number(),
+    actualizadoEn: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_external_reference", ["externalReference"])
+    .index("by_mp_payment", ["mpPaymentId"])
+    .index("by_estado", ["estado"]),
+
+  /**
+   * S7 R7: a refund is a new movement that references its payment and never deletes it.
+   * `pending` refunds reserve their amount until Mercado Pago answers.
+   */
+  refunds: defineTable({
+    paymentId: v.id("payments"),
+    monto: v.number(),
+    motivo: v.string(),
+    estado: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+    idempotencyKey: v.string(),
+    mpRefundId: v.optional(v.string()),
+    registradoPor: v.id("users"),
+    creadoEn: v.number(),
+    actualizadoEn: v.number(),
+  }).index("by_payment", ["paymentId"]),
+
+  /**
+   * S4: every webhook delivery, valid or not (R4), as a ledger. `recursoId` is the
+   * notified payment id; processing is idempotent by it (R3). `fallido` events are
+   * retried by the reconciliation (S8).
+   */
+  webhookEvents: defineTable({
+    proveedor: v.literal("mercadopago"),
+    requestId: v.optional(v.string()),
+    tipo: v.optional(v.string()),
+    recursoId: v.optional(v.string()),
+    firmaValida: v.boolean(),
+    payload: v.string(),
+    estado: v.union(
+      v.literal("recibido"),
+      v.literal("procesado"),
+      v.literal("rechazado"),
+      v.literal("ignorado"),
+      v.literal("fallido"),
+    ),
+    error: v.optional(v.string()),
+    intentos: v.number(),
+    recibidoEn: v.number(),
+    procesadoEn: v.optional(v.number()),
+  })
+    .index("by_recurso", ["proveedor", "recursoId"])
+    .index("by_estado", ["estado"]),
 });

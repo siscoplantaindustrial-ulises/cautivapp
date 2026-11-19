@@ -1,0 +1,136 @@
+import { v } from "convex/values";
+import { accessError } from "./errors";
+
+/**
+ * pagos-mercadopago domain rules (docs/features/pagos-mercadopago.md, ADR-004).
+ * Pure: no database, no network. Amounts are integer cents in ARS.
+ */
+
+export const PAYMENT_ESTADOS = [
+  "created",
+  "pending",
+  "processing",
+  "approved",
+  "rejected",
+  "expired",
+  "cancelled",
+  "partially_refunded",
+  "refunded",
+] as const;
+export type PaymentEstado = (typeof PAYMENT_ESTADOS)[number];
+
+export const paymentEstadoValidator = v.union(
+  v.literal("created"),
+  v.literal("pending"),
+  v.literal("processing"),
+  v.literal("approved"),
+  v.literal("rejected"),
+  v.literal("expired"),
+  v.literal("cancelled"),
+  v.literal("partially_refunded"),
+  v.literal("refunded"),
+);
+
+export const MEDIOS = ["mercadopago", "efectivo", "transferencia"] as const;
+export type MedioPago = (typeof MEDIOS)[number];
+export const medioValidator = v.union(
+  v.literal("mercadopago"),
+  v.literal("efectivo"),
+  v.literal("transferencia"),
+);
+
+/**
+ * S12: the closed transitions. "Ninguna otra." `approved → refunded` is the total refund
+ * of RF4 (Log D1). Rows created already settled (manual payments, a verified approval on a
+ * closed attempt) start at their state; these rules govern every later change.
+ */
+const TRANSICIONES: Record<PaymentEstado, readonly PaymentEstado[]> = {
+  created: ["pending"],
+  pending: ["processing", "expired", "cancelled"],
+  processing: ["approved", "rejected"],
+  approved: ["partially_refunded", "refunded"],
+  partially_refunded: ["refunded"],
+  rejected: [],
+  expired: [],
+  cancelled: [],
+  refunded: [],
+};
+
+export function puedeTransicionar(from: PaymentEstado, to: PaymentEstado): boolean {
+  return TRANSICIONES[from].includes(to);
+}
+
+/**
+ * The valid steps that lead from `from` to `to` (shortest), `[]` when already there,
+ * or `null` when no valid path exists (R6: an approved payment never goes back).
+ */
+export function camino(from: PaymentEstado, to: PaymentEstado): PaymentEstado[] | null {
+  if (from === to) return [];
+  const previo = new Map<PaymentEstado, PaymentEstado>();
+  const cola: PaymentEstado[] = [from];
+  while (cola.length > 0) {
+    const actual = cola.shift()!;
+    for (const sig of TRANSICIONES[actual]) {
+      if (sig === from || previo.has(sig)) continue;
+      previo.set(sig, actual);
+      if (sig === to) {
+        const pasos: PaymentEstado[] = [];
+        for (let e: PaymentEstado = to; e !== from; e = previo.get(e)!) pasos.unshift(e);
+        return pasos;
+      }
+      cola.push(sig);
+    }
+  }
+  return null;
+}
+
+/** Throws INVALID_TRANSITION unless `from → to` is one of S12's transitions. */
+export function assertTransicion(from: PaymentEstado, to: PaymentEstado): void {
+  if (!puedeTransicionar(from, to)) throw accessError("INVALID_TRANSITION");
+}
+
+/**
+ * Mercado Pago payment `status` onto our states. `null`: a status that needs a human
+ * (refunded or charged back outside our refunds, or unknown); the payment goes to review.
+ */
+export function estadoDesdeMp(status: string): PaymentEstado | null {
+  switch (status) {
+    case "approved":
+      return "approved";
+    case "rejected":
+      return "rejected";
+    case "cancelled":
+      return "cancelled";
+    case "pending":
+    case "in_process":
+    case "authorized":
+    case "in_mediation":
+      return "processing";
+    default:
+      return null;
+  }
+}
+
+export const PAGO_MSG = {
+  monto: "El monto tiene que ser mayor a cero.",
+  devolucionExcede: "La devolución supera lo cobrado.",
+} as const;
+
+/** S11: an amount is a positive integer number of cents. */
+export function assertMonto(monto: number): void {
+  if (!Number.isInteger(monto) || monto <= 0) throw accessError("INVALID_INPUT", PAGO_MSG.monto);
+}
+
+/**
+ * R7: a refund of `monto` is allowed only while `devuelto + monto <= cobrado`.
+ * `devuelto` counts every refund not rejected (pending ones reserve their amount).
+ */
+export function assertDevolucion(x: { cobrado: number; devuelto: number; monto: number }): void {
+  assertMonto(x.monto);
+  if (x.devuelto + x.monto > x.cobrado) throw accessError("CONFLICT", PAGO_MSG.devolucionExcede);
+}
+
+/** The payment state once `devuelto` (> 0) of `cobrado` was refunded. */
+export function estadoTrasDevolucion(x: { cobrado: number; devuelto: number }): PaymentEstado {
+  return x.devuelto >= x.cobrado ? "refunded" : "partially_refunded";
+}
