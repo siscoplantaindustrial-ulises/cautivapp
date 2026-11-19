@@ -247,6 +247,20 @@ describe("S4 R5, S13: amount, currency and reference must match", () => {
     await esperarRevision(t, dueno, paymentId, /monto/i);
   });
 
+  it("a second mismatched payment id on a flagged attempt is audited and notified too (no lost cobro)", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 100 }, "1002": { status: "approved", amount: 200 } });
+    await notificar(t, "1001");
+    await notificar(t, "1002");
+    await notificar(t, "1002");
+    const p = await pago(t, paymentId);
+    expect(p).toMatchObject({ estado: "pending" });
+    expect(p!.revision!.motivo).toMatch(/1002/);
+    const rows = await auditorias(t);
+    expect(rows.map((r) => r.motivo)).toEqual([expect.stringMatching(/1001/), expect.stringMatching(/1002/)]);
+    expect(await avisos(t)).toHaveLength(2);
+  });
+
   it("a different currency → revision", async () => {
     const { t, paymentId, dueno } = await sembrar();
     stubApi({ "1001": { status: "approved", amount: 8500, currency: "USD" } });
@@ -319,7 +333,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
     expect(await pago(t, paymentId)).toMatchObject({ estado }); // the closed attempt is untouched
     const nueva = filas.find((p) => p._id !== paymentId)!;
     expect(nueva).toMatchObject({ orderId, monto: MONTO, moneda: "ARS", medio: "mercadopago", estado: "approved", mpPaymentId: "1001" });
-    expect(nueva.revision).toEqual({ motivo: "aprobado sobre un intento cerrado", en: expect.any(Number) });
+    expect(nueva.revision).toEqual({ motivo: "aprobado sobre un intento cerrado (pago de Mercado Pago 1001)", en: expect.any(Number) });
     expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
     expect(vi.mocked(orden.onPagoAprobado).mock.calls[0][1]).toMatchObject({ _id: nueva._id });
     await esperarRevision(t, dueno, nueva._id, /intento cerrado/);
@@ -352,7 +366,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
     expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
     const nueva = filas.find((p) => p._id !== paymentId)!;
     expect(nueva).toMatchObject({ estado: "approved", mpPaymentId: "1002", monto: MONTO });
-    expect(nueva.revision?.motivo).toBe("pago duplicado");
+    expect(nueva.revision?.motivo).toBe("pago duplicado (pago de Mercado Pago 1002)");
     await esperarRevision(t, dueno, nueva._id, /duplicado/);
   });
 

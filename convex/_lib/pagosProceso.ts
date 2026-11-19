@@ -38,10 +38,12 @@ const avisarDuenos = async (ctx: MutationCtx, clave: string) =>
 
 /**
  * D3: flags the payment (state untouched), audits it (no user: the system did it) and
- * tells the owner. Flagging the same motivo again is a no-op, so repeated notifications
+ * tells the owner. The motivo names the Mercado Pago payment, so each distinct payment is
+ * audited and notified once (no lost cobro), while repeated notifications of the same one
  * neither re-audit nor re-notify.
  */
-async function marcarRevision(ctx: MutationCtx, payment: Doc<"payments">, motivo: string, codigo: string, mpId: string) {
+async function marcarRevision(ctx: MutationCtx, payment: Doc<"payments">, causa: string, codigo: string, mpId: string) {
+  const motivo = `${causa} (pago de Mercado Pago ${mpId})`;
   if (payment.revision?.motivo === motivo) return;
   const en = Date.now();
   await ctx.db.patch(payment._id, { revision: { motivo, en }, actualizadoEn: en });
