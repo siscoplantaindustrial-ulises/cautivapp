@@ -103,3 +103,8 @@ export const PUBLIC_LEVEL = [
  * each validates every input itself and returns only what the caller created.
  */
 export const PUBLIC_MUTATIONS = ["takeaway:cancelarPorCliente", "takeaway:confirmar"];
+/**
+ * Webhook functions (webhookAction, internalWebhookMutation; marker "none"): exact list.
+ * They authenticate the provider by signature and only record the delivery.
+ */
+export const WEBHOOKS = ["pagosWebhook:mercadopago", "pagosWebhook:registrar"];

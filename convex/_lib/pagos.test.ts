@@ -111,6 +111,11 @@ describe("S7 R7: refunds never exceed what was collected", () => {
     });
   });
 
+  it("fails closed when the collected or refunded totals are not integer cents", () => {
+    expect(code(() => assertDevolucion({ cobrado: Number.NaN, devuelto: 0, monto: 1 }))).toEqual({ code: "INTERNAL" });
+    expect(code(() => assertDevolucion({ cobrado: 1000, devuelto: Number.NaN, monto: 1 }))).toEqual({ code: "INTERNAL" });
+  });
+
   it("rejects a non-positive refund", () => {
     expect(code(() => assertDevolucion({ cobrado: 1000, devuelto: 0, monto: 0 }))).toEqual({
       code: "INVALID_INPUT",

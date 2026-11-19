@@ -2,6 +2,7 @@ import { v, type ObjectType, type PropertyValidators } from "convex/values";
 import { internal } from "../_generated/api";
 import {
   action,
+  httpAction,
   internalAction,
   internalMutation,
   internalQuery,
@@ -221,6 +222,31 @@ export function internalRecordAction<R>(def: RecordDef<RecordActionCtx, R>) {
       },
     }),
     "internalRecordAction",
+    "none",
+  );
+}
+
+/**
+ * pagos-mercadopago S4: an inbound provider webhook (HTTP). No user and no identity: the
+ * handler authenticates the sender by signature and only records the delivery; processing
+ * re-reads everything from the provider API (R1), never from the payload. The exact list
+ * is pinned by `wrapper-coverage.test.ts` (`WEBHOOKS`).
+ */
+export function webhookAction(handler: (ctx: ActionCtx, request: Request) => Promise<Response>) {
+  return markWrapped(httpAction(handler), "webhookAction", "none");
+}
+
+/**
+ * The ledger write of a webhook delivery (S4): internal, no user, no record yet. Only
+ * webhook actions call it. Exact list pinned with `WEBHOOKS`.
+ */
+export function internalWebhookMutation<Args extends PropertyValidators, R>(def: PlainDef<MutationCtx, Args, R>) {
+  return markWrapped(
+    internalMutation({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) => def.handler(ctx, args),
+    }),
+    "internalWebhookMutation",
     "none",
   );
 }

@@ -126,6 +126,7 @@ export function assertMonto(monto: number): void {
  * `devuelto` counts every refund not rejected (pending ones reserve their amount).
  */
 export function assertDevolucion(x: { cobrado: number; devuelto: number; monto: number }): void {
+  if (!Number.isInteger(x.cobrado) || !Number.isInteger(x.devuelto)) throw accessError("INTERNAL");
   assertMonto(x.monto);
   if (x.devuelto + x.monto > x.cobrado) throw accessError("CONFLICT", PAGO_MSG.devolucionExcede);
 }
