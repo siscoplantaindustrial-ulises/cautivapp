@@ -35,7 +35,11 @@ function Formulario({
   inicial,
   mensajes,
 }: {
-  inicial: { horario: Franja[]; preparacionMinutos: number; anticipacionMinutos: number };
+  inicial: {
+    horario: Franja[];
+    preparacionMinutos: number;
+    anticipacionMinutos: number;
+  };
   mensajes: MensajesApi;
 }) {
   const guardar = useMutation(api.takeaway.guardarConfiguracion);
@@ -61,15 +65,15 @@ function Formulario({
   }
 
   return (
-    <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-5 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+    <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h1 className="text-2xl font-bold">Configurar take away</h1>
         <Link href="/panel/pedidos" className="font-semibold underline">
           Volver a pedidos
         </Link>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <label className={etiqueta}>
           Minutos de preparación
           <input className={campo} inputMode="numeric" value={preparacion} onChange={(e) => setPreparacion(e.target.value)} />
@@ -80,16 +84,16 @@ function Formulario({
         </label>
       </div>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex flex-col gap-4">
         <legend className="text-lg font-bold">Horario de take away</legend>
         <p className="text-sm text-text-muted">
           Sin franjas el take away queda cerrado. Una franja puede terminar después de la medianoche.
         </p>
         {ORDEN_DIAS.map((dia) => (
-          <div key={dia} className={`${tarjeta} flex flex-col gap-2`}>
+          <div key={dia} className={`${tarjeta} flex flex-col gap-3`}>
             <p className="font-semibold">{DIAS[dia]}</p>
             {franjasDelDia(horario, dia).map(({ franja, indice }) => (
-              <div key={indice} className="flex flex-wrap items-end gap-2">
+              <div key={indice} className="flex flex-wrap items-end gap-3">
                 <label className={etiqueta}>
                   Desde
                   <input type="time" className={campo} value={franja.desde} onChange={(e) => cambiar(indice, { desde: e.target.value })} />
@@ -118,7 +122,7 @@ function Formulario({
         ))}
       </fieldset>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <div>
           <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
             Guardar

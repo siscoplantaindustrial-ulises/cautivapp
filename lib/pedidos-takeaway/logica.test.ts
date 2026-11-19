@@ -7,9 +7,18 @@ import {
   etiquetaRetiro,
   franjasDelDia,
   quitarFranja,
+  precioTexto,
   tiempoTranscurrido,
   SECCIONES,
 } from "./logica";
+
+describe("precioTexto", () => {
+  it("los importes son centavos enteros: 180000 son $ 1.800", () => {
+    expect(precioTexto(180_000)).toBe("$ 1.800");
+    expect(precioTexto(150_050)).toBe("$ 1.500,50");
+    expect(precioTexto(0)).toBe("$ 0");
+  });
+});
 
 describe("tiempoTranscurrido", () => {
   const t0 = 1_000_000_000_000;
@@ -98,7 +107,9 @@ describe("convertirFormulario", () => {
     }
   });
   it("rechaza franja con desde igual a hasta u hora vacía", () => {
-    expect(convertirFormulario({ horario: [{ dia: 1, desde: "10:00", hasta: "10:00" }], preparacion: "20", anticipacion: "20" }).ok).toBe(false);
+    expect(convertirFormulario({ horario: [{ dia: 1, desde: "10:00", hasta: "10:00" }], preparacion: "20", anticipacion: "20" }).ok).toBe(
+      false,
+    );
     expect(convertirFormulario({ horario: [{ dia: 1, desde: "", hasta: "10:00" }], preparacion: "20", anticipacion: "20" }).ok).toBe(false);
   });
 });

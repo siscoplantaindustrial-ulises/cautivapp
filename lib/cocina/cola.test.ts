@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esDemorado, minutosTranscurridos, pedidosNuevos } from "./cola";
+import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "./cola";
 
 const item = (estadoPreparacion: "pendiente" | "en_preparacion" | "listo" | "entregado", anulado = false) => ({
   estadoPreparacion,
@@ -47,5 +47,18 @@ describe("pedidosNuevos", () => {
   });
   it("un pedido que sale de la cola no cuenta", () => {
     expect(pedidosNuevos(new Set(["a", "b"]), ["b"])).toEqual([]);
+  });
+});
+
+describe("haceMinutos", () => {
+  it("menos de una hora: minutos", () => {
+    expect(haceMinutos(0)).toBe("hace 0 min");
+    expect(haceMinutos(59)).toBe("hace 59 min");
+  });
+  it("una hora o más: horas y minutos, sin minutos si son 0", () => {
+    expect(haceMinutos(60)).toBe("hace 1 h");
+    expect(haceMinutos(61)).toBe("hace 1 h 1 min");
+    expect(haceMinutos(120)).toBe("hace 2 h");
+    expect(haceMinutos(1251)).toBe("hace 20 h 51 min");
   });
 });

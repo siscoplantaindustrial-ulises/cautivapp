@@ -26,3 +26,11 @@ export function pedidosNuevos(previos: ReadonlySet<string> | null, actuales: rea
   if (previos === null) return [];
   return actuales.filter((id) => !previos.has(id));
 }
+
+/** "hace 5 min" bajo una hora; desde 60 min "hace 2 h" o "hace 20 h 51 min". Compartido con el panel de take away. */
+export function haceMinutos(minutos: number): string {
+  if (minutos < 60) return `hace ${minutos} min`;
+  const h = Math.floor(minutos / 60);
+  const resto = minutos % 60;
+  return resto === 0 ? `hace ${h} h` : `hace ${h} h ${resto} min`;
+}

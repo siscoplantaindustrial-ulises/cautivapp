@@ -13,14 +13,13 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useAlmacenado } from "@/lib/cocina/almacen";
 import { pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
-import { SECCIONES, accionesDe, etiquetaRetiro, tiempoTranscurrido } from "@/lib/pedidos-takeaway/logica";
+import { SECCIONES, accionesDe, etiquetaRetiro, precioTexto, tiempoTranscurrido } from "@/lib/pedidos-takeaway/logica";
 
 type Cola = FunctionReturnType<typeof api.takeawayPanel.cola>;
 type Pedido = Cola["pendiente"][number];
 
 const CLAVE_SONIDO = "pedidos.sonido";
 const CADA_30S = 30_000;
-const peso = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
 
 /** Reloj para los tiempos transcurridos; `null` hasta montar (Date.now() en render rompe el prerender). */
 function useAhora(): number | null {
@@ -83,17 +82,24 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
   }, [sonidoActivo]);
 
   return (
-    <div className="flex flex-col gap-5 p-4">
-      <h1 className="text-2xl font-bold">Pedidos take away</h1>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" aria-pressed={sonidoActivo} className={sonidoActivo ? botonSecundario : botonPrincipal} onClick={alternarSonido}>
-          {sonidoActivo ? "Silenciar aviso" : "Activar aviso sonoro"}
-        </button>
-        {puedeConfigurar && (
-          <Link href="/panel/pedidos/configuracion" className={botonSecundario}>
-            Configurar take away
-          </Link>
-        )}
+    <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h1 className="text-2xl font-bold">Pedidos take away</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={sonidoActivo}
+            className={sonidoActivo ? botonSecundario : botonPrincipal}
+            onClick={alternarSonido}
+          >
+            {sonidoActivo ? "Silenciar aviso" : "Activar aviso sonoro"}
+          </button>
+          {puedeConfigurar && (
+            <Link href="/panel/pedidos/configuracion" className={botonSecundario}>
+              Configurar take away
+            </Link>
+          )}
+        </div>
       </div>
       <PausaTakeAway puedeGestionar={puedeGestionar} mensajes={mensajes} />
       <p aria-live="polite" role="status" className="sr-only">
@@ -105,16 +111,16 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
           Cargando pedidos…
         </p>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-4">
           {SECCIONES.filter((s) => s.clave !== "revision" || cola.revision.length > 0).map((s) => (
-            <section key={s.clave} aria-labelledby={`sec-${s.clave}`} className="flex flex-col gap-3">
+            <section key={s.clave} aria-labelledby={`sec-${s.clave}`} className="flex flex-col gap-4">
               <h2 id={`sec-${s.clave}`} className={`text-lg font-bold ${s.clave === "revision" ? "text-danger" : ""}`}>
                 {s.titulo} ({cola[s.clave].length})
               </h2>
               {cola[s.clave].length === 0 ? (
                 <p className="text-text-muted">{s.vacio}</p>
               ) : (
-                <ul className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-4">
                   {cola[s.clave].map((p) => (
                     <TarjetaPedido
                       key={`${s.clave}-${p._id}`}
@@ -141,7 +147,7 @@ function PausaTakeAway({ puedeGestionar, mensajes }: { puedeGestionar: boolean; 
   const accion = useAccion(mensajes);
   if (config === undefined) return null;
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-md border border-rule bg-surface p-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-rule bg-surface px-4 py-3">
       <p className={`font-semibold ${config.pausado ? "text-danger" : "text-success"}`} role="status">
         {config.pausado ? "Take away pausado: no se reciben pedidos." : "Take away activo."}
       </p>
@@ -183,8 +189,8 @@ function TarjetaPedido({
   const acciones = accionesDe(pedido, puedeGestionar);
 
   return (
-    <li className={`flex flex-col gap-2 rounded-md border-2 bg-surface p-3 ${pedido.revision ? "border-danger" : "border-rule"}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pedido.revision ? "border-danger" : "border-rule"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-lg font-bold">{pedido.nombre}</p>
         <p className="text-sm text-text-muted">{ahora === null ? "" : tiempoTranscurrido(pedido.creadoEn, ahora)}</p>
       </div>
@@ -195,9 +201,9 @@ function TarjetaPedido({
         <span className="font-semibold">Retiro:</span> {etiquetaRetiro(pedido, zonaHoraria)}
       </p>
       {pedido.revision && <p className="font-semibold text-danger">No se retiró al cierre: revisalo.</p>}
-      <ul className="flex flex-col divide-y divide-rule">
+      <ul className="flex flex-col divide-y divide-rule border-y border-rule">
         {pedido.items.map((item, i) => (
-          <li key={i} className="py-1.5">
+          <li key={i} className="py-2">
             <p className="font-semibold">
               {item.cantidad} × {item.nombre}
             </p>
@@ -210,17 +216,27 @@ function TarjetaPedido({
           </li>
         ))}
       </ul>
-      {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {peso.format(pedido.total)}</p>}
+      {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
 
       {acciones.length > 0 && !rechazando && (
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-1 flex flex-wrap gap-3">
           {acciones.includes("aceptar") && (
-            <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => accion.correr(() => aceptar({ orderId: id }), "")}>
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => aceptar({ orderId: id }), "")}
+            >
               Aceptar
             </button>
           )}
           {acciones.includes("entregar") && (
-            <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => accion.correr(() => entregar({ orderId: id }), "")}>
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => entregar({ orderId: id }), "")}
+            >
               Entregado y cobrado
             </button>
           )}
@@ -233,7 +249,7 @@ function TarjetaPedido({
       )}
       {rechazando && (
         <form
-          className="flex flex-col gap-2"
+          className="mt-1 flex flex-col gap-3"
           onSubmit={async (e) => {
             e.preventDefault();
             if (await accion.correr(() => rechazar({ orderId: id, motivo }), "")) setRechazando(false);
@@ -243,7 +259,7 @@ function TarjetaPedido({
             Motivo del rechazo
             <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
           </label>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <button type="submit" className={botonPeligro} disabled={accion.pendiente}>
               Confirmar rechazo
             </button>

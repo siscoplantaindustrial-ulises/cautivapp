@@ -1,5 +1,8 @@
 /** Reglas puras del panel de take away (docs/features/take-away.md S8, S9, S4). */
 
+import { haceMinutos } from "@/lib/cocina/cola";
+import { formatearPesos } from "@/lib/carta/dinero";
+
 export type Franja = { dia: number; desde: string; hasta: string };
 export type ClaveSeccion = "pendiente" | "aceptado" | "en_preparacion" | "listo" | "revision";
 export type Accion = "aceptar" | "rechazar" | "entregar";
@@ -21,10 +24,7 @@ export const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0] as const;
 export function tiempoTranscurrido(creadoEn: number, ahora: number): string {
   const min = Math.max(0, Math.floor((ahora - creadoEn) / 60_000));
   if (min < 1) return "Recién";
-  if (min < 60) return `hace ${min} min`;
-  const h = Math.floor(min / 60);
-  const resto = min % 60;
-  return resto === 0 ? `hace ${h} h` : `hace ${h} h ${resto} min`;
+  return haceMinutos(min);
 }
 
 /** "Lo antes posible" o la hora de la franja, en la zona del bar. */
@@ -84,4 +84,9 @@ export function convertirFormulario(f: { horario: readonly Franja[]; preparacion
     return { ok: false, mensaje: "Los minutos tienen que ser un número entero entre 1 y 240." };
   }
   return { ok: true, valor: { horario: f.horario.map((x) => ({ ...x })), preparacionMinutos, anticipacionMinutos } };
+}
+
+/** Importe en centavos enteros como pesos ("$ 1.800"), igual que el resto del panel. */
+export function precioTexto(centavos: number): string {
+  return formatearPesos(centavos);
 }
