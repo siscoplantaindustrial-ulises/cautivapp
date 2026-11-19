@@ -55,5 +55,15 @@ pedidos-core, roles-y-acceso, avisos.
 ## 13. Riesgos conocidos
 Reservas sin retirar cuando el pago es al retirar.
 
-## 14. Decisiones pendientes
-Hora de cierre (por defecto 11:00, editable), cupos y franjas de retiro.
+## 14. Decisiones tomadas
+- Cierre: 11:00 por defecto, editable por día desde `/panel/viandas/menu`.
+- Cupo: por plato del día; cuenta viandas (unidades), no pedidos.
+- Franjas de retiro: fijas, cargadas a mano por día; terminan el mismo día y no se superponen.
+- Anticipación: solo hoy y mañana (calendario del bar).
+- Platos y guarniciones: catálogo propio de viandas, no la carta. El pedido guarda su copia de plato, guarnición y precio (R7) en `orders.vianda`, sin `orderItems`.
+- Un pedido de vianda nace `aceptado`. No dispara el aviso de "pedido nuevo": la cocina trabaja con la lista y los totales del día.
+- El teléfono sale del perfil del cliente o se carga en el pedido.
+- Permisos del panel: `products.write` carga menús, `orders.read` ve la lista, `orders.prepare` marca lista, `orders.cancel` entrega y cobra o cancela con motivo (auditado).
+- Los pedidos de viandas solo se gestionan desde Viandas: las acciones genéricas de pedidos los rechazan y no aparecen en "Listos para entregar".
+
+Detalle y evidencia: `odd/tasks/viandas.md`.
