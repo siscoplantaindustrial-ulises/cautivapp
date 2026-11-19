@@ -1,0 +1,66 @@
+import type { DatabaseReader } from "../_generated/server";
+import type { EstadoPedido } from "./pedidos";
+
+/**
+ * Take away order rules (docs/features/take-away.md S3, S6, S12): customer data, the
+ * tracking token and the limit of unpaid orders per phone.
+ */
+
+export const NOMBRE_MIN = 2;
+export const NOMBRE_MAX = 60;
+/** R6: open unpaid orders per phone at a time (por defecto 2). */
+export const LIMITE_SIN_PAGAR = 2;
+
+export const MENSAJES_PEDIDO_TAKE_AWAY = {
+  nombre: `Ingresá un nombre de ${NOMBRE_MIN} a ${NOMBRE_MAX} caracteres.`,
+  telefono: "Ingresá un teléfono argentino válido, con código de área.",
+  limite: `Ya hay ${LIMITE_SIN_PAGAR} pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.`,
+} as const;
+
+/** §6: the name trimmed with collapsed spaces, or null when it is not 2–60 characters. */
+export function normalizarNombre(nombre: string): string | null {
+  const limpio = nombre.trim().replace(/\s+/g, " ");
+  const largo = [...limpio].length;
+  return largo >= NOMBRE_MIN && largo <= NOMBRE_MAX ? limpio : null;
+}
+
+/**
+ * §6: an Argentine number with area code as "+54" + 10 digits, or null. Accepts the usual
+ * spellings: "+54 9", a leading "0" on the area code and the mobile "15" after it, with
+ * spaces, dashes, dots or parentheses. Mobile and landline spellings of the same number
+ * normalize to the same key, so R6 counts them together.
+ */
+export function normalizarTelefono(telefono: string): string | null {
+  if (!/^[\d\s()+.-]+$/.test(telefono)) return null;
+  let d = telefono.replace(/\D/g, "");
+  if (d.startsWith("54") && d.length >= 12) {
+    d = d.slice(2);
+    if (d.startsWith("9")) d = d.slice(1);
+  }
+  if (d.startsWith("0")) d = d.slice(1);
+  if (d.length === 12) {
+    // Area codes have 2 to 4 digits; the mobile "15" follows the area code.
+    const k = [2, 3, 4].find((n) => d.slice(n, n + 2) === "15");
+    if (k !== undefined) d = d.slice(0, k) + d.slice(k + 2);
+  }
+  // Area codes start with 1, 2 or 3; 0800 and similar are not personal numbers.
+  return /^[1-3]\d{9}$/.test(d) ? `+54${d}` : null;
+}
+
+/** R4: an unguessable tracking token (128 random bits, hex). */
+export function nuevoToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** States of an order still open (not delivered nor cancelled). */
+export const ABIERTOS: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion", "listo"];
+
+/** R6: open take away orders with this phone still unpaid (paid at pickup). */
+export async function sinPagarAbiertos(ctx: { db: DatabaseReader }, telefono: string): Promise<number> {
+  const orders = await ctx.db
+    .query("orders")
+    .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", telefono))
+    .collect();
+  return orders.filter((o) => ABIERTOS.includes(o.estado)).length;
+}

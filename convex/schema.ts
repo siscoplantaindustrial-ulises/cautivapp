@@ -182,9 +182,27 @@ export default defineSchema({
       v.literal("entregado"),
       v.literal("cancelado"),
     ),
-    creadoPor: v.id("users"),
+    /** Staff member who created it; absent for public take away orders (take-away S1). */
+    creadoPor: v.optional(v.id("users")),
     motivoCancelacion: v.optional(v.string()),
-  }).index("by_estado", ["estado"]),
+    /**
+     * take-away S3 S4 S5 S6: customer data and pickup of a public order. `token` is the
+     * random tracking token (R4); `telefono` is normalized ("+54" + 10 digits, R6).
+     */
+    takeAway: v.optional(
+      v.object({
+        token: v.string(),
+        nombre: v.string(),
+        telefono: v.string(),
+        retiroEn: v.number(),
+        loAntesPosible: v.boolean(),
+        pago: v.literal("al_retirar"),
+      }),
+    ),
+  })
+    .index("by_estado", ["estado"])
+    .index("by_takeaway_token", ["takeAway.token"])
+    .index("by_takeaway_telefono", ["takeAway.telefono"]),
 
   /**
    * R2: a snapshot of the product and its variants at ordering time, never a live
