@@ -11,6 +11,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
+import { AgregarAlCarrito } from "@/components/takeaway/agregar-al-carrito";
 import { AvisoDesactualizada, SinConexion } from "./sin-conexion";
 import type { TextosTarjeta } from "./tarjeta-producto";
 
@@ -126,6 +127,17 @@ export function PlatoPublico({ productId, t, tarjeta }: { productId: string; t: 
         </p>
         {plato.disponible && mostrado && !mostrado.completa && (
           <p className="text-sm text-text-muted">{t.plato.incompleto}</p>
+        )}
+        {plato.disponible && (
+          <AgregarAlCarrito
+            productId={plato._id}
+            nombre={plato.nombre}
+            opciones={elegidas}
+            variantes={plato.grupos.flatMap((g) =>
+              g.opciones.filter((o) => elegidas.includes(o._id)).map((o) => `${g.nombre}: ${o.nombre}`),
+            )}
+            precioUnitario={precio?.completa ? precio.total : null}
+          />
         )}
       </footer>
     </article>

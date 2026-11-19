@@ -3,6 +3,7 @@
 import { useQuery } from "convex/react";
 import type { TextosCartaPublica } from "@/bars/types";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { BotonPedido } from "@/components/takeaway/boton-pedido";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import { AvisoDesactualizada, SinConexion } from "./sin-conexion";
@@ -58,6 +59,7 @@ export function CartaPublica({
           </ul>
         </section>
       ))}
+      <BotonPedido />
     </div>
   );
 }
