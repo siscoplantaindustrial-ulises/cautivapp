@@ -30,6 +30,8 @@ import type * as _lib_resolve from "../_lib/resolve.js";
 import type * as _lib_roles from "../_lib/roles.js";
 import type * as _lib_sectores from "../_lib/sectores.js";
 import type * as _lib_self from "../_lib/self.js";
+import type * as _lib_takeaway from "../_lib/takeaway.js";
+import type * as _lib_takeawayPedido from "../_lib/takeawayPedido.js";
 import type * as _lib_tiempo from "../_lib/tiempo.js";
 import type * as _lib_totales from "../_lib/totales.js";
 import type * as _lib_ventas from "../_lib/ventas.js";
@@ -53,6 +55,7 @@ import type * as products from "../products.js";
 import type * as roles from "../roles.js";
 import type * as sectores from "../sectores.js";
 import type * as staff from "../staff.js";
+import type * as takeaway from "../takeaway.js";
 import type * as users from "../users.js";
 
 import type {
@@ -84,6 +87,8 @@ declare const fullApi: ApiFromModules<{
   "_lib/roles": typeof _lib_roles;
   "_lib/sectores": typeof _lib_sectores;
   "_lib/self": typeof _lib_self;
+  "_lib/takeaway": typeof _lib_takeaway;
+  "_lib/takeawayPedido": typeof _lib_takeawayPedido;
   "_lib/tiempo": typeof _lib_tiempo;
   "_lib/totales": typeof _lib_totales;
   "_lib/ventas": typeof _lib_ventas;
@@ -107,6 +112,7 @@ declare const fullApi: ApiFromModules<{
   roles: typeof roles;
   sectores: typeof sectores;
   staff: typeof staff;
+  takeaway: typeof takeaway;
   users: typeof users;
 }>;
 
