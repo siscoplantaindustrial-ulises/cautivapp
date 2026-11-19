@@ -35,12 +35,38 @@ export const MENSAJES_VIANDAS = {
   sinMenu: "Primero guardá el horario de ese día.",
   destinoConMenu: "Ese día ya tiene platos cargados.",
   origenVacio: "El día que querés copiar no tiene platos.",
+  cantidadInvalida: "La cantidad tiene que ser entre 1 y 10.",
+  guarnicionAjena: "Elegí una guarnición de ese plato.",
+  franjaAjena: "Elegí una franja de retiro de ese día.",
+  fueraDeVentana: "Solo se pueden pedir viandas para hoy y mañana.",
+  cerrado: "Ya cerraron los pedidos de viandas para ese día.",
+  sinCupo: (plato: string) => `No queda cupo de ${plato}.`,
+  pocoCupo: (n: number) => (n === 1 ? "Solo queda 1 vianda de ese plato." : `Solo quedan ${n} viandas de ese plato.`),
+  proximoDia: (etiqueta: string | null) =>
+    etiqueta === null ? "Por ahora no hay otro día disponible." : `Próximo día disponible: ${etiqueta}.`,
+  sinTelefono: "Necesitamos un teléfono de contacto: cargalo en tu cuenta o en el pedido.",
+  telefonoInvalido: "Ingresá un teléfono argentino válido.",
+  cancelarCerrado: "Ya cerraron los pedidos de ese día: no se puede cancelar.",
+  motivoCliente: "Cancelado por el cliente",
 } as const;
+
+/** S11: viandas per order. */
+export const CANTIDAD_MAX = 10;
+
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "jueves 19/11": how a day is named to the customer (S13). */
+export function etiquetaDia(fecha: string): string {
+  const [y, m, d] = fecha.split("-").map(Number);
+  return `${DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${dosDigitos(d)}/${dosDigitos(m)}`;
+}
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-const dosDigitos = (n: number) => String(n).padStart(2, "0");
+function dosDigitos(n: number) {
+  return String(n).padStart(2, "0");
+}
 const aFecha = (y: number, m: number, d: number) => `${y}-${dosDigitos(m)}-${dosDigitos(d)}`;
 
 /** A real calendar day written "YYYY-MM-DD". */

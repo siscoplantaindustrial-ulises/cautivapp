@@ -204,10 +204,35 @@ export default defineSchema({
         revision: v.optional(v.boolean()),
       }),
     ),
+    /**
+     * viandas S3 S10: a vianda order of a customer with an account. It keeps its own
+     * snapshot of plato, guarnición and unit price in cents (R7), not `orderItems`
+     * (platos are viandas' own catalog, L3). `token` is the random key the customer
+     * uses to cancel it; `fecha`/`franja` are the bar's calendar day and pickup franja.
+     */
+    vianda: v.optional(
+      v.object({
+        token: v.string(),
+        customerId: v.id("customers"),
+        nombre: v.string(),
+        telefono: v.string(),
+        fecha: v.string(),
+        franja: v.object({ desde: v.string(), hasta: v.string() }),
+        platoId: v.id("viandaPlatos"),
+        plato: v.string(),
+        guarnicion: v.optional(v.string()),
+        cantidad: v.number(),
+        precioUnitario: v.number(),
+        pago: v.literal("al_retirar"),
+      }),
+    ),
   })
     .index("by_estado", ["estado"])
     .index("by_takeaway_token", ["takeAway.token"])
-    .index("by_takeaway_telefono", ["takeAway.telefono"]),
+    .index("by_takeaway_telefono", ["takeAway.telefono"])
+    .index("by_vianda_token", ["vianda.token"])
+    .index("by_vianda_customer", ["vianda.customerId"])
+    .index("by_vianda_fecha", ["vianda.fecha"]),
 
   /**
    * R2: a snapshot of the product and its variants at ordering time, never a live

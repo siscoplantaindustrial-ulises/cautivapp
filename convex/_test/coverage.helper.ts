@@ -79,7 +79,15 @@ export const USER_LEVEL = [
   "customers:me",
   "customers:register",
 ];
-export const CUSTOMER_LEVEL = ["customers:update"];
+export const CUSTOMER_LEVEL = ["customers:update", "viandas:cancelar", "viandas:misPedidos", "viandas:pedir"];
+/**
+ * The only id arguments a customer-level function may take: references to public catalog
+ * rows anyone can list (`viandas:menus`), never to a person's data. Exact map: function
+ * -> argument -> table; the argument must be exactly `v.id(table)`.
+ */
+export const CATALOG_ID_ARGS: Record<string, Record<string, string>> = {
+  "viandas:pedir": { platoId: "viandaPlatos" },
+};
 /** Public functions (publicQuery, marker "none"): exact list, public data only. */
 export const PUBLIC_LEVEL = [
   "cartaPublica:carta",
@@ -88,6 +96,7 @@ export const PUBLIC_LEVEL = [
   "customers:currentPolicy",
   "takeaway:estado",
   "takeaway:seguimiento",
+  "viandas:menus",
 ];
 /**
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so

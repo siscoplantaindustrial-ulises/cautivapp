@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CATALOG_ID_ARGS,
   CUSTOMER_LEVEL,
   IDENTITY_LEVEL,
   MEMBER_LEVEL,
@@ -102,6 +103,10 @@ describe("S5/S10: no business function without an access wrapper", () => {
     expect(await byMarker("customer")).toEqual([...CUSTOMER_LEVEL].sort());
   });
 
+  it("catalog id exceptions name customer-level functions only", () => {
+    for (const name of Object.keys(CATALOG_ID_ARGS)) expect(CUSTOMER_LEVEL, name).toContain(name);
+  });
+
   it("publicMutation functions are exactly the listed ones", async () => {
     const found = (await scan(deployable))
       .filter((r) => {
@@ -138,7 +143,17 @@ describe("S5/S10: no business function without an access wrapper", () => {
         otherOwn.length,
     );
     for (const { name, value } of own) {
-      const args = JSON.stringify((value as { exportArgs?: () => string }).exportArgs?.() ?? "");
+      const exported = (value as { exportArgs?: () => string }).exportArgs?.() ?? "";
+      const catalogo = CATALOG_ID_ARGS[name] ?? {};
+      let args = JSON.stringify(exported);
+      if (Object.keys(catalogo).length > 0) {
+        const parsed = JSON.parse(exported) as { value: Record<string, { fieldType: unknown }> };
+        for (const [arg, tableName] of Object.entries(catalogo)) {
+          expect(parsed.value[arg]?.fieldType, `${name}.${arg}`).toEqual({ type: "id", tableName });
+          delete parsed.value[arg];
+        }
+        args = JSON.stringify(JSON.stringify(parsed));
+      }
       expect(args, name).not.toMatch(/Id|userId|customerId|v\.id|"id"/);
     }
   });
