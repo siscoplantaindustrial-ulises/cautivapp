@@ -94,6 +94,18 @@ export default defineSchema({
     cierreDia: v.string(),
     /** cocina-y-barra R4: minutes after which an item in the queue is late (default 20). */
     demoraMinutos: v.optional(v.number()),
+    /**
+     * take-away S4 S9: franjas per day of the week (`dia` 0 = domingo), pause and minutes.
+     * Read through `getTakeAway` (`_lib/takeaway.ts`); absent = closed with the defaults.
+     */
+    takeAway: v.optional(
+      v.object({
+        horario: v.array(v.object({ dia: v.number(), desde: v.string(), hasta: v.string() })),
+        pausado: v.boolean(),
+        preparacionMinutos: v.number(),
+        anticipacionMinutos: v.number(),
+      }),
+    ),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */

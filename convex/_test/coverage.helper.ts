@@ -85,4 +85,5 @@ export const PUBLIC_LEVEL = [
   "cartaPublica:plato",
   "cartaPublica:precio",
   "customers:currentPolicy",
+  "takeaway:estado",
 ];
