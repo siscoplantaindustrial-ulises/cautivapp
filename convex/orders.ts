@@ -17,6 +17,7 @@ import {
   transicionItemValida,
   transicionValida,
 } from "./_lib/pedidos";
+import { MENSAJES_VIANDAS } from "./_lib/viandas";
 import { OTRO_SECTOR_MSG, rutearItems, sectoresAsignados } from "./_lib/sectores";
 import { calcularTotales } from "./_lib/totales";
 import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
@@ -64,11 +65,20 @@ export const agregarItems = authMutation({
 });
 
 /**
+ * Viandas orders carry their cupo (R5) and are managed from `viandasPanel`: the generic
+ * order mutations must not move or cancel them. Checked before any write.
+ */
+function noEsVianda(order: Doc<"orders">) {
+  if (order.vianda !== undefined) throw accessError("CONFLICT", MENSAJES_VIANDAS.gestionarDesdeViandas);
+}
+
+/**
  * §8: order transitions, split by permission so each wrapper declares it: the floor
  * accepts and delivers (`orders.create`), the kitchen prepares (`orders.prepare`).
  */
 async function moverPedido(ctx: AuthMutationCtx, orderId: Id<"orders">, estado: EstadoPedido) {
   const order = await getOrder(ctx, orderId);
+  noEsVianda(order);
   if (!transicionValida(order.canal, order.estado, estado)) throw accessError("INVALID_TRANSITION");
   await ctx.db.patch(order._id, { estado });
   return null;
@@ -236,6 +246,7 @@ export const cancelar = authMutation({
   handler: async (ctx, args) => {
     const motivo = motivoValido(args.motivo);
     const order = await getOrder(ctx, args.orderId);
+    noEsVianda(order);
     if (!CANCELABLES.includes(order.estado)) throw accessError("INVALID_TRANSITION");
     const vivos = (await itemsDelPedido(ctx, order._id)).filter((i) => !i.anulado);
     for (const item of vivos) {

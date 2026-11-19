@@ -35,6 +35,7 @@ import type * as _lib_takeawayPedido from "../_lib/takeawayPedido.js";
 import type * as _lib_tiempo from "../_lib/tiempo.js";
 import type * as _lib_totales from "../_lib/totales.js";
 import type * as _lib_ventas from "../_lib/ventas.js";
+import type * as _lib_viandas from "../_lib/viandas.js";
 import type * as _lib_wrappers from "../_lib/wrappers.js";
 import type * as audit from "../audit.js";
 import type * as aumento from "../aumento.js";
@@ -59,6 +60,9 @@ import type * as staff from "../staff.js";
 import type * as takeaway from "../takeaway.js";
 import type * as takeawayPanel from "../takeawayPanel.js";
 import type * as users from "../users.js";
+import type * as viandas from "../viandas.js";
+import type * as viandasMenu from "../viandasMenu.js";
+import type * as viandasPanel from "../viandasPanel.js";
 
 import type {
   ApiFromModules,
@@ -94,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/tiempo": typeof _lib_tiempo;
   "_lib/totales": typeof _lib_totales;
   "_lib/ventas": typeof _lib_ventas;
+  "_lib/viandas": typeof _lib_viandas;
   "_lib/wrappers": typeof _lib_wrappers;
   audit: typeof audit;
   aumento: typeof aumento;
@@ -118,6 +123,9 @@ declare const fullApi: ApiFromModules<{
   takeaway: typeof takeaway;
   takeawayPanel: typeof takeawayPanel;
   users: typeof users;
+  viandas: typeof viandas;
+  viandasMenu: typeof viandasMenu;
+  viandasPanel: typeof viandasPanel;
 }>;
 
 /**

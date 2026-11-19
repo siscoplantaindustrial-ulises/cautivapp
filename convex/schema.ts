@@ -106,6 +106,16 @@ export default defineSchema({
         anticipacionMinutos: v.number(),
       }),
     ),
+    /**
+     * viandas S2 (L20, L21): the single pickup franja and hora de cierre of every day,
+     * "HH:MM". Read through `getViandas` (`_lib/viandas.ts`); absent = 11:00 and 12:00–14:00.
+     */
+    viandas: v.optional(
+      v.object({
+        cierre: v.string(),
+        retiro: v.object({ desde: v.string(), hasta: v.string() }),
+      }),
+    ),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
@@ -204,10 +214,38 @@ export default defineSchema({
         revision: v.optional(v.boolean()),
       }),
     ),
+    /**
+     * viandas S3 S10: a vianda order of a customer with an account. It keeps its own
+     * snapshot of plato, guarnición and unit price in cents (R7), not `orderItems`
+     * (platos are viandas' own catalog, L3). `token` is the random key the customer
+     * uses to cancel it; `fecha`/`franja` are the bar's calendar day and pickup franja.
+     */
+    vianda: v.optional(
+      v.object({
+        token: v.string(),
+        customerId: v.id("customers"),
+        nombre: v.string(),
+        telefono: v.string(),
+        fecha: v.string(),
+        franja: v.object({ desde: v.string(), hasta: v.string() }),
+        platoId: v.id("viandaPlatos"),
+        plato: v.string(),
+        guarnicion: v.optional(v.string()),
+        cantidad: v.number(),
+        precioUnitario: v.number(),
+        pago: v.literal("al_retirar"),
+        /** T3: cash collected at pickup (no payments table yet, cobros L3). */
+        cobradoEn: v.optional(v.number()),
+        cobradoPor: v.optional(v.id("users")),
+      }),
+    ),
   })
     .index("by_estado", ["estado"])
     .index("by_takeaway_token", ["takeAway.token"])
-    .index("by_takeaway_telefono", ["takeAway.telefono"]),
+    .index("by_takeaway_telefono", ["takeAway.telefono"])
+    .index("by_vianda_token", ["vianda.token"])
+    .index("by_vianda_customer", ["vianda.customerId"])
+    .index("by_vianda_fecha", ["vianda.fecha"]),
 
   /**
    * R2: a snapshot of the product and its variants at ordering time, never a live
@@ -283,4 +321,30 @@ export default defineSchema({
     userId: v.id("users"),
     push: v.boolean(),
   }).index("by_user", ["userId"]),
+
+  /**
+   * viandas S2 (docs/features/viandas.md): one row per calendar day of the bar with a
+   * menu. `fecha` is "YYYY-MM-DD"; `cierre` and the pickup `franjas` (sorted, fixed,
+   * entered by hand, L2) are "HH:MM" on that day. Platos and guarniciones are viandas'
+   * own catalog, not the carta (L3).
+   */
+  viandaMenus: defineTable({
+    fecha: v.string(),
+  }).index("by_fecha", ["fecha"]),
+
+  /**
+   * viandas S2 S8: a plato of one day. `precio` in integer cents; `cupo` counts viandas
+   * (units) and `reservados` the units of its non-cancelled orders, updated in the same
+   * transaction that creates or cancels an order (R3, R5).
+   */
+  viandaPlatos: defineTable({
+    menuId: v.id("viandaMenus"),
+    nombre: v.string(),
+    descripcion: v.optional(v.string()),
+    precio: v.number(),
+    cupo: v.number(),
+    reservados: v.number(),
+    guarniciones: v.array(v.string()),
+    orden: v.number(),
+  }).index("by_menu", ["menuId"]),
 });

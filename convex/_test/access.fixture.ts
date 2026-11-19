@@ -110,6 +110,8 @@ export async function setup() {
       pushSubscriptions: await ctx.db.query("pushSubscriptions").collect(),
       notificationPrefs: await ctx.db.query("notificationPrefs").collect(),
       notificationDeliveries: await ctx.db.query("notificationDeliveries").collect(),
+      viandaMenus: await ctx.db.query("viandaMenus").collect(),
+      viandaPlatos: await ctx.db.query("viandaPlatos").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

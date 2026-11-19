@@ -264,6 +264,7 @@ export function publicMutation<Args extends PropertyValidators, R>(def: PlainDef
 export type UserQueryCtx = QueryCtx & { user: Doc<"users"> };
 export type UserMutationCtx = MutationCtx & { user: Doc<"users"> };
 export type CustomerMutationCtx = MutationCtx & { user: Doc<"users">; customer: Doc<"customers"> };
+export type CustomerQueryCtx = QueryCtx & { user: Doc<"users">; customer: Doc<"customers"> };
 
 export function userQuery<Args extends PropertyValidators, R>(def: PlainDef<UserQueryCtx, Args, R>) {
   return markWrapped(
@@ -305,6 +306,22 @@ export function customerMutation<Args extends PropertyValidators, R>(
       },
     }),
     "customerMutation",
+    "customer",
+  );
+}
+
+export function customerQuery<Args extends PropertyValidators, R>(def: PlainDef<CustomerQueryCtx, Args, R>) {
+  return markWrapped(
+    query({
+      args: def.args,
+      handler: async (ctx, args: ObjectType<Args>) => {
+        const user = await resolveUser(ctx, await tokenOf(ctx));
+        const customer = await findCustomerOf(ctx, user._id);
+        if (customer === null) throw accessError("NOT_FOUND");
+        return def.handler({ ...ctx, user, customer }, args);
+      },
+    }),
+    "customerQuery",
     "customer",
   );
 }

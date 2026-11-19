@@ -1,0 +1,82 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useState } from "react";
+import { api } from "@/convex/_generated/api";
+import { botonSecundario, tarjeta } from "@/components/acceso/estilos";
+import { formatearPesos } from "@/lib/carta/dinero";
+import { etiquetaEstado, franjaEtiqueta } from "@/lib/viandas/viandas";
+import { mensajeDeError } from "./error";
+
+type Pedido = FunctionReturnType<typeof api.viandas.misPedidos>[number];
+
+/** S3 S7: the customer's viandas, with Cancelar while the day is open. */
+export function MisViandas() {
+  const pedidos = useQuery(api.viandas.misPedidos, {});
+  if (pedidos === undefined || pedidos.length === 0) return null;
+  return (
+    <section aria-labelledby="mis-viandas" className="flex flex-col gap-3">
+      <h2 id="mis-viandas" className="cartel border-b-2 border-primary pb-1 text-3xl">
+        Mis viandas
+      </h2>
+      <ul className="flex flex-col gap-3">
+        {pedidos.map((p) => (
+          <PedidoFila key={p.token} pedido={p} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** "2025-11-19" → "19/11". */
+const fechaCorta = (fecha: string): string => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
+
+function PedidoFila({ pedido: p }: { pedido: Pedido }) {
+  const cancelar = useMutation(api.viandas.cancelar);
+  const [error, setError] = useState<string | null>(null);
+  const [cancelando, setCancelando] = useState(false);
+
+  async function cancelarPedido() {
+    setCancelando(true);
+    setError(null);
+    try {
+      await cancelar({ token: p.token });
+    } catch (err) {
+      setError(mensajeDeError(err));
+    } finally {
+      setCancelando(false);
+    }
+  }
+
+  return (
+    <li className={`${tarjeta} flex flex-col gap-1`}>
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="font-bold">
+          {p.cantidad} × {p.plato}
+          {p.guarnicion !== undefined && ` · ${p.guarnicion}`}
+        </span>
+        <span className="cifras font-bold">{formatearPesos(p.total)}</span>
+      </p>
+      <p className="text-sm text-text-muted">
+        {fechaCorta(p.fecha)} · {franjaEtiqueta(p.franja)}
+      </p>
+      <p className="font-semibold">{etiquetaEstado(p.estado)}</p>
+      {error !== null && (
+        <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+          {error}
+        </p>
+      )}
+      {p.cancelable && (
+        <button
+          type="button"
+          disabled={cancelando}
+          onClick={() => void cancelarPedido()}
+          className={`${botonSecundario} self-start`}
+        >
+          {cancelando ? "Cancelando…" : "Cancelar"}
+        </button>
+      )}
+    </li>
+  );
+}

@@ -306,3 +306,50 @@ describe("S8: cobrado y saldo come from the payments hook (L3)", () => {
     expect(t.consumo - t.descuentos).toBe(t.cobrado - t.devuelto + t.saldo);
   });
 });
+
+describe("viandas: generic order mutations do not act on vianda orders (cupo release)", () => {
+  const GESTIONAR = "Los pedidos de viandas se gestionan desde Viandas.";
+
+  /** An accepted vianda order with its snapshot and a reserved plato, as `viandas:pedir` leaves it. */
+  async function viandaAceptada(f: Fixture) {
+    return f.t.run(async (ctx) => {
+      const customerId = await ctx.db.insert("customers", { nombre: "Ana", consentimiento: { version: "x", fecha: 0 }, actualizadoEn: 0 });
+      const menuId = await ctx.db.insert("viandaMenus", { fecha: "2026-11-19" });
+      const platoId = await ctx.db.insert("viandaPlatos", { menuId, nombre: "M", precio: 1, cupo: 2, reservados: 1, guarniciones: [], orden: 0 });
+      return ctx.db.insert("orders", {
+        canal: "vianda",
+        estado: "aceptado",
+        vianda: {
+          token: "t",
+          customerId,
+          nombre: "Ana",
+          telefono: "+541155551234",
+          fecha: "2026-11-19",
+          franja: { desde: "12:00", hasta: "13:00" },
+          platoId,
+          plato: "M",
+          cantidad: 1,
+          precioUnitario: 1,
+          pago: "al_retirar",
+        },
+      });
+    });
+  }
+
+  it("orders:cancelar, atenderPedido and prepararPedido reject it as CONFLICT, nothing changes", async () => {
+    const f = await setup();
+    const id = await viandaAceptada(f);
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(pedidos.cancelar, { orderId: id, motivo: "x" }), "CONFLICT", GESTIONAR);
+    await expectRejectedUnchanged(f, () => estado(f, "mozo", id, "entregado"), "CONFLICT", GESTIONAR);
+    await expectRejectedUnchanged(f, () => estado(f, "cocina", id, "listo"), "CONFLICT", GESTIONAR);
+  });
+
+  it("mesa orders keep cancelling and moving as before (covered by S18 and ordersAnulacion tests)", async () => {
+    const f = await setup();
+    const c = await cartaDePrueba(f);
+    const id = await nuevo(f, c);
+    await estado(f, "mozo", id, "aceptado");
+    await f.as("encargado").mutation(pedidos.cancelar, { orderId: id, motivo: "Se fue" });
+    expect((await getOrder(f, id))?.estado).toBe("cancelado");
+  });
+});
