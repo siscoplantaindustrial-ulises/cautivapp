@@ -10,6 +10,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { CLAVE_TOKENS, guardarToken, leerTokens } from "@/lib/takeaway/almacen";
 import { lineasNoDisponibles, totalCarrito } from "@/lib/takeaway/carrito";
+import { RUTA_TAKEAWAY, rutaSeguimiento } from "@/lib/takeaway/rutas";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/takeaway/seguimiento";
 import { useCarrito } from "./use-carrito";
 
@@ -104,7 +105,7 @@ export function Checkout({ zona }: { zona: string }) {
         // The link is still in the URL we navigate to.
       }
       vaciar();
-      router.push(`/pedido/${token}`);
+      router.push(rutaSeguimiento(token));
     } catch (err) {
       setError(mensajeDeError(err));
       setEnviando(false);
@@ -112,7 +113,7 @@ export function Checkout({ zona }: { zona: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       {isAuthenticated && (
         <SinError>
           <Precarga onDatos={precargar} />
@@ -129,20 +130,20 @@ export function Checkout({ zona }: { zona: string }) {
       )}
 
       {carrito.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-rule bg-surface p-4">
+        <div className="flex flex-col items-start gap-4 rounded-lg border border-rule bg-surface p-5">
           <p className="cartel text-2xl">Todavía no pediste nada</p>
-          <p className="text-text-muted">Elegí algo de la carta y agregalo al pedido.</p>
-          <Link href="/carta" className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
+          <p className="text-text-muted">Elegí algo de la carta de take away y agregalo al pedido.</p>
+          <Link href={RUTA_TAKEAWAY} className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
             Ver la carta
           </Link>
         </div>
       ) : (
-        <form onSubmit={enviar} className="flex flex-col gap-6">
-          <ul className="flex flex-col">
+        <form onSubmit={enviar} className="flex flex-col gap-8">
+          <ul className="flex flex-col gap-1">
             {carrito.map((l) => {
               const agotada = agotadas.includes(l);
               return (
-                <li key={l.id} className="flex flex-col gap-2 border-b border-rule py-3">
+                <li key={l.id} className="flex flex-col gap-3 border-b border-rule py-4">
                   <div className="flex items-baseline justify-between gap-3">
                     <p className="font-semibold">{l.nombre}</p>
                     <p className="cifras font-bold">{formatearPesos(l.precioUnitario * l.cantidad)}</p>
@@ -154,7 +155,7 @@ export function Checkout({ zona }: { zona: string }) {
                       “{l.nombre}” está agotado. Quitalo para poder confirmar.
                     </p>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
                       aria-label={`Menos ${l.nombre}`}
@@ -185,9 +186,9 @@ export function Checkout({ zona }: { zona: string }) {
             })}
           </ul>
 
-          <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-lg font-bold">Tus datos</legend>
-            <label className="flex flex-col gap-1">
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-2 text-xl font-bold">Tus datos</legend>
+            <label className="flex flex-col gap-2">
               <span className="font-semibold">Nombre</span>
               <input
                 required
@@ -199,7 +200,7 @@ export function Checkout({ zona }: { zona: string }) {
                 className={campo}
               />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-2">
               <span className="font-semibold">Teléfono</span>
               <input
                 required
@@ -214,8 +215,8 @@ export function Checkout({ zona }: { zona: string }) {
             </label>
           </fieldset>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-lg font-bold">Retiro</span>
+          <label className="flex flex-col gap-2">
+            <span className="text-xl font-bold">Retiro</span>
             <select value={retiro} onChange={(e) => setRetiro(e.target.value)} className={campo}>
               <option value="ya">
                 Lo antes posible{estado !== undefined && ` (~${estado.preparacionMinutos} min)`}
@@ -228,7 +229,7 @@ export function Checkout({ zona }: { zona: string }) {
             </select>
           </label>
 
-          <div className="flex flex-col gap-1 rounded-lg border border-rule bg-surface p-4">
+          <div className="flex flex-col gap-2 rounded-lg border border-rule bg-surface p-5">
             <p className="flex items-baseline justify-between gap-3">
               <span className="font-semibold">Total a pagar al retirar</span>
               <span className="cifras text-2xl font-bold">{formatearPesos(totalCarrito(carrito))}</span>
@@ -245,7 +246,7 @@ export function Checkout({ zona }: { zona: string }) {
           <button
             type="submit"
             disabled={!puede}
-            className="min-h-12 rounded-md bg-primary px-4 text-lg font-bold text-on-primary disabled:opacity-50"
+            className="min-h-14 rounded-md bg-primary px-4 text-lg font-bold text-on-primary disabled:opacity-50"
           >
             {enviando ? "Confirmando…" : "Confirmar pedido"}
           </button>
@@ -262,7 +263,7 @@ function PedidoGuardado({ token, indice }: { token: string; indice: number }) {
   if (s === null) return null;
   return (
     <li>
-      <Link href={`/pedido/${token}`} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule py-2">
+      <Link href={rutaSeguimiento(token)} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule py-2">
         <span className="font-semibold">Pedido {indice + 1}</span>
         <span className="text-sm text-text-muted">{s === undefined ? "…" : etiquetaEstado(s.estado)}</span>
       </Link>
@@ -286,7 +287,7 @@ function PedidosGuardados() {
   const tokens = useMemo(() => leerTokens(crudo), [crudo]);
   if (tokens.length === 0) return null;
   return (
-    <section aria-labelledby="titulo-guardados" className="flex flex-col gap-1">
+    <section aria-labelledby="titulo-guardados" className="flex flex-col gap-3">
       <h2 id="titulo-guardados" className="cartel border-b-2 border-primary pb-1 text-3xl">
         Tus pedidos
       </h2>

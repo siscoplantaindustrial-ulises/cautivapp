@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { formatearPesos } from "@/lib/carta/dinero";
+import { RUTA_CARRITO } from "@/lib/takeaway/rutas";
 import { NOTAS_MAX, CANTIDAD_MAX } from "@/lib/takeaway/carrito";
 import { useCarrito } from "./use-carrito";
 
@@ -27,8 +28,8 @@ export function AgregarAlCarrito({
   const [agregado, setAgregado] = useState(false);
 
   return (
-    <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1">
+    <div className="flex flex-col gap-4">
+      <label className="flex flex-col gap-2">
         <span className="font-semibold">Notas para la cocina</span>
         <textarea
           value={notas}
@@ -84,7 +85,7 @@ export function AgregarAlCarrito({
       {agregado && (
         <p role="status" className="text-sm">
           Agregado al pedido.{" "}
-          <Link href="/pedir" className="font-semibold underline underline-offset-4">
+          <Link href={RUTA_CARRITO} className="font-semibold underline underline-offset-4">
             Ver pedido
           </Link>
         </p>

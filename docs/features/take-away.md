@@ -60,7 +60,7 @@ Pedidos falsos con pago al retirar.
 - Tiempo de preparación y anticipación mínima: 20 minutos cada uno por defecto, editables desde el panel (enteros de 1 a 240).
 - "Lo antes posible" = ahora + tiempo de preparación. Las franjas se ofrecen cada 15 minutos, desde ahora + anticipación hasta el fin de la franja o el cierre del día del bar.
 - R1 rige al confirmar: con el take away cerrado o pausado no se ofrecen franjas ni se confirma.
-- Seguimiento: página en vivo (`/pedido/<token>`), sin push al cliente. Muestra estado, hora de retiro, pedidos antes, ítems y total a pagar al retirar. El cliente puede cancelar mientras el pedido está `pendiente`.
+- Pedido desde la pestaña "Take away" (`/take-away`); la carta del QR es solo de consulta. Seguimiento: página en vivo (`/take-away/pedido/<token>`), sin push al cliente. Muestra estado, hora de retiro, pedidos antes, ítems y total a pagar al retirar. El cliente puede cancelar mientras el pedido está `pendiente`.
 - R5: cada 15 minutos se marcan para revisión los pedidos abiertos cuyo retiro es anterior al último cierre del día. En el panel aparecen en "Para revisar" y se pueden rechazar con motivo.
 - R6: el teléfono se normaliza (+54 y 10 dígitos), así todas las formas de escribir el mismo número cuentan juntas. El límite es 2 pedidos abiertos.
 - Pago al retirar: "Entregado y cobrado" registra quién cobró y cuándo. El cobro se integra a la caja con caja-diaria.

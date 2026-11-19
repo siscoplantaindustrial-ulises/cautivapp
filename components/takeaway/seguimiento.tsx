@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { formatearPesos } from "@/lib/carta/dinero";
+import { RUTA_TAKEAWAY } from "@/lib/takeaway/rutas";
 import { demorado, etiquetaEstado, retiroEtiqueta } from "@/lib/takeaway/seguimiento";
 import { mensajeDeError } from "./checkout";
 
@@ -31,10 +32,10 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
   if (s === undefined) return <p className="text-text-muted">Cargando tu pedido…</p>;
   if (s === null) {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-lg border border-rule bg-surface p-4">
+      <div className="flex flex-col items-start gap-4 rounded-lg border border-rule bg-surface p-5">
         <p className="cartel text-2xl">Pedido no encontrado</p>
         <p className="text-text-muted">Revisá que el enlace esté completo.</p>
-        <Link href="/carta" className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
+        <Link href={RUTA_TAKEAWAY} className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
           Ver la carta
         </Link>
       </div>
@@ -44,7 +45,7 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
   const enCola = s.estado === "pendiente" || s.estado === "aceptado" || s.estado === "en_preparacion";
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-6">
       <h1 className="cartel text-5xl">Tu pedido</h1>
       <p
         role="status"
@@ -55,7 +56,7 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
       {s.estado === "cancelado" && s.motivoCancelacion !== null && <p>Motivo: {s.motivoCancelacion}</p>}
 
       {s.estado !== "cancelado" && s.estado !== "entregado" && (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-2">
           <p>
             Retiro: <span className="cifras font-bold">{retiroEtiqueta(s.retiroEn, s.loAntesPosible, zona)}</span>
           </p>
@@ -74,9 +75,9 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
         </div>
       )}
 
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-1">
         {s.items.map((i, n) => (
-          <li key={n} className="flex flex-col gap-1 border-b border-rule py-3">
+          <li key={n} className="flex flex-col gap-2 border-b border-rule py-4">
             <p className="flex items-baseline justify-between gap-3 font-semibold">
               <span>
                 {i.cantidad} × {i.nombre}
@@ -90,7 +91,7 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
       </ul>
 
       {s.estado !== "cancelado" && (
-        <p className="flex items-baseline justify-between gap-3 rounded-lg border border-rule bg-surface p-4">
+        <p className="flex items-baseline justify-between gap-3 rounded-lg border border-rule bg-surface p-5">
           <span className="font-semibold">Total a pagar al retirar</span>
           <span className="cifras text-2xl font-bold">{formatearPesos(s.total)}</span>
         </p>

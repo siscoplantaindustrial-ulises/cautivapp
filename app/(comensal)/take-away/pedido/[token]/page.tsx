@@ -10,7 +10,7 @@ export function generateMetadata(): Metadata {
 }
 
 /** S6: live tracking page; the token in the link is the only way in. */
-export default async function PedidoPage({ params }: PageProps<"/pedido/[token]">) {
+export default async function PedidoPage({ params }: PageProps<"/take-away/pedido/[token]">) {
   const { token } = await params;
   return <Seguimiento token={token} zona={currentBar().bar.zonaHoraria} />;
 }

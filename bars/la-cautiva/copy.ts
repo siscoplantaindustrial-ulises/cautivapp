@@ -10,7 +10,7 @@ export const copy = {
       { label: "Hoy", href: "/", icono: "olla", disponible: true },
       { label: "Carta", href: "/carta", icono: "carta", disponible: true },
       { label: "Mi mesa", href: "/mesa", icono: "mesa", disponible: true },
-      { label: "Pedir", href: "/pedir", icono: "pedir", disponible: true },
+      { label: "Take away", href: "/take-away", icono: "pedir", disponible: true },
       { label: "Mi cuenta", href: "/cuenta", icono: "cuenta", disponible: true },
     ],
     vacio: {

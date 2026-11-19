@@ -17,7 +17,15 @@ export interface TextosTarjeta {
  * One product of the public carta. R2: without a photo the card is complete, no gap or
  * placeholder. R1/S13: a sold-out product is marked and is not a link, so it cannot be chosen.
  */
-export function TarjetaProducto({ producto, t }: { producto: ProductoPublico; t: TextosTarjeta }) {
+export function TarjetaProducto({
+  producto,
+  t,
+  base = "/carta",
+}: {
+  producto: ProductoPublico;
+  t: TextosTarjeta;
+  base?: string;
+}) {
   const contenido = (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -53,7 +61,7 @@ export function TarjetaProducto({ producto, t }: { producto: ProductoPublico; t:
   return (
     <li>
       {producto.disponible ? (
-        <Link href={`/carta/${producto._id}`} className={`${clase} -mx-2 rounded-md px-2 hover:bg-surface`}>
+        <Link href={`${base}/${producto._id}`} className={`${clase} -mx-2 rounded-md px-2 hover:bg-surface`}>
           {contenido}
         </Link>
       ) : (
