@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Guarda } from "@/components/guarda";
+import { HoyVianda } from "@/components/viandas/hoy-vianda";
 import { Logotipo } from "@/components/logotipo";
 import { currentBar } from "@/lib/brand/current";
 
@@ -47,7 +48,7 @@ export default function HoyPage() {
         <Guarda />
       </section>
       <Seccion id="hoy-vianda" titulo={hoy.vianda.titulo}>
-        <p className={texto}>{hoy.vianda.vacio}</p>
+        <HoyVianda vacio={hoy.vianda.vacio} zona={bar.zonaHoraria} />
       </Seccion>
       <Seccion id="hoy-promos" titulo={hoy.promos.titulo}>
         <p className={texto}>{hoy.promos.vacio}</p>
