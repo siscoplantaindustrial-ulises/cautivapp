@@ -5,6 +5,9 @@ import { internalWebhookMutation, webhookAction } from "./_lib/wrappers";
 
 /** Stored payload cap: enough for a notification, bounded for forged floods. */
 const PAYLOAD_MAX = 4000;
+/** Header and query values stored per delivery are capped too (unsigned calls are recorded). */
+const CAMPO_MAX = 200;
+const corto = (s: string | null) => (s === null ? undefined : s.slice(0, CAMPO_MAX));
 
 /**
  * pagos-mercadopago S4: `POST /mercadopago/webhook` (convex/http.ts). Checks the signature
@@ -25,9 +28,9 @@ export const mercadopago = webhookAction(async (ctx, request) => {
   });
   const payload = (await request.text()).slice(0, PAYLOAD_MAX);
   await ctx.runMutation(internal.pagosWebhook.registrar, {
-    requestId: requestId ?? undefined,
-    tipo: tipo ?? undefined,
-    recursoId: dataId ?? undefined,
+    requestId: corto(requestId),
+    tipo: corto(tipo),
+    recursoId: corto(dataId),
     firmaValida: firma,
     payload,
   });

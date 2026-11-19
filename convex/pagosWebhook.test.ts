@@ -90,6 +90,29 @@ describe("S4: Mercado Pago webhook endpoint", () => {
     expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, estado: "ignorado", tipo: "merchant_order" });
   });
 
+  it("caps what an unsigned call can store", async () => {
+    const t = convexTest(schema, modules);
+    const res = await t.fetch(`/mercadopago/webhook?data.id=${"9".repeat(500)}&type=${"p".repeat(500)}`, {
+      method: "POST",
+      headers: { "x-request-id": "r".repeat(500) },
+      body: "x".repeat(10000),
+    });
+    expect(res.status).toBe(401);
+    const [ev] = await eventos(t);
+    expect(ev.payload).toHaveLength(4000);
+    expect(ev.recursoId).toHaveLength(200);
+    expect(ev.tipo).toHaveLength(200);
+    expect(ev.requestId).toHaveLength(200);
+  });
+
+  it("a signed notification without data.id is recorded as ignored", async () => {
+    const t = convexTest(schema, modules);
+    const firma = `ts=5,v1=${await hmacHex("request-id:r-8;ts:5;")}`;
+    const res = await post(t, { type: "payment", requestId: "r-8", firma });
+    expect(res.status).toBe(200);
+    expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, estado: "ignorado" });
+  });
+
   it("only POST is routed", async () => {
     const t = convexTest(schema, modules);
     const res = await t.fetch("/mercadopago/webhook", { method: "GET" });
