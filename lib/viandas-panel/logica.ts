@@ -1,6 +1,6 @@
 /** Reglas puras del panel de viandas (docs/features/viandas.md S2, S5, S11, S12). */
 
-import { fechaDelBar, fechaMasDias, prepararPlato, validarDia } from "@/convex/_lib/viandas";
+import { fechaDelBar, fechaMasDias, prepararPlato, validarConfigViandas } from "@/convex/_lib/viandas";
 import { centavosATexto, formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 
 export type Franja = { desde: string; hasta: string };
@@ -45,30 +45,6 @@ export function etiquetaFranja(f: Franja): string {
   return `${f.desde}–${f.hasta}`;
 }
 
-/** Agrupa por franja de retiro (la lista ya viene ordenada); conserva el orden de aparición. */
-export function agruparPorFranja<T extends { franja: Franja }>(pedidos: readonly T[]): Array<{ etiqueta: string; pedidos: T[] }> {
-  const grupos: Array<{ etiqueta: string; pedidos: T[] }> = [];
-  for (const p of pedidos) {
-    const etiqueta = etiquetaFranja(p.franja);
-    const g = grupos.find((x) => x.etiqueta === etiqueta);
-    if (g) g.pedidos.push(p);
-    else grupos.push({ etiqueta, pedidos: [p] });
-  }
-  return grupos;
-}
-
-/** Franja nueva: empieza donde terminó la última (o 12:00) y dura una hora. */
-export function agregarFranja(franjas: readonly Franja[]): Franja[] {
-  const ultima = franjas.at(-1);
-  const h = ultima ? Math.min(Number(ultima.hasta.slice(0, 2)) || 12, 22) : 12;
-  const hh = (n: number) => `${String(n).padStart(2, "0")}:00`;
-  return [...franjas, { desde: hh(h), hasta: hh(h + 1) }];
-}
-
-export function quitarFranja(franjas: readonly Franja[], indice: number): Franja[] {
-  return franjas.filter((_, i) => i !== indice);
-}
-
 /** Suma una guarnición si no está vacía ni repetida (sin distinguir mayúsculas). */
 export function agregarGuarnicion(guarniciones: readonly string[], texto: string): string[] {
   const t = texto.trim().replace(/\s+/g, " ");
@@ -80,14 +56,14 @@ export function quitarGuarnicion(guarniciones: readonly string[], indice: number
   return guarniciones.filter((_, i) => i !== indice);
 }
 
-export type ConversionDia = { ok: true; valor: { cierre: string; franjas: Franja[] } } | { ok: false; mensaje: string };
+export type ValorConfig = { cierre: string; retiro: Franja };
+export type ConversionConfig = { ok: true; valor: ValorConfig } | { ok: false; mensaje: string };
 
 /** Revisión previa en el cliente (S11); el servidor es la autoridad y su mensaje se muestra tal cual. */
-export function convertirDia(f: { cierre: string; franjas: readonly Franja[] }): ConversionDia {
-  const franjas = f.franjas.map(({ desde, hasta }) => ({ desde, hasta }));
-  const error = validarDia({ cierre: f.cierre, franjas });
-  if (error !== null) return { ok: false, mensaje: error };
-  return { ok: true, valor: { cierre: f.cierre, franjas } };
+export function convertirConfig(f: { cierre: string; desde: string; hasta: string }): ConversionConfig {
+  const valor = { cierre: f.cierre, retiro: { desde: f.desde, hasta: f.hasta } };
+  const error = validarConfigViandas(valor);
+  return error === null ? { ok: true, valor } : { ok: false, mensaje: error };
 }
 
 export type ValorPlato = { nombre: string; descripcion?: string; precio: number; cupo: number; guarniciones: string[] };

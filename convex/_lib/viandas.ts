@@ -1,19 +1,21 @@
+import type { DatabaseReader } from "../_generated/server";
 import { wallClock, wallToUtc } from "./tiempo";
 
 /**
  * Viandas rules (docs/features/viandas.md, odd/tasks/viandas.md S2, S6, S11). A day of
  * the menu is a calendar day of the bar ("YYYY-MM-DD" in the bar's zone; viandas are a
- * lunch service, so the day is the calendar day, not the bar day of `cierreDia`). Its
- * `cierre` and pickup `franjas` are "HH:MM" on that same day (L2: fixed franjas entered by
- * hand, cierre 11:00 by default). Pure functions.
+ * lunch service, so the day is the calendar day, not the bar day of `cierreDia`). There is
+ * a single pickup franja and a single hora de cierre for every day, configured once in
+ * `configuracion.viandas` (L20, L21), "HH:MM" on the order's day. Pure functions except
+ * `getViandas`.
  */
 export type FranjaVianda = { desde: string; hasta: string };
-export type DiaVianda = { cierre: string; franjas: FranjaVianda[] };
+export type ConfigViandas = { cierre: string; retiro: FranjaVianda };
 export type PlatoInput = { nombre: string; descripcion?: string; precio: number; cupo: number; guarniciones: string[] };
 export type Plato = { nombre: string; descripcion?: string; precio: number; cupo: number; guarniciones: string[] };
 
-/** L2: default hora de cierre, editable per day. */
-export const CIERRE_DEFAULT = "11:00";
+/** L21: used until the bar configures its own: pickup 12:00–14:00, cierre 11:00. */
+export const CONFIG_VIANDAS_DEFAULT: ConfigViandas = { cierre: "11:00", retiro: { desde: "12:00", hasta: "14:00" } };
 /** L2: only today and tomorrow can be ordered. */
 export const DIAS_PEDIBLES = 2;
 
@@ -21,10 +23,8 @@ export const MENSAJES_VIANDAS = {
   fechaInvalida: "Elegí un día válido.",
   diaPasado: "Ese día ya pasó.",
   horaInvalida: "Revisá las horas: usá el formato HH:MM.",
-  sinFranjas: "Cargá al menos una franja de retiro.",
-  franjaInvalida: "Cada franja de retiro tiene que terminar después de empezar.",
-  franjasSuperpuestas: "Las franjas de retiro no se pueden superponer.",
-  cierreTarde: "El cierre tiene que ser anterior a la primera franja de retiro.",
+  franjaInvalida: "La franja de retiro tiene que terminar después de empezar.",
+  cierreTarde: "El cierre tiene que ser anterior al inicio de la franja de retiro.",
   nombreInvalido: "El nombre del plato tiene que tener entre 2 y 60 caracteres.",
   descripcionLarga: "La descripción puede tener hasta 300 caracteres.",
   precioInvalido: "El precio tiene que ser un monto mayor a cero.",
@@ -32,12 +32,10 @@ export const MENSAJES_VIANDAS = {
   guarnicionInvalida: "Cada guarnición tiene que tener entre 2 y 40 caracteres.",
   cupoMenorAPedidos: (n: number) => `El cupo no puede ser menor a las viandas ya pedidas (${n}).`,
   platoConPedidos: "Ese plato ya tiene pedidos: no se puede quitar.",
-  sinMenu: "Primero guardá el horario de ese día.",
   destinoConMenu: "Ese día ya tiene platos cargados.",
   origenVacio: "El día que querés copiar no tiene platos.",
   cantidadInvalida: "La cantidad tiene que ser entre 1 y 10.",
   guarnicionAjena: "Elegí una guarnición de ese plato.",
-  franjaAjena: "Elegí una franja de retiro de ese día.",
   fueraDeVentana: "Solo se pueden pedir viandas para hoy y mañana.",
   cerrado: "Ya cerraron los pedidos de viandas para ese día.",
   sinCupo: (plato: string) => `No queda cupo de ${plato}.`,
@@ -104,24 +102,20 @@ export function instanteEn(fecha: string, hora: string, zona: string): number {
   return wallToUtc(y, m, d, Number(hora.slice(0, 2)), Number(hora.slice(3, 5)), zona);
 }
 
-/** Franjas sorted by start time. */
-export function ordenarFranjas(franjas: FranjaVianda[]): FranjaVianda[] {
-  return [...franjas].sort((a, b) => a.desde.localeCompare(b.desde));
+/** S11: error message for an invalid configuration (franja ends the same day), or null. */
+export function validarConfigViandas(config: ConfigViandas): string | null {
+  const { cierre, retiro } = config;
+  if (!HORA.test(cierre) || !HORA.test(retiro.desde) || !HORA.test(retiro.hasta)) return MENSAJES_VIANDAS.horaInvalida;
+  if (retiro.hasta <= retiro.desde) return MENSAJES_VIANDAS.franjaInvalida;
+  if (cierre >= retiro.desde) return MENSAJES_VIANDAS.cierreTarde;
+  return null;
 }
 
-/** S11: error message for an invalid day setting, or null. Franjas end the same day. */
-export function validarDia(dia: DiaVianda): string | null {
-  if (!HORA.test(dia.cierre) || dia.franjas.some((f) => !HORA.test(f.desde) || !HORA.test(f.hasta))) {
-    return MENSAJES_VIANDAS.horaInvalida;
-  }
-  if (dia.franjas.length === 0) return MENSAJES_VIANDAS.sinFranjas;
-  if (dia.franjas.some((f) => f.hasta <= f.desde)) return MENSAJES_VIANDAS.franjaInvalida;
-  const orden = ordenarFranjas(dia.franjas);
-  for (let i = 1; i < orden.length; i++) {
-    if (orden[i].desde < orden[i - 1].hasta) return MENSAJES_VIANDAS.franjasSuperpuestas;
-  }
-  if (dia.cierre >= orden[0].desde) return MENSAJES_VIANDAS.cierreTarde;
-  return null;
+/** The configured franja and cierre, or the defaults while the bar has not set them (L21). */
+export async function getViandas(ctx: { db: DatabaseReader }): Promise<ConfigViandas> {
+  const v = (await ctx.db.query("configuracion").first())?.viandas;
+  if (v === undefined) return { cierre: CONFIG_VIANDAS_DEFAULT.cierre, retiro: { ...CONFIG_VIANDAS_DEFAULT.retiro } };
+  return { cierre: v.cierre, retiro: { desde: v.retiro.desde, hasta: v.retiro.hasta } };
 }
 
 const limpiar = (s: string) => s.trim().replace(/\s+/g, " ");

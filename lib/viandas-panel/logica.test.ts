@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   accionesDe,
-  agregarFranja,
   agregarGuarnicion,
-  agruparPorFranja,
-  convertirDia,
+  convertirConfig,
   convertirPlato,
   esEditable,
   etiquetaFranja,
   moverFecha,
-  quitarFranja,
   quitarGuarnicion,
   hoyDelBar,
 } from "./logica";
@@ -53,30 +50,13 @@ describe("accionesDe", () => {
   });
 });
 
-describe("agruparPorFranja", () => {
-  const p = (id: string, desde: string, hasta: string) => ({ id, franja: { desde, hasta } });
-  it("agrupa por franja conservando el orden", () => {
-    const g = agruparPorFranja([p("a", "12:00", "12:30"), p("b", "12:00", "12:30"), p("c", "13:00", "13:30")]);
-    expect(g.map((x) => [x.etiqueta, x.pedidos.map((y) => y.id)])).toEqual([
-      ["12:00–12:30", ["a", "b"]],
-      ["13:00–13:30", ["c"]],
-    ]);
-  });
-  it("sin pedidos no hay grupos", () => {
-    expect(agruparPorFranja([])).toEqual([]);
-  });
+describe("etiquetaFranja", () => {
   it("etiqueta de franja", () => {
     expect(etiquetaFranja({ desde: "12:00", hasta: "13:00" })).toBe("12:00–13:00");
   });
 });
 
-describe("franjas y guarniciones", () => {
-  it("agrega una franja nueva y quita por posición", () => {
-    const f = agregarFranja([{ desde: "12:00", hasta: "13:00" }]);
-    expect(f).toHaveLength(2);
-    expect(f[1].desde > "12:59").toBe(true);
-    expect(quitarFranja(f, 0)).toEqual([f[1]]);
-  });
+describe("guarniciones", () => {
   it("agrega guarniciones sin repetir (sin distinguir mayúsculas) ni vacías", () => {
     expect(agregarGuarnicion(["Puré"], "  ensalada ")).toEqual(["Puré", "ensalada"]);
     expect(agregarGuarnicion(["Puré"], "puré")).toEqual(["Puré"]);
@@ -85,19 +65,29 @@ describe("franjas y guarniciones", () => {
   });
 });
 
-describe("convertirDia", () => {
-  it("devuelve cierre y franjas", () => {
-    const r = convertirDia({ cierre: "11:00", franjas: [{ desde: "12:00", hasta: "13:00" }] });
-    expect(r).toEqual({ ok: true, valor: { cierre: "11:00", franjas: [{ desde: "12:00", hasta: "13:00" }] } });
+describe("convertirConfig", () => {
+  it("devuelve cierre y la franja única", () => {
+    expect(convertirConfig({ cierre: "11:00", desde: "12:00", hasta: "14:00" })).toEqual({
+      ok: true,
+      valor: { cierre: "11:00", retiro: { desde: "12:00", hasta: "14:00" } },
+    });
   });
-  it("espeja S11: cierre anterior a la primera franja", () => {
-    const r = convertirDia({ cierre: "12:00", franjas: [{ desde: "12:00", hasta: "13:00" }] });
-    expect(r).toEqual({ ok: false, mensaje: "El cierre tiene que ser anterior a la primera franja de retiro." });
-  });
-  it("exige al menos una franja", () => {
-    expect(convertirDia({ cierre: "11:00", franjas: [] })).toEqual({
+  it("espeja S11: cierre anterior al inicio de la franja", () => {
+    expect(convertirConfig({ cierre: "12:00", desde: "12:00", hasta: "14:00" })).toEqual({
       ok: false,
-      mensaje: "Cargá al menos una franja de retiro.",
+      mensaje: "El cierre tiene que ser anterior al inicio de la franja de retiro.",
+    });
+  });
+  it("la franja termina después de empezar", () => {
+    expect(convertirConfig({ cierre: "11:00", desde: "14:00", hasta: "12:00" })).toEqual({
+      ok: false,
+      mensaje: "La franja de retiro tiene que terminar después de empezar.",
+    });
+  });
+  it("las horas se escriben HH:MM", () => {
+    expect(convertirConfig({ cierre: "", desde: "12:00", hasta: "14:00" })).toEqual({
+      ok: false,
+      mensaje: "Revisá las horas: usá el formato HH:MM.",
     });
   });
 });

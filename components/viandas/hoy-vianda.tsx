@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { useAhora } from "@/lib/viandas/ahora";
-import { diaRotulo } from "@/lib/viandas/viandas";
+import { diaRotulo, horarioTexto } from "@/lib/viandas/viandas";
 
 const texto = "font-serif leading-snug text-text-muted italic text-[clamp(1rem,2.1dvh,1.25rem)]";
 
@@ -33,7 +33,7 @@ export function HoyVianda({ vacio, zona }: { vacio: string; zona: string }) {
         ))}
       </ul>
       <p className="text-sm text-text-muted">
-        {hoy.abierto ? `Pedí hasta las ${hoy.cierre}` : "Ya cerraron los pedidos para hoy"}
+        {horarioTexto(hoy)}
       </p>
       <Link
         href="/viandas"

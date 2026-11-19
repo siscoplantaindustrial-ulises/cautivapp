@@ -5,7 +5,7 @@ import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import { transicionValida } from "./_lib/pedidos";
 import { motivoValido } from "./_lib/takeawayPedido";
-import { MENSAJES_VIANDAS, fechaValida, instanteEn } from "./_lib/viandas";
+import { MENSAJES_VIANDAS, fechaValida, getViandas, instanteEn } from "./_lib/viandas";
 import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
 
 /**
@@ -29,10 +29,7 @@ export const lista = authQuery({
   handler: async (ctx, { fecha }) => {
     if (!fechaValida(fecha)) throw accessError("INVALID_INPUT", MENSAJES_VIANDAS.fechaInvalida);
     const conMontos = can(ctx, "orders.create") || can(ctx, "orders.cancel");
-    const menu = await ctx.db
-      .query("viandaMenus")
-      .withIndex("by_fecha", (q) => q.eq("fecha", fecha))
-      .unique();
+    const { cierre, retiro } = await getViandas(ctx);
     const orders = (
       await ctx.db
         .query("orders")
@@ -74,7 +71,7 @@ export const lista = authQuery({
       if (g === undefined) fila.guarniciones.push({ guarnicion: p.guarnicion, cantidad: p.cantidad });
       else g.cantidad += p.cantidad;
     }
-    return { fecha, menu: menu === null ? null : { cierre: menu.cierre, franjas: menu.franjas }, pedidos, totales };
+    return { fecha, cierre, retiro, pedidos, totales };
   },
 });
 
@@ -111,11 +108,8 @@ export const cancelar = authMutation({
     const { order, vianda } = await pedidoVianda(ctx, args.orderId);
     if (order.estado !== "aceptado") throw accessError("INVALID_TRANSITION");
     const { zonaHoraria } = await getConfiguracion(ctx);
-    const menu = await ctx.db
-      .query("viandaMenus")
-      .withIndex("by_fecha", (q) => q.eq("fecha", vianda.fecha))
-      .unique();
-    if (menu === null || Date.now() >= instanteEn(menu.fecha, menu.cierre, zonaHoraria)) {
+    const { cierre } = await getViandas(ctx);
+    if (Date.now() >= instanteEn(vianda.fecha, cierre, zonaHoraria)) {
       throw accessError("CONFLICT", MENSAJES_VIANDAS.cancelarCerrado);
     }
     await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });

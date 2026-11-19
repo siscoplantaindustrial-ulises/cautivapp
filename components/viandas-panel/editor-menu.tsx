@@ -8,22 +8,19 @@ import type { MensajesApi } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { ConfiguracionViandas } from "./configuracion-viandas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { CIERRE_DEFAULT, etiquetaDia } from "@/convex/_lib/viandas";
+import { etiquetaDia } from "@/convex/_lib/viandas";
 import {
-  agregarFranja,
   agregarGuarnicion,
   centavosATexto,
-  convertirDia,
   convertirPlato,
   esEditable,
   hoyDelBar,
   moverFecha,
   precioTexto,
-  quitarFranja,
   quitarGuarnicion,
-  type Franja,
   type ValorPlato,
 } from "@/lib/viandas-panel/logica";
 
@@ -31,7 +28,7 @@ type Semana = FunctionReturnType<typeof api.viandasMenu.semana>;
 type Dia = Semana[number];
 type Plato = Dia["platos"][number];
 
-/** `/panel/viandas/menu`: menú de viandas por día, en vista de semana (S2, S11). */
+/** `/panel/viandas/menu`: horario de viandas (franja y cierre únicos, L20 L21) y platos por día, en vista de semana (S2, S11). */
 export function EditorMenu({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
   const acceso = useAcceso();
   const puedeEditar = acceso?.permisos.includes("products.write") ?? false;
@@ -48,6 +45,8 @@ export function EditorMenu({ zonaHoraria, mensajes }: { zonaHoraria: string; men
         </Link>
       </div>
       {!puedeEditar && <p className="text-text-muted">Solo podés ver el menú: no tenés permiso para cargarlo.</p>}
+
+      <ConfiguracionViandas mensajes={mensajes} />
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={botonSecundario} onClick={() => setDesde(moverFecha(desde, -7))}>
@@ -89,100 +88,21 @@ function DiaMenu({ dia, editable, hoy, mensajes }: { dia: Dia; editable: boolean
         {dia.fecha === hoy ? " (hoy)" : ""}
         {!esEditable(dia.fecha, hoy) && <span className="ml-3 text-sm font-normal text-text-muted">Día pasado: solo lectura</span>}
       </h2>
-      {/* Se reinicia con lo guardado: el formulario siempre parte del dato del servidor. */}
-      <HorarioDia key={JSON.stringify(dia.menu)} dia={dia} editable={editable} mensajes={mensajes} />
-      {dia.menu !== null && (
-        <section aria-label={`Platos del ${etiquetaDia(dia.fecha)}`} className="flex flex-col gap-4">
-          <h3 className="text-lg font-bold">Platos</h3>
-          {dia.platos.length === 0 ? (
-            <p className="text-text-muted">Todavía no hay platos cargados.</p>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {dia.platos.map((p) => (
-                <FilaPlato key={`${p._id}-${JSON.stringify(p)}`} plato={p} editable={editable} mensajes={mensajes} />
-              ))}
-            </ul>
-          )}
-          {editable && <NuevoPlato fecha={dia.fecha} mensajes={mensajes} />}
-        </section>
-      )}
+      <section aria-label={`Platos del ${etiquetaDia(dia.fecha)}`} className="flex flex-col gap-4">
+        <h3 className="text-lg font-bold">Platos</h3>
+        {dia.platos.length === 0 ? (
+          <p className="text-text-muted">Todavía no hay platos cargados.</p>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {dia.platos.map((p) => (
+              <FilaPlato key={`${p._id}-${JSON.stringify(p)}`} plato={p} editable={editable} mensajes={mensajes} />
+            ))}
+          </ul>
+        )}
+        {editable && <NuevoPlato fecha={dia.fecha} mensajes={mensajes} />}
+      </section>
       {editable && dia.platos.length > 0 && <CopiarDia desde={dia.fecha} hoy={hoy} mensajes={mensajes} />}
     </li>
-  );
-}
-
-function HorarioDia({ dia, editable, mensajes }: { dia: Dia; editable: boolean; mensajes: MensajesApi }) {
-  const guardar = useMutation(api.viandasMenu.guardarDia);
-  const accion = useAccion(mensajes);
-  const [cierre, setCierre] = useState(dia.menu?.cierre ?? CIERRE_DEFAULT);
-  const [franjas, setFranjas] = useState<Franja[]>(dia.menu?.franjas.map((f) => ({ ...f })) ?? []);
-  const [aviso, setAviso] = useState<string | null>(null);
-
-  function cambiar(i: number, parte: Partial<Franja>) {
-    setFranjas((fs) => fs.map((f, j) => (j === i ? { ...f, ...parte } : f)));
-  }
-
-  if (!editable) {
-    return dia.menu === null ? (
-      <p className="text-text-muted">No hay menú cargado para este día.</p>
-    ) : (
-      <p>
-        <span className="font-semibold">Cierre:</span> {dia.menu.cierre} · <span className="font-semibold">Retiro:</span>{" "}
-        {dia.menu.franjas.map((f) => `${f.desde}–${f.hasta}`).join(", ")}
-      </p>
-    );
-  }
-
-  return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setAviso(null);
-        const r = convertirDia({ cierre, franjas });
-        if (!r.ok) {
-          setAviso(r.mensaje);
-          return;
-        }
-        await accion.correr(() => guardar({ fecha: dia.fecha, ...r.valor }), "Horario guardado.");
-      }}
-    >
-      <h3 className="text-lg font-bold">Horario</h3>
-      <label className={`${etiqueta} max-w-56`}>
-        Hora de cierre de pedidos
-        <input type="time" className={campo} value={cierre} onChange={(e) => setCierre(e.target.value)} required />
-      </label>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-semibold text-text-muted">Franjas de retiro</legend>
-        {franjas.length === 0 && <p className="text-text-muted">Todavía no hay franjas.</p>}
-        {franjas.map((f, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-3">
-            <label className={etiqueta}>
-              Desde
-              <input type="time" className={campo} value={f.desde} onChange={(e) => cambiar(i, { desde: e.target.value })} required />
-            </label>
-            <label className={etiqueta}>
-              Hasta
-              <input type="time" className={campo} value={f.hasta} onChange={(e) => cambiar(i, { hasta: e.target.value })} required />
-            </label>
-            <button type="button" className={botonPeligro} onClick={() => setFranjas(quitarFranja(franjas, i))}>
-              Quitar franja
-            </button>
-          </div>
-        ))}
-        <div>
-          <button type="button" className={botonSecundario} onClick={() => setFranjas(agregarFranja(franjas))}>
-            Agregar franja
-          </button>
-        </div>
-      </fieldset>
-      <div>
-        <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
-          Guardar horario
-        </button>
-      </div>
-      <Avisos error={aviso ?? accion.error} hecho={accion.hecho} />
-    </form>
   );
 }
 
@@ -419,7 +339,7 @@ function CopiarDia({ desde, hoy, mensajes }: { desde: string; hoy: string; mensa
         Copiar este día al
         <input type="date" className={campo} min={hoy} value={hacia} onChange={(e) => setHacia(e.target.value)} required />
       </label>
-      <p className="text-sm text-text-muted">Copia el horario y los platos, sin pedidos. El día elegido no puede tener platos cargados.</p>
+      <p className="text-sm text-text-muted">Copia los platos, sin pedidos. El día elegido no puede tener platos cargados.</p>
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={botonPrincipal} disabled={accion.pendiente || hacia === ""}>
           Copiar

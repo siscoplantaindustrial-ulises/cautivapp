@@ -2,12 +2,14 @@
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { DEFAULT_CONFIGURACION } from "./_lib/configuracion";
 import { MENSAJES_VIANDAS } from "./_lib/viandas";
 import { MSG, type Fixture, expectRejectedUnchanged, setup } from "./_test/access.fixture";
 
 const menu = {
   semana: makeFunctionReference<"query">("viandasMenu:semana"),
-  guardarDia: makeFunctionReference<"mutation">("viandasMenu:guardarDia"),
+  configuracion: makeFunctionReference<"query">("viandasMenu:configuracion"),
+  guardarConfiguracion: makeFunctionReference<"mutation">("viandasMenu:guardarConfiguracion"),
   agregarPlato: makeFunctionReference<"mutation">("viandasMenu:agregarPlato"),
   editarPlato: makeFunctionReference<"mutation">("viandasMenu:editarPlato"),
   quitarPlato: makeFunctionReference<"mutation">("viandasMenu:quitarPlato"),
@@ -18,10 +20,6 @@ const menu = {
 const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 const HOY = "2026-11-19";
 const MANANA = "2026-11-20";
-const franjas = [
-  { desde: "12:00", hasta: "12:30" },
-  { desde: "12:30", hasta: "13:00" },
-];
 const milanesa = { nombre: "Milanesa", precio: 850000, cupo: 8, guarniciones: ["Puré", "Ensalada"] };
 
 beforeEach(() => {
@@ -31,7 +29,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 async function diaConPlato(f: Fixture, fecha = HOY) {
-  await f.as("dueno").mutation(menu.guardarDia, { fecha, franjas });
   return (await f.as("dueno").mutation(menu.agregarPlato, { fecha, ...milanesa })) as Id<"viandaPlatos">;
 }
 
@@ -41,10 +38,66 @@ const sinId = (platos: Array<Record<string, unknown>>) => platos.map((p) => Obje
 const reservar = (f: Fixture, platoId: Id<"viandaPlatos">, reservados: number) =>
   f.t.run((ctx) => ctx.db.patch(platoId, { reservados }));
 
-describe("S2: day of the menu", () => {
-  it("guardarDia (products.write) creates the day with cierre 11:00 by default; semana (products.read) lists 7 days", async () => {
+describe("S2 L20 L21: single franja and cierre", () => {
+  const config = { cierre: "10:30", retiro: { desde: "12:30", hasta: "13:30" } };
+
+  it("unconfigured, configuracion (products.read) is 11:00 and 12:00–14:00; no row is created", async () => {
     const f = await setup();
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: MANANA, franjas });
+    expect(await f.as("cocina").query(menu.configuracion, {})).toEqual({ cierre: "11:00", retiro: { desde: "12:00", hasta: "14:00" } });
+    expect(await f.t.run((ctx) => ctx.db.query("configuracion").collect())).toEqual([]);
+  });
+
+  it("guardarConfiguracion (settings.manage) saves it and creates the settings row with the bar defaults", async () => {
+    const f = await setup();
+    await f.as("dueno").mutation(menu.guardarConfiguracion, config);
+    expect(await f.as("cocina").query(menu.configuracion, {})).toEqual(config);
+    const rows = await f.t.run((ctx) => ctx.db.query("configuracion").collect());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...DEFAULT_CONFIGURACION, viandas: config });
+  });
+
+  it("guardarConfiguracion keeps the rest of the settings row", async () => {
+    const f = await setup();
+    await f.t.run((ctx) => ctx.db.insert("configuracion", { zonaHoraria: "America/Argentina/Buenos_Aires", moneda: "USD", redondeoCentavos: 100, cierreDia: "05:00" }));
+    await f.as("dueno").mutation(menu.guardarConfiguracion, config);
+    const rows = await f.t.run((ctx) => ctx.db.query("configuracion").collect());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ moneda: "USD", redondeoCentavos: 100, cierreDia: "05:00", viandas: config });
+  });
+
+  it("needs settings.manage; reading needs products.read", async () => {
+    const f = await setup();
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(menu.guardarConfiguracion, config), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, () => f.t.query(menu.configuracion, {}), "UNAUTHENTICATED");
+  });
+
+  it("S11: a cierre not before the franja, or a franja not ending after it starts, is rejected and nothing is stored", async () => {
+    const f = await setup();
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("dueno").mutation(menu.guardarConfiguracion, { cierre: "12:00", retiro: { desde: "12:00", hasta: "14:00" } }),
+      "INVALID_INPUT",
+      MENSAJES_VIANDAS.cierreTarde,
+    );
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("dueno").mutation(menu.guardarConfiguracion, { cierre: "11:00", retiro: { desde: "14:00", hasta: "14:00" } }),
+      "INVALID_INPUT",
+      MENSAJES_VIANDAS.franjaInvalida,
+    );
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("dueno").mutation(menu.guardarConfiguracion, { cierre: "11", retiro: { desde: "12:00", hasta: "14:00" } }),
+      "INVALID_INPUT",
+      MENSAJES_VIANDAS.horaInvalida,
+    );
+  });
+});
+
+describe("S2: week of the menu", () => {
+  it("semana (products.read) lists 7 days with only their platos; a day is created by its first plato", async () => {
+    const f = await setup();
+    await diaConPlato(f, MANANA);
     const semana = await f.as("cocina").query(menu.semana, { desde: HOY });
     expect(semana.map((d: { fecha: string }) => d.fecha)).toEqual([
       "2026-11-19",
@@ -55,50 +108,22 @@ describe("S2: day of the menu", () => {
       "2026-11-24",
       "2026-11-25",
     ]);
-    expect(semana[0]).toEqual({ fecha: HOY, menu: null, platos: [] });
-    expect(semana[1]).toEqual({ fecha: MANANA, menu: { cierre: "11:00", franjas }, platos: [] });
+    expect(semana[0]).toEqual({ fecha: HOY, platos: [] });
+    expect(Object.keys(semana[1]).sort()).toEqual(["fecha", "platos"]);
+    expect(sinId(semana[1].platos)).toHaveLength(1);
+    expect(await f.t.run((ctx) => ctx.db.query("viandaMenus").collect())).toEqual([expect.not.objectContaining({ cierre: expect.anything() })]);
   });
 
-  it("guardarDia again edits the same day; franjas are stored in order", async () => {
+  it("a malformed week start is rejected, and semana needs authentication", async () => {
     const f = await setup();
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: HOY, franjas });
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: HOY, cierre: "10:30", franjas: [franjas[1], franjas[0]] });
-    expect(await f.t.run((ctx) => ctx.db.query("viandaMenus").collect())).toHaveLength(1);
-    const [dia] = await f.as("dueno").query(menu.semana, { desde: HOY });
-    expect(dia.menu).toEqual({ cierre: "10:30", franjas });
-  });
-
-  it("§7: loading menus needs products.write; reading needs products.read", async () => {
-    const f = await setup();
-    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(menu.guardarDia, { fecha: HOY, franjas }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, () => f.as("dueno").query(menu.semana, { desde: "mañana" }), "INVALID_INPUT", MENSAJES_VIANDAS.fechaInvalida);
     await expectRejectedUnchanged(f, () => f.t.query(menu.semana, { desde: HOY }), "UNAUTHENTICATED");
   });
 
-  it("S11: a cierre not before the first franja is rejected and nothing is stored", async () => {
+  it("a past or malformed day cannot get platos", async () => {
     const f = await setup();
-    await expectRejectedUnchanged(
-      f,
-      () => f.as("dueno").mutation(menu.guardarDia, { fecha: HOY, cierre: "12:00", franjas }),
-      "INVALID_INPUT",
-      MENSAJES_VIANDAS.cierreTarde,
-    );
-  });
-
-  it("a past or malformed day is rejected", async () => {
-    const f = await setup();
-    await expectRejectedUnchanged(
-      f,
-      () => f.as("dueno").mutation(menu.guardarDia, { fecha: "2026-11-18", franjas }),
-      "INVALID_INPUT",
-      MENSAJES_VIANDAS.diaPasado,
-    );
-    await expectRejectedUnchanged(
-      f,
-      () => f.as("dueno").mutation(menu.guardarDia, { fecha: "2026-02-30", franjas }),
-      "INVALID_INPUT",
-      MENSAJES_VIANDAS.fechaInvalida,
-    );
-    await expectRejectedUnchanged(f, () => f.as("dueno").query(menu.semana, { desde: "mañana" }), "INVALID_INPUT", MENSAJES_VIANDAS.fechaInvalida);
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(menu.agregarPlato, { fecha: "2026-11-18", ...milanesa }), "INVALID_INPUT", MENSAJES_VIANDAS.diaPasado);
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(menu.agregarPlato, { fecha: "2026-02-30", ...milanesa }), "INVALID_INPUT", MENSAJES_VIANDAS.fechaInvalida);
   });
 });
 
@@ -114,14 +139,14 @@ describe("S2 S11: platos of a day", () => {
     ]);
   });
 
-  it("agregarPlato needs the day's horario first", async () => {
+  it("agregarPlato to an empty day creates the day (no horario needed)", async () => {
     const f = await setup();
-    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(menu.agregarPlato, { fecha: HOY, ...milanesa }), "CONFLICT", MENSAJES_VIANDAS.sinMenu);
+    await f.as("dueno").mutation(menu.agregarPlato, { fecha: HOY, ...milanesa });
+    expect(await f.t.run((ctx) => ctx.db.query("viandaMenus").collect())).toEqual([expect.objectContaining({ fecha: HOY })]);
   });
 
   it("S11: cupo 0 is rejected", async () => {
     const f = await setup();
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: HOY, franjas });
     await expectRejectedUnchanged(
       f,
       () => f.as("dueno").mutation(menu.agregarPlato, { fecha: HOY, ...milanesa, cupo: 0 }),
@@ -184,26 +209,15 @@ describe("S2 S11: platos of a day", () => {
 });
 
 describe("RF1: copy a day", () => {
-  it("copiarDia copies cierre, franjas and platos with no orders taken", async () => {
+  it("copiarDia copies the platos with no orders taken", async () => {
     const f = await setup();
     const platoId = await diaConPlato(f);
     await reservar(f, platoId, 4);
     await f.as("dueno").mutation(menu.copiarDia, { desde: HOY, hacia: MANANA });
     const [, manana] = await f.as("dueno").query(menu.semana, { desde: HOY });
-    expect(manana.menu).toEqual({ cierre: "11:00", franjas });
     expect(sinId(manana.platos)).toEqual([
       { nombre: "Milanesa", precio: 850000, cupo: 8, reservados: 0, guarniciones: ["Puré", "Ensalada"], orden: 0 },
     ]);
-  });
-
-  it("copiarDia replaces the horario of a target day without platos", async () => {
-    const f = await setup();
-    await diaConPlato(f);
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: MANANA, cierre: "09:00", franjas: [{ desde: "13:00", hasta: "14:00" }] });
-    await f.as("dueno").mutation(menu.copiarDia, { desde: HOY, hacia: MANANA });
-    expect(await f.t.run((ctx) => ctx.db.query("viandaMenus").collect())).toHaveLength(2);
-    const [, manana] = await f.as("dueno").query(menu.semana, { desde: HOY });
-    expect(manana.menu).toEqual({ cierre: "11:00", franjas });
   });
 
   it("copiarDia rejects a target with platos, an empty source and a past target", async () => {

@@ -1,27 +1,26 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { getConfiguracion } from "./_lib/configuracion";
+import type { QueryCtx } from "./_generated/server";
+import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
-  CIERRE_DEFAULT,
   MENSAJES_VIANDAS,
   type PlatoInput,
   fechaDelBar,
   fechaMasDias,
   fechaValida,
-  ordenarFranjas,
+  getViandas,
   prepararPlato,
-  validarDia,
+  validarConfigViandas,
 } from "./_lib/viandas";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /**
- * Panel: the viandas menu per day (docs/features/viandas.md S2, RF1, S11). Reading needs
- * `products.read`, loading menus `products.write` (§7). Past days are read-only.
+ * Panel: the viandas menu per day and the single pickup franja and cierre (docs/features/viandas.md
+ * S2, RF1, S11; L20, L21). Reading needs `products.read`, loading platos `products.write`, the
+ * franja and cierre `settings.manage` (§7). Past days are read-only.
  */
 
-const franjaArg = v.object({ desde: v.string(), hasta: v.string() });
 const platoArgs = {
   nombre: v.string(),
   descripcion: v.optional(v.string()),
@@ -70,7 +69,7 @@ const vistaPlato = (p: Doc<"viandaPlatos">) => ({
   orden: p.orden,
 });
 
-/** Seven days from `desde`: each day's horario (or null) and platos in order. */
+/** Seven days from `desde`: each day's platos in order. */
 export const semana = authQuery({
   args: { desde: v.string() },
   permission: "products.read",
@@ -80,31 +79,31 @@ export const semana = authQuery({
       Array.from({ length: 7 }, async (_, i) => {
         const fecha = fechaMasDias(desde, i);
         const menu = await menuDe(ctx, fecha);
-        if (menu === null) return { fecha, menu: null, platos: [] };
-        return { fecha, menu: { cierre: menu.cierre, franjas: menu.franjas }, platos: (await platosDe(ctx, menu._id)).map(vistaPlato) };
+        if (menu === null) return { fecha, platos: [] };
+        return { fecha, platos: (await platosDe(ctx, menu._id)).map(vistaPlato) };
       }),
     );
   },
 });
 
-async function guardarHorario(ctx: MutationCtx, fecha: string, cierre: string, franjas: { desde: string; hasta: string }[]) {
-  const dia = { cierre, franjas: franjas.map(({ desde, hasta }) => ({ desde, hasta })) };
-  const error = validarDia(dia);
-  if (error !== null) throw accessError("INVALID_INPUT", error);
-  const valor = { cierre: dia.cierre, franjas: ordenarFranjas(dia.franjas) };
-  const menu = await menuDe(ctx, fecha);
-  if (menu === null) return ctx.db.insert("viandaMenus", { fecha, ...valor });
-  await ctx.db.patch(menu._id, valor);
-  return menu._id;
-}
+/** L21: the single franja de retiro and hora de cierre (the defaults until configured). */
+export const configuracion = authQuery({
+  args: {},
+  permission: "products.read",
+  handler: (ctx) => getViandas(ctx),
+});
 
-/** Creates or edits the day's cierre (11:00 by default) and pickup franjas. */
-export const guardarDia = authMutation({
-  args: { fecha: v.string(), cierre: v.optional(v.string()), franjas: v.array(franjaArg) },
-  permission: "products.write",
-  handler: async (ctx, { fecha, cierre, franjas }) => {
-    await exigirEditable(ctx, fecha);
-    await guardarHorario(ctx, fecha, cierre ?? CIERRE_DEFAULT, franjas);
+/** L20 L21: saves the single franja and cierre, keeping the rest of the settings row. */
+export const guardarConfiguracion = authMutation({
+  args: { cierre: v.string(), retiro: v.object({ desde: v.string(), hasta: v.string() }) },
+  permission: "settings.manage",
+  handler: async (ctx, args) => {
+    const viandas = { cierre: args.cierre, retiro: { desde: args.retiro.desde, hasta: args.retiro.hasta } };
+    const error = validarConfigViandas(viandas);
+    if (error !== null) throw accessError("INVALID_INPUT", error);
+    const row = await ctx.db.query("configuracion").first();
+    if (row === null) await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, viandas });
+    else await ctx.db.patch(row._id, { viandas });
     return null;
   },
 });
@@ -115,11 +114,10 @@ export const agregarPlato = authMutation({
   handler: async (ctx, { fecha, ...input }) => {
     await exigirEditable(ctx, fecha);
     const plato = exigirPlato(input);
-    const menu = await menuDe(ctx, fecha);
-    if (menu === null) throw accessError("CONFLICT", MENSAJES_VIANDAS.sinMenu);
-    const platos = await platosDe(ctx, menu._id);
+    const menuId = (await menuDe(ctx, fecha))?._id ?? (await ctx.db.insert("viandaMenus", { fecha }));
+    const platos = await platosDe(ctx, menuId);
     const orden = platos.length === 0 ? 0 : platos[platos.length - 1].orden + 1;
-    return ctx.db.insert("viandaPlatos", { menuId: menu._id, ...plato, reservados: 0, orden });
+    return ctx.db.insert("viandaPlatos", { menuId, ...plato, reservados: 0, orden });
   },
 });
 
@@ -160,7 +158,7 @@ export const quitarPlato = authMutation({
   },
 });
 
-/** RF1: copies a day's horario and platos (with no orders taken) into a day without platos. */
+/** RF1: copies a day's platos (with no orders taken) into a day without platos. */
 export const copiarDia = authMutation({
   args: { desde: v.string(), hacia: v.string() },
   permission: "products.write",
@@ -174,7 +172,7 @@ export const copiarDia = authMutation({
     if (destino !== null && (await platosDe(ctx, destino._id)).length > 0) {
       throw accessError("CONFLICT", MENSAJES_VIANDAS.destinoConMenu);
     }
-    const menuId = await guardarHorario(ctx, hacia, origen.cierre, origen.franjas);
+    const menuId = destino?._id ?? (await ctx.db.insert("viandaMenus", { fecha: hacia }));
     for (const p of platos) {
       await ctx.db.insert("viandaPlatos", {
         menuId,

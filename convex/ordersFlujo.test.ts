@@ -314,7 +314,7 @@ describe("viandas: generic order mutations do not act on vianda orders (cupo rel
   async function viandaAceptada(f: Fixture) {
     return f.t.run(async (ctx) => {
       const customerId = await ctx.db.insert("customers", { nombre: "Ana", consentimiento: { version: "x", fecha: 0 }, actualizadoEn: 0 });
-      const menuId = await ctx.db.insert("viandaMenus", { fecha: "2026-11-19", cierre: "11:00", franjas: [{ desde: "12:00", hasta: "13:00" }] });
+      const menuId = await ctx.db.insert("viandaMenus", { fecha: "2026-11-19" });
       const platoId = await ctx.db.insert("viandaPlatos", { menuId, nombre: "M", precio: 1, cupo: 2, reservados: 1, guarniciones: [], orden: 0 });
       return ctx.db.insert("orders", {
         canal: "vianda",

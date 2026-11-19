@@ -9,7 +9,7 @@ import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { useAhora } from "@/lib/viandas/ahora";
-import { diaRotulo } from "@/lib/viandas/viandas";
+import { diaRotulo, horarioTexto } from "@/lib/viandas/viandas";
 import { Limite } from "./error";
 import { FormPedido } from "./form-pedido";
 import { MisViandas } from "./mis-viandas";
@@ -76,7 +76,7 @@ function DiaMenu({ dia, autenticado }: { dia: Dia; autenticado: boolean }) {
   return (
     <section aria-label={dia.etiqueta} className="flex flex-col gap-4">
       <p className="text-text-muted">
-        {dia.abierto ? `Pedí hasta las ${dia.cierre}.` : "Ya cerraron los pedidos para este día."}
+        {horarioTexto(dia)}
       </p>
       {autenticado ? (
         <Limite fallback={<AvisoCuenta />}>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONFIG_VIANDAS_DEFAULT,
   MENSAJES_VIANDAS,
   diasPedibles,
   fechaDelBar,
@@ -7,7 +8,7 @@ import {
   fechaValida,
   instanteEn,
   prepararPlato,
-  validarDia,
+  validarConfigViandas,
 } from "./viandas";
 
 const ZONA = "America/Argentina/Buenos_Aires";
@@ -43,35 +44,28 @@ describe("bar calendar (S6)", () => {
   });
 });
 
-describe("S2 S11: day settings", () => {
-  const franjas = [
-    { desde: "12:00", hasta: "12:30" },
-    { desde: "12:30", hasta: "13:00" },
-  ];
+describe("S2 S11: single pickup franja and cierre (L20, L21)", () => {
+  const retiro = { desde: "12:00", hasta: "14:00" };
 
-  it("a cierre before the first franja is valid", () => {
-    expect(validarDia({ cierre: "11:00", franjas })).toBeNull();
+  it("defaults are franja 12:00–14:00 and cierre 11:00", () => {
+    expect(CONFIG_VIANDAS_DEFAULT).toEqual({ cierre: "11:00", retiro });
+    expect(validarConfigViandas(CONFIG_VIANDAS_DEFAULT)).toBeNull();
   });
 
-  it("S11: cierre must be before the first pickup franja", () => {
-    expect(validarDia({ cierre: "12:00", franjas })).toBe(MENSAJES_VIANDAS.cierreTarde);
-    expect(validarDia({ cierre: "12:15", franjas })).toBe(MENSAJES_VIANDAS.cierreTarde);
-    // The first franja is the earliest one, whatever the order they were entered in.
-    expect(validarDia({ cierre: "12:15", franjas: [franjas[1], franjas[0]] })).toBe(MENSAJES_VIANDAS.cierreTarde);
+  it("S11: cierre must be before the franja starts", () => {
+    expect(validarConfigViandas({ cierre: "11:59", retiro })).toBeNull();
+    expect(validarConfigViandas({ cierre: "12:00", retiro })).toBe(MENSAJES_VIANDAS.cierreTarde);
+    expect(validarConfigViandas({ cierre: "12:15", retiro })).toBe(MENSAJES_VIANDAS.cierreTarde);
   });
 
-  it("needs at least one franja, each ending after it starts, without overlaps", () => {
-    expect(validarDia({ cierre: "11:00", franjas: [] })).toBe(MENSAJES_VIANDAS.sinFranjas);
-    expect(validarDia({ cierre: "11:00", franjas: [{ desde: "13:00", hasta: "12:00" }] })).toBe(MENSAJES_VIANDAS.franjaInvalida);
-    expect(validarDia({ cierre: "11:00", franjas: [{ desde: "12:00", hasta: "12:00" }] })).toBe(MENSAJES_VIANDAS.franjaInvalida);
-    expect(
-      validarDia({ cierre: "11:00", franjas: [{ desde: "12:00", hasta: "13:00" }, { desde: "12:30", hasta: "13:30" }] }),
-    ).toBe(MENSAJES_VIANDAS.franjasSuperpuestas);
+  it("the franja ends after it starts, on the same day", () => {
+    expect(validarConfigViandas({ cierre: "11:00", retiro: { desde: "13:00", hasta: "12:00" } })).toBe(MENSAJES_VIANDAS.franjaInvalida);
+    expect(validarConfigViandas({ cierre: "11:00", retiro: { desde: "12:00", hasta: "12:00" } })).toBe(MENSAJES_VIANDAS.franjaInvalida);
   });
 
   it("hours use HH:MM", () => {
-    expect(validarDia({ cierre: "11", franjas })).toBe(MENSAJES_VIANDAS.horaInvalida);
-    expect(validarDia({ cierre: "11:00", franjas: [{ desde: "12:00", hasta: "25:00" }] })).toBe(MENSAJES_VIANDAS.horaInvalida);
+    expect(validarConfigViandas({ cierre: "11", retiro })).toBe(MENSAJES_VIANDAS.horaInvalida);
+    expect(validarConfigViandas({ cierre: "11:00", retiro: { desde: "12:00", hasta: "25:00" } })).toBe(MENSAJES_VIANDAS.horaInvalida);
   });
 });
 

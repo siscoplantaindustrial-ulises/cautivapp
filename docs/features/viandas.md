@@ -56,9 +56,9 @@ pedidos-core, roles-y-acceso, avisos.
 Reservas sin retirar cuando el pago es al retirar.
 
 ## 14. Decisiones tomadas
-- Cierre: 11:00 por defecto, editable por día desde `/panel/viandas/menu`.
+- Cierre: una sola hora para todos los días, configurada junto con la franja de retiro (11:00 por defecto) en "Horario de viandas", `/panel/viandas/menu`. Se guarda con `settings.manage`; con otro permiso se ve en solo lectura. El menú de cada día solo tiene platos.
 - Cupo: por plato del día; cuenta viandas (unidades), no pedidos.
-- Franjas de retiro: fijas, cargadas a mano por día; terminan el mismo día y no se superponen.
+- Franja de retiro: una sola, establecida en la configuración (12:00 a 14:00 por defecto mientras no se configure), termina el mismo día y el cierre es anterior a su inicio. El cliente no la elige; el pedido guarda la franja vigente al pedir.
 - Anticipación: solo hoy y mañana (calendario del bar).
 - Platos y guarniciones: catálogo propio de viandas, no la carta. El pedido guarda su copia de plato, guarnición y precio (R7) en `orders.vianda`, sin `orderItems`.
 - Un pedido de vianda nace `aceptado`. No dispara el aviso de "pedido nuevo": la cocina trabaja con la lista y los totales del día.

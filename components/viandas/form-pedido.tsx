@@ -6,19 +6,18 @@ import { useId, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { campo } from "@/components/acceso/estilos";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { armarPedido, cantidadMaxima, franjaEtiqueta } from "@/lib/viandas/viandas";
+import { armarPedido, cantidadMaxima, horarioTexto } from "@/lib/viandas/viandas";
 import { mensajeDeError } from "./error";
 
 type Dia = FunctionReturnType<typeof api.viandas.menus>[number];
 type Plato = Dia["platos"][number];
 
-/** S3 S7 S13: order form of one plato (guarnición, cantidad, franja, teléfono when the profile has none). */
+/** S3 S7 S13: order form of one plato (guarnición, cantidad, teléfono when the profile has none). */
 export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Plato; telefonoPerfil: string | null }) {
   const pedir = useMutation(api.viandas.pedir);
   const nombre = useId();
   const [guarnicion, setGuarnicion] = useState("");
   const [cantidad, setCantidad] = useState(1);
-  const [franja, setFranja] = useState(0);
   const [telefono, setTelefono] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState(false);
@@ -34,7 +33,6 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
     Number.isInteger(cantidad) &&
     cantidad >= 1 &&
     cantidad <= maxima &&
-    dia.franjas[franja] !== undefined &&
     (!necesitaTelefono || telefono.trim() !== "");
 
   async function enviar(e: React.FormEvent) {
@@ -49,7 +47,6 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
           platoId: plato._id,
           guarnicion,
           cantidad,
-          franja: dia.franjas[franja],
           telefono: necesitaTelefono ? telefono : "",
         }),
       );
@@ -101,16 +98,6 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
           className={campo}
         />
       </label>
-      <label className="flex flex-col gap-1 font-semibold">
-        Franja de retiro
-        <select value={franja} onChange={(e) => setFranja(Number(e.target.value))} className={campo}>
-          {dia.franjas.map((f, i) => (
-            <option key={`${f.desde}-${f.hasta}`} value={i}>
-              {franjaEtiqueta(f)}
-            </option>
-          ))}
-        </select>
-      </label>
       {necesitaTelefono && (
         <label className="flex flex-col gap-1 font-semibold">
           Teléfono
@@ -130,7 +117,9 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
         <span className="font-semibold">Total</span>
         <span className="cifras text-xl font-bold">{formatearPesos(plato.precio * Math.max(cantidad, 0))}</span>
       </p>
-      <p className="text-sm text-text-muted">Pago al retirar, en el local.</p>
+      <p className="text-sm text-text-muted">
+        {horarioTexto(dia)}. Pago al retirar, en el local.
+      </p>
       {error !== null && (
         <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
           {error}

@@ -7,7 +7,7 @@ import { MENSAJES_VIANDAS } from "./_lib/viandas";
 import { MSG, type Fixture, expectRejectedUnchanged, setup } from "./_test/access.fixture";
 
 const menu = {
-  guardarDia: makeFunctionReference<"mutation">("viandasMenu:guardarDia"),
+  guardarConfiguracion: makeFunctionReference<"mutation">("viandasMenu:guardarConfiguracion"),
   agregarPlato: makeFunctionReference<"mutation">("viandasMenu:agregarPlato"),
 };
 const viandas = {
@@ -25,10 +25,7 @@ const register = makeFunctionReference<"mutation">("customers:register");
 
 const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 const HOY = "2026-11-19";
-const franjas = [
-  { desde: "12:00", hasta: "12:30" },
-  { desde: "12:30", hasta: "13:00" },
-];
+const retiro = { desde: "12:00", hasta: "14:00" };
 const milanesa = { nombre: "Milanesa", precio: 850000, cupo: 8, guarniciones: ["Puré", "Ensalada"] };
 const tarta = { nombre: "Tarta de verdura", precio: 700000, cupo: 5, guarniciones: [] };
 
@@ -39,7 +36,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 async function dia(f: Fixture, platos = [milanesa]) {
-  await f.as("dueno").mutation(menu.guardarDia, { fecha: HOY, franjas });
   const ids: Id<"viandaPlatos">[] = [];
   for (const p of platos) ids.push(await f.as("dueno").mutation(menu.agregarPlato, { fecha: HOY, ...p }));
   return ids;
@@ -54,7 +50,7 @@ async function cliente(f: Fixture, key: string, nombre: string, telefono = "+54 
 
 type Cliente = Awaited<ReturnType<typeof cliente>>;
 async function pedir(c: Cliente, platoId: Id<"viandaPlatos">, extra: Record<string, unknown> = {}) {
-  await c.mutation(viandas.pedir, { platoId, guarnicion: "Puré", cantidad: 1, franja: franjas[0], ...extra });
+  await c.mutation(viandas.pedir, { platoId, guarnicion: "Puré", cantidad: 1, ...extra });
 }
 
 type Fila = { _id: Id<"orders">; estado: string; cantidad: number; cobrado: boolean };
@@ -65,41 +61,42 @@ const lista = (f: Fixture, who: "dueno" | "encargado" | "mozo" | "cocina" = "enc
 const auditoria = (f: Fixture) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
 
 describe("S5: lista del día", () => {
-  it("lists orders by franja then creation with customer, phone, plato, guarnición, pago and estado", async () => {
+  it("lists orders by creation with customer, phone, plato, guarnición, pago and estado", async () => {
     const f = await setup();
     const [mila, tar] = await dia(f, [milanesa, tarta]);
     const ana = await cliente(f, "ana", "Ana Pérez");
     const beto = await cliente(f, "beto", "Beto Gómez", "11 4444-9999");
-    await pedir(ana, mila, { franja: franjas[1], cantidad: 2 });
+    await pedir(ana, mila, { cantidad: 2 });
     await pedir(beto, tar, { guarnicion: undefined });
     await pedir(beto, mila, { guarnicion: "Ensalada" });
     const r = await lista(f);
     expect(r.fecha).toBe(HOY);
-    expect(r.menu).toEqual({ cierre: "11:00", franjas });
+    expect(r.cierre).toBe("11:00");
+    expect(r.retiro).toEqual(retiro);
     expect(r.pedidos.map((p: { nombre: string; plato: string; franja: { desde: string } }) => [p.nombre, p.plato, p.franja.desde])).toEqual([
+      ["Ana Pérez", "Milanesa", "12:00"],
       ["Beto Gómez", "Tarta de verdura", "12:00"],
       ["Beto Gómez", "Milanesa", "12:00"],
-      ["Ana Pérez", "Milanesa", "12:30"],
     ]);
-    expect(r.pedidos[2]).toMatchObject({
+    expect(r.pedidos[0]).toMatchObject({
       nombre: "Ana Pérez",
       telefono: "+541155551234",
       plato: "Milanesa",
       guarnicion: "Puré",
       cantidad: 2,
-      franja: franjas[1],
+      franja: retiro,
       pago: "al_retirar",
       estado: "aceptado",
       cobrado: false,
       total: 1700000,
     });
-    expect(r.pedidos[0]).not.toHaveProperty("guarnicion");
-    expect(typeof r.pedidos[0].creadoEn).toBe("number");
+    expect(r.pedidos[1]).not.toHaveProperty("guarnicion");
+    expect(typeof r.pedidos[1].creadoEn).toBe("number");
   });
 
-  it("a day without menu or orders is empty; another day's orders are not listed", async () => {
+  it("a day without orders is empty; another day's orders are not listed", async () => {
     const f = await setup();
-    expect(await lista(f)).toEqual({ fecha: HOY, menu: null, pedidos: [], totales: [] });
+    expect(await lista(f)).toEqual({ fecha: HOY, cierre: "11:00", retiro, pedidos: [], totales: [] });
     const [mila] = await dia(f);
     await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
     const otro = await f.as("encargado").query(panel.lista, { fecha: "2026-11-20" });
@@ -217,6 +214,17 @@ describe("S7 S12: cancelar por el personal", () => {
     await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.cancelar, { orderId: _id, motivo: "x" }), "CONFLICT", MENSAJES_VIANDAS.cancelarCerrado);
   });
 
+  it("a changed cierre applies to the staff cancel", async () => {
+    const f = await setup();
+    const [mila] = await dia(f);
+    await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
+    const [{ _id }] = (await lista(f)).pedidos;
+    vi.setSystemTime(ar(`${HOY}T10:30`));
+    await f.as("dueno").mutation(menu.guardarConfiguracion, { cierre: "10:00", retiro });
+    expect((await lista(f)).cierre).toBe("10:00");
+    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.cancelar, { orderId: _id, motivo: "x" }), "CONFLICT", MENSAJES_VIANDAS.cancelarCerrado);
+  });
+
   it("only aceptado orders can be cancelled (a listo one is INVALID_TRANSITION)", async () => {
     const f = await setup();
     const [mila] = await dia(f);
@@ -244,7 +252,7 @@ describe("S14: un día completo", () => {
     const ana = await cliente(f, "ana", "Ana Pérez");
     const beto = await cliente(f, "beto", "Beto Gómez");
     await pedir(ana, mila, { cantidad: 2 });
-    await pedir(beto, mila, { guarnicion: "Ensalada", franja: franjas[1] });
+    await pedir(beto, mila, { guarnicion: "Ensalada" });
     await pedir(beto, tar, { guarnicion: undefined });
     const antes = await lista(f);
     expect(antes.totales).toEqual([

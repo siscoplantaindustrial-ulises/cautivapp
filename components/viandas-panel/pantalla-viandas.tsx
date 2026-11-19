@@ -11,7 +11,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { etiquetaDia } from "@/convex/_lib/viandas";
-import { accionesDe, agruparPorFranja, hoyDelBar, moverFecha, precioTexto } from "@/lib/viandas-panel/logica";
+import { accionesDe, etiquetaFranja, hoyDelBar, moverFecha, precioTexto } from "@/lib/viandas-panel/logica";
 
 type Lista = FunctionReturnType<typeof api.viandasPanel.lista>;
 type Pedido = Lista["pedidos"][number];
@@ -40,7 +40,7 @@ export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string
         <h1 className="text-2xl font-bold">Viandas</h1>
         {puedeEditarMenu && (
           <Link href="/panel/viandas/menu" className={botonSecundario}>
-            Cargar menú
+            Menú y horario
           </Link>
         )}
       </div>
@@ -110,28 +110,22 @@ function Totales({ lista }: { lista: Lista }) {
 }
 
 function ListaDelDia({ lista, permisos, mensajes }: { lista: Lista; permisos: readonly string[]; mensajes: MensajesApi }) {
-  const grupos = agruparPorFranja(lista.pedidos);
   return (
     <section aria-labelledby="lista-del-dia" className="flex flex-col gap-6">
       <h2 id="lista-del-dia" className="text-xl font-bold">
         Lista del día
       </h2>
-      {lista.menu !== null && (
-        <p className="text-text-muted">Cierre de pedidos: {lista.menu.cierre}</p>
-      )}
-      {grupos.length === 0 ? (
+      <p className="text-text-muted">
+        Retiro {etiquetaFranja(lista.retiro)} · Cierre de pedidos: {lista.cierre}
+      </p>
+      {lista.pedidos.length === 0 ? (
         <p className="text-text-muted">No hay pedidos para este día.</p>
       ) : (
-        grupos.map((g) => (
-          <div key={g.etiqueta} className="flex flex-col gap-4">
-            <h3 className="text-lg font-bold">Retiro {g.etiqueta}</h3>
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {g.pedidos.map((p) => (
-                <TarjetaPedido key={p._id} pedido={p} permisos={permisos} mensajes={mensajes} />
-              ))}
-            </ul>
-          </div>
-        ))
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {lista.pedidos.map((p) => (
+            <TarjetaPedido key={p._id} pedido={p} permisos={permisos} mensajes={mensajes} />
+          ))}
+        </ul>
       )}
     </section>
   );

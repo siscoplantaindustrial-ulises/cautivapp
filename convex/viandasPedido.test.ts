@@ -7,7 +7,7 @@ import { MENSAJES_VIANDAS } from "./_lib/viandas";
 import { type Fixture, expectRejectedUnchanged, setup } from "./_test/access.fixture";
 
 const menu = {
-  guardarDia: makeFunctionReference<"mutation">("viandasMenu:guardarDia"),
+  guardarConfiguracion: makeFunctionReference<"mutation">("viandasMenu:guardarConfiguracion"),
   agregarPlato: makeFunctionReference<"mutation">("viandasMenu:agregarPlato"),
   editarPlato: makeFunctionReference<"mutation">("viandasMenu:editarPlato"),
 };
@@ -25,10 +25,7 @@ const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 const HOY = "2026-11-19";
 const MANANA = "2026-11-20";
 const PASADO = "2026-11-21";
-const franjas = [
-  { desde: "12:00", hasta: "12:30" },
-  { desde: "12:30", hasta: "13:00" },
-];
+const retiro = { desde: "12:00", hasta: "14:00" };
 const milanesa = { nombre: "Milanesa", precio: 850000, cupo: 8, guarniciones: ["Puré", "Ensalada"] };
 const tarta = { nombre: "Tarta de verdura", precio: 700000, cupo: 5, guarniciones: [] };
 
@@ -39,7 +36,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 async function dia(f: Fixture, fecha: string, platos = [milanesa]) {
-  await f.as("dueno").mutation(menu.guardarDia, { fecha, franjas });
   const ids: Id<"viandaPlatos">[] = [];
   for (const p of platos) ids.push(await f.as("dueno").mutation(menu.agregarPlato, { fecha, ...p }));
   return ids;
@@ -59,7 +55,6 @@ const pedido = (platoId: Id<"viandaPlatos">, extra: Record<string, unknown> = {}
   platoId,
   guarnicion: "Puré",
   cantidad: 1,
-  franja: franjas[0],
   ...extra,
 });
 
@@ -72,7 +67,7 @@ describe("S3 S6: menus a customer can see", () => {
     await f.t.run((ctx) => ctx.db.patch(mila, { reservados: 3 }));
     const menus = await f.t.query(viandas.menus, {});
     expect(menus.map((m: { fecha: string }) => m.fecha)).toEqual([HOY, MANANA]);
-    expect(menus[0]).toMatchObject({ fecha: HOY, etiqueta: "jueves 19/11", abierto: true, cierre: "11:00", franjas });
+    expect(menus[0]).toMatchObject({ fecha: HOY, etiqueta: "jueves 19/11", abierto: true, cierre: "11:00", retiro });
     expect(menus[0].platos).toEqual([
       { _id: mila, nombre: "Milanesa", precio: 850000, guarniciones: ["Puré", "Ensalada"], disponibles: 5 },
       expect.objectContaining({ nombre: "Tarta de verdura", guarniciones: [], disponibles: 5 }),
@@ -82,7 +77,6 @@ describe("S3 S6: menus a customer can see", () => {
   it("after the cierre the day shows closed; a day without platos is not listed", async () => {
     const f = await setup();
     await dia(f, HOY);
-    await f.as("dueno").mutation(menu.guardarDia, { fecha: MANANA, franjas });
     vi.setSystemTime(ar(`${HOY}T11:00`));
     const menus = await f.t.query(viandas.menus, {});
     expect(menus).toHaveLength(1);
@@ -106,7 +100,7 @@ describe("S3 S8 S12: pedir", () => {
         nombre: "Ana Pérez",
         telefono: "+541155551234",
         fecha: HOY,
-        franja: franjas[0],
+        franja: retiro,
         platoId: mila,
         plato: "Milanesa",
         guarnicion: "Puré",
@@ -121,7 +115,7 @@ describe("S3 S8 S12: pedir", () => {
       {
         token,
         fecha: HOY,
-        franja: franjas[0],
+        franja: retiro,
         plato: "Milanesa",
         guarnicion: "Puré",
         cantidad: 2,
@@ -136,7 +130,7 @@ describe("S3 S8 S12: pedir", () => {
     const f = await setup();
     const [t] = await dia(f, HOY, [tarta]);
     const ana = await cliente(f);
-    await ana.mutation(viandas.pedir, { platoId: t, cantidad: 1, franja: franjas[1] });
+    await ana.mutation(viandas.pedir, { platoId: t, cantidad: 1 });
     const [order] = await pedidos(f);
     expect(order.vianda).not.toHaveProperty("guarnicion");
   });
@@ -193,16 +187,12 @@ describe("S3 S8 S12: pedir", () => {
     await expectRejectedUnchanged(f, () => ana.mutation(viandas.pedir, pedido(t)), "INVALID_INPUT", MENSAJES_VIANDAS.guarnicionAjena);
   });
 
-  it("the franja must be one of the day's franjas", async () => {
+  it("there is no franja to choose: the configured one is stored with the order", async () => {
     const f = await setup();
     const [mila] = await dia(f, HOY);
     const ana = await cliente(f);
-    await expectRejectedUnchanged(
-      f,
-      () => ana.mutation(viandas.pedir, pedido(mila, { franja: { desde: "12:00", hasta: "13:00" } })),
-      "INVALID_INPUT",
-      MENSAJES_VIANDAS.franjaAjena,
-    );
+    await ana.mutation(viandas.pedir, pedido(mila));
+    expect((await pedidos(f))[0].vianda?.franja).toEqual(retiro);
   });
 
   it("S11: cantidad 1–10", async () => {
@@ -308,6 +298,53 @@ describe("S7 S12: cancelar", () => {
     await ana.mutation(viandas.pedir, pedido(mila));
     expect(await beto.query(viandas.misPedidos, {})).toEqual([]);
     await expectRejectedUnchanged(f, () => f.t.query(viandas.misPedidos, {}), "UNAUTHENTICATED");
+  });
+});
+
+describe("L20 L21: configured cierre and franja", () => {
+  const nueva = { cierre: "10:00", retiro: { desde: "13:00", hasta: "14:30" } };
+
+  it("menus show the configured cierre and franja", async () => {
+    const f = await setup();
+    await dia(f, HOY);
+    await f.as("dueno").mutation(menu.guardarConfiguracion, nueva);
+    expect((await f.t.query(viandas.menus, {}))[0]).toMatchObject({ abierto: true, cierre: "10:00", retiro: nueva.retiro });
+  });
+
+  it("a changed cierre applies to ordering: 10:30 is closed with cierre 10:00", async () => {
+    const f = await setup();
+    const [mila] = await dia(f, HOY);
+    const ana = await cliente(f);
+    vi.setSystemTime(ar(`${HOY}T10:30`));
+    await f.as("dueno").mutation(menu.guardarConfiguracion, nueva);
+    await expectRejectedUnchanged(
+      f,
+      () => ana.mutation(viandas.pedir, pedido(mila)),
+      "CONFLICT",
+      `${MENSAJES_VIANDAS.cerrado} Por ahora no hay otro día disponible.`,
+    );
+  });
+
+  it("a changed cierre applies to cancelling", async () => {
+    const f = await setup();
+    const [mila] = await dia(f, HOY);
+    const ana = await cliente(f);
+    const { token } = await ana.mutation(viandas.pedir, pedido(mila));
+    vi.setSystemTime(ar(`${HOY}T10:30`));
+    expect(await ana.query(viandas.misPedidos, {})).toEqual([expect.objectContaining({ cancelable: true })]);
+    await f.as("dueno").mutation(menu.guardarConfiguracion, nueva);
+    expect(await ana.query(viandas.misPedidos, {})).toEqual([expect.objectContaining({ cancelable: false })]);
+    await expectRejectedUnchanged(f, () => ana.mutation(viandas.cancelar, { token }), "CONFLICT", MENSAJES_VIANDAS.cancelarCerrado);
+  });
+
+  it("an order keeps the franja it was made with after the configuration changes", async () => {
+    const f = await setup();
+    const [mila] = await dia(f, HOY);
+    const ana = await cliente(f);
+    await ana.mutation(viandas.pedir, pedido(mila));
+    await f.as("dueno").mutation(menu.guardarConfiguracion, nueva);
+    expect((await pedidos(f))[0].vianda?.franja).toEqual(retiro);
+    expect((await ana.query(viandas.misPedidos, {}))[0].franja).toEqual(retiro);
   });
 });
 

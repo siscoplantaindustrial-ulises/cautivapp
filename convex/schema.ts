@@ -106,6 +106,16 @@ export default defineSchema({
         anticipacionMinutos: v.number(),
       }),
     ),
+    /**
+     * viandas S2 (L20, L21): the single pickup franja and hora de cierre of every day,
+     * "HH:MM". Read through `getViandas` (`_lib/viandas.ts`); absent = 11:00 and 12:00–14:00.
+     */
+    viandas: v.optional(
+      v.object({
+        cierre: v.string(),
+        retiro: v.object({ desde: v.string(), hasta: v.string() }),
+      }),
+    ),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
@@ -320,8 +330,6 @@ export default defineSchema({
    */
   viandaMenus: defineTable({
     fecha: v.string(),
-    cierre: v.string(),
-    franjas: v.array(v.object({ desde: v.string(), hasta: v.string() })),
   }).index("by_fecha", ["fecha"]),
 
   /**

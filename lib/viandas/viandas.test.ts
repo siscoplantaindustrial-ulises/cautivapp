@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armarPedido, cantidadMaxima, diaRotulo, etiquetaEstado, franjaEtiqueta } from "./viandas";
+import { armarPedido, cantidadMaxima, diaRotulo, etiquetaEstado, franjaEtiqueta, horarioTexto } from "./viandas";
 
 describe("S3: vianda labels", () => {
   it("names each state in the customer's words", () => {
@@ -11,6 +11,11 @@ describe("S3: vianda labels", () => {
   });
   it("labels a franja", () => {
     expect(franjaEtiqueta({ desde: "12:00", hasta: "12:30" })).toBe("12:00–12:30");
+  });
+  it("L20 L21: says the single pickup franja and the cierre", () => {
+    const dia = { retiro: { desde: "12:00", hasta: "14:00" }, cierre: "11:00" };
+    expect(horarioTexto({ ...dia, abierto: true })).toBe("Retiro de 12:00 a 14:00 · pedí hasta las 11:00");
+    expect(horarioTexto({ ...dia, abierto: false })).toBe("Retiro de 12:00 a 14:00 · ya cerraron los pedidos");
   });
 });
 
@@ -38,20 +43,20 @@ describe("S3: quantity bounds", () => {
 });
 
 describe("S3: pedir args", () => {
-  const franja = { desde: "12:00", hasta: "12:30" };
+  it("has no franja: the server snapshots the configured one", () => {
+    expect(armarPedido({ platoId: "p", guarnicion: "", cantidad: 1, telefono: "" })).not.toHaveProperty("franja");
+  });
   it("omits guarnición and teléfono when not needed", () => {
-    expect(armarPedido({ platoId: "p", guarnicion: "", cantidad: 2, franja, telefono: "  " })).toEqual({
+    expect(armarPedido({ platoId: "p", guarnicion: "", cantidad: 2, telefono: "  " })).toEqual({
       platoId: "p",
       cantidad: 2,
-      franja,
     });
   });
   it("includes them when given", () => {
-    expect(armarPedido({ platoId: "p", guarnicion: "puré", cantidad: 1, franja, telefono: " 11 2345 6789 " })).toEqual({
+    expect(armarPedido({ platoId: "p", guarnicion: "puré", cantidad: 1, telefono: " 11 2345 6789 " })).toEqual({
       platoId: "p",
       guarnicion: "puré",
       cantidad: 1,
-      franja,
       telefono: "11 2345 6789",
     });
   });
