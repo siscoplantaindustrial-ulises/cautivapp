@@ -16,6 +16,7 @@ export const IDENTITY_LEVEL = [
   "_lib/resolve:resolveRecordForAction",
   "bootstrap:bootstrapOwner",
   "customers:requestDeletion",
+  "takeawayPanel:marcarRevision",
   "users:ensureUser",
 ];
 

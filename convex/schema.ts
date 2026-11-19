@@ -197,6 +197,11 @@ export default defineSchema({
         retiroEn: v.number(),
         loAntesPosible: v.boolean(),
         pago: v.literal("al_retirar"),
+        /** T4: cash collected at pickup (no payments table yet, cobros L3). */
+        cobradoEn: v.optional(v.number()),
+        cobradoPor: v.optional(v.id("users")),
+        /** R5: open past the end of the bar day of its pickup; staff must resolve it. */
+        revision: v.optional(v.boolean()),
       }),
     ),
   })

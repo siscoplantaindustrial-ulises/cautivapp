@@ -45,6 +45,7 @@ import type * as bootstrap from "../bootstrap.js";
 import type * as cartaPublica from "../cartaPublica.js";
 import type * as categories from "../categories.js";
 import type * as cocina from "../cocina.js";
+import type * as crons from "../crons.js";
 import type * as customers from "../customers.js";
 import type * as disponibilidad from "../disponibilidad.js";
 import type * as fotos from "../fotos.js";
@@ -56,6 +57,7 @@ import type * as roles from "../roles.js";
 import type * as sectores from "../sectores.js";
 import type * as staff from "../staff.js";
 import type * as takeaway from "../takeaway.js";
+import type * as takeawayPanel from "../takeawayPanel.js";
 import type * as users from "../users.js";
 
 import type {
@@ -102,6 +104,7 @@ declare const fullApi: ApiFromModules<{
   cartaPublica: typeof cartaPublica;
   categories: typeof categories;
   cocina: typeof cocina;
+  crons: typeof crons;
   customers: typeof customers;
   disponibilidad: typeof disponibilidad;
   fotos: typeof fotos;
@@ -113,6 +116,7 @@ declare const fullApi: ApiFromModules<{
   sectores: typeof sectores;
   staff: typeof staff;
   takeaway: typeof takeaway;
+  takeawayPanel: typeof takeawayPanel;
   users: typeof users;
 }>;
 

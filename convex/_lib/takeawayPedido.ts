@@ -1,5 +1,7 @@
 import type { DatabaseReader } from "../_generated/server";
+import { accessError } from "./errors";
 import type { EstadoPedido } from "./pedidos";
+import { proximoCierre } from "./tiempo";
 
 /**
  * Take away order rules (docs/features/take-away.md S3, S6, S12): customer data, the
@@ -80,4 +82,24 @@ export async function sinPagarAbiertos(ctx: { db: DatabaseReader }, telefono: st
     .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", telefono))
     .collect();
   return orders.filter((o) => ABIERTOS.includes(o.estado)).length;
+}
+
+const MOTIVO_MSG = "Indicá el motivo.";
+const MOTIVO_MAX = 500;
+
+/** Same rule as `orders:cancelar` (R5): trimmed, mandatory, at most 500 characters. */
+export function motivoValido(motivo: string): string {
+  const limpio = motivo.trim();
+  if (limpio === "") throw accessError("INVALID_INPUT", MOTIVO_MSG);
+  if (limpio.length > MOTIVO_MAX) throw accessError("INVALID_INPUT");
+  return limpio;
+}
+
+/** The latest `cierreDia` instant at or before `nowMs` in the bar zone: when the bar day ended. */
+export function cierreAnterior(nowMs: number, zonaHoraria: string, cierreDia: string): number {
+  let cierre = proximoCierre(nowMs - 2 * 86_400_000, zonaHoraria, cierreDia);
+  for (let next = proximoCierre(cierre, zonaHoraria, cierreDia); next <= nowMs; next = proximoCierre(cierre, zonaHoraria, cierreDia)) {
+    cierre = next;
+  }
+  return cierre;
 }
