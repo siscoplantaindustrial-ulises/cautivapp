@@ -48,6 +48,10 @@ describe("nav of the bar", () => {
       expect(item.disponible).toBe(true);
     }
   });
+  it("viandas: Viandas is available and gated by orders.read (the daily list)", () => {
+    const item = copy.panel.nav.find((i) => i.label === "Viandas")!;
+    expect(item).toMatchObject({ href: "/panel/viandas", disponible: true, permiso: "orders.read" });
+  });
   it("every panel item is gated by a permission", () => {
     expect(copy.panel.nav.filter((i) => i.permiso === undefined)).toEqual([]);
   });
