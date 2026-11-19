@@ -86,9 +86,10 @@ export const PUBLIC_LEVEL = [
   "cartaPublica:precio",
   "customers:currentPolicy",
   "takeaway:estado",
+  "takeaway:seguimiento",
 ];
 /**
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
  * each validates every input itself and returns only what the caller created.
  */
-export const PUBLIC_MUTATIONS = ["takeaway:confirmar"];
+export const PUBLIC_MUTATIONS = ["takeaway:cancelarPorCliente", "takeaway:confirmar"];

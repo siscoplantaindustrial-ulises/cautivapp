@@ -3,7 +3,7 @@ import type { MutationCtx } from "./_generated/server";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
-import { armarItems, itemInput } from "./_lib/pedidos";
+import { armarItems, itemInput, itemsDelPedido, subtotal } from "./_lib/pedidos";
 import { rutearItems } from "./_lib/sectores";
 import {
   MENSAJES_TAKE_AWAY,
@@ -15,11 +15,13 @@ import {
   validarConfigTakeAway,
 } from "./_lib/takeaway";
 import {
+  EN_COLA,
   LIMITE_SIN_PAGAR,
   MENSAJES_PEDIDO_TAKE_AWAY,
   normalizarNombre,
   normalizarTelefono,
   nuevoToken,
+  pedidoPorToken,
   sinPagarAbiertos,
 } from "./_lib/takeawayPedido";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
@@ -118,6 +120,63 @@ export const confirmar = publicMutation({
     // avisos S4: enqueued only; the send never reverts the order.
     await avisarPedidoNuevo(ctx, { _id: id, canal: "takeaway" }, items);
     return { token };
+  },
+});
+
+/**
+ * S6 S7 R4: the customer's tracking page, live. Only the order of that token, and only
+ * what the customer needs: state, pickup, items, total to pay at pickup and how many take
+ * away orders are ahead in the queue. Never the phone, name or token. Unknown or altered
+ * token → null ("no encontrado").
+ */
+export const seguimiento = publicQuery({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const order = await pedidoPorToken(ctx, args.token);
+    if (order === null || order.takeAway === undefined) return null;
+    const cancelado = order.estado === "cancelado";
+    const items = (await itemsDelPedido(ctx, order._id)).filter((i) => cancelado || !i.anulado);
+    let pedidosAntes = 0;
+    if (EN_COLA.includes(order.estado)) {
+      for (const estado of EN_COLA) {
+        const enEstado = await ctx.db
+          .query("orders")
+          .withIndex("by_estado", (q) => q.eq("estado", estado))
+          .collect();
+        pedidosAntes += enEstado.filter((o) => o.canal === "takeaway" && o._creationTime < order._creationTime).length;
+      }
+    }
+    return {
+      estado: order.estado,
+      retiroEn: order.takeAway.retiroEn,
+      loAntesPosible: order.takeAway.loAntesPosible,
+      motivoCancelacion: order.motivoCancelacion ?? null,
+      pedidosAntes,
+      total: items.filter((i) => !i.anulado).reduce((a, i) => a + subtotal(i), 0),
+      items: items.map((i) => ({
+        nombre: i.nombre,
+        variantes: i.variantes.map((x) => `${x.grupo}: ${x.opcion}`),
+        cantidad: i.cantidad,
+        notas: i.notas ?? null,
+        subtotal: subtotal(i),
+      })),
+    };
+  },
+});
+
+/** S10: the customer cancels while the bar has not accepted yet; items are voided too. */
+export const cancelarPorCliente = publicMutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const order = await pedidoPorToken(ctx, args.token);
+    if (order === null) throw accessError("NOT_FOUND");
+    if (order.estado !== "pendiente") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.noCancelable);
+    const motivo = MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente;
+    for (const item of await itemsDelPedido(ctx, order._id)) {
+      if (!item.anulado) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    }
+    await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
+    return null;
   },
 });
 

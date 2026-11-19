@@ -15,7 +15,24 @@ export const MENSAJES_PEDIDO_TAKE_AWAY = {
   nombre: `Ingresá un nombre de ${NOMBRE_MIN} a ${NOMBRE_MAX} caracteres.`,
   telefono: "Ingresá un teléfono argentino válido, con código de área.",
   limite: `Ya hay ${LIMITE_SIN_PAGAR} pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.`,
+  noCancelable: "El bar ya aceptó tu pedido. Para cancelarlo, comunicate con el bar.",
+  canceladoPorCliente: "Cancelado por el cliente",
 } as const;
+
+const TOKEN = /^[0-9a-f]{32}$/;
+
+/** R4: the take away order of a tracking token, or null (malformed or unknown token). */
+export async function pedidoPorToken(ctx: { db: DatabaseReader }, token: string) {
+  if (!TOKEN.test(token)) return null;
+  const order = await ctx.db
+    .query("orders")
+    .withIndex("by_takeaway_token", (q) => q.eq("takeAway.token", token))
+    .unique();
+  return order !== null && order.canal === "takeaway" ? order : null;
+}
+
+/** States in which a take away order waits in the queue (seguimiento: "pedidos antes"). */
+export const EN_COLA: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion"];
 
 /** §6: the name trimmed with collapsed spaces, or null when it is not 2–60 characters. */
 export function normalizarNombre(nombre: string): string | null {
