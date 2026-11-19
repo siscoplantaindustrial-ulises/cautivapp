@@ -47,6 +47,7 @@ export const MENSAJES_VIANDAS = {
   sinTelefono: "Necesitamos un teléfono de contacto: cargalo en tu cuenta o en el pedido.",
   telefonoInvalido: "Ingresá un teléfono argentino válido.",
   cancelarCerrado: "Ya cerraron los pedidos de ese día: no se puede cancelar.",
+  gestionarDesdeViandas: "Los pedidos de viandas se gestionan desde Viandas.",
   motivoCliente: "Cancelado por el cliente",
 } as const;
 

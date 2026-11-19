@@ -224,6 +224,9 @@ export default defineSchema({
         cantidad: v.number(),
         precioUnitario: v.number(),
         pago: v.literal("al_retirar"),
+        /** T3: cash collected at pickup (no payments table yet, cobros L3). */
+        cobradoEn: v.optional(v.number()),
+        cobradoPor: v.optional(v.id("users")),
       }),
     ),
   })

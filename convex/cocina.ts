@@ -85,9 +85,10 @@ export const listosParaEntregar = authQuery({
       .query("orders")
       .withIndex("by_estado", (q) => q.eq("estado", "listo"))
       .collect();
-    orders.sort(porAntiguedad);
+    // Viandas have no items and are handed over from the viandas panel.
+    const delPiso = orders.filter((o) => o.vianda === undefined).sort(porAntiguedad);
     return Promise.all(
-      orders.map(async (order) => ({
+      delPiso.map(async (order) => ({
         _id: order._id,
         canal: order.canal,
         creadoEn: order._creationTime,
