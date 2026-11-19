@@ -52,7 +52,7 @@ export const registrar = internalWebhookMutation({
       : args.tipo === "payment" && args.recursoId !== undefined
         ? "recibido"
         : "ignorado";
-    await ctx.db.insert("webhookEvents", {
+    const id = await ctx.db.insert("webhookEvents", {
       proveedor: "mercadopago",
       requestId: args.requestId,
       tipo: args.tipo,
@@ -63,5 +63,7 @@ export const registrar = internalWebhookMutation({
       intentos: 0,
       recibidoEn: Date.now(),
     });
+    // L8: only a verified, payment-type delivery is processed (R4).
+    if (estado === "recibido") await ctx.scheduler.runAfter(0, internal.pagosProceso.procesar, { recordId: id });
   },
 });

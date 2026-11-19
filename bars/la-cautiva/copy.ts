@@ -380,6 +380,7 @@ export const copy = {
       "users.delete": "Eliminó una cuenta",
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
+      "payments.revision": "Marcó un pago para revisión",
     },
     entidades: {
       memberships: "Personal",
@@ -390,6 +391,7 @@ export const copy = {
       users: "Cuentas",
       orders: "Pedidos",
       orderItems: "Ítems de pedidos",
+      payments: "Pagos",
     },
     claves: {
       email: "Email",

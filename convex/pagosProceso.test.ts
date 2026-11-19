@@ -1,0 +1,518 @@
+// @vitest-environment edge-runtime
+import { convexTest } from "convex-test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { DatabaseWriter } from "./_generated/server";
+import { ensureDefaultRoles } from "./_lib/roles";
+import { modules } from "./_test/modules.helper";
+import schema from "./schema";
+
+// The order hook is a no-op until T4; spy on it (and control "the order still waits").
+vi.mock("./_lib/pagosOrden", async (original) => {
+  const m = await original<typeof import("./_lib/pagosOrden")>();
+  return { ...m, onPagoAprobado: vi.fn(m.onPagoAprobado), pedidoEsperaPago: vi.fn(m.pedidoEsperaPago) };
+});
+import * as orden from "./_lib/pagosOrden";
+
+const SECRET = "test-webhook-secret";
+const MONTO = 850000;
+
+type MpFake = { status: string; amount: number; currency?: string; ref?: string | null };
+type Fetched = { url: string; auth: string | null };
+let fetched: Fetched[];
+/** API stub: a payment id answers its fake, a number answers that HTTP status, "throw" rejects. */
+function stubApi(pagos: Record<string, MpFake | number | "throw">) {
+  fetched = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      fetched.push({ url, auth: new Headers(init.headers).get("authorization") });
+      const id = url.split("/v1/payments/")[1];
+      const r = pagos[id];
+      if (r === "throw") throw new TypeError("fetch failed");
+      if (r === undefined || typeof r === "number") return new Response(null, { status: r ?? 404 });
+      return Response.json({
+        id: Number(id),
+        status: r.status,
+        transaction_amount: r.amount,
+        currency_id: r.currency ?? "ARS",
+        external_reference: r.ref === undefined ? "ref-1" : r.ref,
+      });
+    }),
+  );
+}
+
+beforeEach(() => {
+  vi.stubEnv("MP_ACCESS_TOKEN", "TEST-token");
+  vi.stubEnv("MP_WEBHOOK_SECRET", SECRET);
+  vi.useFakeTimers();
+  vi.mocked(orden.onPagoAprobado).mockClear();
+  vi.mocked(orden.pedidoEsperaPago).mockClear();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+type T = ReturnType<typeof convexTest>;
+
+/** An owner with a push subscription (so notices exist), an order and a pending attempt. */
+async function sembrar(estado: Doc<"payments">["estado"] = "pending", extra: Partial<Doc<"payments">> = {}) {
+  const t = convexTest(schema, modules);
+  const ids = await t.run(async (ctx) => {
+    const db = ctx.db as unknown as DatabaseWriter;
+    await ensureDefaultRoles({ db });
+    const role = await db.query("roles").withIndex("by_clave", (q) => q.eq("clave", "dueno")).unique();
+    const dueno = await db.insert("users", { tokenIdentifier: "https://clerk.test|dueno", email: "d@example.com", nombre: "Dueño" });
+    await db.insert("memberships", { userId: dueno, roleId: role!._id, permisosExtra: [], estado: "activa" });
+    await db.insert("pushSubscriptions", {
+      userId: dueno,
+      endpoint: "https://fcm.googleapis.com/fcm/send/1",
+      p256dh: "k",
+      auth: "a",
+      creadoEn: 0,
+    });
+    // A member without the owner role never gets the notice.
+    const mozo = await db.query("roles").withIndex("by_clave", (q) => q.eq("clave", "mozo")).unique();
+    const otro = await db.insert("users", { tokenIdentifier: "https://clerk.test|mozo", email: "m@example.com", nombre: "Mozo" });
+    await db.insert("memberships", { userId: otro, roleId: mozo!._id, permisosExtra: [], estado: "activa" });
+    await db.insert("pushSubscriptions", { userId: otro, endpoint: "https://fcm.googleapis.com/fcm/send/2", p256dh: "k", auth: "a", creadoEn: 0 });
+    const orderId = await db.insert("orders", { canal: "takeaway", estado: "pendiente" });
+    const paymentId = await db.insert("payments", {
+      orderId,
+      monto: MONTO,
+      moneda: "ARS",
+      medio: "mercadopago",
+      estado,
+      idempotencyKey: "key-1",
+      externalReference: "ref-1",
+      creadoEn: 0,
+      actualizadoEn: 0,
+      ...extra,
+    });
+    return { dueno, orderId, paymentId };
+  });
+  return { t, ...ids };
+}
+
+const evento = (t: T, recursoId: string, extra: Partial<Doc<"webhookEvents">> = {}) =>
+  t.run((ctx) =>
+    ctx.db.insert("webhookEvents", {
+      proveedor: "mercadopago",
+      tipo: "payment",
+      recursoId,
+      firmaValida: true,
+      payload: "{}",
+      estado: "recibido",
+      intentos: 0,
+      recibidoEn: 1,
+      ...extra,
+    }),
+  );
+const correr = (t: T, recordId: Id<"webhookEvents">) => t.action(internal.pagosProceso.procesar, { recordId });
+const ev = (t: T, id: Id<"webhookEvents">) => t.run((ctx) => ctx.db.get(id));
+const pagos = (t: T) => t.run((ctx) => ctx.db.query("payments").collect());
+const pago = (t: T, id: Id<"payments">) => t.run((ctx) => ctx.db.get(id));
+const auditorias = (t: T) => t.run((ctx) => ctx.db.query("auditLog").collect());
+const avisos = (t: T) => t.run((ctx) => ctx.db.query("notificationDeliveries").collect());
+
+/** Process one notification of `recursoId` end to end and return the event row. */
+async function notificar(t: T, recursoId = "1001") {
+  const id = await evento(t, recursoId);
+  await correr(t, id);
+  return (await ev(t, id))!;
+}
+
+/** R5: the owner (and only the owner) has one notice, and the audit row names the motivo. */
+async function esperarRevision(t: T, dueno: Id<"users">, paymentId: Id<"payments">, motivo: RegExp) {
+  const p = await pago(t, paymentId);
+  expect(p!.revision).toEqual({ motivo: expect.stringMatching(motivo), en: expect.any(Number) });
+  const rows = await auditorias(t);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ accion: "payments.revision", entidad: "payments", entidadId: paymentId, motivo: p!.revision!.motivo });
+  expect(rows[0].userId).toBeUndefined();
+  const as = await avisos(t);
+  expect(as).toHaveLength(1);
+  expect(as[0]).toMatchObject({ userId: dueno, estado: "pendiente", intentos: 0 });
+  expect(as[0].cuerpo).not.toMatch(/\d{4}/); // avisos R5: no amounts
+}
+
+const sinEfectos = async (t: T) => {
+  expect(await auditorias(t)).toEqual([]);
+  expect(await avisos(t)).toEqual([]);
+};
+
+describe("S4 (R1): the API is the only source of an approval", () => {
+  it("pending → processing → approved through two notifications", async () => {
+    const { t, paymentId, orderId } = await sembrar();
+    stubApi({ "1001": { status: "pending", amount: 8500 } });
+    const e1 = await notificar(t);
+    expect(e1).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(e1.error).toBeUndefined();
+    expect(e1.procesadoEn).toEqual(expect.any(Number));
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "processing", mpPaymentId: "1001", monto: MONTO });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    const e2 = await notificar(t);
+    expect(e2).toMatchObject({ estado: "procesado", intentos: 1 });
+    const p = await pago(t, paymentId);
+    expect(p).toMatchObject({ estado: "approved", mpPaymentId: "1001", orderId });
+    expect(p!.revision).toBeUndefined();
+    expect(await pagos(t)).toHaveLength(1);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(orden.onPagoAprobado).mock.calls[0][1]).toMatchObject({ _id: paymentId, estado: "approved" });
+    await sinEfectos(t);
+    // the call carried the token, and only the id from the notification
+    expect(fetched.map((f) => f.url)).toEqual(["https://api.mercadopago.com/v1/payments/1001"]);
+    expect(fetched[0].auth).toBe("Bearer TEST-token");
+  });
+
+  it("approved on the first notification walks the valid steps (created → … → approved)", async () => {
+    const { t, paymentId } = await sembrar("created");
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejected: processing → rejected, no order hook, nothing to review", async () => {
+    const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "rejected", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "rejected", mpPaymentId: "1001" });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await sinEfectos(t);
+  });
+
+  it("MP still pending keeps the payment processing; a repeated pending changes nothing", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "in_process", amount: 8500 } });
+    await notificar(t);
+    const antes = await pago(t, paymentId);
+    expect(antes).toMatchObject({ estado: "processing", mpPaymentId: "1001" });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toEqual(antes);
+    expect(await pagos(t)).toHaveLength(1);
+    await sinEfectos(t);
+  });
+});
+
+describe("S4 R3, S13: duplicate webhook → one movement", () => {
+  it("the same payment id notified twice approves once and fires the hook once", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await notificar(t);
+    const una = await pago(t, paymentId);
+    const e2 = await notificar(t);
+    expect(e2).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(e2.error).toBeUndefined();
+    expect(await pago(t, paymentId)).toEqual(una);
+    expect(await pagos(t)).toHaveLength(1);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    await sinEfectos(t);
+  });
+
+  it("an already-refunded payment is not flagged when MP repeats 'approved'", async () => {
+    const { t, paymentId } = await sembrar("partially_refunded", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "partially_refunded" });
+    expect((await pago(t, paymentId))!.revision).toBeUndefined();
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await sinEfectos(t);
+  });
+
+  it("re-processing a revision does not audit or notify again", async () => {
+    const { t, paymentId, dueno } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 100 } });
+    await notificar(t);
+    await notificar(t);
+    await esperarRevision(t, dueno, paymentId, /monto/i);
+  });
+});
+
+describe("S4 R5, S13: amount, currency and reference must match", () => {
+  it("a different amount → revision, never approved, owner notified and audited", async () => {
+    const { t, paymentId, dueno } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 100 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    const p = await pago(t, paymentId);
+    expect(p).toMatchObject({ estado: "pending", monto: MONTO });
+    expect(p!.mpPaymentId).toBeUndefined();
+    expect(await pagos(t)).toHaveLength(1);
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await esperarRevision(t, dueno, paymentId, /monto/i);
+  });
+
+  it("a different currency → revision", async () => {
+    const { t, paymentId, dueno } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500, currency: "USD" } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await esperarRevision(t, dueno, paymentId, /moneda/i);
+  });
+
+  it.each([0, -85])("a non-positive API amount (%s) → revision", async (amount) => {
+    const { t, paymentId, dueno } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await esperarRevision(t, dueno, paymentId, /monto/i);
+  });
+
+  it.each([["other-ref"], [null]])("an unknown reference (%s) creates no payment: event processed with error, owner notified", async (ref) => {
+    const { t, paymentId, dueno } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500, ref } });
+    const e = await notificar(t);
+    expect(e).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(e.error).toMatch(/referencia/i);
+    expect(await pagos(t)).toHaveLength(1);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+    expect((await pago(t, paymentId))!.revision).toBeUndefined();
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    expect(await auditorias(t)).toEqual([]);
+    const as = await avisos(t);
+    expect(as).toHaveLength(1);
+    expect(as[0]).toMatchObject({ userId: dueno, estado: "pendiente" });
+  });
+});
+
+describe("S4 L4 D4: a status with no valid path never moves the state", () => {
+  it("cancelled on a processing payment → revision, state kept", async () => {
+    const { t, paymentId, dueno } = await sembrar("processing", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "cancelled", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado" });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "processing" });
+    await esperarRevision(t, dueno, paymentId, /estado/i);
+  });
+
+  it.each(["refunded", "charged_back", "something_new"])("%s on an approved payment → revision, still approved", async (status) => {
+    const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status, amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
+    expect(await pagos(t)).toHaveLength(1);
+    await esperarRevision(t, dueno, paymentId, /estado/i);
+  });
+
+  it("an approved payment never goes back to processing", async () => {
+    const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "pending", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
+    await esperarRevision(t, dueno, paymentId, /estado/i);
+  });
+});
+
+describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", () => {
+  it.each(["rejected", "expired", "cancelled"] as const)("approved on a %s attempt → new approved row with revision", async (estado) => {
+    const { t, paymentId, orderId, dueno } = await sembrar(estado, estado === "rejected" ? { mpPaymentId: "999" } : {});
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    const filas = await pagos(t);
+    expect(filas).toHaveLength(2);
+    expect(await pago(t, paymentId)).toMatchObject({ estado }); // the closed attempt is untouched
+    const nueva = filas.find((p) => p._id !== paymentId)!;
+    expect(nueva).toMatchObject({ orderId, monto: MONTO, moneda: "ARS", medio: "mercadopago", estado: "approved", mpPaymentId: "1001" });
+    expect(nueva.revision).toEqual({ motivo: "aprobado sobre un intento cerrado", en: expect.any(Number) });
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(orden.onPagoAprobado).mock.calls[0][1]).toMatchObject({ _id: nueva._id });
+    await esperarRevision(t, dueno, nueva._id, /intento cerrado/);
+
+    // the same notification again adds nothing
+    await notificar(t);
+    expect(await pagos(t)).toHaveLength(2);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+  });
+
+  it("no revision when the order still waits for its payment and the amount matches", async () => {
+    const { t, paymentId } = await sembrar("expired");
+    vi.mocked(orden.pedidoEsperaPago).mockResolvedValue(true);
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await notificar(t);
+    const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
+    expect(nueva).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
+    expect(nueva.revision).toBeUndefined();
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    await sinEfectos(t);
+    vi.mocked(orden.pedidoEsperaPago).mockReset();
+  });
+
+  it("a second approved payment on an approved attempt → new row flagged as duplicate", async () => {
+    const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
+    stubApi({ "1002": { status: "approved", amount: 8500 } });
+    await notificar(t, "1002");
+    const filas = await pagos(t);
+    expect(filas).toHaveLength(2);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
+    const nueva = filas.find((p) => p._id !== paymentId)!;
+    expect(nueva).toMatchObject({ estado: "approved", mpPaymentId: "1002", monto: MONTO });
+    expect(nueva.revision?.motivo).toBe("pago duplicado");
+    await esperarRevision(t, dueno, nueva._id, /duplicado/);
+  });
+
+  it("another MP payment that is not approved never changes the attempt", async () => {
+    const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
+    stubApi({ "1002": { status: "rejected", amount: 8500 } });
+    expect(await notificar(t, "1002")).toMatchObject({ estado: "procesado" });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "processing", mpPaymentId: "1001" });
+    expect(await pagos(t)).toHaveLength(1);
+    await sinEfectos(t);
+  });
+
+  it("a late approval with a different amount is flagged on the attempt, no row added", async () => {
+    const { t, paymentId, dueno } = await sembrar("expired");
+    stubApi({ "1001": { status: "approved", amount: 1 } });
+    await notificar(t);
+    expect(await pagos(t)).toHaveLength(1);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "expired" });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await esperarRevision(t, dueno, paymentId, /monto/i);
+  });
+});
+
+describe("S4 L8: API failures leave the payment untouched and the event retryable (S8)", () => {
+  const intacto = async (t: T, paymentId: Id<"payments">, antes: Doc<"payments"> | null) => {
+    expect(await pago(t, paymentId)).toEqual(antes);
+    expect(await pagos(t)).toHaveLength(1);
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await sinEfectos(t);
+  };
+
+  it("API 500 → event fallido with the error, intentos + 1", async () => {
+    const { t, paymentId } = await sembrar();
+    const antes = await pago(t, paymentId);
+    stubApi({ "1001": 500 });
+    const e = await notificar(t);
+    expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
+    expect(e.error).toContain("500");
+    expect(e.error).not.toContain("TEST-token");
+    expect(e.procesadoEn).toBeUndefined();
+    await intacto(t, paymentId, antes);
+  });
+
+  it("network error → event fallido", async () => {
+    const { t, paymentId } = await sembrar();
+    const antes = await pago(t, paymentId);
+    stubApi({ "1001": "throw" });
+    const e = await notificar(t);
+    expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
+    expect(e.error).toEqual(expect.any(String));
+    await intacto(t, paymentId, antes);
+  });
+
+  it("missing MP_ACCESS_TOKEN → event fallido, the API is never called", async () => {
+    vi.stubEnv("MP_ACCESS_TOKEN", "");
+    const { t, paymentId } = await sembrar();
+    const antes = await pago(t, paymentId);
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    const e = await notificar(t);
+    expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
+    expect(e.error).toMatch(/MP_ACCESS_TOKEN/);
+    expect(fetched).toEqual([]);
+    await intacto(t, paymentId, antes);
+  });
+
+  it("a failed event is processed again later: intentos counts every attempt", async () => {
+    const { t, paymentId } = await sembrar();
+    const id = await evento(t, "1001");
+    stubApi({ "1001": 500 });
+    await correr(t, id);
+    stubApi({ "1001": 500 });
+    await correr(t, id);
+    expect(await ev(t, id)).toMatchObject({ estado: "fallido", intentos: 2 });
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await correr(t, id);
+    const e = (await ev(t, id))!;
+    expect(e).toMatchObject({ estado: "procesado", intentos: 3 });
+    expect(e.error).toBeUndefined();
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
+  });
+
+  it("an event already processed is not processed again", async () => {
+    const { t } = await sembrar();
+    const id = await evento(t, "1001", { estado: "procesado", intentos: 1, procesadoEn: 5 });
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    await correr(t, id);
+    expect(fetched).toEqual([]);
+    expect(await ev(t, id)).toMatchObject({ estado: "procesado", intentos: 1, procesadoEn: 5 });
+  });
+});
+
+/** Same signing as pagosWebhook.test.ts (manifest `id:…;request-id:…;ts:…;`). */
+async function hmacHex(manifest: string, secret = SECRET): Promise<string> {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function enviar(t: T, o: { dataId: string; type: string; secret?: string }) {
+  const firma = `ts=10,v1=${await hmacHex(`id:${o.dataId};request-id:r-1;ts:10;`, o.secret)}`;
+  return t.fetch(`/mercadopago/webhook?data.id=${o.dataId}&type=${o.type}`, {
+    method: "POST",
+    headers: { "x-request-id": "r-1", "x-signature": firma },
+    body: "{}",
+  });
+}
+const terminar = (t: T) => t.finishAllScheduledFunctions(() => vi.runAllTimers());
+
+describe("S4: the recorded webhook schedules the processor", () => {
+  it("a signed payment notification is processed after being recorded (S13: webhook before the return)", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    expect((await enviar(t, { dataId: "1001", type: "payment" })).status).toBe(200);
+    await terminar(t);
+    const [e, ...resto] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
+    expect(resto).toEqual([]);
+    expect(e).toMatchObject({ estado: "procesado", intentos: 1, firmaValida: true });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
+  });
+
+  it("R4: an invalid signature is recorded as rechazado and never processed", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    expect((await enviar(t, { dataId: "1001", type: "payment", secret: "wrong" })).status).toBe(401);
+    await terminar(t);
+    const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
+    expect(e).toMatchObject({ estado: "rechazado", intentos: 0, firmaValida: false });
+    expect(fetched).toEqual([]);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+  });
+
+  it("R4: even when asked directly, an event with an invalid signature is not processed", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    for (const estado of ["rechazado", "recibido"] as const) {
+      const id = await evento(t, "1001", { firmaValida: false, estado });
+      await correr(t, id);
+      expect(await ev(t, id)).toMatchObject({ estado, intentos: 0 });
+    }
+    expect(fetched).toEqual([]);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+  });
+
+  it("another topic is recorded as ignored and not processed", async () => {
+    const { t } = await sembrar();
+    stubApi({});
+    expect((await enviar(t, { dataId: "77", type: "merchant_order" })).status).toBe(200);
+    await terminar(t);
+    const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
+    expect(e).toMatchObject({ estado: "ignorado", intentos: 0 });
+    expect(fetched).toEqual([]);
+  });
+
+  it("an API failure after a signed delivery leaves the event fallido for the reconciliation", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": 500 });
+    await enviar(t, { dataId: "1001", type: "payment" });
+    await terminar(t);
+    const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
+    expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+  });
+});

@@ -237,8 +237,8 @@ export function webhookAction(handler: (ctx: ActionCtx, request: Request) => Pro
 }
 
 /**
- * The ledger write of a webhook delivery (S4): internal, no user, no record yet. Only
- * webhook actions call it. Exact list pinned with `WEBHOOKS`.
+ * Ledger writes of webhook deliveries and their processing (S4): internal, no user. Only
+ * webhook actions and their processors call them. Exact list pinned with `WEBHOOKS`.
  */
 export function internalWebhookMutation<Args extends PropertyValidators, R>(def: PlainDef<MutationCtx, Args, R>) {
   return markWrapped(

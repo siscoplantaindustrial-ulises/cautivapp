@@ -107,4 +107,4 @@ export const PUBLIC_MUTATIONS = ["takeaway:cancelarPorCliente", "takeaway:confir
  * Webhook functions (webhookAction, internalWebhookMutation; marker "none"): exact list.
  * They authenticate the provider by signature and only record the delivery.
  */
-export const WEBHOOKS = ["pagosWebhook:mercadopago", "pagosWebhook:registrar"];
+export const WEBHOOKS = ["pagosProceso:aplicar", "pagosProceso:fallar", "pagosWebhook:mercadopago", "pagosWebhook:registrar"];
