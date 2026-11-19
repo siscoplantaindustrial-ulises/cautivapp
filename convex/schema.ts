@@ -283,4 +283,32 @@ export default defineSchema({
     userId: v.id("users"),
     push: v.boolean(),
   }).index("by_user", ["userId"]),
+
+  /**
+   * viandas S2 (docs/features/viandas.md): one row per calendar day of the bar with a
+   * menu. `fecha` is "YYYY-MM-DD"; `cierre` and the pickup `franjas` (sorted, fixed,
+   * entered by hand, L2) are "HH:MM" on that day. Platos and guarniciones are viandas'
+   * own catalog, not the carta (L3).
+   */
+  viandaMenus: defineTable({
+    fecha: v.string(),
+    cierre: v.string(),
+    franjas: v.array(v.object({ desde: v.string(), hasta: v.string() })),
+  }).index("by_fecha", ["fecha"]),
+
+  /**
+   * viandas S2 S8: a plato of one day. `precio` in integer cents; `cupo` counts viandas
+   * (units) and `reservados` the units of its non-cancelled orders, updated in the same
+   * transaction that creates or cancels an order (R3, R5).
+   */
+  viandaPlatos: defineTable({
+    menuId: v.id("viandaMenus"),
+    nombre: v.string(),
+    descripcion: v.optional(v.string()),
+    precio: v.number(),
+    cupo: v.number(),
+    reservados: v.number(),
+    guarniciones: v.array(v.string()),
+    orden: v.number(),
+  }).index("by_menu", ["menuId"]),
 });

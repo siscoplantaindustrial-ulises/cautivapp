@@ -1,0 +1,122 @@
+import { wallClock, wallToUtc } from "./tiempo";
+
+/**
+ * Viandas rules (docs/features/viandas.md, odd/tasks/viandas.md S2, S6, S11). A day of
+ * the menu is a calendar day of the bar ("YYYY-MM-DD" in the bar's zone; viandas are a
+ * lunch service, so the day is the calendar day, not the bar day of `cierreDia`). Its
+ * `cierre` and pickup `franjas` are "HH:MM" on that same day (L2: fixed franjas entered by
+ * hand, cierre 11:00 by default). Pure functions.
+ */
+export type FranjaVianda = { desde: string; hasta: string };
+export type DiaVianda = { cierre: string; franjas: FranjaVianda[] };
+export type PlatoInput = { nombre: string; descripcion?: string; precio: number; cupo: number; guarniciones: string[] };
+export type Plato = { nombre: string; descripcion?: string; precio: number; cupo: number; guarniciones: string[] };
+
+/** L2: default hora de cierre, editable per day. */
+export const CIERRE_DEFAULT = "11:00";
+/** L2: only today and tomorrow can be ordered. */
+export const DIAS_PEDIBLES = 2;
+
+export const MENSAJES_VIANDAS = {
+  fechaInvalida: "Elegí un día válido.",
+  diaPasado: "Ese día ya pasó.",
+  horaInvalida: "Revisá las horas: usá el formato HH:MM.",
+  sinFranjas: "Cargá al menos una franja de retiro.",
+  franjaInvalida: "Cada franja de retiro tiene que terminar después de empezar.",
+  franjasSuperpuestas: "Las franjas de retiro no se pueden superponer.",
+  cierreTarde: "El cierre tiene que ser anterior a la primera franja de retiro.",
+  nombreInvalido: "El nombre del plato tiene que tener entre 2 y 60 caracteres.",
+  descripcionLarga: "La descripción puede tener hasta 300 caracteres.",
+  precioInvalido: "El precio tiene que ser un monto mayor a cero.",
+  cupoInvalido: "El cupo tiene que ser un número entero mayor o igual a 1.",
+  guarnicionInvalida: "Cada guarnición tiene que tener entre 2 y 40 caracteres.",
+  cupoMenorAPedidos: (n: number) => `El cupo no puede ser menor a las viandas ya pedidas (${n}).`,
+  platoConPedidos: "Ese plato ya tiene pedidos: no se puede quitar.",
+  sinMenu: "Primero guardá el horario de ese día.",
+  destinoConMenu: "Ese día ya tiene platos cargados.",
+  origenVacio: "El día que querés copiar no tiene platos.",
+} as const;
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const dosDigitos = (n: number) => String(n).padStart(2, "0");
+const aFecha = (y: number, m: number, d: number) => `${y}-${dosDigitos(m)}-${dosDigitos(d)}`;
+
+/** A real calendar day written "YYYY-MM-DD". */
+export function fechaValida(fecha: string): boolean {
+  const m = FECHA.exec(fecha);
+  if (m === null) return false;
+  const [y, mes, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mes - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mes - 1 && dt.getUTCDate() === d;
+}
+
+/** Calendar day of the bar at an instant. */
+export function fechaDelBar(ms: number, zona: string): string {
+  const w = wallClock(ms, zona);
+  return aFecha(w.y, w.m, w.d);
+}
+
+/** `fecha` moved `dias` calendar days (negative goes back). */
+export function fechaMasDias(fecha: string, dias: number): string {
+  const [y, m, d] = fecha.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + dias));
+  return aFecha(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+/** L2: the days a customer can order at this instant (today and tomorrow). */
+export function diasPedibles(ms: number, zona: string): string[] {
+  const hoy = fechaDelBar(ms, zona);
+  return Array.from({ length: DIAS_PEDIBLES }, (_, i) => fechaMasDias(hoy, i));
+}
+
+/** UTC instant at which the bar's clock reads `hora` on `fecha`. */
+export function instanteEn(fecha: string, hora: string, zona: string): number {
+  const [y, m, d] = fecha.split("-").map(Number);
+  return wallToUtc(y, m, d, Number(hora.slice(0, 2)), Number(hora.slice(3, 5)), zona);
+}
+
+/** Franjas sorted by start time. */
+export function ordenarFranjas(franjas: FranjaVianda[]): FranjaVianda[] {
+  return [...franjas].sort((a, b) => a.desde.localeCompare(b.desde));
+}
+
+/** S11: error message for an invalid day setting, or null. Franjas end the same day. */
+export function validarDia(dia: DiaVianda): string | null {
+  if (!HORA.test(dia.cierre) || dia.franjas.some((f) => !HORA.test(f.desde) || !HORA.test(f.hasta))) {
+    return MENSAJES_VIANDAS.horaInvalida;
+  }
+  if (dia.franjas.length === 0) return MENSAJES_VIANDAS.sinFranjas;
+  if (dia.franjas.some((f) => f.hasta <= f.desde)) return MENSAJES_VIANDAS.franjaInvalida;
+  const orden = ordenarFranjas(dia.franjas);
+  for (let i = 1; i < orden.length; i++) {
+    if (orden[i].desde < orden[i - 1].hasta) return MENSAJES_VIANDAS.franjasSuperpuestas;
+  }
+  if (dia.cierre >= orden[0].desde) return MENSAJES_VIANDAS.cierreTarde;
+  return null;
+}
+
+const limpiar = (s: string) => s.trim().replace(/\s+/g, " ");
+
+/** S2 S11: the plato trimmed (repeated guarniciones dropped, case-insensitive), or the error. */
+export function prepararPlato(input: PlatoInput): { plato: Plato } | { error: string } {
+  const nombre = limpiar(input.nombre);
+  if (nombre.length < 2 || nombre.length > 60) return { error: MENSAJES_VIANDAS.nombreInvalido };
+  const descripcion = input.descripcion === undefined ? "" : limpiar(input.descripcion);
+  if (descripcion.length > 300) return { error: MENSAJES_VIANDAS.descripcionLarga };
+  if (!Number.isSafeInteger(input.precio) || input.precio <= 0) return { error: MENSAJES_VIANDAS.precioInvalido };
+  if (!Number.isSafeInteger(input.cupo) || input.cupo < 1) return { error: MENSAJES_VIANDAS.cupoInvalido };
+  const guarniciones: string[] = [];
+  const vistas = new Set<string>();
+  for (const g of input.guarniciones.map(limpiar)) {
+    if (g.length < 2 || g.length > 40) return { error: MENSAJES_VIANDAS.guarnicionInvalida };
+    const clave = g.toLocaleLowerCase("es");
+    if (vistas.has(clave)) continue;
+    vistas.add(clave);
+    guarniciones.push(g);
+  }
+  const plato: Plato = { nombre, precio: input.precio, cupo: input.cupo, guarniciones };
+  if (descripcion !== "") plato.descripcion = descripcion;
+  return { plato };
+}
