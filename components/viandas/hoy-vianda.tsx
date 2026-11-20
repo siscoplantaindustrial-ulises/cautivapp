@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { botonPrincipal } from "@/components/pagina-aviso";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { useAhora } from "@/lib/viandas/ahora";
 import { diaRotulo, horarioTexto } from "@/lib/viandas/viandas";
@@ -22,8 +23,8 @@ export function HoyVianda({ vacio, zona }: { vacio: string; zona: string }) {
         {hoy.platos.map((p) => (
           <li key={p._id} className="flex flex-col">
             <p className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold">{p.nombre}</span>
-              <span className="cifras font-bold">{formatearPesos(p.precio)}</span>
+              <span className="font-display text-xl">{p.nombre}</span>
+              <span className="cifras font-sans font-bold text-primary">{formatearPesos(p.precio)}</span>
             </p>
             {p.guarniciones.length > 0 && (
               <span className="text-sm text-text-muted">Con {p.guarniciones.join(" o ")}</span>
@@ -37,9 +38,10 @@ export function HoyVianda({ vacio, zona }: { vacio: string; zona: string }) {
       </p>
       <Link
         href="/viandas"
-        className="flex min-h-11 items-center justify-center self-start rounded-md bg-primary px-4 font-semibold text-on-primary"
+        className={`${botonPrincipal} self-start`}
       >
         Pedir vianda
+        <span aria-hidden="true">→</span>
       </Link>
     </div>
   );

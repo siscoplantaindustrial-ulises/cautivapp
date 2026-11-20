@@ -4,7 +4,9 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { botonSecundario, tarjeta } from "@/components/acceso/estilos";
+import { botonSecundario, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { Guarda } from "@/components/guarda";
+import { Esquinas } from "@/components/ornamentos/esquinas";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/viandas/viandas";
 import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
@@ -18,7 +20,8 @@ export function MisViandas() {
   if (pedidos === undefined || pedidos.length === 0) return null;
   return (
     <section aria-labelledby="mis-viandas" className="flex flex-col gap-3">
-      <h2 id="mis-viandas" className="cartel border-b-2 border-primary pb-1 text-3xl">
+      <Guarda className="mb-2" />
+      <h2 id="mis-viandas" className="cartel text-3xl">
         Mis viandas
       </h2>
       <ul className="flex flex-col gap-3">
@@ -53,18 +56,21 @@ function PedidoFila({ pedido: p }: { pedido: Pedido }) {
   }
 
   return (
-    <li className={`${tarjeta} flex flex-col gap-1`}>
+    <li className={`${tarjeta} relative flex flex-col gap-1.5`}>
+      <Esquinas />
       <p className="flex items-baseline justify-between gap-3">
-        <span className="font-bold">
+        <span className="font-display text-xl">
           {p.cantidad} × {p.plato}
           {p.guarnicion !== undefined && ` · ${p.guarnicion}`}
         </span>
-        <span className="cifras font-bold">{formatearPesos(p.total)}</span>
+        <span className="cifras font-sans font-bold text-primary">{formatearPesos(p.total)}</span>
       </p>
       <p className="text-sm text-text-muted">
         {fechaCorta(p.fecha)} · {franjaEtiqueta(p.franja)}
       </p>
-      <p className="font-semibold">{etiquetaEstado(p.estado)}</p>
+      <p className="self-start">
+        <span className={insigniaAcento}>{etiquetaEstado(p.estado)}</span>
+      </p>
       <p className="text-sm text-text-muted">
         {p.pago === "online" ? (p.pagoOnline?.aprobado ? "Pagada online" : "Pago online") : "Pago al retirar"}
       </p>
@@ -77,7 +83,7 @@ function PedidoFila({ pedido: p }: { pedido: Pedido }) {
         />
       )}
       {error !== null && (
-        <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+        <p role="alert" className="rounded-xl bg-danger px-3 py-2 font-semibold text-bg">
           {error}
         </p>
       )}

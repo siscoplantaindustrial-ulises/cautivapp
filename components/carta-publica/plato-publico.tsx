@@ -6,6 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState, type ReactNode } from "react";
 import type { TextosCartaPublica } from "@/bars/types";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { Grabado } from "@/components/ornamentos/grabado";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -56,7 +57,7 @@ export function PlatoPublico({
   const mostrado = precio ?? ultimoPrecio;
 
   const volver = (
-    <Link href={volverA} className="self-start font-semibold underline underline-offset-4">
+    <Link href={volverA} className="inline-flex min-h-11 items-center self-start font-sans font-semibold text-primary underline underline-offset-4">
       ← {t.plato.volver}
     </Link>
   );
@@ -77,7 +78,14 @@ export function PlatoPublico({
     <article className="flex flex-col gap-5">
       {volver}
       {sinConexion && <AvisoDesactualizada texto={t.desactualizada} />}
-      <header className="flex flex-col gap-2">
+      <header
+        className={
+          plato.fotoUrl === null ? "papel relative flex flex-col gap-2 overflow-hidden px-5 pt-5 pb-16" : "flex flex-col gap-3"
+        }
+      >
+        {plato.fotoUrl === null && (
+          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
+        )}
         {plato.fotoUrl !== null && (
           // eslint-disable-next-line @next/next/no-img-element -- signed Convex storage URL
           <img
@@ -85,16 +93,18 @@ export function PlatoPublico({
             alt={rellenar(tarjeta.fotoAlt, { nombre: plato.nombre })}
             width={640}
             height={360}
-            className="aspect-video max-h-64 w-full rounded-lg object-cover"
+            className="aspect-[4/3] max-h-80 w-full rounded-3xl border border-rule object-cover shadow-xl"
           />
         )}
-        <h1 className="cartel text-4xl">{plato.nombre}</h1>
-        {plato.descripcion !== null && <p className="text-text-muted">{plato.descripcion}</p>}
+        <h1 className="cartel relative text-4xl">{plato.nombre}</h1>
+        {plato.descripcion !== null && (
+          <p className="relative font-serif text-lg leading-snug text-text-muted italic">{plato.descripcion}</p>
+        )}
         {plato.etiquetas.length > 0 && (
-          <p className="text-sm text-text-muted">{plato.etiquetas.map((e) => tarjeta.etiquetas[e] ?? e).join(" · ")}</p>
+          <p className="rotulo relative">{plato.etiquetas.map((e) => tarjeta.etiquetas[e] ?? e).join(" · ")}</p>
         )}
         {!plato.disponible && (
-          <p role="status" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+          <p role="status" className="relative rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent">
             {t.agotado}. {t.plato.agotado}
           </p>
         )}
@@ -104,10 +114,10 @@ export function PlatoPublico({
         const actuales = seleccion[grupo._id] ?? [];
         const tipo = grupo.maximo === 1 ? "radio" : "checkbox";
         return (
-          <fieldset key={grupo._id} disabled={!plato.disponible} className="flex flex-col gap-1">
+          <fieldset key={grupo._id} disabled={!plato.disponible} className="flex flex-col gap-2">
             <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-2">
-              <span className="text-lg font-bold">{grupo.nombre}</span>
-              <span className="text-sm text-text-muted">{reglaGrupo(grupo, t.plato.regla)}</span>
+              <span className="cartel text-2xl">{grupo.nombre}</span>
+              <span className="font-sans text-sm text-text-muted">{reglaGrupo(grupo, t.plato.regla)}</span>
             </legend>
             {grupo.opciones.map((opcion) => {
               const elegida = actuales.includes(opcion._id);
@@ -115,7 +125,7 @@ export function PlatoPublico({
               return (
                 <label
                   key={opcion._id}
-                  className={`flex min-h-11 items-center gap-3 border-b border-rule py-2 ${lleno || !plato.disponible ? "text-text-muted" : ""}`}
+                  className={`papel flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 font-sans transition has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25 ${lleno || !plato.disponible ? "text-text-muted" : ""}`}
                 >
                   <input
                     type={tipo}
@@ -140,10 +150,10 @@ export function PlatoPublico({
         );
       })}
 
-      <footer className="sticky bottom-24 flex flex-col gap-3 rounded-lg border border-rule bg-surface p-4">
+      <footer className="kraft sticky bottom-24 z-20 flex flex-col gap-3 p-4">
         <p className="flex items-baseline justify-between gap-3">
-          <span className="font-semibold">{t.plato.total}</span>
-          <span className="cifras text-2xl font-bold" aria-live="polite">
+          <span className="rotulo">{t.plato.total}</span>
+          <span className="cifras font-sans text-3xl font-bold text-primary" aria-live="polite">
             {formatearPesos(plato.disponible && mostrado ? mostrado.total : plato.precio)}
           </span>
         </p>

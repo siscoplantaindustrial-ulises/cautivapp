@@ -9,5 +9,6 @@ export function generateMetadata(): Metadata {
 }
 
 export default function MesaPage() {
-  return <PantallaVacia titulo={item().label} vacio={currentBar().copy.comensal.vacio.mesa} />;
+  const { copy, theme } = currentBar();
+  return <PantallaVacia titulo={item().label} vacio={copy.comensal.vacio.mesa} foto={theme.fotos.bodegon} />;
 }

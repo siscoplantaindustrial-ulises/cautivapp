@@ -5,6 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useId, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { campo } from "@/components/acceso/estilos";
+import { botonPrincipal } from "@/components/pagina-aviso";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { armarPedido, cantidadMaxima, horarioTexto } from "@/lib/viandas/viandas";
 import { EleccionPago, type MedioPago } from "@/components/pagos/eleccion-pago";
@@ -65,7 +66,7 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
 
   if (bloqueado) {
     return (
-      <p role="status" className="font-semibold text-danger">
+      <p role="status" className="self-start rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent">
         {dia.abierto ? "Agotado" : "Ya cerraron los pedidos para este día."}
       </p>
     );
@@ -75,10 +76,11 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
     <form onSubmit={enviar} className="flex flex-col gap-4">
       {plato.guarniciones.length > 0 && (
         <fieldset className="flex flex-col gap-1">
-          <legend className="mb-1 font-semibold">Guarnición</legend>
+          <legend className="cartel mb-1 text-xl">Guarnición</legend>
           {plato.guarniciones.map((g) => (
-            <label key={g} className="flex min-h-11 items-center gap-3">
+            <label key={g} className="papel flex min-h-12 items-center gap-3 rounded-2xl px-4 font-sans transition has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25">
               <input
+                className="size-5 accent-primary"
                 type="radio"
                 name={`${nombre}-guarnicion`}
                 value={g}
@@ -119,9 +121,9 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
         </label>
       )}
       {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
-      <p className="flex items-baseline justify-between gap-3">
-        <span className="font-semibold">Total</span>
-        <span className="cifras text-xl font-bold">{formatearPesos(plato.precio * Math.max(cantidad, 0))}</span>
+      <p className="kraft flex items-baseline justify-between gap-3 px-4 py-3">
+        <span className="rotulo">Total</span>
+        <span className="cifras font-sans text-2xl font-bold text-primary">{formatearPesos(plato.precio * Math.max(cantidad, 0))}</span>
       </p>
       <p className="text-sm text-text-muted">
         {horarioTexto(dia)}.{" "}
@@ -130,12 +132,12 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
           : "Pago al retirar, en el local."}
       </p>
       {error !== null && (
-        <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+        <p role="alert" className="rounded-xl bg-danger px-3 py-2 font-semibold text-bg">
           {error}
         </p>
       )}
       {hecho && (
-        <p role="status" className="rounded-md border border-primary px-3 py-2 font-semibold">
+        <p role="status" className="papel border-primary px-4 py-3 font-semibold text-primary">
           {online
             ? "¡Listo! Tu vianda espera el pago. La ves abajo en Mis viandas para pagarla."
             : "¡Listo! Tu vianda está confirmada. La ves abajo en Mis viandas."}
@@ -144,9 +146,10 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
       <button
         type="submit"
         disabled={!puede}
-        className="min-h-12 rounded-md bg-primary px-4 font-bold text-on-primary disabled:opacity-50"
+        className={botonPrincipal}
       >
         {enviando ? "Confirmando…" : "Confirmar vianda"}
+        {!enviando && <span aria-hidden="true">→</span>}
       </button>
     </form>
   );
