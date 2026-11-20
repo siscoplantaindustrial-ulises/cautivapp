@@ -38,7 +38,7 @@ export const procesar = internalRecordAction({
   },
 });
 
-const pagoValidator = v.object({
+export const pagoValidator = v.object({
   id: v.string(),
   status: v.string(),
   monto: v.number(),

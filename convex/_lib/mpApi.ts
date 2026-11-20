@@ -68,16 +68,35 @@ export async function crearPreferencia(x: {
 
 export type MpPago = { id: string; status: string; monto: number; moneda: string; externalReference: string | null };
 
-/** R1: the payment as the API reports it; the only source that can approve a payment. */
-export async function consultarPago(x: { token: string; paymentId: string }): Promise<MpPago> {
-  const r = await llamar(x.token, `/v1/payments/${idNumerico(x.paymentId)}`, { method: "GET" });
+/** The payment as the API reports it; null when the data is incomplete. */
+function aMpPago(r: Record<string, unknown>): MpPago | null {
   const id = texto(r.id);
   const status = texto(r.status);
   const moneda = texto(r.currency_id);
-  if (id === null || status === null || moneda === null || typeof r.transaction_amount !== "number") {
-    throw new MpApiError("Pago con datos incompletos");
-  }
+  if (id === null || status === null || moneda === null || typeof r.transaction_amount !== "number") return null;
   return { id, status, monto: centavos(r.transaction_amount), moneda, externalReference: texto(r.external_reference) };
+}
+
+/** R1: the payment as the API reports it; the only source that can approve a payment. */
+export async function consultarPago(x: { token: string; paymentId: string }): Promise<MpPago> {
+  const r = await llamar(x.token, `/v1/payments/${idNumerico(x.paymentId)}`, { method: "GET" });
+  const pago = aMpPago(r);
+  if (pago === null) throw new MpApiError("Pago con datos incompletos");
+  return pago;
+}
+
+/**
+ * S9: every payment made on one of our `external_reference`s (the expiry asks before it
+ * releases an order). One incomplete result fails the whole search: the caller changes nothing.
+ */
+export async function buscarPagos(x: { token: string; externalReference: string }): Promise<MpPago[]> {
+  const r = await llamar(x.token, `/v1/payments/search?external_reference=${encodeURIComponent(x.externalReference)}`, { method: "GET" });
+  if (!Array.isArray(r.results)) throw new MpApiError("Búsqueda de pagos sin resultados");
+  return r.results.map((item: unknown) => {
+    const pago = typeof item === "object" && item !== null ? aMpPago(item as Record<string, unknown>) : null;
+    if (pago === null) throw new MpApiError("Pago con datos incompletos");
+    return pago;
+  });
 }
 
 /** S7: refund `monto` cents of a payment (the API refunds in pesos). */

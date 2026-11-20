@@ -105,7 +105,10 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpPago): Promise<Resul
   }
   // The state machine is walked step by step; the row only keeps the last one.
   await ctx.db.patch(intento._id, { estado: pasos[pasos.length - 1], mpPaymentId: pago.id, actualizadoEn: ahora });
-  if (objetivo === "approved") await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
+  if (objetivo === "approved") {
+    const motivo = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
+    if (motivo !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), motivo, "pedido", pago.id);
+  }
   return {};
 }
 
@@ -143,6 +146,9 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
         : "aprobado sobre un intento con otro pago";
     await marcarRevision(ctx, nueva, motivo, "aparte", pago.id);
   }
-  await onPagoAprobado(ctx, await refrescar(ctx, id));
+  // The order is released if it still waits; otherwise its motivo flags the row (once).
+  const motivo = await onPagoAprobado(ctx, await refrescar(ctx, id));
+  const fila = await refrescar(ctx, id);
+  if (motivo !== null && fila.revision === undefined) await marcarRevision(ctx, fila, motivo, "pedido", pago.id);
   return {};
 }

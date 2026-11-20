@@ -59,6 +59,7 @@ import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as modifiers from "../modifiers.js";
 import type * as orders from "../orders.js";
+import type * as pagosOnline from "../pagosOnline.js";
 import type * as pagosProceso from "../pagosProceso.js";
 import type * as pagosWebhook from "../pagosWebhook.js";
 import type * as products from "../products.js";
@@ -130,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   modifiers: typeof modifiers;
   orders: typeof orders;
+  pagosOnline: typeof pagosOnline;
   pagosProceso: typeof pagosProceso;
   pagosWebhook: typeof pagosWebhook;
   products: typeof products;

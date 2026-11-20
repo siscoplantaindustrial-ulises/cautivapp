@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MpApiError, consultarPago, crearPreferencia, devolver } from "./mpApi";
+import { MpApiError, buscarPagos, consultarPago, crearPreferencia, devolver } from "./mpApi";
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -103,5 +103,40 @@ describe("Mercado Pago API client", () => {
   it("S8: a malformed answer throws MpApiError instead of returning partial data", async () => {
     stubFetch(200, { id: 1, status: "approved" });
     await expect(consultarPago({ token: "t", paymentId: "1" })).rejects.toBeInstanceOf(MpApiError);
+  });
+
+  it("S9: searches the payments of an external_reference and maps each result like consultarPago", async () => {
+    stubFetch(200, {
+      paging: { total: 2 },
+      results: [
+        { id: 11, status: "rejected", transaction_amount: 1500.5, currency_id: "ARS", external_reference: "ref 1/x" },
+        { id: 12, status: "approved", transaction_amount: 1500.5, currency_id: "ARS", external_reference: "ref 1/x" },
+      ],
+    });
+    expect(await buscarPagos({ token: "TEST-token", externalReference: "ref 1/x" })).toEqual([
+      { id: "11", status: "rejected", monto: 150050, moneda: "ARS", externalReference: "ref 1/x" },
+      { id: "12", status: "approved", monto: 150050, moneda: "ARS", externalReference: "ref 1/x" },
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/payments/search?external_reference=ref%201%2Fx");
+    expect(calls[0].init.method).toBe("GET");
+    expect(headers(calls[0])).toMatchObject({ Authorization: "Bearer TEST-token" });
+  });
+
+  it("S9: no payments found is an empty list, not an error", async () => {
+    stubFetch(200, { results: [] });
+    expect(await buscarPagos({ token: "t", externalReference: "ref-1" })).toEqual([]);
+  });
+
+  it("S8: a failing or malformed search throws MpApiError (the caller changes nothing)", async () => {
+    stubFetch(503, {});
+    const err = await buscarPagos({ token: "SECRET-token", externalReference: "ref-1" }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MpApiError);
+    expect((err as MpApiError).status).toBe(503);
+    expect((err as MpApiError).message).not.toContain("SECRET-token");
+    stubFetch(200, {});
+    await expect(buscarPagos({ token: "t", externalReference: "ref-1" })).rejects.toBeInstanceOf(MpApiError);
+    stubFetch(200, { results: [{ id: 1, status: "approved" }] });
+    await expect(buscarPagos({ token: "t", externalReference: "ref-1" })).rejects.toBeInstanceOf(MpApiError);
   });
 });

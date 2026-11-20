@@ -122,6 +122,8 @@ describe("S3 S8 S12: pedir", () => {
         total: 1700000,
         estado: "aceptado",
         cancelable: true,
+        pago: "al_retirar",
+        pagoOnline: null,
       },
     ]);
   });

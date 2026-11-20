@@ -207,7 +207,12 @@ export default defineSchema({
         telefono: v.string(),
         retiroEn: v.number(),
         loAntesPosible: v.boolean(),
-        pago: v.literal("al_retirar"),
+        /**
+         * pagos-mercadopago L11: `online` orders stay out of every staff queue until their
+         * payment is approved (`pagoAprobadoEn`); `al_retirar` orders enter right away.
+         */
+        pago: v.union(v.literal("al_retirar"), v.literal("online")),
+        pagoAprobadoEn: v.optional(v.number()),
         /** T4: cash collected at pickup (no payments table yet, cobros L3). */
         cobradoEn: v.optional(v.number()),
         cobradoPor: v.optional(v.id("users")),
@@ -234,7 +239,9 @@ export default defineSchema({
         guarnicion: v.optional(v.string()),
         cantidad: v.number(),
         precioUnitario: v.number(),
-        pago: v.literal("al_retirar"),
+        /** pagos-mercadopago L11: see `takeAway.pago`. */
+        pago: v.union(v.literal("al_retirar"), v.literal("online")),
+        pagoAprobadoEn: v.optional(v.number()),
         /** T3: cash collected at pickup (no payments table yet, cobros L3). */
         cobradoEn: v.optional(v.number()),
         cobradoPor: v.optional(v.id("users")),
@@ -369,6 +376,8 @@ export default defineSchema({
     mpPaymentId: v.optional(v.string()),
     /** Online attempts: when an attempt still `pending` expires (S9). */
     venceEn: v.optional(v.number()),
+    /** L11 (S8): why Mercado Pago could not create the preference; the attempt stays `created`. */
+    falloPreferencia: v.optional(v.string()),
     revision: v.optional(v.object({ motivo: v.string(), en: v.number() })),
     /** R8: who loaded a manual payment. */
     registradoPor: v.optional(v.id("users")),

@@ -3,6 +3,16 @@ import type { MutationCtx } from "./_generated/server";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import {
+  MENSAJES_PAGO_ONLINE,
+  cancelarPedidoImpago,
+  esperaPago,
+  estadoPagoOnline,
+  iniciarPagoOnline,
+  pagadoOnline,
+  pagoOnlineDisponible,
+  pasarAPagarEnElLocal,
+} from "./_lib/pagosOrden";
 import { armarItems, itemInput, itemsDelPedido, subtotal } from "./_lib/pedidos";
 import { rutearItems } from "./_lib/sectores";
 import {
@@ -84,7 +94,9 @@ export const guardarConfiguracion = authMutation({
 
 /**
  * S1 S3 S4 S5: a customer confirms a take away order, without an account. Pago al retirar:
- * the order enters the queue as `pendiente` right away (R2). Everything is validated here
+ * the order enters the queue as `pendiente` right away (R2). Pago online (pagos-mercadopago
+ * L11): the order waits out of the queue until its payment is approved, and its checkout
+ * attempt is opened here. Everything is validated here
  * (the caller is anonymous); prices come from the carta (`armarItems`). Returns only the
  * tracking token (R4). All or nothing.
  */
@@ -94,9 +106,12 @@ export const confirmar = publicMutation({
     nombre: v.string(),
     telefono: v.string(),
     retiro: v.union(v.object({ tipo: v.literal("lo_antes_posible") }), v.object({ tipo: v.literal("franja"), en: v.number() })),
+    pago: v.optional(v.union(v.literal("al_retirar"), v.literal("online"))),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const pago = args.pago ?? "al_retirar";
+    if (pago === "online" && !pagoOnlineDisponible()) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noDisponible);
     const nombre = normalizarNombre(args.nombre);
     if (nombre === null) throw accessError("INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.nombre);
     const telefono = normalizarTelefono(args.telefono);
@@ -114,11 +129,13 @@ export const confirmar = publicMutation({
     const id = await ctx.db.insert("orders", {
       canal: "takeaway",
       estado: "pendiente",
-      takeAway: { token, nombre, telefono, retiroEn: retiro.retiroEn, loAntesPosible: args.retiro.tipo === "lo_antes_posible", pago: "al_retirar" },
+      takeAway: { token, nombre, telefono, retiroEn: retiro.retiroEn, loAntesPosible: args.retiro.tipo === "lo_antes_posible", pago },
     });
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
-    // avisos S4: enqueued only; the send never reverts the order.
-    await avisarPedidoNuevo(ctx, { _id: id, canal: "takeaway" }, items);
+    // avisos S4: enqueued only; the send never reverts the order. An online order is
+    // announced when its payment is approved.
+    if (pago === "online") await iniciarPagoOnline(ctx, (await ctx.db.get(id))!);
+    else await avisarPedidoNuevo(ctx, { _id: id, canal: "takeaway" }, items);
     return { token };
   },
 });
@@ -137,13 +154,13 @@ export const seguimiento = publicQuery({
     const cancelado = order.estado === "cancelado";
     const items = (await itemsDelPedido(ctx, order._id)).filter((i) => cancelado || !i.anulado);
     let pedidosAntes = 0;
-    if (EN_COLA.includes(order.estado)) {
+    if (EN_COLA.includes(order.estado) && !esperaPago(order)) {
       for (const estado of EN_COLA) {
         const enEstado = await ctx.db
           .query("orders")
           .withIndex("by_estado", (q) => q.eq("estado", estado))
           .collect();
-        pedidosAntes += enEstado.filter((o) => o.canal === "takeaway" && o._creationTime < order._creationTime).length;
+        pedidosAntes += enEstado.filter((o) => o.canal === "takeaway" && !esperaPago(o) && o._creationTime < order._creationTime).length;
       }
     }
     return {
@@ -151,6 +168,8 @@ export const seguimiento = publicQuery({
       retiroEn: order.takeAway.retiroEn,
       loAntesPosible: order.takeAway.loAntesPosible,
       motivoCancelacion: order.motivoCancelacion ?? null,
+      pago: order.takeAway.pago,
+      pagoOnline: await estadoPagoOnline(ctx, order),
       pedidosAntes,
       total: items.filter((i) => !i.anulado).reduce((a, i) => a + subtotal(i), 0),
       items: items.map((i) => ({
@@ -170,12 +189,32 @@ export const cancelarPorCliente = publicMutation({
   handler: async (ctx, args) => {
     const order = await pedidoPorToken(ctx, args.token);
     if (order === null) throw accessError("NOT_FOUND");
+    // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
+    if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
     if (order.estado !== "pendiente") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.noCancelable);
-    const motivo = MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente;
-    for (const item of await itemsDelPedido(ctx, order._id)) {
-      if (!item.anulado) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
-    }
-    await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
+    await cancelarPedidoImpago(ctx, order, MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente);
+    return null;
+  },
+});
+
+/** pagos-mercadopago S3: (re)opens the checkout of an online order still waiting for its payment. */
+export const pagarOnline = publicMutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const order = await pedidoPorToken(ctx, args.token);
+    if (order === null) throw accessError("NOT_FOUND");
+    await iniciarPagoOnline(ctx, order);
+    return null;
+  },
+});
+
+/** pagos-mercadopago S8: the customer pays at pickup instead; the order enters the queue. */
+export const pagarEnElLocal = publicMutation({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    const order = await pedidoPorToken(ctx, args.token);
+    if (order === null) throw accessError("NOT_FOUND");
+    await pasarAPagarEnElLocal(ctx, order);
     return null;
   },
 });

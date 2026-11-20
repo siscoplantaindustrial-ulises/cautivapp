@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import { esperaPago } from "./_lib/pagosOrden";
 import { itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
 import { SECTOR_AJENO_MSG, sectoresAsignados } from "./_lib/sectores";
 import { authQuery } from "./_lib/wrappers";
@@ -60,7 +61,8 @@ export const cola = authQuery({
     orders.sort(porAntiguedad);
 
     const pedidos = [];
-    for (const order of orders) {
+    // pagos-mercadopago L11: an online order waits out of the queue until it is paid.
+    for (const order of orders.filter((o) => !esperaPago(o))) {
       const items = (await itemsDelPedido(ctx, order._id)).filter((i) => i.sectores.some((s) => visibles.has(s)));
       if (!items.some(porHacer)) continue;
       pedidos.push({

@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import { transicionValida } from "./_lib/pedidos";
 import { motivoValido } from "./_lib/takeawayPedido";
 import { MENSAJES_VIANDAS, fechaValida, getViandas, instanteEn } from "./_lib/viandas";
@@ -19,6 +20,8 @@ import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrapp
 async function pedidoVianda(ctx: AuthMutationCtx, orderId: Id<"orders">) {
   const order = await ctx.db.get(orderId);
   if (order === null || order.vianda === undefined) throw accessError("NOT_FOUND");
+  // pagos-mercadopago L11: hidden from the panel until its online payment is approved.
+  if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
   return { order, vianda: order.vianda };
 }
 
@@ -35,7 +38,10 @@ export const lista = authQuery({
         .query("orders")
         .withIndex("by_vianda_fecha", (q) => q.eq("vianda.fecha", fecha))
         .collect()
-    ).sort((a, b) => a.vianda!.franja.desde.localeCompare(b.vianda!.franja.desde) || a._creationTime - b._creationTime);
+    )
+      // pagos-mercadopago L11: an online order waits out of the panel until it is paid.
+      .filter((o) => !esperaPago(o))
+      .sort((a, b) => a.vianda!.franja.desde.localeCompare(b.vianda!.franja.desde) || a._creationTime - b._creationTime);
 
     const pedidos = orders.map((order: Doc<"orders">) => {
       const p = order.vianda!;

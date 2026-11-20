@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import { itemsDelPedido, subtotal, transicionValida } from "./_lib/pedidos";
 import { ABIERTOS, cierreAnterior, motivoValido } from "./_lib/takeawayPedido";
 import { authMutation, authQuery, can, internalIdentityMutation, type AuthMutationCtx } from "./_lib/wrappers";
@@ -18,6 +19,8 @@ async function pedidoTakeAway(ctx: AuthMutationCtx, orderId: Id<"orders">) {
   const order = await ctx.db.get(orderId);
   if (order === null) throw accessError("NOT_FOUND");
   if (order.canal !== "takeaway" || order.takeAway === undefined) throw accessError("INVALID_TRANSITION");
+  // pagos-mercadopago L11: hidden from the panel until its online payment is approved.
+  if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
   return { order, takeAway: order.takeAway };
 }
 
@@ -115,7 +118,7 @@ export const cola = authQuery({
         .query("orders")
         .withIndex("by_estado", (q) => q.eq("estado", estado))
         .collect();
-      for (const order of orders.filter((o) => o.canal === "takeaway" && o.takeAway !== undefined).sort((a, b) => a._creationTime - b._creationTime)) {
+      for (const order of orders.filter((o) => o.canal === "takeaway" && o.takeAway !== undefined && !esperaPago(o)).sort((a, b) => a._creationTime - b._creationTime)) {
         const entrada = await vista(order);
         out[estado].push(entrada);
         if (entrada.revision) out.revision.push(entrada);
@@ -141,7 +144,7 @@ export const marcarRevision = internalIdentityMutation({
         .withIndex("by_estado", (q) => q.eq("estado", estado))
         .collect();
       for (const o of orders) {
-        if (o.canal !== "takeaway" || o.takeAway === undefined || o.takeAway.revision === true) continue;
+        if (o.canal !== "takeaway" || o.takeAway === undefined || o.takeAway.revision === true || esperaPago(o)) continue;
         if (o.takeAway.retiroEn < corte) await ctx.db.patch(o._id, { takeAway: { ...o.takeAway, revision: true } });
       }
     }
