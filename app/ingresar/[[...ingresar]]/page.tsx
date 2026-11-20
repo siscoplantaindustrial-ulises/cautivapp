@@ -1,6 +1,5 @@
 import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { Guarda } from "@/components/guarda";
 import { Logotipo } from "@/components/logotipo";
 import { botonSecundario } from "@/components/pagina-aviso";
 import { currentBar } from "@/lib/brand/current";
@@ -20,7 +19,6 @@ export default function IngresarPage() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-12 text-center">
       <Logotipo nombre={bar.nombre} tamano="md" />
-      <Guarda className="max-w-xs" />
       <h1 className="cartel max-w-lg text-4xl text-primary">{ingresar.titulo}</h1>
       <p className="max-w-md font-serif text-xl text-text-muted italic">{ingresar.texto}</p>
       {clerkConfigurado() ? (

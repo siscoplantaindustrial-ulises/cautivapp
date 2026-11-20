@@ -8,23 +8,23 @@ import { IconoNav } from "./iconos";
 type Variante = "inferior" | "pestanas" | "lateral";
 
 const estilos: Record<Variante, { lista: string; item: string; activo: string }> = {
-  // Diner bottom bar: big targets, icon over label.
+  // Diner bottom bar: big targets, icon over label; the active icon sits in a wine pill.
   inferior: {
     lista: "grid grid-cols-5",
-    item: "flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-[0.8rem] font-semibold text-text-muted",
-    activo: "text-primary",
+    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-[0.78rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
+    activo: "text-primary [&>svg]:bg-primary/12",
   },
-  // Staff tabs under the header.
+  // Staff pill tabs under the header.
   pestanas: {
-    lista: "flex gap-1 overflow-x-auto",
-    item: "flex min-h-12 shrink-0 items-center border-b-3 border-transparent px-4 font-semibold text-text-muted",
-    activo: "border-primary text-text",
+    lista: "flex gap-2 overflow-x-auto py-2",
+    item: "flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-rule px-4 font-semibold text-text-muted [&>svg]:size-5",
+    activo: "border-accion bg-accion text-on-accion shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:text-on-accion",
   },
-  // Owner panel sidebar: dense and plain.
+  // Owner panel sidebar (dark): icon + label, the active item lifted.
   lateral: {
     lista: "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible",
-    item: "flex min-h-12 shrink-0 items-center rounded-md px-3 font-medium text-text-muted",
-    activo: "bg-surface text-text",
+    item: "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.95rem] font-medium text-text-muted hover:bg-surface/60 [&>svg]:size-5 [&>svg]:shrink-0",
+    activo: "bg-surface text-text shadow-sm ring-1 ring-rule [&>svg]:text-accent",
   },
 };
 
@@ -43,7 +43,7 @@ export function Navegacion({ items, variante, etiqueta }: { items: NavItem[]; va
         {items.map((item) => {
           const contenido = (
             <>
-              {item.icono && <IconoNav nombre={item.icono} className="size-7" />}
+              {item.icono && <IconoNav nombre={item.icono} className="size-6" />}
               <span>{item.label}</span>
             </>
           );

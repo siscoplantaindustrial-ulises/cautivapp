@@ -8,11 +8,12 @@ const cssVars = (theme: BarTheme, clima: Clima) =>
 /**
  * CSS custom properties for both climas. Tailwind's semantic tokens
  * (`bg-bg`, `text-primary`, ...) point to these variables (app/globals.css).
- * Night is the server default; the pre-paint script switches `data-clima`.
+ * Día is the page default; any element marked `data-clima="noche"` (staff
+ * sidebar, kitchen) switches its whole subtree to the night palette.
  */
 export function themeCss(theme: BarTheme): string {
   return [
-    `:root,[data-clima="noche"]{${cssVars(theme, "noche")}color-scheme:dark;}`,
-    `[data-clima="dia"]{${cssVars(theme, "dia")}color-scheme:light;}`,
+    `:root,[data-clima="dia"]{${cssVars(theme, "dia")}color-scheme:light;}`,
+    `[data-clima="noche"]{${cssVars(theme, "noche")}color-scheme:dark;}`,
   ].join("\n");
 }

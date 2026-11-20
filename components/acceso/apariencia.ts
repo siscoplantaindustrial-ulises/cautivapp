@@ -21,7 +21,7 @@ export const apariencia: Apariencia = {
     colorPrimaryForeground: "var(--c-on-primary)",
     fontFamily: "var(--font-archivo), ui-sans-serif, system-ui, sans-serif",
     fontSize: "1rem",
-    borderRadius: "0.375rem",
+    borderRadius: "0.75rem",
   },
   elements: {
     cardBox: "shadow-none border border-rule",

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Alegreya, Archivo } from "next/font/google";
+import { Alegreya, Archivo, DM_Serif_Display } from "next/font/google";
 import { MarcaClienteProvider } from "@/components/marca-cliente";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/sw-register";
@@ -21,6 +21,14 @@ const alegreya = Alegreya({
   display: "swap",
 });
 
+const dmSerif = DM_Serif_Display({
+  variable: "--font-dm-serif",
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
 export function generateMetadata(): Metadata {
   const { bar, copy } = currentBar();
   return {
@@ -38,7 +46,7 @@ export function generateViewport(): Viewport {
     width: "device-width",
     initialScale: 1,
     viewportFit: "cover",
-    themeColor: theme.colores.noche.bg,
+    themeColor: theme.colores.dia.bg,
   };
 }
 
@@ -48,9 +56,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={bar.idioma}
-      // RF3: the clima is always noche.
-      data-clima="noche"
-      className={`${archivo.variable} ${alegreya.variable}`}
+      // rediseno-ui S4: paper by default; the staff sidebar and the kitchen mark themselves noche.
+      data-clima="dia"
+      className={`${archivo.variable} ${alegreya.variable} ${dmSerif.variable}`}
     >
       <head>
         <style dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />

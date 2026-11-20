@@ -13,14 +13,31 @@
   --color-text-muted: var(--c-text-muted);
   --color-primary: var(--c-primary);
   --color-on-primary: var(--c-on-primary);
+  --color-accion: var(--c-accion);
+  --color-on-accion: var(--c-on-accion);
   --color-danger: var(--c-danger);
   --color-success: var(--c-success);
   --color-info: var(--c-info);
   --color-ornament: var(--c-ornament);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
   --color-rule: color-mix(in oklab, var(--c-text) 22%, transparent);
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  /* Display serif: titles (.cartel) and the logotype. Alegreya stays for descriptive italics. */
+  --font-display: var(--font-dm-serif), "DM Serif Display", ui-serif, Georgia, serif;
   --font-serif: var(--font-alegreya), ui-serif, Georgia, serif;
+
+  /* Softer corners everywhere (rediseno-ui S1): `rounded-md` is the app's default radius. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+
+  --shadow-sm: 0 1px 2px color-mix(in oklab, var(--c-text) 10%, transparent);
+  --shadow-md: 0 6px 16px -8px color-mix(in oklab, var(--c-text) 30%, transparent);
+  --shadow-lg: 0 14px 32px -12px color-mix(in oklab, var(--c-text) 40%, transparent);
 }
 
 @layer base {
@@ -37,25 +54,56 @@
     background-attachment: fixed;
   }
 
-  /* Night: quebracho wood under an amber lamp. */
+  /*
+   * Día (default): aged paper. Warm vignette, faint foxing stains (radial gradients)
+   * and a fine fiber grain. Painted from --textura on body and any [data-clima].
+   */
   :root,
-  [data-clima="noche"] {
+  [data-clima="dia"] {
+    --grano-papel: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .08  0 0 0 .10 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+    --fibra-papel: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .7' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .1  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
     --textura:
-      radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--c-primary) 22%, transparent), transparent 70%),
-      repeating-linear-gradient(
-        92deg,
-        color-mix(in oklab, var(--c-text) 3%, transparent) 0 2px,
-        transparent 2px 9px,
-        color-mix(in oklab, var(--c-text) 2%, transparent) 9px 10px,
-        transparent 10px 23px
-      );
+      radial-gradient(34rem 22rem at 12% 18%, color-mix(in oklab, var(--c-ornament) 9%, transparent), transparent 70%),
+      radial-gradient(26rem 18rem at 88% 62%, color-mix(in oklab, var(--c-ornament) 8%, transparent), transparent 70%),
+      radial-gradient(14rem 10rem at 70% 8%, color-mix(in oklab, var(--c-ornament) 7%, transparent), transparent 70%),
+      radial-gradient(18rem 12rem at 22% 92%, color-mix(in oklab, var(--c-ornament) 8%, transparent), transparent 70%),
+      radial-gradient(130% 95% at 50% 40%, transparent 58%, color-mix(in oklab, var(--c-ornament) 20%, transparent)),
+      var(--fibra-papel),
+      var(--grano-papel);
   }
 
-  /* Day: almacén paper with a little neutral grain. */
-  [data-clima="dia"] {
+  /*
+   * Noche (staff sidebar, kitchen): dark wood. Grain from repeating gradients plus noise,
+   * under an amber lamp glow at the top.
+   */
+  [data-clima="noche"] {
+    --veta-madera: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='3' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .7  0 0 0 0 .45  0 0 0 .13 0'/></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>");
     --textura:
-      radial-gradient(140% 90% at 50% 0%, transparent 55%, color-mix(in oklab, var(--c-text-muted) 14%, transparent)),
-      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .08 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
+      radial-gradient(90% 55% at 50% -8%, color-mix(in oklab, var(--c-accent) 16%, transparent), transparent 72%),
+      radial-gradient(120% 90% at 50% 30%, transparent 55%, color-mix(in oklab, black 35%, transparent)),
+      repeating-linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--c-text) 2.5%, transparent) 0 1px,
+        transparent 1px 7px,
+        color-mix(in oklab, black 14%, transparent) 7px 8px,
+        transparent 8px 19px,
+        color-mix(in oklab, var(--c-text) 1.5%, transparent) 19px 21px,
+        transparent 21px 34px
+      ),
+      var(--veta-madera);
+  }
+
+  /* A nested clima paints its own background and text, so a dark block sits on paper. */
+  [data-clima]:not(html) {
+    background-color: var(--c-bg);
+    background-image: var(--textura);
+    color: var(--c-text);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   ::selection {
@@ -79,24 +127,109 @@
 }
 
 @layer components {
-  /* Poster lettering: condensed, black, uppercase (Archivo width axis). */
+  /* Headings: display serif (DM Serif Display, single weight) in title case. */
   .cartel {
-    font-family: var(--font-sans);
-    font-stretch: 62%;
-    font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 0.01em;
-    line-height: 0.92;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-synthesis: none;
+    letter-spacing: 0;
+    line-height: 1.08;
   }
 
-  /* Printed-menu frame: a fine double rule, like the cartas in docs/inspo. */
-  .filete {
-    @apply bg-surface rounded-sm;
+  /* Small uppercase label: section kickers, table headers, the logotype's tagline. */
+  .rotulo {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-text-muted);
+  }
+
+  /*
+   * Cream card (.papel, and .filete which shares it): soft edge darkening, hairline border,
+   * soft shadow, a little grain.
+   */
+  .filete,
+  .papel {
+    @apply bg-surface rounded-2xl shadow-md;
     border: 1px solid var(--color-rule);
+    background-image: var(--grano-papel);
     box-shadow:
-      inset 0 0 0 4px var(--c-surface),
-      inset 0 0 0 5px var(--color-rule),
-      0 1px 0 color-mix(in oklab, var(--c-text) 12%, transparent);
+      inset 0 0 2.25rem -0.75rem color-mix(in oklab, var(--c-ornament) 34%, transparent),
+      inset 0 1px 0 color-mix(in oklab, white 35%, transparent),
+      var(--shadow-md);
+  }
+
+  /* Noche has no paper grain: the cream cards there are dark wood panels with the same edge. */
+  [data-clima="noche"] .filete,
+  [data-clima="noche"] .papel {
+    background-image: var(--veta-madera);
+    box-shadow:
+      inset 0 0 2.25rem -0.75rem color-mix(in oklab, black 50%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--c-text) 8%, transparent),
+      var(--shadow-md);
+  }
+
+  /* Kraft paper card: warmer beige with a coarser fiber grain. */
+  .kraft {
+    @apply rounded-2xl shadow-md;
+    background-color: color-mix(in oklab, var(--c-bg) 85%, var(--c-ornament));
+    background-image: var(--fibra-papel), var(--grano-papel);
+    border: 1px solid color-mix(in oklab, var(--c-ornament) 40%, transparent);
+    box-shadow:
+      inset 0 0 2rem -0.75rem color-mix(in oklab, var(--c-ornament) 45%, transparent),
+      var(--shadow-md);
+  }
+
+  /* Amber badge (states, details): pair with the same on-accent text everywhere. */
+  .insignia {
+    @apply bg-accent text-on-accent;
+  }
+
+  /* Hero band over an ambience photo (components/portada.tsx). */
+  .portada {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  /* The photo is its own layer: if the file is missing it paints nothing and the wood shows. */
+  .portada-foto {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background-size: cover;
+    background-position: center;
+  }
+  /* Vertical overlay so the photo leads (S11): light at the top, strong only where the text sits
+     (bottom by default, the middle band with `.portada-centro`), plus a faint warm tint. */
+  .portada::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 14%, transparent) 0%, transparent 60%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--c-bg) 20%, transparent) 0%,
+        color-mix(in oklab, var(--c-bg) 34%, transparent) 38%,
+        color-mix(in oklab, var(--c-bg) 84%, transparent) 78%,
+        color-mix(in oklab, var(--c-bg) 88%, transparent) 100%
+      );
+  }
+  .portada-centro::before {
+    background:
+      linear-gradient(180deg, color-mix(in oklab, var(--c-accent) 14%, transparent) 0%, transparent 60%),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--c-bg) 18%, transparent) 0%,
+        color-mix(in oklab, var(--c-bg) 62%, transparent) 22%,
+        color-mix(in oklab, var(--c-bg) 84%, transparent) 40%,
+        color-mix(in oklab, var(--c-bg) 84%, transparent) 62%,
+        color-mix(in oklab, var(--c-bg) 50%, transparent) 88%,
+        color-mix(in oklab, var(--c-bg) 40%, transparent) 100%
+      );
   }
 
   .cifras {

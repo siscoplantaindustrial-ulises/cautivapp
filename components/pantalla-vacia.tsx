@@ -1,11 +1,23 @@
+import { Grabado } from "./ornamentos/grabado";
+import { Portada } from "./portada";
 import { Vacio } from "./vacio";
 
-/** A screen that exists in the navigation but has no content yet. */
-export function PantallaVacia({ titulo, vacio }: { titulo: string; vacio: { titulo: string; texto: string } }) {
+/** A screen that exists in the navigation but has no content yet: title band, empty card and an engraving. */
+export function PantallaVacia({
+  titulo,
+  vacio,
+  foto,
+}: {
+  titulo: string;
+  vacio: { titulo: string; texto: string };
+  /** Ambience photo for the title band (`currentBar().theme.fotos.*`). */
+  foto?: string;
+}) {
   return (
     <>
-      <h1 className="cartel text-5xl">{titulo}</h1>
+      <Portada foto={foto} titulo={titulo} nivel={1} />
       <Vacio {...vacio} />
+      <Grabado variante="rancho" className="mx-auto max-w-md" />
     </>
   );
 }

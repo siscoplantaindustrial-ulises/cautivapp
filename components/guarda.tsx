@@ -1,9 +1,7 @@
-import { useId } from "react";
-
 /**
- * Guarda pampa: the only ornament, and it always informs something
- * (docs/diseno.md): a cut between sections, or progress (order, points).
- * Stepped rhombus with a hollow center, joined by a thin bar.
+ * Ornaments that always inform something (docs/diseno.md):
+ * `corte` is a double-hairline filete with a rhombus and scrolls between sections (rediseno-ui S1, S10);
+ * `progreso` is the guarda pampa (stepped rhombus) counting steps (order, points).
  */
 const ROMBO = "M11 1h2v2h2v2h2v4h-2v2h-2v2h-2v-2H9v-2H7V5h2V3h2zM11 6h2v2h-2z";
 const UNION = "M0 6.5h7v1H0zM17 6.5h7v1h-7z";
@@ -14,24 +12,25 @@ type Props =
   | { variante: "progreso"; valor: number; total: number; etiqueta: string; className?: string };
 
 export function Guarda(props: Props) {
-  const id = useId();
   if (props.variante === "progreso") return <GuardaProgreso {...props} />;
 
   return (
-    <svg
-      role="separator"
-      aria-hidden="true"
-      className={`block h-3.5 w-full ${props.className ?? ""}`}
-      preserveAspectRatio="xMidYMid slice"
-    >
-      <defs>
-        <pattern id={id} width={CELDA.w} height={CELDA.h} patternUnits="userSpaceOnUse" x="50%">
-          <path d={UNION} className="fill-text-muted" />
-          <path d={ROMBO} fillRule="evenodd" className="fill-ornament" />
-        </pattern>
-      </defs>
-      <rect width="100%" height={CELDA.h} fill={`url(#${id})`} />
-    </svg>
+    <div role="separator" aria-hidden="true" className={`flex w-full items-center gap-2 text-ornament ${props.className ?? ""}`}>
+      {/* a hairline over a finer one, like a printed filete */}
+      <span className="flex flex-1 flex-col gap-[2px]">
+        <span className="h-px bg-current opacity-70" />
+        <span className="h-px bg-current opacity-35" />
+      </span>
+      <svg viewBox="0 0 64 14" className="h-3.5 w-16 shrink-0" fill="none" stroke="currentColor" strokeWidth={1} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M32 2l5 5-5 5-5-5zM32 5l2 2-2 2-2-2zM24 7c-3-4-7-4-10-1-2 2-5 2-8-1M40 7c3-4 7-4 10-1 2 2 5 2 8-1M3 7h2M59 7h2" />
+        <circle cx="12" cy="9.5" r="0.8" />
+        <circle cx="52" cy="9.5" r="0.8" />
+      </svg>
+      <span className="flex flex-1 flex-col gap-[2px]">
+        <span className="h-px bg-current opacity-70" />
+        <span className="h-px bg-current opacity-35" />
+      </span>
+    </div>
   );
 }
 
