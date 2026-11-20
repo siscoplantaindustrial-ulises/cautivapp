@@ -144,7 +144,10 @@ export const enviar = internalRecordAction({
     } catch (err) {
       // MpApiError messages never carry the token; anything else is reported generically.
       if (err instanceof MpApiError) {
-        const definitivo = err.status !== undefined && err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429;
+        // Definitive only when Mercado Pago surely refused this request; a 409 (same key in
+        // flight), 401/403 (credentials) or 408/429 may still refund, so they stay pending (no
+        // amount released, no double refund).
+        const definitivo = err.status !== undefined && err.status >= 400 && err.status < 500 && !TRANSITORIOS.has(err.status);
         if (definitivo) return void (await ctx.runMutation(internal.devoluciones.rechazada, { refundId: r._id, error: err.message.slice(0, ERROR_MAX) }));
         return fallar(err.message);
       }
@@ -152,6 +155,8 @@ export const enviar = internalRecordAction({
     }
   },
 });
+
+const TRANSITORIOS = new Set([401, 403, 408, 409, 429]);
 
 /** Mercado Pago confirmed: `approved` with its id, and the payment follows (idempotent). */
 export const aprobada = internalWebhookMutation({

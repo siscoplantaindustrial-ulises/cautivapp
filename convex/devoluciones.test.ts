@@ -201,6 +201,11 @@ describe("S7: refunds of a Mercado Pago payment", () => {
   it.each([
     ["a 5xx", 503],
     ["a 429", 429],
+    // The request may have reached Mercado Pago (same key in flight) or the token is wrong:
+    // releasing the amount could refund twice, so the refund stays pending for T7.
+    ["a 409", 409],
+    ["a 401", 401],
+    ["a 403", 403],
     ["a network failure", "red"],
   ] as const)("%s keeps it pending with the error and intentos + 1 (never the token)", async (_nombre, respuesta) => {
     stubMp(respuesta);
