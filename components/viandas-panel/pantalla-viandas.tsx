@@ -157,8 +157,13 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
         {pedido.guarnicion ? ` con ${pedido.guarnicion}` : ""}
       </p>
       <p>
-        <span className="font-semibold">Pago:</span> Al retirar ·{" "}
-        <span className={pedido.cobrado ? "font-semibold text-success" : ""}>{pedido.cobrado ? "Cobrado" : "No cobrado"}</span>
+        <span className="font-semibold">Pago:</span> {pedido.pago === "online" ? "Online (pagado)" : "Al retirar"}
+        {pedido.pago !== "online" && (
+          <>
+            {" · "}
+            <span className={pedido.cobrado ? "font-semibold text-success" : ""}>{pedido.cobrado ? "Cobrado" : "No cobrado"}</span>
+          </>
+        )}
       </p>
       {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
       {pedido.motivoCancelacion && <p className="text-sm italic">Motivo: {pedido.motivoCancelacion}</p>}

@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { RUTA_TAKEAWAY } from "@/lib/takeaway/rutas";
 import { demorado, etiquetaEstado, retiroEtiqueta } from "@/lib/takeaway/seguimiento";
+import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
 import { mensajeDeError } from "./checkout";
 
 /** L11: the clock lives in state, read after mount and refreshed; never during render. */
@@ -25,6 +26,8 @@ function useAhora(): number | null {
 export function Seguimiento({ token, zona }: { token: string; zona: string }) {
   const s = useQuery(api.takeaway.seguimiento, { token });
   const cancelar = useMutation(api.takeaway.cancelarPorCliente);
+  const pagarOnline = useMutation(api.takeaway.pagarOnline);
+  const pagarEnElLocal = useMutation(api.takeaway.pagarEnElLocal);
   const ahora = useAhora();
   const [error, setError] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
@@ -42,7 +45,11 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
     );
   }
 
-  const enCola = s.estado === "pendiente" || s.estado === "aceptado" || s.estado === "en_preparacion";
+  const po = s.pagoOnline;
+  const esperaPago = s.pago === "online" && po !== null && !po.aprobado && s.estado !== "cancelado";
+  const pagado = s.pago === "online" && po !== null && po.aprobado;
+  const enCola =
+    !esperaPago && (s.estado === "pendiente" || s.estado === "aceptado" || s.estado === "en_preparacion");
 
   return (
     <div className="flex flex-col gap-6">
@@ -90,14 +97,25 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
         ))}
       </ul>
 
+      {po !== null && s.pago === "online" && s.estado !== "cancelado" && (
+        <EstadoPagoOnline
+          pagoOnline={po}
+          onReintentar={() => pagarOnline({ token })}
+          onPagarEnElLocal={() => pagarEnElLocal({ token })}
+          mensajeError={mensajeDeError}
+        />
+      )}
+
       {s.estado !== "cancelado" && (
         <p className="flex items-baseline justify-between gap-3 rounded-lg border border-rule bg-surface p-5">
-          <span className="font-semibold">Total a pagar al retirar</span>
+          <span className="font-semibold">
+            {pagado ? "Total pagado" : esperaPago ? "Total a pagar online" : "Total a pagar al retirar"}
+          </span>
           <span className="cifras text-2xl font-bold">{formatearPesos(s.total)}</span>
         </p>
       )}
 
-      {s.estado === "pendiente" && (
+      {s.estado === "pendiente" && !pagado && (
         <div className="flex flex-col gap-2">
           {error !== null && (
             <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
