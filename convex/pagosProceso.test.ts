@@ -436,7 +436,7 @@ describe("L23 c: order ids and transactions", () => {
     const id = await evento(t, "1001", { tipo: "payment" });
     await correr(t, id);
     expect(fetched).toEqual([]);
-    expect(await ev(t, id)).toMatchObject({ estado: "recibido", intentos: 0 });
+    expect(await ev(t, id)).toMatchObject({ estado: "ignorado", intentos: 0 });
     expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
   });
 
@@ -468,6 +468,46 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
     // the same notification again adds nothing
     await notificar(t);
     expect(await pagos(t)).toHaveLength(2);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["expired", "cancelled"] as const)("approved on a %s attempt already bound to the same order id → new approved row", async (estado) => {
+    const { t, paymentId } = await sembrar(estado, { mpPaymentId: "1001", mpOrderId: "1001" });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    const filas = await pagos(t);
+    expect(filas.filter((f) => f.estado === "approved")).toHaveLength(1);
+    expect(await pago(t, paymentId)).toMatchObject({ estado });
+    const nueva = filas.find((f) => f.estado === "approved")!;
+    expect(nueva.revision?.motivo).toBe("aprobado sobre un intento cerrado (pago de Mercado Pago 1001)");
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    await notificar(t); // replay adds nothing
+    expect(await pagos(t)).toHaveLength(2);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["expired", "cancelled"] as const)("pending read applied, then the attempt becomes %s, then approved → one approved row", async (estado) => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { status: "created", amount: 8500 } });
+    await notificar(t);
+    await t.run((ctx) => ctx.db.patch(paymentId, { estado }));
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    await notificar(t);
+    const filas = await pagos(t);
+    expect(filas).toHaveLength(2);
+    expect(filas.filter((f) => f.estado === "approved")).toHaveLength(1);
+    expect(filas.find((f) => f.estado === "approved")!.revision?.motivo).toMatch(/intento cerrado/);
+    expect(await pago(t, paymentId)).toMatchObject({ estado });
+  });
+
+  it("approved on a still-open attempt bound to the same order id approves it in place", async () => {
+    const { t, paymentId } = await sembrar("pending", { mpPaymentId: "1001", mpOrderId: "1001" });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    await notificar(t);
+    expect(await pagos(t)).toHaveLength(1);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
     expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
   });
 
@@ -635,6 +675,15 @@ describe("S4: the recorded webhook schedules the processor", () => {
     expect(fetched).toEqual([]);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
     expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+  });
+
+  it.each(["recibido", "fallido"] as const)("A1: a signed legacy payment event left %s becomes ignorado, never re-scheduled", async (estado) => {
+    const { t } = await sembrar();
+    stubApi({});
+    const id = await evento(t, "77", { tipo: "payment", estado });
+    await correr(t, id);
+    expect(await ev(t, id)).toMatchObject({ estado: "ignorado", intentos: 0 });
+    expect(fetched).toEqual([]);
   });
 
   it("another topic is recorded as ignored and not processed", async () => {

@@ -20,7 +20,12 @@ export const procesar = internalRecordAction({
   table: "webhookEvents",
   handler: async (ctx): Promise<void> => {
     const e = ctx.record as Doc<"webhookEvents">;
-    if (e.firmaValida !== true || !reintentable(e) || !TIPOS_ORDEN.includes(e.tipo ?? "") || e.recursoId === undefined) return;
+    if (e.firmaValida !== true || !reintentable(e)) return;
+    // A signed event that is not an order event (e.g. a legacy `payment`) will never be processed: close it.
+    if (!TIPOS_ORDEN.includes(e.tipo ?? "") || e.recursoId === undefined) {
+      await ctx.runMutation(internal.pagosProceso.fallar, { eventId: e._id, error: "", ignorar: true });
+      return;
+    }
     const fallar = async (error: string): Promise<void> => {
       await ctx.runMutation(internal.pagosProceso.fallar, { eventId: e._id, error: error.slice(0, ERROR_MAX) });
     };
@@ -63,12 +68,20 @@ export const aplicar = internalWebhookMutation({
   },
 });
 
-/** The API (or the config) failed: `fallido`, `intentos` + 1, the payment untouched. */
+/**
+ * The API (or the config) failed: `fallido`, `intentos` + 1, the payment untouched. With
+ * `ignorar` the event is of a topic we never process: `ignorado` instead, so the
+ * reconciliation stops picking it up.
+ */
 export const fallar = internalWebhookMutation({
-  args: { eventId: v.id("webhookEvents"), error: v.string() },
-  handler: async (ctx, { eventId, error }): Promise<void> => {
+  args: { eventId: v.id("webhookEvents"), error: v.string(), ignorar: v.optional(v.boolean()) },
+  handler: async (ctx, { eventId, error, ignorar }): Promise<void> => {
     const e = await ctx.db.get(eventId);
     if (e === null || !e.firmaValida || !reintentable(e)) return;
+    if (ignorar === true) {
+      await ctx.db.patch(eventId, { estado: "ignorado" });
+      return;
+    }
     await ctx.db.patch(eventId, { estado: "fallido", intentos: e.intentos + 1, error });
   },
 });

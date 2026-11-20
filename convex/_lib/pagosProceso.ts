@@ -96,6 +96,13 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   if (objetivo === "approved" && mismo && COBRADOS.includes(intento.estado)) return {};
 
   // D2: an approval that cannot move this attempt becomes its own approved row.
+  // An attempt bound to this very order (an earlier non-approved read) that closed meanwhile counts too;
+  // its approved row, once made, is what makes a replay a no-op (R3).
+  if (objetivo === "approved" && mismo && CERRADOS.includes(intento.estado)) {
+    const filas = await ctx.db.query("payments").withIndex("by_mp_payment", (q) => q.eq("mpPaymentId", pago.id)).collect();
+    if (filas.some((f) => COBRADOS.includes(f.estado))) return {};
+    return aprobadoAparte(ctx, intento, pago);
+  }
   if (objetivo === "approved" && !mismo && (CERRADOS.includes(intento.estado) || COBRADOS.includes(intento.estado) || intento.mpPaymentId !== undefined)) {
     return aprobadoAparte(ctx, intento, pago);
   }
