@@ -37,7 +37,7 @@ export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string
   return (
     <div className="flex flex-col gap-8 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="text-2xl font-bold">Viandas</h1>
+        <h1 className="cartel text-4xl">Viandas</h1>
         {puedeEditarMenu && (
           <Link href="/panel/viandas/menu" className={botonSecundario}>
             Menú y horario
@@ -80,7 +80,7 @@ export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string
 function Totales({ lista }: { lista: Lista }) {
   return (
     <section aria-labelledby="para-cocinar" className="flex flex-col gap-4">
-      <h2 id="para-cocinar" className="text-xl font-bold">
+      <h2 id="para-cocinar" className="cartel text-2xl">
         Para cocinar
       </h2>
       {lista.totales.length === 0 ? (
@@ -88,7 +88,7 @@ function Totales({ lista }: { lista: Lista }) {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {lista.totales.map((t) => (
-            <li key={t.plato} className="flex flex-col gap-3 rounded-md border-2 border-rule bg-surface p-4">
+            <li key={t.plato} className="flex flex-col gap-3 papel p-5">
               <p className="text-xl font-bold">
                 {t.cantidad} × {t.plato}
               </p>
@@ -112,7 +112,7 @@ function Totales({ lista }: { lista: Lista }) {
 function ListaDelDia({ lista, permisos, mensajes }: { lista: Lista; permisos: readonly string[]; mensajes: MensajesApi }) {
   return (
     <section aria-labelledby="lista-del-dia" className="flex flex-col gap-6">
-      <h2 id="lista-del-dia" className="text-xl font-bold">
+      <h2 id="lista-del-dia" className="cartel text-2xl">
         Lista del día
       </h2>
       <p className="text-text-muted">
@@ -144,7 +144,7 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
 
   return (
     <li
-      className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pedido.estado === "cancelado" ? "border-rule opacity-70" : "border-rule"}`}
+      className={`flex flex-col gap-3 rounded-2xl border bg-surface p-5 shadow-md ${pedido.estado === "cancelado" ? "border-rule opacity-70" : "border-rule"}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-lg font-bold">{pedido.nombre}</p>

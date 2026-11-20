@@ -17,10 +17,14 @@ export type ColorToken =
   | "text-muted"
   | "primary"
   | "on-primary"
+  | "accion"
+  | "on-accion"
   | "danger"
   | "success"
   | "info"
-  | "ornament";
+  | "ornament"
+  | "accent"
+  | "on-accent";
 
 export type Paleta = Record<ColorToken, `#${string}`>;
 
@@ -36,12 +40,39 @@ export interface BarIdentity {
   moneda: string;
 }
 
+/** Ambience photo slots (rediseno-ui S11). Public paths; the files may be missing, nothing breaks without them. */
+export type FotoAmbiente = "portada" | "carta" | "bodegon" | "parrilla";
+
 export interface BarTheme {
-  /** The app always renders noche (project-scaffold RF3); the día palette is kept but unused. */
+  /** Fixed climas (rediseno-ui S4): día is the page default, noche marks the staff sidebar and the kitchen. */
   colores: Record<Clima, Paleta>;
+  /** Ambience photos as public paths (`/bars/<bar>/fotos/<slot>.jpg`). */
+  fotos: Record<FotoAmbiente, string>;
 }
 
-export type Icono = "olla" | "carta" | "mesa" | "pedir" | "cuenta";
+export type Icono =
+  | "olla"
+  | "carta"
+  | "mesa"
+  | "pedir"
+  | "cuenta"
+  | "inicio"
+  | "salon"
+  | "pedidos"
+  | "pagos"
+  | "reservas"
+  | "caja"
+  | "qr"
+  | "promos"
+  | "puntos"
+  | "clientes"
+  | "stock"
+  | "reportes"
+  | "usuarios"
+  | "roles"
+  | "auditoria"
+  | "configuracion"
+  | "llamados";
 
 export interface NavItem {
   label: string;

@@ -5,7 +5,9 @@ import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
-import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
+import { botonPrincipal, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { Grabado } from "@/components/ornamentos/grabado";
+import { Portada } from "@/components/portada";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { useAhora } from "@/lib/viandas/ahora";
@@ -18,7 +20,7 @@ type Dia = FunctionReturnType<typeof api.viandas.menus>[number];
 type Plato = Dia["platos"][number];
 
 /** S3 S6 S7 S13: today's and tomorrow's viandas, the order form and "Mis viandas". */
-export function Viandas({ zona }: { zona: string }) {
+export function Viandas({ zona, foto }: { zona: string; foto?: string }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const menus = useQuery(api.viandas.menus, {});
   const ahora = useAhora();
@@ -28,14 +30,17 @@ export function Viandas({ zona }: { zona: string }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="cartel text-5xl">Viandas</h1>
+      <Portada foto={foto} titulo="Viandas" nivel={1} />
 
       {menus === undefined || isLoading ? (
         <p role="status" className="text-text-muted">
           Cargando…
         </p>
       ) : menus.length === 0 ? (
-        <p className={`${tarjeta} text-text-muted`}>Todavía no hay viandas cargadas para hoy ni para mañana.</p>
+        <div className={`${tarjeta} relative overflow-hidden pb-20`}>
+          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
+          <p className="relative font-serif text-lg text-text-muted italic">Todavía no hay viandas cargadas para hoy ni para mañana.</p>
+        </div>
       ) : (
         <>
           <div role="tablist" aria-label="Día" className="flex gap-2">
@@ -46,8 +51,8 @@ export function Viandas({ zona }: { zona: string }) {
                 role="tab"
                 aria-selected={m.fecha === dia?.fecha}
                 onClick={() => setElegido(m.fecha)}
-                className={`min-h-11 flex-1 rounded-md border px-3 font-semibold ${
-                  m.fecha === dia?.fecha ? "border-primary bg-primary text-on-primary" : "border-rule"
+                className={`min-h-12 flex-1 rounded-full border px-4 font-sans font-semibold transition ${
+                  m.fecha === dia?.fecha ? "border-accion bg-accion text-on-accion shadow-md" : "border-rule bg-surface text-text"
                 }`}
               >
                 {(ahora === null ? null : diaRotulo(m.fecha, ahora, zona)) ?? m.etiqueta}
@@ -69,13 +74,13 @@ export function Viandas({ zona }: { zona: string }) {
 }
 
 function Aviso({ children }: { children: React.ReactNode }) {
-  return <p className={`${tarjeta} flex flex-col items-start gap-3`}>{children}</p>;
+  return <div className={`${tarjeta} flex flex-col items-start gap-3`}>{children}</div>;
 }
 
 function DiaMenu({ dia, autenticado }: { dia: Dia; autenticado: boolean }) {
   return (
     <section aria-label={dia.etiqueta} className="flex flex-col gap-4">
-      <p className="text-text-muted">
+      <p className="font-serif text-lg text-text-muted italic">
         {horarioTexto(dia)}
       </p>
       {autenticado ? (
@@ -88,6 +93,7 @@ function DiaMenu({ dia, autenticado }: { dia: Dia; autenticado: boolean }) {
             <span>Para pedir una vianda necesitás una cuenta.</span>
             <Link href={RUTA_INGRESO} className={botonPrincipal}>
               Ingresar
+              <span aria-hidden="true">→</span>
             </Link>
           </Aviso>
           <ul className="flex flex-col gap-4">
@@ -109,6 +115,7 @@ function AvisoCuenta() {
       <span>Para pedir una vianda tenés que registrarte en tu cuenta.</span>
       <Link href="/cuenta" className={botonPrincipal}>
         Ir a Mi cuenta
+        <span aria-hidden="true">→</span>
       </Link>
     </Aviso>
   );
@@ -140,11 +147,17 @@ function Cabecera({ plato }: { plato: Plato }) {
   return (
     <>
       <p className="flex items-baseline justify-between gap-3">
-        <span className="text-lg font-bold">{plato.nombre}</span>
-        <span className="cifras font-bold">{formatearPesos(plato.precio)}</span>
+        <span className="cartel text-2xl">{plato.nombre}</span>
+        <span className="cifras font-sans font-bold text-primary">{formatearPesos(plato.precio)}</span>
       </p>
-      {plato.descripcion !== undefined && <p className="text-sm text-text-muted">{plato.descripcion}</p>}
-      <p className="text-sm text-text-muted">{plato.disponibles > 0 ? `Quedan ${plato.disponibles}` : "Agotado"}</p>
+      {plato.descripcion !== undefined && (
+        <p className="font-serif text-lg leading-snug text-text-muted italic">{plato.descripcion}</p>
+      )}
+      <p className="self-start">
+        <span className={plato.disponibles > 0 ? insigniaAcento : insignia}>
+          {plato.disponibles > 0 ? `Quedan ${plato.disponibles}` : "Agotado"}
+        </span>
+      </p>
     </>
   );
 }

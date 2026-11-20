@@ -24,7 +24,7 @@ export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; 
   const visibles = pagos === undefined ? [] : filtrarPagos(pagos, busqueda, soloRevision);
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">Pagos</h1>
+      <h1 className="cartel text-4xl">Pagos</h1>
       {pagos === undefined ? (
         <p role="status" className="text-text-muted">
           Cargando pagos…
@@ -80,12 +80,12 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
   const centavos = montoDeDevolucion(monto, restante);
 
   return (
-    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pago.revision !== null ? "border-danger" : "border-rule"}`}>
+    <li className={`papel flex flex-col gap-3 p-5 ${pago.revision !== null ? "border-2 border-danger" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-lg font-bold">{pago.pedido.cliente}</p>
-        <p className="text-lg font-bold">{formatearPesos(pago.monto)}</p>
+        <p className="cartel text-xl">{pago.pedido.cliente}</p>
+        <p className="font-sans text-xl font-bold tabular-nums">{formatearPesos(pago.monto)}</p>
       </div>
-      <p className="text-text-muted">
+      <p className="border-t border-ornament/40 pt-3 text-text-muted">
         {MEDIOS_PAGO[pago.medio] ?? pago.medio} · {ESTADOS_PAGO[pago.estado] ?? pago.estado} · {formatearFecha(pago.creadoEn, zonaHoraria)}
         {pago.registradoPor !== null ? ` · Cargó ${pago.registradoPor}` : ""}
       </p>
@@ -94,7 +94,7 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
           En revisión: {pago.revision}
         </p>
       )}
-      {pago.devuelto > 0 && <p className="font-semibold">Devuelto: {formatearPesos(pago.devuelto)}</p>}
+      {pago.devuelto > 0 && <p className="font-sans font-semibold tabular-nums">Devuelto: {formatearPesos(pago.devuelto)}</p>}
       {pago.devoluciones.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {pago.devoluciones.map((d) => (

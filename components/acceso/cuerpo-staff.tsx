@@ -23,6 +23,9 @@ interface Props {
   requiere?: string;
   textos: BarCopy["acceso"];
   erroresApi: MensajesApi;
+  /** Logotipo + título y salir para la barra lateral del panel. */
+  cabecera?: ReactNode;
+  salir?: ReactNode;
   children: ReactNode;
 }
 
@@ -35,7 +38,13 @@ const sinMarco = "flex flex-1 flex-col gap-6 p-4";
 export function CuerpoStaff(props: Props) {
   if (!props.activo) {
     return (
-      <MarcoStaff titulo={props.titulo} nav={props.nav} lateral={props.lateral}>
+      <MarcoStaff
+        titulo={props.titulo}
+        nav={props.nav}
+        lateral={props.lateral}
+        cabecera={props.cabecera}
+        salir={props.salir}
+      >
         {props.children}
       </MarcoStaff>
     );
@@ -80,6 +89,7 @@ function ConSesion(props: Props) {
         texto={textos.sinAcceso.texto}
         enlace={{ href: "/", label: textos.sinAcceso.volver }}
       />
+      {props.lateral && props.salir && <div className="hidden md:block md:max-w-60">{props.salir}</div>}
     </main>
   );
 
@@ -103,6 +113,7 @@ function ConSesion(props: Props) {
         <p role="alert" className="text-danger">
           {textos.errorIngreso} {listo.error}
         </p>
+        {props.lateral && props.salir && <div className="hidden md:block md:max-w-60">{props.salir}</div>}
       </main>
     );
   }
@@ -121,6 +132,8 @@ function ConMe({
   nav,
   lateral,
   requiere,
+  cabecera,
+  salir,
   children,
   verificando,
   sinAcceso,
@@ -130,7 +143,7 @@ function ConMe({
   if (!puedeEntrar(me.permisos, { requiere, nav })) return sinAcceso;
   return (
     <AccesoProvider valor={{ nombre: me.nombre, email: me.email, rolNombre: me.rolNombre, permisos: me.permisos }}>
-      <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral}>
+      <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir}>
         {children}
       </MarcoStaff>
     </AccesoProvider>

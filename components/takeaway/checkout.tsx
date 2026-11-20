@@ -12,7 +12,13 @@ import { CLAVE_TOKENS, guardarToken, leerTokens } from "@/lib/takeaway/almacen";
 import { lineasNoDisponibles, totalCarrito } from "@/lib/takeaway/carrito";
 import { RUTA_TAKEAWAY, rutaSeguimiento } from "@/lib/takeaway/rutas";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/takeaway/seguimiento";
+import { campo, tarjeta } from "@/components/acceso/estilos";
+import { Guarda } from "@/components/guarda";
+import { Esquinas } from "@/components/ornamentos/esquinas";
+import { Grabado } from "@/components/ornamentos/grabado";
+import { botonPrincipal } from "@/components/pagina-aviso";
 import { EleccionPago, type MedioPago } from "@/components/pagos/eleccion-pago";
+import { botonCantidad } from "./estilos";
 import { useCarrito } from "./use-carrito";
 
 export function mensajeDeError(error: unknown): string {
@@ -49,8 +55,6 @@ function Precarga({ onDatos }: { onDatos: (d: { nombre: string; telefono: string
   }, [yo, onDatos]);
   return null;
 }
-
-const campo = "min-h-11 rounded-md border border-rule bg-surface px-3";
 
 /** S2 S3 S4 S5 S13: cart review, contact data, pickup choice and confirmation. */
 export function Checkout({ zona }: { zona: string }) {
@@ -127,7 +131,7 @@ export function Checkout({ zona }: { zona: string }) {
       <h1 className="cartel text-5xl">Tu pedido</h1>
 
       {estado !== undefined && cerrado && (
-        <p role="status" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+        <p role="status" className="rounded-xl bg-accent px-3 py-2 font-semibold text-on-accent">
           {estado.pausado
             ? "Take away en pausa por el momento. Probá de nuevo en un rato."
             : "Take away cerrado por ahora. Volvé a intentar en el horario de atención."}
@@ -135,28 +139,30 @@ export function Checkout({ zona }: { zona: string }) {
       )}
 
       {carrito.length === 0 ? (
-        <div className="flex flex-col items-start gap-4 rounded-lg border border-rule bg-surface p-5">
-          <p className="cartel text-2xl">Todavía no pediste nada</p>
-          <p className="text-text-muted">Elegí algo de la carta de take away y agregalo al pedido.</p>
-          <Link href={RUTA_TAKEAWAY} className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
+        <div className={`${tarjeta} relative flex flex-col items-start gap-4 overflow-hidden pb-20`}>
+          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
+          <p className="cartel relative text-2xl">Todavía no pediste nada</p>
+          <p className="relative font-serif text-lg text-text-muted italic">Elegí algo de la carta de take away y agregalo al pedido.</p>
+          <Link href={RUTA_TAKEAWAY} className={`${botonPrincipal} relative`}>
             Ver la carta
+            <span aria-hidden="true">→</span>
           </Link>
         </div>
       ) : (
         <form onSubmit={enviar} className="flex flex-col gap-8">
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-3">
             {carrito.map((l) => {
               const agotada = agotadas.includes(l);
               return (
-                <li key={l.id} className="flex flex-col gap-3 border-b border-rule py-4">
+                <li key={l.id} className={`${tarjeta} flex flex-col gap-3 p-4`}>
                   <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-semibold">{l.nombre}</p>
-                    <p className="cifras font-bold">{formatearPesos(l.precioUnitario * l.cantidad)}</p>
+                    <p className="font-display text-xl leading-tight">{l.nombre}</p>
+                    <p className="cifras font-sans font-bold text-primary">{formatearPesos(l.precioUnitario * l.cantidad)}</p>
                   </div>
                   {l.variantes.length > 0 && <p className="text-sm text-text-muted">{l.variantes.join(" · ")}</p>}
                   {l.notas !== "" && <p className="text-sm text-text-muted">Nota: {l.notas}</p>}
                   {agotada && (
-                    <p role="alert" className="rounded-md bg-danger px-3 py-2 text-sm font-semibold text-bg">
+                    <p role="alert" className="rounded-xl bg-danger px-3 py-2 text-sm font-semibold text-bg">
                       “{l.nombre}” está agotado. Quitalo para poder confirmar.
                     </p>
                   )}
@@ -165,7 +171,7 @@ export function Checkout({ zona }: { zona: string }) {
                       type="button"
                       aria-label={`Menos ${l.nombre}`}
                       onClick={() => cambiarCantidad(l.id, l.cantidad - 1)}
-                      className="size-11 rounded-md border border-rule font-bold"
+                      className={botonCantidad}
                     >
                       −
                     </button>
@@ -174,14 +180,14 @@ export function Checkout({ zona }: { zona: string }) {
                       type="button"
                       aria-label={`Más ${l.nombre}`}
                       onClick={() => cambiarCantidad(l.id, l.cantidad + 1)}
-                      className="size-11 rounded-md border border-rule font-bold"
+                      className={botonCantidad}
                     >
                       +
                     </button>
                     <button
                       type="button"
                       onClick={() => quitar(l.id)}
-                      className="ml-auto min-h-11 px-3 font-semibold underline underline-offset-4"
+                      className="ml-auto min-h-11 px-3 font-semibold text-danger underline underline-offset-4"
                     >
                       Quitar
                     </button>
@@ -192,7 +198,7 @@ export function Checkout({ zona }: { zona: string }) {
           </ul>
 
           <fieldset className="flex flex-col gap-4">
-            <legend className="mb-2 text-xl font-bold">Tus datos</legend>
+            <legend className="cartel mb-2 text-2xl">Tus datos</legend>
             <label className="flex flex-col gap-2">
               <span className="font-semibold">Nombre</span>
               <input
@@ -221,7 +227,7 @@ export function Checkout({ zona }: { zona: string }) {
           </fieldset>
 
           <label className="flex flex-col gap-2">
-            <span className="text-xl font-bold">Retiro</span>
+            <span className="cartel text-2xl">Retiro</span>
             <select value={retiro} onChange={(e) => setRetiro(e.target.value)} className={campo}>
               <option value="ya">
                 Lo antes posible{estado !== undefined && ` (~${estado.preparacionMinutos} min)`}
@@ -236,12 +242,16 @@ export function Checkout({ zona }: { zona: string }) {
 
           {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
 
-          <div className="flex flex-col gap-2 rounded-lg border border-rule bg-surface p-5">
-            <p className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold">{online ? "Total a pagar online" : "Total a pagar al retirar"}</span>
-              <span className="cifras text-2xl font-bold">{formatearPesos(totalCarrito(carrito))}</span>
+          <Guarda />
+
+          {/* Ticket: kraft paper, corner flourishes and dashed separators. */}
+          <div className="kraft relative flex flex-col gap-3 p-6">
+            <Esquinas />
+            <p className="rotulo text-center">{online ? "Total a pagar online" : "Total a pagar al retirar"}</p>
+            <p className="cifras border-y border-dashed border-ornament/70 py-3 text-center font-sans text-4xl font-bold text-primary">
+              {formatearPesos(totalCarrito(carrito))}
             </p>
-            <p className="text-sm text-text-muted">
+            <p className="text-center font-serif text-base text-text-muted italic">
               {online
                 ? "Te llevamos a Mercado Pago para pagar. El pedido entra a la cocina cuando se aprueba el pago."
                 : "Pagás al retirar, en el local."}
@@ -249,7 +259,7 @@ export function Checkout({ zona }: { zona: string }) {
           </div>
 
           {error !== null && (
-            <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+            <p role="alert" className="rounded-xl bg-danger px-3 py-2 font-semibold text-bg">
               {error}
             </p>
           )}
@@ -257,9 +267,10 @@ export function Checkout({ zona }: { zona: string }) {
           <button
             type="submit"
             disabled={!puede}
-            className="min-h-14 rounded-md bg-primary px-4 text-lg font-bold text-on-primary disabled:opacity-50"
+            className={`${botonPrincipal} min-h-14 text-lg`}
           >
             {enviando ? "Confirmando…" : online ? "Confirmar y pagar" : "Confirmar pedido"}
+            {!enviando && <span aria-hidden="true">→</span>}
           </button>
         </form>
       )}
@@ -273,8 +284,8 @@ function PedidoGuardado({ token, indice }: { token: string; indice: number }) {
   const s = useQuery(api.takeaway.seguimiento, { token });
   if (s === null) return null;
   return (
-    <li>
-      <Link href={rutaSeguimiento(token)} className="flex min-h-11 items-center justify-between gap-3 border-b border-rule py-2">
+    <li className="py-1">
+      <Link href={rutaSeguimiento(token)} className="papel flex min-h-12 items-center justify-between gap-3 px-4 py-2">
         <span className="font-semibold">Pedido {indice + 1}</span>
         <span className="text-sm text-text-muted">{s === undefined ? "…" : etiquetaEstado(s.estado)}</span>
       </Link>
@@ -299,7 +310,7 @@ function PedidosGuardados() {
   if (tokens.length === 0) return null;
   return (
     <section aria-labelledby="titulo-guardados" className="flex flex-col gap-3">
-      <h2 id="titulo-guardados" className="cartel border-b-2 border-primary pb-1 text-3xl">
+      <h2 id="titulo-guardados" className="cartel text-3xl">
         Tus pedidos
       </h2>
       <ul>

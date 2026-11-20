@@ -5,6 +5,8 @@ import { useState } from "react";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { RUTA_CARRITO } from "@/lib/takeaway/rutas";
 import { NOTAS_MAX, CANTIDAD_MAX } from "@/lib/takeaway/carrito";
+import { campo } from "@/components/acceso/estilos";
+import { botonAgregar, botonCantidad } from "./estilos";
 import { useCarrito } from "./use-carrito";
 
 /** S2: notes, quantity and "Agregar al pedido" for the plato on screen (variants are chosen above). */
@@ -30,14 +32,14 @@ export function AgregarAlCarrito({
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-2">
-        <span className="font-semibold">Notas para la cocina</span>
+        <span className="font-sans font-semibold">Notas para la cocina</span>
         <textarea
           value={notas}
           maxLength={NOTAS_MAX}
           rows={2}
           onChange={(e) => setNotas(e.target.value)}
           placeholder="Ej.: sin cebolla"
-          className="rounded-md border border-rule bg-bg px-3 py-2"
+          className={`${campo} py-2`}
         />
         <span className="cifras self-end text-xs text-text-muted">
           {notas.length}/{NOTAS_MAX}
@@ -50,11 +52,11 @@ export function AgregarAlCarrito({
             aria-label="Menos"
             disabled={cantidad <= 1}
             onClick={() => setCantidad((c) => c - 1)}
-            className="size-11 rounded-md border border-rule font-bold disabled:text-text-muted"
+            className={botonCantidad}
           >
             −
           </button>
-          <span className="cifras w-8 text-center text-lg font-bold" aria-live="polite">
+          <span className="cifras w-8 text-center text-xl font-bold" aria-live="polite">
             {cantidad}
           </span>
           <button
@@ -62,7 +64,7 @@ export function AgregarAlCarrito({
             aria-label="Más"
             disabled={cantidad >= CANTIDAD_MAX}
             onClick={() => setCantidad((c) => c + 1)}
-            className="size-11 rounded-md border border-rule font-bold disabled:text-text-muted"
+            className={botonCantidad}
           >
             +
           </button>
@@ -77,15 +79,16 @@ export function AgregarAlCarrito({
             setNotas("");
             setCantidad(1);
           }}
-          className="min-h-11 flex-1 rounded-md bg-primary px-4 font-semibold text-on-primary disabled:opacity-50"
+          className={`${botonAgregar} flex-1`}
         >
           Agregar al pedido{precioUnitario !== null && ` · ${formatearPesos(precioUnitario * cantidad)}`}
+          <span aria-hidden="true">→</span>
         </button>
       </div>
       {agregado && (
         <p role="status" className="text-sm">
           Agregado al pedido.{" "}
-          <Link href={RUTA_CARRITO} className="font-semibold underline underline-offset-4">
+          <Link href={RUTA_CARRITO} className="font-semibold text-primary underline underline-offset-4">
             Ver pedido
           </Link>
         </p>

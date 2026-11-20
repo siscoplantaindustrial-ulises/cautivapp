@@ -7,6 +7,9 @@ import { api } from "@/convex/_generated/api";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { RUTA_TAKEAWAY } from "@/lib/takeaway/rutas";
 import { demorado, etiquetaEstado, retiroEtiqueta } from "@/lib/takeaway/seguimiento";
+import { botonSecundario, botonPrincipal } from "@/components/pagina-aviso";
+import { insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { Grabado } from "@/components/ornamentos/grabado";
 import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
 import { mensajeDeError } from "./checkout";
 
@@ -35,11 +38,13 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
   if (s === undefined) return <p className="text-text-muted">Cargando tu pedido…</p>;
   if (s === null) {
     return (
-      <div className="flex flex-col items-start gap-4 rounded-lg border border-rule bg-surface p-5">
-        <p className="cartel text-2xl">Pedido no encontrado</p>
-        <p className="text-text-muted">Revisá que el enlace esté completo.</p>
-        <Link href={RUTA_TAKEAWAY} className="flex min-h-11 items-center rounded-md bg-primary px-4 font-semibold text-on-primary">
+      <div className={`${tarjeta} relative flex flex-col items-start gap-4 overflow-hidden pb-20`}>
+        <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
+        <p className="cartel relative text-2xl">Pedido no encontrado</p>
+        <p className="relative font-serif text-lg text-text-muted italic">Revisá que el enlace esté completo.</p>
+        <Link href={RUTA_TAKEAWAY} className={`${botonPrincipal} relative`}>
           Ver la carta
+          <span aria-hidden="true">→</span>
         </Link>
       </div>
     );
@@ -50,52 +55,67 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
   const pagado = s.pago === "online" && po !== null && po.aprobado;
   const enCola =
     !esperaPago && (s.estado === "pendiente" || s.estado === "aceptado" || s.estado === "en_preparacion");
+  const raya = "border-t border-dashed border-ornament/70";
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="cartel text-5xl">Tu pedido</h1>
-      <p
-        role="status"
-        className={`rounded-md px-3 py-2 text-xl font-bold ${s.estado === "cancelado" ? "bg-danger text-bg" : "bg-primary text-on-primary"}`}
-      >
-        {etiquetaEstado(s.estado)}
-      </p>
-      {s.estado === "cancelado" && s.motivoCancelacion !== null && <p>Motivo: {s.motivoCancelacion}</p>}
 
-      {s.estado !== "cancelado" && s.estado !== "entregado" && (
-        <div className="flex flex-col gap-2">
-          <p>
-            Retiro: <span className="cifras font-bold">{retiroEtiqueta(s.retiroEn, s.loAntesPosible, zona)}</span>
+      {/* The order as a receipt: kraft ticket, amber state, dashed separators, an engraving at the foot. */}
+      <div className="kraft relative flex flex-col gap-4 overflow-hidden px-5 pt-5 pb-24">
+        <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-25" />
+        <p
+          role="status"
+          className={`relative self-start rounded-full px-5 py-2 font-sans text-lg font-bold shadow-sm ${s.estado === "cancelado" ? "bg-danger text-bg" : "bg-accent text-on-accent"}`}
+        >
+          {etiquetaEstado(s.estado)}
+        </p>
+        {s.estado === "cancelado" && s.motivoCancelacion !== null && <p className="relative">Motivo: {s.motivoCancelacion}</p>}
+
+        {s.estado !== "cancelado" && s.estado !== "entregado" && (
+          <div className={`relative flex flex-col gap-2 pt-4 ${raya}`}>
+            <p>
+              Retiro: <span className="cifras font-sans font-bold">{retiroEtiqueta(s.retiroEn, s.loAntesPosible, zona)}</span>
+            </p>
+            {enCola && (
+              <p className="font-serif text-lg text-text-muted italic">
+                {s.pedidosAntes === 0
+                  ? "No hay pedidos antes que el tuyo."
+                  : `Pedidos antes que el tuyo: ${s.pedidosAntes}.`}
+              </p>
+            )}
+            {demorado(s.estado, s.retiroEn, ahora) && (
+              <p role="status" className={`${insigniaAcento} self-start text-sm`}>
+                Tu pedido viene demorado. Gracias por la paciencia.
+              </p>
+            )}
+          </div>
+        )}
+
+        <ul className={`relative flex flex-col divide-y divide-dashed divide-ornament/70 ${raya}`}>
+          {s.items.map((i, n) => (
+            <li key={n} className="flex flex-col gap-1 py-3">
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="font-display text-xl">
+                  {i.cantidad} × {i.nombre}
+                </span>
+                <span className="cifras font-sans font-bold">{formatearPesos(i.subtotal)}</span>
+              </p>
+              {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+              {i.notas !== null && <p className="text-sm text-text-muted">Nota: {i.notas}</p>}
+            </li>
+          ))}
+        </ul>
+
+        {s.estado !== "cancelado" && (
+          <p className={`relative flex items-baseline justify-between gap-3 pt-4 ${raya}`}>
+            <span className="rotulo">
+              {pagado ? "Total pagado" : esperaPago ? "Total a pagar online" : "Total a pagar al retirar"}
+            </span>
+            <span className="cifras font-sans text-4xl font-bold text-primary">{formatearPesos(s.total)}</span>
           </p>
-          {enCola && (
-            <p className="text-text-muted">
-              {s.pedidosAntes === 0
-                ? "No hay pedidos antes que el tuyo."
-                : `Pedidos antes que el tuyo: ${s.pedidosAntes}.`}
-            </p>
-          )}
-          {demorado(s.estado, s.retiroEn, ahora) && (
-            <p role="status" className="font-semibold">
-              Tu pedido viene demorado. Gracias por la paciencia.
-            </p>
-          )}
-        </div>
-      )}
-
-      <ul className="flex flex-col gap-1">
-        {s.items.map((i, n) => (
-          <li key={n} className="flex flex-col gap-2 border-b border-rule py-4">
-            <p className="flex items-baseline justify-between gap-3 font-semibold">
-              <span>
-                {i.cantidad} × {i.nombre}
-              </span>
-              <span className="cifras">{formatearPesos(i.subtotal)}</span>
-            </p>
-            {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
-            {i.notas !== null && <p className="text-sm text-text-muted">Nota: {i.notas}</p>}
-          </li>
-        ))}
-      </ul>
+        )}
+      </div>
 
       {po !== null && s.pago === "online" && s.estado !== "cancelado" && (
         <EstadoPagoOnline
@@ -106,19 +126,10 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
         />
       )}
 
-      {s.estado !== "cancelado" && (
-        <p className="flex items-baseline justify-between gap-3 rounded-lg border border-rule bg-surface p-5">
-          <span className="font-semibold">
-            {pagado ? "Total pagado" : esperaPago ? "Total a pagar online" : "Total a pagar al retirar"}
-          </span>
-          <span className="cifras text-2xl font-bold">{formatearPesos(s.total)}</span>
-        </p>
-      )}
-
       {s.estado === "pendiente" && !pagado && (
         <div className="flex flex-col gap-2">
           {error !== null && (
-            <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
+            <p role="alert" className="rounded-xl bg-danger px-3 py-2 font-semibold text-bg">
               {error}
             </p>
           )}
@@ -135,7 +146,7 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
               }
               setCancelando(false);
             }}
-            className="min-h-11 self-start rounded-md border border-rule px-4 font-semibold disabled:opacity-50"
+            className={`${botonSecundario} self-start`}
           >
             {cancelando ? "Cancelando…" : "Cancelar pedido"}
           </button>

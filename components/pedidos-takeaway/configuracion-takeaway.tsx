@@ -67,7 +67,7 @@ function Formulario({
   return (
     <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="text-2xl font-bold">Configurar take away</h1>
+        <h1 className="cartel text-4xl">Configurar take away</h1>
         <Link href="/panel/pedidos" className="font-semibold underline">
           Volver a pedidos
         </Link>

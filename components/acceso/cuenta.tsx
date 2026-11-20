@@ -9,6 +9,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { BarCopy, MensajesApi } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import { pedirBaja } from "@/app/(comensal)/cuenta/acciones";
+import { Esquinas } from "@/components/ornamentos/esquinas";
+import { Grabado } from "@/components/ornamentos/grabado";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { rellenar } from "@/lib/acceso/personal";
@@ -34,11 +36,13 @@ export function Cuenta(props: Props) {
 
 function SinSesion({ textos }: { textos: Textos }) {
   return (
-    <section className={`${tarjeta} flex flex-col items-start gap-3`}>
-      <h2 className="text-2xl font-bold">{textos.sinSesion.titulo}</h2>
-      <p className="text-text-muted">{textos.sinSesion.texto}</p>
-      <Link href={RUTA_INGRESO} className={botonPrincipal}>
+    <section className={`${tarjeta} relative flex flex-col items-start gap-3 overflow-hidden pb-24`}>
+      <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-25" />
+      <h2 className="cartel relative text-3xl">{textos.sinSesion.titulo}</h2>
+      <p className="relative font-serif text-lg text-text-muted italic">{textos.sinSesion.texto}</p>
+      <Link href={RUTA_INGRESO} className={`${botonPrincipal} relative`}>
         {textos.sinSesion.accion}
+        <span aria-hidden="true">→</span>
       </Link>
     </section>
   );
@@ -192,7 +196,7 @@ function Registro({ textos, erroresApi }: { textos: Textos; erroresApi: Mensajes
 
   return (
     <form onSubmit={enviar} className={`${tarjeta} flex flex-col gap-4`}>
-      <h2 className="text-2xl font-bold">{t.titulo}</h2>
+      <h2 className="cartel text-3xl">{t.titulo}</h2>
       <p className="text-text-muted">{t.texto}</p>
       <label className={etiqueta}>
         {t.nombre}
@@ -223,7 +227,7 @@ function Registro({ textos, erroresApi }: { textos: Textos; erroresApi: Mensajes
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
-            className="mt-1 size-5"
+            className="mt-1 size-5 accent-primary"
             checked={acepta}
             onChange={(e) => setAcepta(e.target.checked)}
             required
@@ -274,8 +278,9 @@ function Datos({
 
   const fecha = new Date(cliente.consentimiento.fecha).toLocaleDateString(idioma);
   return (
-    <section className={`${tarjeta} flex flex-col gap-3`}>
-      <h2 className="text-2xl font-bold">{t.titulo}</h2>
+    <section className="kraft relative flex flex-col gap-3 p-6">
+      <Esquinas />
+      <h2 className="cartel text-3xl">{t.titulo}</h2>
       {editando ? (
         <form onSubmit={guardar} className="flex flex-col gap-3">
           <label className={etiqueta}>
@@ -342,8 +347,8 @@ function Datos({
 function Fila({ nombre, valor }: { nombre: string; valor: string }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-sm font-semibold text-text-muted">{nombre}</dt>
-      <dd>{valor}</dd>
+      <dt className="rotulo">{nombre}</dt>
+      <dd className="font-sans text-lg font-semibold">{valor}</dd>
     </div>
   );
 }
@@ -361,7 +366,7 @@ function Baja({
   const [confirmando, setConfirmando] = useState(false);
   return (
     <section className={`${tarjeta} flex flex-col gap-3`}>
-      <h2 className="text-2xl font-bold">{t.titulo}</h2>
+      <h2 className="cartel text-3xl">{t.titulo}</h2>
       {confirmando ? (
         <div role="alertdialog" aria-labelledby="baja-titulo" className="flex flex-col gap-3">
           <p id="baja-titulo" className="font-bold">

@@ -3,7 +3,8 @@
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
-import { botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario, insigniaAcento } from "@/components/acceso/estilos";
+import { Portada } from "@/components/portada";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
@@ -42,13 +43,20 @@ function useAhora(): number | null {
   return ahora;
 }
 
+/** Pills on the cream cards: pendiente outlined, en preparación amber, listo success-tinted. */
+const INSIGNIA: Record<string, string> = {
+  pendiente: "border border-ornament bg-transparent text-text",
+  en_preparacion: insigniaAcento,
+  listo: "border border-success/50 bg-success/15 text-success",
+};
+
 const formatoHora = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
 });
 
 /** `/cocina`: cola de trabajo por sector, sin importes (R1) y sin anular ni borrar (R2). */
-export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy }) {
+export function PantallaCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy; foto?: string }) {
   const ahora = useAhora();
   const [guardado, guardarSector] = useAlmacenado(CLAVE_SECTOR);
   const [sonidoGuardado, guardarSonido] = useAlmacenado(CLAVE_SONIDO);
@@ -102,9 +110,9 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
   }, [sonidoActivo]);
 
   return (
-    <div className="flex flex-col gap-4 p-4">
-      <h1 className="sr-only">{textos.titulo}</h1>
-      <div className="flex flex-wrap items-end gap-3">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
+      <Portada foto={foto} titulo={textos.titulo} nivel={1} className="min-h-32! pt-10! sm:min-h-32!" />
+      <div className="flex flex-wrap items-center gap-3 border-b border-ornament/40 pb-5">
         {base && (
           <div role="group" aria-label={extra.sectorGrupo} className="flex flex-wrap gap-2">
             {[{ id: TODOS, nombre: extra.sectorTodos }, ...base.sectores.map((s) => ({ id: s._id as string, nombre: s.nombre }))].map(
@@ -113,7 +121,7 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
                   key={s.id}
                   type="button"
                   aria-pressed={clave === s.id}
-                  className={clave === s.id ? botonPrincipal : botonSecundario}
+                  className={`${clave === s.id ? botonPrincipal : botonSecundario} min-h-12 rounded-full px-6`}
                   onClick={() => guardarSector(s.id)}
                 >
                   {s.nombre}
@@ -125,7 +133,7 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
         <button
           type="button"
           aria-pressed={sonidoActivo}
-          className={sonidoActivo ? botonSecundario : botonPrincipal}
+          className={`${sonidoActivo ? botonSecundario : botonPrincipal} rounded-full px-6`}
           onClick={alternarSonido}
         >
           {sonidoActivo ? textos.sonido.silenciar : textos.sonido.activar}
@@ -187,19 +195,19 @@ function TarjetaPedido({
   const hayPorHacer = vivos.some((i) => i.estadoPreparacion === "pendiente" || i.estadoPreparacion === "en_preparacion");
   const args = { orderId: pedido._id, ...(sectorId === null ? {} : { sectorId }) };
   return (
-    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${demorado ? "border-danger" : "border-rule"}`}>
+    <li data-clima="dia" className={`papel flex flex-col gap-3 p-5 ${demorado ? "border-2 border-danger" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <div>
           {/* S5: the data model has no table number; take-away and vianda show the customer's name. */}
-          {pedido.cliente && <p className="text-3xl font-bold">{pedido.cliente}</p>}
-          <p className={pedido.cliente ? "text-lg font-semibold" : "text-2xl font-bold"}>{textos.canales[pedido.canal]}</p>
+          {pedido.cliente && <p className="cartel text-3xl">{pedido.cliente}</p>}
+          <p className={pedido.cliente ? "rotulo text-text-muted" : "cartel text-3xl"}>{textos.canales[pedido.canal]}</p>
         </div>
-        <p className="text-sm font-semibold">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
+        <p className="rotulo text-text-muted">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
       </div>
-      <p className="text-text-muted">
+      <p className="border-b border-ornament/40 pb-3 font-sans text-text-muted tabular-nums">
         {formatoHora.format(pedido.creadoEn)} · {minutos < 1 ? textos.recien : haceMinutos(minutos)}
         {demorado && (
-          <span className="ml-3 inline-block rounded-md border border-danger px-2 py-0.5 text-sm font-bold text-danger">
+          <span className="ml-3 inline-block rounded-full border-2 border-danger px-3 py-0.5 text-sm font-bold text-danger">
             {textos.demorado}
           </span>
         )}
@@ -269,8 +277,10 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <span className="rounded-md border border-rule px-2 py-1">{textos.estadosItem[item.estadoPreparacion]}</span>
-        {item.agregado && <span className="rounded-md border border-info px-2 py-1 text-info">{textos.agregado}</span>}
+        <span className={`rounded-full px-3 py-1 ${INSIGNIA[item.estadoPreparacion] ?? "border-primary text-primary"}`}>
+          {textos.estadosItem[item.estadoPreparacion]}
+        </span>
+        {item.agregado && <span className="rounded-full border border-info px-3 py-1 text-info">{textos.agregado}</span>}
         {item.anulado && (
           <span className="text-danger">
             {textos.anulado}

@@ -16,5 +16,5 @@ export function CartaTakeAway({
   tarjeta: TextosTarjeta;
   vacio: { titulo: string; texto: string };
 }) {
-  return <CartaPublica t={t} tarjeta={tarjeta} vacio={vacio} base={RUTA_TAKEAWAY} pie={<BotonPedido />} />;
+  return <CartaPublica t={t} tarjeta={tarjeta} vacio={vacio} base={RUTA_TAKEAWAY} conAgregar pie={<BotonPedido />} />;
 }

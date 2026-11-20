@@ -11,18 +11,22 @@ const TEXT_ON_BACKGROUND: Array<[ColorToken, ColorToken]> = [
   ["primary", "bg"],
   ["primary", "surface"],
   ["on-primary", "primary"],
+  ["on-accion", "accion"],
   ["danger", "bg"],
   ["danger", "surface"],
   ["success", "bg"],
   ["success", "surface"],
   ["info", "bg"],
   ["info", "surface"],
+  ["on-accent", "accent"],
 ];
 
 /** Decorative graphics (guarda pampa) only need the WCAG non-text 3:1. */
 const GRAPHIC_ON_BACKGROUND: Array<[ColorToken, ColorToken]> = [
   ["ornament", "bg"],
   ["ornament", "surface"],
+  ["accent", "bg"],
+  ["accent", "surface"],
 ];
 
 describe("contrastRatio", () => {
