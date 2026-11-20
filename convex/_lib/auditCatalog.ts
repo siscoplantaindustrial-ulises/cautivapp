@@ -50,6 +50,8 @@ export const AUDIT_CATALOG = {
   "payments.revision": { entidad: "payments", motivoObligatorio: false },
   // pagos-mercadopago (S6, R8): a manual payment (efectivo/transferencia) loaded by staff.
   "payments.register": { entidad: "payments", motivoObligatorio: false },
+  // pagos-mercadopago (S7, R7): a total or partial refund, always with a motivo.
+  "payments.refund": { entidad: "payments", motivoObligatorio: true },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

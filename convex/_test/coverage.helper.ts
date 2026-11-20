@@ -121,6 +121,9 @@ export const PUBLIC_MUTATIONS = [
  * They authenticate the provider by signature and only record the delivery.
  */
 export const WEBHOOKS = [
+  "devoluciones:aprobada",
+  "devoluciones:fallida",
+  "devoluciones:rechazada",
   "pagosOnline:aplicarVencimiento",
   "pagosOnline:preferenciaCreada",
   "pagosOnline:preferenciaFallida",

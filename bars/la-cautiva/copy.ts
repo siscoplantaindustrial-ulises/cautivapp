@@ -132,6 +132,7 @@ export const copy = {
       { label: "Salón", href: "/panel/salon", disponible: false, permiso: "tables.open" },
       { label: "Pedidos", href: "/panel/pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", disponible: true, permiso: "orders.read" },
+      { label: "Pagos", href: "/panel/pagos", disponible: true, permiso: "payments.refund" },
       { label: "Reservas", href: "/panel/reservas", disponible: false, permiso: "reservations.manage" },
       { label: "Caja", href: "/panel/caja", disponible: false, permiso: "cash.open" },
       { label: "Carta", href: "/panel/carta", disponible: true, permiso: "products.read" },
@@ -382,6 +383,7 @@ export const copy = {
       "orders.cancel": "Canceló un pedido",
       "payments.revision": "Marcó un pago para revisión",
       "payments.register": "Registró un pago manual",
+      "payments.refund": "Devolvió un pago",
     },
     entidades: {
       memberships: "Personal",

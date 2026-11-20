@@ -400,6 +400,10 @@ export default defineSchema({
     estado: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
     idempotencyKey: v.string(),
     mpRefundId: v.optional(v.string()),
+    /** T6: why Mercado Pago has not confirmed it yet (kept `pending`, T7 retries) or rejected it. */
+    error: v.optional(v.string()),
+    /** T6: how many times it was sent to Mercado Pago and failed transiently. */
+    intentos: v.optional(v.number()),
     registradoPor: v.id("users"),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
