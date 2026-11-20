@@ -10,7 +10,7 @@ Cobrar online con Mercado Pago sin cobrar de más, sin duplicar y sin perder cob
 - Crear preferencia de Checkout Pro con monto del servidor y `external_reference` propia.
 - Webhook: validar firma, guardar evento, consultar el pago, verificar monto, moneda, referencia.
 - Pagos manuales: efectivo y transferencia al alias, registrados por el personal.
-- Devoluciones totales y parciales desde el panel.
+- Devoluciones totales y parciales desde el panel. Una devolución total de un pedido take-away o vianda todavía abierto y sin otro cobro lo cancela solo ("Devolución total: <motivo>"; en Mercado Pago, cuando confirma la devolución).
 - Conciliación: tarea programada que reconsulta pagos pendientes y procesa eventos fallidos.
 - Habilitar pago online en take-away y viandas.
 - Credenciales de Mercado Pago por despliegue (una cuenta por bar, a nombre del dueño).

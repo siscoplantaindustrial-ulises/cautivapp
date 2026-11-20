@@ -12,6 +12,7 @@ import { CLAVE_TOKENS, guardarToken, leerTokens } from "@/lib/takeaway/almacen";
 import { lineasNoDisponibles, totalCarrito } from "@/lib/takeaway/carrito";
 import { RUTA_TAKEAWAY, rutaSeguimiento } from "@/lib/takeaway/rutas";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/takeaway/seguimiento";
+import { EleccionPago, type MedioPago } from "@/components/pagos/eleccion-pago";
 import { useCarrito } from "./use-carrito";
 
 export function mensajeDeError(error: unknown): string {
@@ -58,11 +59,13 @@ export function Checkout({ zona }: { zona: string }) {
   const estado = useQuery(api.takeaway.estado, {});
   const cartaViva = useQuery(api.cartaPublica.carta, {});
   const confirmar = useMutation(api.takeaway.confirmar);
+  const pagoDisponible = useQuery(api.pagosOnline.disponible, {}) === true;
   const { isAuthenticated } = useConvexAuth();
 
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [retiro, setRetiro] = useState("ya"); // "ya" or the franja timestamp
+  const [pago, setPago] = useState<MedioPago>("al_retirar");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -79,6 +82,7 @@ export function Checkout({ zona }: { zona: string }) {
   const agotadas = vivo === null ? [] : lineasNoDisponibles(carrito, vivo);
   const cerrado = estado !== undefined && (!estado.abierto || estado.pausado);
   const franjaValida = retiro === "ya" || (estado?.franjas.includes(Number(retiro)) ?? false);
+  const online = pagoDisponible && pago === "online";
   const puede =
     estado !== undefined && !cerrado && carrito.length > 0 && agotadas.length === 0 && franjaValida && !enviando;
 
@@ -97,6 +101,7 @@ export function Checkout({ zona }: { zona: string }) {
         })),
         nombre,
         telefono,
+        ...(pagoDisponible ? { pago } : {}),
         retiro: retiro === "ya" ? { tipo: "lo_antes_posible" } : { tipo: "franja", en: Number(retiro) },
       });
       try {
@@ -229,12 +234,18 @@ export function Checkout({ zona }: { zona: string }) {
             </select>
           </label>
 
+          {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
+
           <div className="flex flex-col gap-2 rounded-lg border border-rule bg-surface p-5">
             <p className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold">Total a pagar al retirar</span>
+              <span className="font-semibold">{online ? "Total a pagar online" : "Total a pagar al retirar"}</span>
               <span className="cifras text-2xl font-bold">{formatearPesos(totalCarrito(carrito))}</span>
             </p>
-            <p className="text-sm text-text-muted">Pagás al retirar, en el local.</p>
+            <p className="text-sm text-text-muted">
+              {online
+                ? "Te llevamos a Mercado Pago para pagar. El pedido entra a la cocina cuando se aprueba el pago."
+                : "Pagás al retirar, en el local."}
+            </p>
           </div>
 
           {error !== null && (
@@ -248,7 +259,7 @@ export function Checkout({ zona }: { zona: string }) {
             disabled={!puede}
             className="min-h-14 rounded-md bg-primary px-4 text-lg font-bold text-on-primary disabled:opacity-50"
           >
-            {enviando ? "Confirmando…" : "Confirmar pedido"}
+            {enviando ? "Confirmando…" : online ? "Confirmar y pagar" : "Confirmar pedido"}
           </button>
         </form>
       )}

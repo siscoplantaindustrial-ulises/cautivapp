@@ -74,6 +74,8 @@ describe("S6 R4: seguimiento por token", () => {
       retiroEn: s!.retiroEn,
       loAntesPosible: true,
       motivoCancelacion: null,
+      pago: "al_retirar",
+      pagoOnline: null,
       pedidosAntes: 0,
       total: 2 * 900000 + 300000,
       items: [

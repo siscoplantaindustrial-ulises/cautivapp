@@ -1,12 +1,13 @@
 "use client";
 
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useId, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { campo } from "@/components/acceso/estilos";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { armarPedido, cantidadMaxima, horarioTexto } from "@/lib/viandas/viandas";
+import { EleccionPago, type MedioPago } from "@/components/pagos/eleccion-pago";
 import { mensajeDeError } from "./error";
 
 type Dia = FunctionReturnType<typeof api.viandas.menus>[number];
@@ -15,6 +16,8 @@ type Plato = Dia["platos"][number];
 /** S3 S7 S13: order form of one plato (guarnición, cantidad, teléfono when the profile has none). */
 export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Plato; telefonoPerfil: string | null }) {
   const pedir = useMutation(api.viandas.pedir);
+  const pagoDisponible = useQuery(api.pagosOnline.disponible, {}) === true;
+  const [pago, setPago] = useState<MedioPago>("al_retirar");
   const nombre = useId();
   const [guarnicion, setGuarnicion] = useState("");
   const [cantidad, setCantidad] = useState(1);
@@ -25,6 +28,7 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
 
   const maxima = cantidadMaxima(plato.disponibles);
   const necesitaTelefono = telefonoPerfil === null || telefonoPerfil.trim() === "";
+  const online = pagoDisponible && pago === "online";
   const bloqueado = !dia.abierto || plato.disponibles === 0;
   const puede =
     !bloqueado &&
@@ -42,14 +46,15 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
     setError(null);
     setHecho(false);
     try {
-      await pedir(
-        armarPedido({
+      await pedir({
+        ...armarPedido({
           platoId: plato._id,
           guarnicion,
           cantidad,
           telefono: necesitaTelefono ? telefono : "",
         }),
-      );
+        ...(pagoDisponible ? { pago } : {}),
+      });
       setHecho(true);
     } catch (err) {
       setError(mensajeDeError(err));
@@ -113,12 +118,16 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
           />
         </label>
       )}
+      {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
       <p className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">Total</span>
         <span className="cifras text-xl font-bold">{formatearPesos(plato.precio * Math.max(cantidad, 0))}</span>
       </p>
       <p className="text-sm text-text-muted">
-        {horarioTexto(dia)}. Pago al retirar, en el local.
+        {horarioTexto(dia)}.{" "}
+        {online
+          ? "Te llevamos a Mercado Pago para pagar. La vianda se confirma cuando se aprueba el pago."
+          : "Pago al retirar, en el local."}
       </p>
       {error !== null && (
         <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
@@ -127,7 +136,9 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
       )}
       {hecho && (
         <p role="status" className="rounded-md border border-primary px-3 py-2 font-semibold">
-          ¡Listo! Tu vianda está confirmada. La ves abajo en Mis viandas.
+          {online
+            ? "¡Listo! Tu vianda espera el pago. La ves abajo en Mis viandas para pagarla."
+            : "¡Listo! Tu vianda está confirmada. La ves abajo en Mis viandas."}
         </p>
       )}
       <button

@@ -3,9 +3,19 @@ import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import {
+  MENSAJES_PAGO_ONLINE,
+  assertCancelableSinProcesando,
+  cancelarPedidoImpago,
+  estadoPagoOnline,
+  iniciarPagoOnline,
+  pagadoOnline,
+  pagoOnlineDisponible,
+  pasarAPagarEnElLocal,
+} from "./_lib/pagosOrden";
 import { normalizarTelefono, nuevoToken } from "./_lib/takeawayPedido";
 import { CANTIDAD_MAX, MENSAJES_VIANDAS, diasPedibles, etiquetaDia, getViandas, instanteEn } from "./_lib/viandas";
-import { customerMutation, customerQuery, publicQuery } from "./_lib/wrappers";
+import { type CustomerMutationCtx, customerMutation, customerQuery, publicQuery } from "./_lib/wrappers";
 
 /**
  * Customer side of viandas (docs/features/viandas.md S3, S6, S7, S8, S9, S12, S13). The
@@ -80,16 +90,22 @@ export const menus = publicQuery({
   },
 });
 
-/** S3: orders a vianda (R1–R4). Returns the order's token. */
+/**
+ * S3: orders a vianda (R1–R4). Returns the order's token. Pago online (pagos-mercadopago
+ * L11): the cupo is held while the order waits for its payment; the checkout opens here.
+ */
 export const pedir = customerMutation({
   args: {
     platoId: v.id("viandaPlatos"),
     guarnicion: v.optional(v.string()),
     cantidad: v.number(),
     telefono: v.optional(v.string()),
+    pago: v.optional(v.union(v.literal("al_retirar"), v.literal("online"))),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
+    const pago = args.pago ?? "al_retirar";
+    if (pago === "online" && !pagoOnlineDisponible()) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noDisponible);
     const { zonaHoraria } = await getConfiguracion(ctx);
     const { cierre, retiro } = await getViandas(ctx);
     if (!Number.isSafeInteger(args.cantidad) || args.cantidad < 1 || args.cantidad > CANTIDAD_MAX) {
@@ -119,7 +135,7 @@ export const pedir = customerMutation({
     await ctx.db.patch(plato._id, { reservados: plato.reservados + args.cantidad });
 
     const token = nuevoToken();
-    await ctx.db.insert("orders", {
+    const id = await ctx.db.insert("orders", {
       canal: "vianda",
       estado: "aceptado",
       vianda: {
@@ -134,9 +150,10 @@ export const pedir = customerMutation({
         ...(args.guarnicion === undefined ? {} : { guarnicion: args.guarnicion }),
         cantidad: args.cantidad,
         precioUnitario: plato.precio,
-        pago: "al_retirar",
+        pago,
       },
     });
+    if (pago === "online") await iniciarPagoOnline(ctx, (await ctx.db.get(id))!);
     return { token };
   },
 });
@@ -146,22 +163,47 @@ function cancelable(now: number, zona: string, cierre: string, order: Doc<"order
   return order.estado === "aceptado" && order.vianda !== undefined && abierto(now, zona, cierre, order.vianda.fecha);
 }
 
+/** The caller's own vianda order of `token`; anyone else's is "not found". */
+async function propio(ctx: CustomerMutationCtx, token: string) {
+  const order = await ctx.db
+    .query("orders")
+    .withIndex("by_vianda_token", (q) => q.eq("vianda.token", token))
+    .unique();
+  if (order === null || order.vianda === undefined || order.vianda.customerId !== ctx.customer._id) throw accessError("NOT_FOUND");
+  return order;
+}
+
 /** S7: the customer cancels their own order before the cierre (R2), freeing the cupo (R5). */
 export const cancelar = customerMutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const order = await ctx.db
-      .query("orders")
-      .withIndex("by_vianda_token", (q) => q.eq("vianda.token", token))
-      .unique();
-    if (order === null || order.vianda === undefined || order.vianda.customerId !== ctx.customer._id) throw accessError("NOT_FOUND");
+    const order = await propio(ctx, token);
+    // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
+    if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+    await assertCancelableSinProcesando(ctx, order);
     if (order.estado !== "aceptado") throw accessError("INVALID_TRANSITION");
     const now = Date.now();
     const { zonaHoraria } = await getConfiguracion(ctx);
     if (!cancelable(now, zonaHoraria, (await getViandas(ctx)).cierre, order)) throw accessError("CONFLICT", MENSAJES_VIANDAS.cancelarCerrado);
-    await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: MENSAJES_VIANDAS.motivoCliente });
-    const plato = await ctx.db.get(order.vianda.platoId);
-    if (plato !== null) await ctx.db.patch(plato._id, { reservados: Math.max(0, plato.reservados - order.vianda.cantidad) });
+    await cancelarPedidoImpago(ctx, order, MENSAJES_VIANDAS.motivoCliente);
+    return null;
+  },
+});
+
+/** pagos-mercadopago S3: (re)opens the checkout of the caller's order still waiting for its payment. */
+export const pagarOnline = customerMutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await iniciarPagoOnline(ctx, await propio(ctx, token));
+    return null;
+  },
+});
+
+/** pagos-mercadopago S8: the caller pays at pickup instead. */
+export const pagarEnElLocal = customerMutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await pasarAPagarEnElLocal(ctx, await propio(ctx, token));
     return null;
   },
 });
@@ -190,7 +232,9 @@ export const misPedidos = customerQuery({
         cantidad: p.cantidad,
         total: p.precioUnitario * p.cantidad,
         estado: order.estado,
-        cancelable: cancelable(now, zonaHoraria, cierre, order),
+        cancelable: cancelable(now, zonaHoraria, cierre, order) && !pagadoOnline(order),
+        pago: p.pago,
+        pagoOnline: await estadoPagoOnline(ctx, order),
       });
     }
     return out;

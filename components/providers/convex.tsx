@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { ConvexProvider, ConvexReactClient } from "convex/react";
+import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { ReactNode } from "react";
 
@@ -19,11 +19,25 @@ export function ConvexConClerk({ children }: { children: ReactNode }) {
   );
 }
 
+/** Never signed in: no token is ever sent. Module scope keeps the hook result stable. */
+const sinSesion = {
+  isLoading: false,
+  isAuthenticated: false,
+  fetchAccessToken: async () => null,
+};
+const useSinSesion = () => sinSesion;
+
 /**
  * Anonymous Convex client, only for local production builds (CI e2e) where Clerk
  * has no keys and keyless mode does not run. Staging and production always have
  * keys: lib/env.ts refuses to boot without them.
+ * It still provides the auth context, so screens calling `useConvexAuth()`
+ * (e.g. the take-away checkout) render as signed out instead of crashing.
  */
 export function ConvexSinAuth({ children }: { children: ReactNode }) {
-  return <ConvexProvider client={convex}>{children}</ConvexProvider>;
+  return (
+    <ConvexProviderWithAuth client={convex} useAuth={useSinSesion}>
+      {children}
+    </ConvexProviderWithAuth>
+  );
 }

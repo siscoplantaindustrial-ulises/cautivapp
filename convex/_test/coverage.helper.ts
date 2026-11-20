@@ -15,6 +15,7 @@ export const IDENTITY_LEVEL = [
   "_lib/resolve:resolveForAction",
   "_lib/resolve:resolveRecordForAction",
   "bootstrap:bootstrapOwner",
+  "conciliacion:conciliar",
   "customers:requestDeletion",
   "takeawayPanel:marcarRevision",
   "users:ensureUser",
@@ -79,7 +80,14 @@ export const USER_LEVEL = [
   "customers:me",
   "customers:register",
 ];
-export const CUSTOMER_LEVEL = ["customers:update", "viandas:cancelar", "viandas:misPedidos", "viandas:pedir"];
+export const CUSTOMER_LEVEL = [
+  "customers:update",
+  "viandas:cancelar",
+  "viandas:misPedidos",
+  "viandas:pagarEnElLocal",
+  "viandas:pagarOnline",
+  "viandas:pedir",
+];
 /**
  * The only id arguments a customer-level function may take: references to public catalog
  * rows anyone can list (`viandas:menus`), never to a person's data. Exact map: function
@@ -94,6 +102,7 @@ export const PUBLIC_LEVEL = [
   "cartaPublica:plato",
   "cartaPublica:precio",
   "customers:currentPolicy",
+  "pagosOnline:disponible",
   "takeaway:estado",
   "takeaway:seguimiento",
   "viandas:menus",
@@ -102,4 +111,27 @@ export const PUBLIC_LEVEL = [
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
  * each validates every input itself and returns only what the caller created.
  */
-export const PUBLIC_MUTATIONS = ["takeaway:cancelarPorCliente", "takeaway:confirmar"];
+export const PUBLIC_MUTATIONS = [
+  "takeaway:cancelarPorCliente",
+  "takeaway:confirmar",
+  "takeaway:pagarEnElLocal",
+  "takeaway:pagarOnline",
+];
+/**
+ * Webhook functions (webhookAction, internalWebhookMutation; marker "none"): exact list.
+ * They authenticate the provider by signature and only record the delivery.
+ */
+export const WEBHOOKS = [
+  "conciliacion:aplicarConsulta",
+  "conciliacion:posponer",
+  "devoluciones:aprobada",
+  "devoluciones:fallida",
+  "devoluciones:rechazada",
+  "pagosOnline:aplicarVencimiento",
+  "pagosOnline:preferenciaCreada",
+  "pagosOnline:preferenciaFallida",
+  "pagosProceso:aplicar",
+  "pagosProceso:fallar",
+  "pagosWebhook:mercadopago",
+  "pagosWebhook:registrar",
+];

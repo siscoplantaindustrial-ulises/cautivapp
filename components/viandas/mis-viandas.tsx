@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import { botonSecundario, tarjeta } from "@/components/acceso/estilos";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/viandas/viandas";
+import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
 import { mensajeDeError } from "./error";
 
 type Pedido = FunctionReturnType<typeof api.viandas.misPedidos>[number];
@@ -34,6 +35,8 @@ const fechaCorta = (fecha: string): string => `${fecha.slice(8, 10)}/${fecha.sli
 
 function PedidoFila({ pedido: p }: { pedido: Pedido }) {
   const cancelar = useMutation(api.viandas.cancelar);
+  const pagarOnline = useMutation(api.viandas.pagarOnline);
+  const pagarEnElLocal = useMutation(api.viandas.pagarEnElLocal);
   const [error, setError] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
 
@@ -62,6 +65,17 @@ function PedidoFila({ pedido: p }: { pedido: Pedido }) {
         {fechaCorta(p.fecha)} · {franjaEtiqueta(p.franja)}
       </p>
       <p className="font-semibold">{etiquetaEstado(p.estado)}</p>
+      <p className="text-sm text-text-muted">
+        {p.pago === "online" ? (p.pagoOnline?.aprobado ? "Pagada online" : "Pago online") : "Pago al retirar"}
+      </p>
+      {p.pago === "online" && p.pagoOnline !== null && p.estado !== "cancelado" && (
+        <EstadoPagoOnline
+          pagoOnline={p.pagoOnline}
+          onReintentar={() => pagarOnline({ token: p.token })}
+          onPagarEnElLocal={() => pagarEnElLocal({ token: p.token })}
+          mensajeError={mensajeDeError}
+        />
+      )}
       {error !== null && (
         <p role="alert" className="rounded-md bg-danger px-3 py-2 font-semibold text-bg">
           {error}

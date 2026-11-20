@@ -178,6 +178,27 @@ describe("S12 R6: límite de pedidos sin pagar por teléfono", () => {
     await confirmar(f, pedido(c, { telefono: "351 1234567" }));
   });
 
+  it("S14: open orders paid online do not count; the exact message and nothing stored for orders waiting for their payment", async () => {
+    const { f, c } = await abierto();
+    await confirmar(f, pedido(c));
+    await confirmar(f, pedido(c));
+    const ids = (await ordersOf(f)).orders.map((o) => o._id as Id<"orders">);
+    const marcar = (id: Id<"orders">, extra: Record<string, unknown>) =>
+      f.t.run(async (ctx) => ctx.db.patch(id, { takeAway: { ...(await ctx.db.get(id))!.takeAway!, pago: "online", ...extra } }));
+    // Waiting for their online payment: still counted.
+    for (const id of ids) await marcar(id, {});
+    await expectRejectedUnchanged(f, () => confirmar(f, pedido(c)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
+    expect(MENSAJES_PEDIDO_TAKE_AWAY.limite).toBe(
+      "Ya hay 2 pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.",
+    );
+    // Paid online: no longer counted.
+    for (const id of ids) await marcar(id, { pagoAprobadoEn: AHORA });
+    await confirmar(f, pedido(c));
+    await confirmar(f, pedido(c));
+    expect((await ordersOf(f)).orders).toHaveLength(4);
+    await expectRejectedUnchanged(f, () => confirmar(f, pedido(c)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
+  });
+
   it("a delivered or cancelled order no longer counts", async () => {
     const { f, c } = await abierto();
     await confirmar(f, pedido(c));

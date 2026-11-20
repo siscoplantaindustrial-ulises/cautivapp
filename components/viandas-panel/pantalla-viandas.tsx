@@ -137,6 +137,7 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
   const cancelar = useMutation(api.viandasPanel.cancelar);
   const accion = useAccion(mensajes);
   const [cancelando, setCancelando] = useState(false);
+  const [cobrando, setCobrando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const id: Id<"orders"> = pedido._id;
   const acciones = accionesDe(pedido.estado, permisos);
@@ -157,13 +158,18 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
         {pedido.guarnicion ? ` con ${pedido.guarnicion}` : ""}
       </p>
       <p>
-        <span className="font-semibold">Pago:</span> Al retirar ·{" "}
-        <span className={pedido.cobrado ? "font-semibold text-success" : ""}>{pedido.cobrado ? "Cobrado" : "No cobrado"}</span>
+        <span className="font-semibold">Pago:</span> {pedido.pago === "online" ? "Pagado online" : "Al retirar"}
+        {pedido.pago !== "online" && (
+          <>
+            {" · "}
+            <span className={pedido.cobrado ? "font-semibold text-success" : ""}>{pedido.cobrado ? "Cobrado" : "No cobrado"}</span>
+          </>
+        )}
       </p>
       {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
       {pedido.motivoCancelacion && <p className="text-sm italic">Motivo: {pedido.motivoCancelacion}</p>}
 
-      {acciones.length > 0 && !cancelando && (
+      {acciones.length > 0 && !cancelando && !cobrando && (
         <div className="mt-1 flex flex-wrap gap-3">
           {acciones.includes("listo") && (
             <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => accion.correr(() => marcarListo({ orderId: id }), "")}>
@@ -171,8 +177,13 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
             </button>
           )}
           {acciones.includes("entregar") && (
-            <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => accion.correr(() => entregar({ orderId: id }), "")}>
-              Entregado y cobrado
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => (pedido.pago === "online" ? accion.correr(() => entregar({ orderId: id }), "") : setCobrando(true))}
+            >
+              {pedido.pago === "online" ? "Entregar" : "Entregar y cobrar"}
             </button>
           )}
           {acciones.includes("cancelar") && (
@@ -180,6 +191,29 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
               Cancelar
             </button>
           )}
+        </div>
+      )}
+      {cobrando && (
+        <div className="mt-1 flex flex-col gap-3">
+          <p className="font-semibold">¿Cómo se cobró?</p>
+          <div className="flex flex-wrap gap-3">
+            {(["efectivo", "transferencia"] as const).map((medio) => (
+              <button
+                key={medio}
+                type="button"
+                className={botonPrincipal}
+                disabled={accion.pendiente}
+                onClick={async () => {
+                  if (await accion.correr(() => entregar({ orderId: id, medio }), "")) setCobrando(false);
+                }}
+              >
+                {medio === "efectivo" ? "Efectivo" : "Transferencia"}
+              </button>
+            ))}
+            <button type="button" className={botonSecundario} onClick={() => setCobrando(false)}>
+              Volver
+            </button>
+          </div>
         </div>
       )}
       {cancelando && (

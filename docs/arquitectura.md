@@ -9,7 +9,7 @@
 | Estilos | Tailwind CSS | Tokens de `docs/diseno.md` como tema |
 | Backend y datos | Convex | Datos, reglas de negocio, validaciones, tiempo real, tareas programadas, archivos, webhooks (HTTP actions) |
 | Identidad | Clerk | Inicio de sesión, recuperación de acceso. Los permisos los resuelve la app, no Clerk. |
-| Pagos | Mercado Pago Checkout Pro | Crear cobros, procesar pagos, notificar por webhook, devoluciones |
+| Pagos | Mercado Pago Checkout Pro (API de Orders) | Crear órdenes de cobro, procesar pagos, notificar por webhook, devoluciones |
 | Email | Resend | Recibos, confirmaciones, recordatorios |
 | Hosting | Vercel (plan pago: el uso es comercial) | Despliegue de Next.js |
 
@@ -86,8 +86,8 @@ Granulares. Un rol es un conjunto de permisos configurable.
 
 Detalle en `docs/decisiones/ADR-004-pagos.md` y en la spec `pagos-mercadopago`.
 
-- El backend crea la preferencia con el monto calculado en el servidor y una `external_reference` propia.
-- Confirmación solo por webhook: validar firma, consultar el pago en la API, verificar monto, moneda y referencia.
+- Un intento de pago = una orden de Mercado Pago (API de Orders, `POST /v1/orders`, `type: online`, `processing_mode: manual`): el backend la crea con el monto calculado en el servidor y una `external_reference` propia, y redirige al `checkout_url`. La API de Preferencias dejó de usarse.
+- Confirmación solo por webhook (evento "Order (Mercado Pago)"): validar firma, consultar la orden en la API (`GET /v1/orders/{id}`), verificar monto, moneda y referencia.
 - Idempotencia por clave en toda operación sensible: crear pago, confirmar pago, aplicar descuento, acreditar puntos, devolver, descontar stock.
 - Una reserva de saldo en curso no se libera por tiempo sin antes consultar el estado real del pago. Un pago aprobado tarde se concilia, nunca se pierde.
 

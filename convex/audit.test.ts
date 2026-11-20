@@ -47,6 +47,9 @@ describe("S9: closed catalog", () => {
         "modifierOptions.priceChange",
         "orderItems.void",
         "orders.cancel",
+        "payments.refund",
+        "payments.register",
+        "payments.revision",
         "products.priceChange",
         "roles.create",
         "roles.update",
@@ -63,7 +66,7 @@ describe("S9: closed catalog", () => {
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".
-    const conMotivo = ["orderItems.void", "orders.cancel"];
+    const conMotivo = ["orderItems.void", "orders.cancel", "payments.refund"];
     for (const [accion, def] of Object.entries(AUDIT_CATALOG)) {
       expect(AUDIT_ENTIDADES).toContain(def.entidad);
       expect(def.motivoObligatorio, accion).toBe(conMotivo.includes(accion));

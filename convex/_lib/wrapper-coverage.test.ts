@@ -7,6 +7,7 @@ import {
   PUBLIC_LEVEL,
   PUBLIC_MUTATIONS,
   USER_LEVEL,
+  WEBHOOKS,
   findUnwrapped,
   scan,
   type ModuleMap,
@@ -85,7 +86,9 @@ describe("S5/S10: no business function without an access wrapper", () => {
     for (const { name, value } of await scan(deployable)) {
       const m = getAccessMarker(value);
       if (m?.kind !== "wrapper") continue;
-      const processor = /^(internalRecord|publicQuery|publicMutation)/.test(m.wrapper);
+      const processor = /^(internalRecord|publicQuery|publicMutation|webhookAction$|internalWebhookMutation$)/.test(
+        m.wrapper,
+      );
       expect(m.permission === "none", name).toBe(processor);
     }
   });
@@ -116,6 +119,20 @@ describe("S5/S10: no business function without an access wrapper", () => {
       .map((r) => r.name)
       .sort();
     expect(found).toEqual([...PUBLIC_MUTATIONS].sort());
+  });
+
+  it("webhook functions are exactly the listed ones, and the ledger write is internal", async () => {
+    const found = (await scan(deployable)).filter((r) => {
+      const m = getAccessMarker(r.value);
+      return m?.kind === "wrapper" && /^(webhookAction|internalWebhookMutation)$/.test(m.wrapper);
+    });
+    expect(found.map((r) => r.name).sort()).toEqual([...WEBHOOKS].sort());
+    for (const { name, value } of found) {
+      const m = getAccessMarker(value);
+      const f = value as { isHttp?: boolean; isInternal?: boolean };
+      if (m?.kind === "wrapper" && m.wrapper === "webhookAction") expect(Boolean(f.isHttp), name).toBe(true);
+      else expect(Boolean(f.isInternal), name).toBe(true);
+    }
   });
 
   it("publicQuery functions are exactly the listed ones", async () => {

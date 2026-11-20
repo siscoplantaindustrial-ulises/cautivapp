@@ -184,8 +184,10 @@ function TarjetaPedido({
   const entregar = useMutation(api.takeawayPanel.entregarYCobrar);
   const accion = useAccion(mensajes);
   const [rechazando, setRechazando] = useState(false);
+  const [cobrando, setCobrando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const id: Id<"orders"> = pedido._id;
+  const online = pedido.pago === "online";
   const acciones = accionesDe(pedido, puedeGestionar);
 
   return (
@@ -217,8 +219,9 @@ function TarjetaPedido({
         ))}
       </ul>
       {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
+      {online && <p className="font-semibold">Pagado online</p>}
 
-      {acciones.length > 0 && !rechazando && (
+      {acciones.length > 0 && !rechazando && !cobrando && (
         <div className="mt-1 flex flex-wrap gap-3">
           {acciones.includes("aceptar") && (
             <button
@@ -235,9 +238,9 @@ function TarjetaPedido({
               type="button"
               className={botonPrincipal}
               disabled={accion.pendiente}
-              onClick={() => accion.correr(() => entregar({ orderId: id }), "")}
+              onClick={() => (online ? accion.correr(() => entregar({ orderId: id }), "") : setCobrando(true))}
             >
-              Entregado y cobrado
+              {online ? "Entregar" : "Entregar y cobrar"}
             </button>
           )}
           {acciones.includes("rechazar") && (
@@ -245,6 +248,29 @@ function TarjetaPedido({
               Rechazar
             </button>
           )}
+        </div>
+      )}
+      {cobrando && (
+        <div className="mt-1 flex flex-col gap-3">
+          <p className="font-semibold">¿Cómo se cobró?</p>
+          <div className="flex flex-wrap gap-3">
+            {(["efectivo", "transferencia"] as const).map((medio) => (
+              <button
+                key={medio}
+                type="button"
+                className={botonPrincipal}
+                disabled={accion.pendiente}
+                onClick={async () => {
+                  if (await accion.correr(() => entregar({ orderId: id, medio }), "")) setCobrando(false);
+                }}
+              >
+                {medio === "efectivo" ? "Efectivo" : "Transferencia"}
+              </button>
+            ))}
+            <button type="button" className={botonSecundario} onClick={() => setCobrando(false)}>
+              Volver
+            </button>
+          </div>
         </div>
       )}
       {rechazando && (

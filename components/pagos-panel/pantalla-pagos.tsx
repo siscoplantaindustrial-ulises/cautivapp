@@ -1,0 +1,125 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useState } from "react";
+import type { MensajesApi } from "@/bars";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { api } from "@/convex/_generated/api";
+import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
+import { formatearFecha } from "@/lib/auditoria/formato";
+import { ESTADOS_DEVOLUCION, ESTADOS_PAGO, MEDIOS_PAGO, montoDeDevolucion, restanteDeDevolucion } from "@/lib/pagos/devolucion";
+
+type Pago = FunctionReturnType<typeof api.devoluciones.lista>[number];
+
+/** `/panel/pagos`: pagos recientes (los que están en revisión primero) y devoluciones (S7). */
+export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
+  const pagos = useQuery(api.devoluciones.lista, {});
+  return (
+    <div className="flex flex-col gap-6 p-4 sm:p-6">
+      <h1 className="text-2xl font-bold">Pagos</h1>
+      {pagos === undefined ? (
+        <p role="status" className="text-text-muted">
+          Cargando pagos…
+        </p>
+      ) : pagos.length === 0 ? (
+        <p className="text-text-muted">Todavía no hay pagos para mostrar.</p>
+      ) : (
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {pagos.map((p) => (
+            <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria: string; mensajes: MensajesApi }) {
+  const devolver = useMutation(api.devoluciones.devolver);
+  const accion = useAccion(mensajes);
+  const [abierto, setAbierto] = useState(false);
+  const [monto, setMonto] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const restante = restanteDeDevolucion(pago);
+  const centavos = montoDeDevolucion(monto, restante);
+
+  return (
+    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pago.revision !== null ? "border-danger" : "border-rule"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-lg font-bold">{pago.pedido.cliente}</p>
+        <p className="text-lg font-bold">{formatearPesos(pago.monto)}</p>
+      </div>
+      <p className="text-text-muted">
+        {MEDIOS_PAGO[pago.medio] ?? pago.medio} · {ESTADOS_PAGO[pago.estado] ?? pago.estado} · {formatearFecha(pago.creadoEn, zonaHoraria)}
+        {pago.registradoPor !== null ? ` · Cargó ${pago.registradoPor}` : ""}
+      </p>
+      {pago.revision !== null && (
+        <p role="alert" className="font-semibold text-danger">
+          En revisión: {pago.revision}
+        </p>
+      )}
+      {pago.devuelto > 0 && <p className="font-semibold">Devuelto: {formatearPesos(pago.devuelto)}</p>}
+      {pago.devoluciones.length > 0 && (
+        <ul className="flex flex-col gap-1 text-sm">
+          {pago.devoluciones.map((d) => (
+            <li key={d._id}>
+              <span className="font-semibold">{formatearPesos(d.monto)}</span> · {ESTADOS_DEVOLUCION[d.estado] ?? d.estado} · {d.motivo}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {pago.puedeDevolver && !abierto && (
+        <div>
+          <button type="button" className={botonSecundario} onClick={() => setAbierto(true)}>
+            Devolver
+          </button>
+        </div>
+      )}
+      {pago.puedeDevolver && abierto && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (centavos === null) return;
+            if (await accion.correr(() => devolver({ paymentId: pago._id, monto: centavos, motivo }), "Devolución registrada.")) {
+              setAbierto(false);
+              setMonto("");
+              setMotivo("");
+            }
+          }}
+        >
+          <label className={etiqueta}>
+            Monto a devolver (en pesos, hasta {formatearPesos(restante)})
+            <input className={campo} inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} required />
+          </label>
+          <div>
+            <button type="button" className={botonSecundario} onClick={() => setMonto(centavosATexto(restante))}>
+              Devolver todo
+            </button>
+          </div>
+          <label className={etiqueta}>
+            Motivo de la devolución
+            <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
+          </label>
+          {monto !== "" && centavos === null && (
+            <p role="alert" className="font-semibold text-danger">
+              Ingresá un monto válido, mayor a cero y de hasta {formatearPesos(restante)}.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" className={botonPeligro} disabled={accion.pendiente || centavos === null || motivo.trim() === ""}>
+              Confirmar devolución
+            </button>
+            <button type="button" className={botonPrincipal} onClick={() => setAbierto(false)}>
+              Volver
+            </button>
+          </div>
+        </form>
+      )}
+      <Avisos error={accion.error} hecho={accion.hecho} />
+    </li>
+  );
+}

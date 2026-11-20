@@ -3,10 +3,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import { pedidoCobrado } from "./_lib/cobros";
+import { MENSAJES_PAGO_ONLINE, cobrarAlEntregar, esperaPago, medioManualValidator } from "./_lib/pagosOrden";
 import { transicionValida } from "./_lib/pedidos";
 import { motivoValido } from "./_lib/takeawayPedido";
 import { MENSAJES_VIANDAS, fechaValida, getViandas, instanteEn } from "./_lib/viandas";
-import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrappers";
+import { authMutation, authQuery, can, requirePermission, type AuthMutationCtx } from "./_lib/wrappers";
 
 /**
  * Panel backend of the daily vianda list (docs/features/viandas.md S5, S12, S14): the
@@ -19,6 +21,8 @@ import { authMutation, authQuery, can, type AuthMutationCtx } from "./_lib/wrapp
 async function pedidoVianda(ctx: AuthMutationCtx, orderId: Id<"orders">) {
   const order = await ctx.db.get(orderId);
   if (order === null || order.vianda === undefined) throw accessError("NOT_FOUND");
+  // pagos-mercadopago L11: hidden from the panel until its online payment is approved.
+  if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
   return { order, vianda: order.vianda };
 }
 
@@ -35,9 +39,12 @@ export const lista = authQuery({
         .query("orders")
         .withIndex("by_vianda_fecha", (q) => q.eq("vianda.fecha", fecha))
         .collect()
-    ).sort((a, b) => a.vianda!.franja.desde.localeCompare(b.vianda!.franja.desde) || a._creationTime - b._creationTime);
+    )
+      // pagos-mercadopago L11: an online order waits out of the panel until it is paid.
+      .filter((o) => !esperaPago(o))
+      .sort((a, b) => a.vianda!.franja.desde.localeCompare(b.vianda!.franja.desde) || a._creationTime - b._creationTime);
 
-    const pedidos = orders.map((order: Doc<"orders">) => {
+    const pedidos = await Promise.all(orders.map(async (order: Doc<"orders">) => {
       const p = order.vianda!;
       return {
         _id: order._id,
@@ -50,11 +57,11 @@ export const lista = authQuery({
         pago: p.pago,
         estado: order.estado,
         ...(order.motivoCancelacion === undefined ? {} : { motivoCancelacion: order.motivoCancelacion }),
-        cobrado: p.cobradoEn !== undefined,
+        cobrado: await pedidoCobrado(ctx, order),
         creadoEn: order._creationTime,
         ...(conMontos ? { total: p.precioUnitario * p.cantidad } : {}),
       };
-    });
+    }));
 
     // R6: totals over non-cancelled orders only, per plato then guarnición (order of first
     // appearance). A plato without guarnición adds to its total and to no guarnición.
@@ -87,14 +94,19 @@ export const marcarListo = authMutation({
   },
 });
 
-/** S12: `listo` → `entregado`, recording the cash collected at pickup (like take-away). */
+/**
+ * S12 + pagos S6: `listo` → `entregado` (like take-away): `medio` is required unless the order
+ * was paid online, and a manual payment is recorded (`payments.register` is needed too).
+ */
 export const entregarYCobrar = authMutation({
-  args: { orderId: v.id("orders") },
+  args: { orderId: v.id("orders"), medio: v.optional(medioManualValidator) },
   permission: "orders.cancel",
   handler: async (ctx, args) => {
-    const { order, vianda } = await pedidoVianda(ctx, args.orderId);
+    if (args.medio !== undefined) requirePermission(ctx, "payments.register");
+    const { order } = await pedidoVianda(ctx, args.orderId);
     if (!transicionValida(order.canal, order.estado, "entregado")) throw accessError("INVALID_TRANSITION");
-    await ctx.db.patch(order._id, { estado: "entregado", vianda: { ...vianda, cobradoEn: Date.now(), cobradoPor: ctx.user._id } });
+    await cobrarAlEntregar(ctx, order, args.medio);
+    await ctx.db.patch(order._id, { estado: "entregado" });
     return null;
   },
 });
