@@ -9,6 +9,9 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
 import { formatearFecha } from "@/lib/auditoria/formato";
+import { SelectorMotivo } from "@/components/motivos/selector-motivo";
+import { MOTIVOS_DEVOLUCION } from "@/lib/motivos/motivos";
+import { filtrarPagos } from "@/lib/pagos-panel/filtrar";
 import { ESTADOS_DEVOLUCION, ESTADOS_PAGO, MEDIOS_PAGO, montoDeDevolucion, restanteDeDevolucion } from "@/lib/pagos/devolucion";
 
 type Pago = FunctionReturnType<typeof api.devoluciones.lista>[number];
@@ -16,6 +19,9 @@ type Pago = FunctionReturnType<typeof api.devoluciones.lista>[number];
 /** `/panel/pagos`: pagos recientes (los que están en revisión primero) y devoluciones (S7). */
 export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
   const pagos = useQuery(api.devoluciones.lista, {});
+  const [busqueda, setBusqueda] = useState("");
+  const [soloRevision, setSoloRevision] = useState(false);
+  const visibles = pagos === undefined ? [] : filtrarPagos(pagos, busqueda, soloRevision);
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6">
       <h1 className="text-2xl font-bold">Pagos</h1>
@@ -26,11 +32,39 @@ export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; 
       ) : pagos.length === 0 ? (
         <p className="text-text-muted">Todavía no hay pagos para mostrar.</p>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
-          {pagos.map((p) => (
-            <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} />
-          ))}
-        </ul>
+        <>
+          <div className="flex flex-wrap items-end gap-3">
+            <label className={`${etiqueta} min-w-60 flex-1`}>
+              Buscar por cliente o monto
+              <input
+                type="search"
+                className={campo}
+                value={busqueda}
+                placeholder="Ej.: María o 12000"
+                onChange={(e) => setBusqueda(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              aria-pressed={soloRevision}
+              className={soloRevision ? botonPrincipal : botonSecundario}
+              onClick={() => setSoloRevision((v) => !v)}
+            >
+              Solo en revisión
+            </button>
+          </div>
+          {visibles.length === 0 ? (
+            <p role="status" className="text-text-muted">
+              Ningún pago coincide con la búsqueda.
+            </p>
+          ) : (
+            <ul className="grid gap-4 lg:grid-cols-2">
+              {visibles.map((p) => (
+                <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
@@ -41,7 +75,7 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
   const accion = useAccion(mensajes);
   const [abierto, setAbierto] = useState(false);
   const [monto, setMonto] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState<string | null>(null);
   const restante = restanteDeDevolucion(pago);
   const centavos = montoDeDevolucion(monto, restante);
 
@@ -83,11 +117,11 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
           className="flex flex-col gap-3"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (centavos === null) return;
+            if (centavos === null || motivo === null) return;
             if (await accion.correr(() => devolver({ paymentId: pago._id, monto: centavos, motivo }), "Devolución registrada.")) {
               setAbierto(false);
               setMonto("");
-              setMotivo("");
+              setMotivo(null);
             }
           }}
         >
@@ -100,20 +134,24 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
               Devolver todo
             </button>
           </div>
-          <label className={etiqueta}>
-            Motivo de la devolución
-            <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
-          </label>
+          <SelectorMotivo motivos={MOTIVOS_DEVOLUCION} legend="Motivo de la devolución" onChange={setMotivo} />
           {monto !== "" && centavos === null && (
             <p role="alert" className="font-semibold text-danger">
               Ingresá un monto válido, mayor a cero y de hasta {formatearPesos(restante)}.
             </p>
           )}
           <div className="flex flex-wrap gap-3">
-            <button type="submit" className={botonPeligro} disabled={accion.pendiente || centavos === null || motivo.trim() === ""}>
+            <button type="submit" className={botonPeligro} disabled={accion.pendiente || centavos === null || motivo === null}>
               Confirmar devolución
             </button>
-            <button type="button" className={botonPrincipal} onClick={() => setAbierto(false)}>
+            <button
+              type="button"
+              className={botonSecundario}
+              onClick={() => {
+                setAbierto(false);
+                setMotivo(null);
+              }}
+            >
               Volver
             </button>
           </div>
