@@ -514,8 +514,9 @@ describe("S11 R5: pedido no retirado al cierre del día queda marcado para revis
 describe("crons", () => {
   it("runs the review marker every 15 minutes", async () => {
     const crons = (await import("./crons")).default as unknown as { crons: Record<string, { schedule: unknown; name: string }> };
-    const jobs = Object.values(crons.crons);
+    // Other features add their own crons (pagos-mercadopago T7); this one must stay as is.
+    const jobs = Object.values(crons.crons).filter((j) => j.name === "takeawayPanel:marcarRevision");
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]).toMatchObject({ name: "takeawayPanel:marcarRevision", schedule: { type: "interval", minutes: 15 } });
+    expect(jobs[0]).toMatchObject({ schedule: { type: "interval", minutes: 15 } });
   });
 });

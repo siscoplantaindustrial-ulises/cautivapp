@@ -15,6 +15,7 @@ export const IDENTITY_LEVEL = [
   "_lib/resolve:resolveForAction",
   "_lib/resolve:resolveRecordForAction",
   "bootstrap:bootstrapOwner",
+  "conciliacion:conciliar",
   "customers:requestDeletion",
   "takeawayPanel:marcarRevision",
   "users:ensureUser",
@@ -121,6 +122,7 @@ export const PUBLIC_MUTATIONS = [
  * They authenticate the provider by signature and only record the delivery.
  */
 export const WEBHOOKS = [
+  "conciliacion:aplicarConsulta",
   "devoluciones:aprobada",
   "devoluciones:fallida",
   "devoluciones:rechazada",

@@ -387,7 +387,10 @@ export default defineSchema({
     .index("by_order", ["orderId"])
     .index("by_external_reference", ["externalReference"])
     .index("by_mp_payment", ["mpPaymentId"])
-    .index("by_estado", ["estado"]),
+    .index("by_estado", ["estado"])
+    // T7 (S8): bounded reads of due `pending` attempts and idle `processing`/`created` ones.
+    .index("by_estado_vence", ["estado", "venceEn"])
+    .index("by_estado_actualizado", ["estado", "actualizadoEn"]),
 
   /**
    * S7 R7: a refund is a new movement that references its payment and never deletes it.
@@ -407,7 +410,10 @@ export default defineSchema({
     registradoPor: v.id("users"),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
-  }).index("by_payment", ["paymentId"]),
+  })
+    .index("by_payment", ["paymentId"])
+    // T7 (S8): pending refunds under the retry cap.
+    .index("by_estado_intentos", ["estado", "intentos"]),
 
   /**
    * S4: every webhook delivery, valid or not (R4), as a ledger. `recursoId` is the
@@ -434,5 +440,8 @@ export default defineSchema({
     procesadoEn: v.optional(v.number()),
   })
     .index("by_recurso", ["proveedor", "recursoId"])
-    .index("by_estado", ["estado"]),
+    .index("by_estado", ["estado"])
+    // T7 (S8): bounded reads of what the reconciliation retries or purges.
+    .index("by_estado_intentos", ["estado", "intentos"])
+    .index("by_estado_recibido", ["estado", "recibidoEn"]),
 });
