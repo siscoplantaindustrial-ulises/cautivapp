@@ -413,6 +413,16 @@ describe("S8 L11 (e): the customer's choices", () => {
     expect((await intentos(f, order._id))[0].estado).toBe("cancelled");
   });
 
+  it("S15: the customer cannot cancel while a payment is processing; once it settles the rules apply again", async () => {
+    const { f, token, intento } = await pendiente();
+    await notificar(f, mp("920", "in_process", TOTAL, intento.externalReference!));
+    await expectRejectedUnchanged(f, () => f.t.mutation(fn.cancelarPorCliente, { token }), "CONFLICT", MENSAJES_PAGO_ONLINE.procesandoCancelar);
+    expect(MENSAJES_PAGO_ONLINE.procesandoCancelar).toBe("Tu pago se está procesando. Esperá el resultado antes de cancelar.");
+    expect(MENSAJES_PAGO_ONLINE.procesando).toBe("Tu pago se está procesando. Esperá el resultado antes de cambiar el medio de pago.");
+    await notificar(f, mp("920", "approved", TOTAL, intento.externalReference!));
+    await expectRejectedUnchanged(f, () => f.t.mutation(fn.cancelarPorCliente, { token }), "CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+  });
+
   it("a paid online order cannot be cancelled by the customer", async () => {
     const { f, token, intento } = await pendiente();
     await notificar(f, mp("910", "approved", TOTAL, intento.externalReference!));
@@ -458,6 +468,20 @@ describe("S9: online vianda orders", () => {
     const [pagado] = await ana.query(fn.misPedidos, {});
     expect(pagado).toMatchObject({ cancelable: false, pagoOnline: { aprobado: true } });
     await expectRejectedUnchanged(f, () => ana.mutation(fn.cancelarVianda, { token }), "CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+  });
+
+  it("S15: a processing payment blocks the customer cancel and keeps the cupo", async () => {
+    const { f, ana, token, plato, intento } = await vianda();
+    await notificar(f, mp("921", "in_process", 1700000, intento.externalReference!));
+    await expectRejectedUnchanged(f, () => ana.mutation(fn.cancelarVianda, { token }), "CONFLICT", MENSAJES_PAGO_ONLINE.procesandoCancelar);
+    expect((await plato()).reservados).toBe(2);
+  });
+
+  it("S15: a vianda with a pending (not processing) attempt still cancels and frees its cupo", async () => {
+    const { f, ana, token, order, plato } = await vianda();
+    await ana.mutation(fn.cancelarVianda, { token });
+    expect((await getOrder(f, order._id))!.estado).toBe("cancelado");
+    expect((await plato()).reservados).toBe(0);
   });
 
   it("expiry cancels it and frees its cupo", async () => {

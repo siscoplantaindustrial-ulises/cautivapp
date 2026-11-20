@@ -23,6 +23,7 @@ export const MENSAJES_PAGO_ONLINE = {
   noDisponible: "El pago online no está disponible por ahora. Podés pagar al retirar.",
   noEspera: "Este pedido no espera un pago online.",
   procesando: "Tu pago se está procesando. Esperá el resultado antes de cambiar el medio de pago.",
+  procesandoCancelar: "Tu pago se está procesando. Esperá el resultado antes de cancelar.",
   yaPagado: "Este pedido ya está pagado. Para cancelarlo comunicate con el bar.",
   esperandoPago: "Este pedido todavía espera el pago online.",
   vencido: "El pago no se aprobó a tiempo",
@@ -59,6 +60,15 @@ const esIntento = (p: Doc<"payments">) => p.medio === "mercadopago" && p.externa
 /** An attempt that can still be paid or is still being prepared. */
 const abierto = (p: Doc<"payments">, now: number) =>
   p.estado === "created" || p.estado === "processing" || (p.estado === "pending" && (p.venceEn ?? 0) > now);
+
+const hayIntentoProcesando = (intentos: Doc<"payments">[]) => intentos.some((p) => esIntento(p) && p.estado === "processing");
+
+/** S15 (L36): the customer cannot cancel while one of the order's online attempts is `processing`. */
+export async function assertCancelableSinProcesando(ctx: QueryCtx, o: Doc<"orders">): Promise<void> {
+  if (o.estado !== "cancelado" && hayIntentoProcesando(await intentosDe(ctx, o._id))) {
+    throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.procesandoCancelar);
+  }
+}
 
 /** S3: the amount of the order, from the server's own data (items or vianda price). */
 export async function montoDelPedido(ctx: QueryCtx, o: Doc<"orders">): Promise<number> {
@@ -139,7 +149,7 @@ export async function cancelarPedidoImpago(ctx: MutationCtx, o: Doc<"orders">, m
 export async function pasarAPagarEnElLocal(ctx: MutationCtx, o: Doc<"orders">): Promise<void> {
   if (!esperaPago(o)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noEspera);
   const intentos = await intentosDe(ctx, o._id);
-  if (intentos.some((p) => esIntento(p) && p.estado === "processing")) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.procesando);
+  if (hayIntentoProcesando(intentos)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.procesando);
   await cancelarIntentos(ctx, o._id);
   if (o.takeAway !== undefined) {
     await ctx.db.patch(o._id, { takeAway: { ...o.takeAway, pago: "al_retirar" } });

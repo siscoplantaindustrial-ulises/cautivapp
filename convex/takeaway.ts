@@ -5,6 +5,7 @@ import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_PAGO_ONLINE,
+  assertCancelableSinProcesando,
   cancelarPedidoImpago,
   esperaPago,
   estadoPagoOnline,
@@ -191,6 +192,7 @@ export const cancelarPorCliente = publicMutation({
     if (order === null) throw accessError("NOT_FOUND");
     // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
     if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+    await assertCancelableSinProcesando(ctx, order);
     if (order.estado !== "pendiente") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.noCancelable);
     await cancelarPedidoImpago(ctx, order, MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente);
     return null;

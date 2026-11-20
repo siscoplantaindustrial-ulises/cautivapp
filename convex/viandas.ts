@@ -5,6 +5,7 @@ import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_PAGO_ONLINE,
+  assertCancelableSinProcesando,
   cancelarPedidoImpago,
   estadoPagoOnline,
   iniciarPagoOnline,
@@ -179,6 +180,7 @@ export const cancelar = customerMutation({
     const order = await propio(ctx, token);
     // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
     if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+    await assertCancelableSinProcesando(ctx, order);
     if (order.estado !== "aceptado") throw accessError("INVALID_TRANSITION");
     const now = Date.now();
     const { zonaHoraria } = await getConfiguracion(ctx);
