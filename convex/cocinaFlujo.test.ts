@@ -145,7 +145,10 @@ describe("S8 (L3): el pedido sigue a sus ítems", () => {
     const c = await cartaDePrueba(f);
     const id = await mixto(f, c);
     const [milanesa] = await itemsOf(f, id);
-    await expectRejectedUnchanged(f, () => preparar(f, milanesa._id, "listo"), "INVALID_TRANSITION");
-    expect(await estadoPedido(f, id)).toBe("pendiente");
+    // pendiente → listo is valid since usabilidad S4; going back from listo is not.
+    await preparar(f, milanesa._id, "listo");
+    const antes = await estadoPedido(f, id);
+    await expectRejectedUnchanged(f, () => preparar(f, milanesa._id, "en_preparacion"), "INVALID_TRANSITION");
+    expect(await estadoPedido(f, id)).toBe(antes);
   });
 });

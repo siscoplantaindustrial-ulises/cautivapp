@@ -125,6 +125,8 @@ export interface TextosAvisos {
   dispositivo: { activo: string; inactivo: string };
   activar: string;
   desactivar: string;
+  administrar: string;
+  ocultar: string;
   activado: string;
   desactivado: string;
   permisoNegado: string;
@@ -193,6 +195,7 @@ export interface TextosCarta {
   intro: string;
   cargando: string;
   soloLectura: string;
+  buscar: { etiqueta: string; placeholder: string; sinResultados: string };
   /** Aviso S14: alguien más editó lo mismo y quedó la versión de quien guardó. */
   sobrescribio: string;
   comunes: { guardar: string; cancelar: string; editar: string; eliminar: string; subir: string; bajar: string; cerrar: string };

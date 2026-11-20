@@ -167,7 +167,9 @@ const SIGUIENTE_ITEM: Partial<Record<EstadoItem, EstadoItem>> = {
 };
 
 
-export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) => SIGUIENTE_ITEM[desde] === hacia;
+/** usabilidad-personal S4: the kitchen may also take an item straight from pendiente to listo. */
+export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) =>
+  SIGUIENTE_ITEM[desde] === hacia || (desde === "pendiente" && hacia === "listo");
 
 /**
  * cocina-y-barra R3/RF2 + L3: where the order stands after its items moved. Only forward

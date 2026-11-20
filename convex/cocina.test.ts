@@ -1,10 +1,15 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
-import { setup } from "./_test/access.fixture";
-import { cartaDePrueba, pedidos } from "./_test/orders.helper";
+import { MSG, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
+import { cartaDePrueba, getOrder, itemsOf, pedidos } from "./_test/orders.helper";
+import type { Id } from "./_generated/dataModel";
 
 const listos = makeFunctionReference<"query">("cocina:listosParaEntregar");
+const cola = makeFunctionReference<"query", Record<string, unknown>, { pedidos: { _id: string; cliente: string | null }[] }>("cocina:cola");
+const empezarTodo = makeFunctionReference<"mutation">("cocina:empezarTodo");
+const todoListo = makeFunctionReference<"mutation">("cocina:todoListo");
+const setSectors = makeFunctionReference<"mutation">("staff:setSectors");
 
 describe("S6: listosParaEntregar", () => {
   it("lists ready mesa orders but never vianda orders", async () => {
@@ -39,5 +44,119 @@ describe("S6: listosParaEntregar", () => {
     const ids = (await f.as("mozo").query(listos, {})).map((o: { _id: string }) => o._id);
     expect(ids).toEqual([id]);
     expect(ids).not.toContain(vianda);
+  });
+});
+
+const estados = async (f: Fixture, id: Id<"orders">) => (await itemsOf(f, id)).map((i) => i.estadoPreparacion);
+
+/** Milanesa (cocina), Flan (barra), Agua (no sector → barra). */
+async function mixto(f: Fixture) {
+  const c = await cartaDePrueba(f);
+  const { id } = await f.as("mozo").mutation(pedidos.crear, {
+    canal: "mesa",
+    items: [
+      { productId: c.milanesa, opciones: [c.jugosa], cantidad: 1 },
+      { productId: c.flan, opciones: [], cantidad: 1 },
+      { productId: c.agua, opciones: [], cantidad: 1 },
+    ],
+  });
+  return { c, id };
+}
+
+describe("S4: an item goes straight to listo", () => {
+  it("pendiente → listo without Preparar; the order follows its items", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const [a, b, c3] = await itemsOf(f, id);
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: a._id, estado: "listo" });
+    expect(await estados(f, id)).toEqual(["listo", "pendiente", "pendiente"]);
+    expect((await getOrder(f, id))?.estado).toBe("en_preparacion");
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: b._id, estado: "listo" });
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: c3._id, estado: "listo" });
+    expect((await getOrder(f, id))?.estado).toBe("listo");
+  });
+
+  it("pendiente → entregado is still rejected", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const [a] = await itemsOf(f, id);
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(pedidos.entregarItem, { itemId: a._id }), "INVALID_TRANSITION");
+  });
+});
+
+describe("S4: empezarTodo / todoListo", () => {
+  it("empezarTodo moves every pending live item to en_preparacion, skipping voided and listo ones", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const [a, , c3] = await itemsOf(f, id);
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: a._id, estado: "listo" });
+    await f.as("encargado").mutation(pedidos.anularItem, { itemId: c3._id, motivo: "Sin stock" });
+    await f.as("cocina").mutation(empezarTodo, { orderId: id });
+    expect(await estados(f, id)).toEqual(["listo", "en_preparacion", "pendiente"]);
+    expect((await itemsOf(f, id))[2].anulado).toBe(true);
+  });
+
+  it("todoListo marks every live item listo (from pendiente or en_preparacion), skips voided; the order becomes listo", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const [a, , c3] = await itemsOf(f, id);
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: a._id, estado: "en_preparacion" });
+    await f.as("encargado").mutation(pedidos.anularItem, { itemId: c3._id, motivo: "Sin stock" });
+    await f.as("cocina").mutation(todoListo, { orderId: id });
+    expect(await estados(f, id)).toEqual(["listo", "listo", "pendiente"]);
+    expect((await getOrder(f, id))?.estado).toBe("listo");
+  });
+
+  it("with a sector only its items move; an assigned member never touches other sectors", async () => {
+    const f = await setup();
+    const { c, id } = await mixto(f);
+    await f.as("cocina").mutation(todoListo, { orderId: id, sectorId: c.sectores.barra });
+    expect(await estados(f, id)).toEqual(["pendiente", "listo", "listo"]);
+
+    const g = await setup();
+    const m = await mixto(g);
+    await g.as("dueno").mutation(setSectors, { membershipId: g.memberships.cocina, sectores: [m.c.sectores.cocina] });
+    await expectRejectedUnchanged(g, () => g.as("cocina").mutation(todoListo, { orderId: m.id, sectorId: m.c.sectores.barra }), "FORBIDDEN", "No tenés asignado ese sector.");
+    await g.as("cocina").mutation(todoListo, { orderId: m.id });
+    expect(await estados(g, m.id)).toEqual(["listo", "pendiente", "pendiente"]);
+  });
+
+  it("needs orders.prepare; nothing to move or a cancelled order is INVALID_TRANSITION; nothing changes", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(todoListo, { orderId: id }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(empezarTodo, { orderId: id }), "FORBIDDEN", MSG.noPermission);
+    await f.as("cocina").mutation(todoListo, { orderId: id });
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(todoListo, { orderId: id }), "INVALID_TRANSITION");
+
+    const g = await setup();
+    const m = await mixto(g);
+    await g.as("encargado").mutation(pedidos.cancelar, { orderId: m.id, motivo: "Error" });
+    await expectRejectedUnchanged(g, () => g.as("cocina").mutation(empezarTodo, { orderId: m.id }), "INVALID_TRANSITION");
+  });
+});
+
+describe("S5: the queue carries the customer name, never contact data", () => {
+  it("take-away orders show the customer's name; mesa orders have none", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const takeaway = await f.t.run(async (ctx) => {
+      const orderId = await ctx.db.insert("orders", {
+        canal: "takeaway",
+        estado: "aceptado",
+        takeAway: { token: "t", nombre: "Lucía", telefono: "+541155551234", retiroEn: 0, loAntesPosible: true, pago: "al_retirar" },
+      });
+      const [i] = await ctx.db.query("orderItems").withIndex("by_order", (q) => q.eq("orderId", id)).collect();
+      const { _id, _creationTime, orderId: _o, ...resto } = i;
+      void _id;
+      void _creationTime;
+      void _o;
+      await ctx.db.insert("orderItems", { ...resto, orderId });
+      return orderId;
+    });
+    const { pedidos: ps } = await f.as("cocina").query(cola, {});
+    expect(ps.find((p) => p._id === id)?.cliente).toBeNull();
+    expect(ps.find((p) => p._id === takeaway)?.cliente).toBe("Lucía");
+    expect(JSON.stringify(ps)).not.toContain("+5411");
   });
 });

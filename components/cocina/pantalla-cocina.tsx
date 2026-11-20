@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
-import { botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
@@ -12,6 +12,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useAlmacenado } from "@/lib/cocina/almacen";
 import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
+import { TEXTOS_COCINA_EXTRA as extra } from "./textos";
 
 type Textos = BarCopy["cocina"];
 type Cola = FunctionReturnType<typeof api.cocina.cola>;
@@ -105,17 +106,21 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
       <h1 className="sr-only">{textos.titulo}</h1>
       <div className="flex flex-wrap items-end gap-3">
         {base && (
-          <label className={`${etiqueta} min-w-56`}>
-            {textos.sector.etiqueta}
-            <select className={campo} value={clave} onChange={(e) => guardarSector(e.target.value)}>
-              <option value={TODOS}>{textos.sector.todos}</option>
-              {base.sectores.map((s) => (
-                <option key={s._id} value={s._id}>
+          <div role="group" aria-label={extra.sectorGrupo} className="flex flex-wrap gap-2">
+            {[{ id: TODOS, nombre: extra.sectorTodos }, ...base.sectores.map((s) => ({ id: s._id as string, nombre: s.nombre }))].map(
+              (s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={clave === s.id}
+                  className={clave === s.id ? botonPrincipal : botonSecundario}
+                  onClick={() => guardarSector(s.id)}
+                >
                   {s.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
+                </button>
+              ),
+            )}
+          </div>
         )}
         <button
           type="button"
@@ -139,7 +144,15 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {cola.pedidos.map((pedido) => (
-            <TarjetaPedido key={pedido._id} pedido={pedido} ahora={ahora} demora={cola.demoraMinutos} textos={textos} copy={copy} />
+            <TarjetaPedido
+              key={pedido._id}
+              pedido={pedido}
+              sectorId={sectorId}
+              ahora={ahora}
+              demora={cola.demoraMinutos}
+              textos={textos}
+              copy={copy}
+            />
           ))}
         </ul>
       )}
@@ -149,12 +162,14 @@ export function PantallaCocina({ textos, copy }: { textos: Textos; copy: BarCopy
 
 function TarjetaPedido({
   pedido,
+  sectorId,
   ahora,
   demora,
   textos,
   copy,
 }: {
   pedido: Pedido;
+  sectorId: Id<"productionSectors"> | null;
   ahora: number | null;
   demora: number;
   textos: Textos;
@@ -164,10 +179,21 @@ function TarjetaPedido({
   const reloj = ahora ?? pedido.creadoEn;
   const minutos = minutosTranscurridos(pedido.creadoEn, reloj);
   const demorado = pedido.items.some((i) => esDemorado(i, reloj, demora));
+  const empezarTodo = useMutation(api.cocina.empezarTodo);
+  const todoListo = useMutation(api.cocina.todoListo);
+  const accion = useAccion(copy.erroresApi);
+  const vivos = pedido.items.filter((i) => !i.anulado);
+  const hayPendientes = vivos.some((i) => i.estadoPreparacion === "pendiente");
+  const hayPorHacer = vivos.some((i) => i.estadoPreparacion === "pendiente" || i.estadoPreparacion === "en_preparacion");
+  const args = { orderId: pedido._id, ...(sectorId === null ? {} : { sectorId }) };
   return (
     <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${demorado ? "border-danger" : "border-rule"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="text-2xl font-bold">{textos.canales[pedido.canal]}</p>
+        <div>
+          {/* S5: the data model has no table number; take-away and vianda show the customer's name. */}
+          {pedido.cliente && <p className="text-3xl font-bold">{pedido.cliente}</p>}
+          <p className={pedido.cliente ? "text-lg font-semibold" : "text-2xl font-bold"}>{textos.canales[pedido.canal]}</p>
+        </div>
         <p className="text-sm font-semibold">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
       </div>
       <p className="text-text-muted">
@@ -178,6 +204,29 @@ function TarjetaPedido({
           </span>
         )}
       </p>
+      {hayPorHacer && (
+        <div className="flex flex-wrap gap-2">
+          {hayPendientes && (
+            <button
+              type="button"
+              className={`${botonSecundario} min-h-14 flex-1 text-lg`}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => empezarTodo(args), "")}
+            >
+              {extra.acciones.empezarTodo}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
+            disabled={accion.pendiente}
+            onClick={() => accion.correr(() => todoListo(args), "")}
+          >
+            {extra.acciones.todoListo}
+          </button>
+        </div>
+      )}
+      <Avisos error={accion.error} hecho={null} />
       <ul className="flex flex-col divide-y divide-rule">
         {pedido.items.map((item) => (
           <FilaItem key={item._id} item={item} demorado={esDemorado(item, reloj, demora)} textos={textos} copy={copy} />
@@ -190,13 +239,17 @@ function TarjetaPedido({
 function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: boolean; textos: Textos; copy: BarCopy }) {
   const preparar = useMutation(api.orders.prepararItem);
   const accion = useAccion(copy.erroresApi);
-  const siguiente = item.anulado
-    ? null
+  // S4: from pendiente the item can go straight to "Listo" (forward action, primary) or start first.
+  const acciones: { estado: "en_preparacion" | "listo"; texto: string; principal: boolean }[] = item.anulado
+    ? []
     : item.estadoPreparacion === "pendiente"
-      ? ({ estado: "en_preparacion", texto: textos.acciones.preparar } as const)
+      ? [
+          { estado: "en_preparacion", texto: textos.acciones.preparar, principal: false },
+          { estado: "listo", texto: textos.acciones.listo, principal: true },
+        ]
       : item.estadoPreparacion === "en_preparacion"
-        ? ({ estado: "listo", texto: textos.acciones.listo } as const)
-        : null;
+        ? [{ estado: "listo", texto: textos.acciones.listo, principal: true }]
+        : [];
 
   return (
     <li className={`flex flex-col gap-2 py-3 ${demorado ? "text-danger" : ""}`}>
@@ -226,15 +279,20 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
         )}
         {demorado && <span className="font-bold">{textos.demorado}</span>}
       </div>
-      {siguiente && (
-        <button
-          type="button"
-          className={`${botonPrincipal} min-h-14 text-lg`}
-          disabled={accion.pendiente}
-          onClick={() => accion.correr(() => preparar({ itemId: item._id, estado: siguiente.estado }), "")}
-        >
-          {siguiente.texto}
-        </button>
+      {acciones.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {acciones.map((a) => (
+            <button
+              key={a.estado}
+              type="button"
+              className={`${a.principal ? botonPrincipal : botonSecundario} min-h-14 flex-1 text-lg`}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(() => preparar({ itemId: item._id, estado: a.estado }), "")}
+            >
+              {a.texto}
+            </button>
+          ))}
+        </div>
       )}
       <Avisos error={accion.error} hecho={null} />
     </li>

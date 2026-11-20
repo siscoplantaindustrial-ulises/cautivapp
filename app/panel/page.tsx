@@ -10,7 +10,7 @@ export default function PanelHoyPage() {
     <>
       <h1 className="text-3xl font-bold">{panel.nav[0].label}</h1>
       <ListosParaEntregar copy={copy} zonaHoraria={bar.zonaHoraria} />
-      <PreferenciasAvisos copy={copy.avisos} erroresApi={copy.erroresApi} />
+      <PreferenciasAvisos compacto copy={copy.avisos} erroresApi={copy.erroresApi} />
       <Vacio {...panel.vacio} />
     </>
   );

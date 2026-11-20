@@ -25,10 +25,12 @@ interface Props {
   zonaHoraria: string;
   puedeEditar: boolean;
   puedeDisponibilidad: boolean;
+  /** False while a search shows only part of the category: moving would send partial ids. */
+  reordenable?: boolean;
 }
 
 /** Platos de la categoría elegida: lista densa con precio, etiquetas, sectores, estado y acciones. */
-export function Productos({ categoria, categorias, productos, sectores, copy, zonaHoraria, puedeEditar, puedeDisponibilidad }: Props) {
+export function Productos({ categoria, categorias, productos, sectores, copy, zonaHoraria, puedeEditar, puedeDisponibilidad, reordenable = true }: Props) {
   const t = copy.carta.productos;
   const reordenar = useMutation(api.products.reordenar);
   const accion = useAccionCarta(copy.erroresApi, copy.carta.sobrescribio);
@@ -79,8 +81,8 @@ export function Productos({ categoria, categorias, productos, sectores, copy, zo
               zonaHoraria={zonaHoraria}
               puedeEditar={puedeEditar}
               puedeDisponibilidad={puedeDisponibilidad}
-              alSubir={i > 0 ? () => mueve(i, -1) : undefined}
-              alBajar={i < productos.length - 1 ? () => mueve(i, 1) : undefined}
+              alSubir={reordenable && i > 0 ? () => mueve(i, -1) : undefined}
+              alBajar={reordenable && i < productos.length - 1 ? () => mueve(i, 1) : undefined}
               ocupado={accion.pendiente}
             />
           ))}
