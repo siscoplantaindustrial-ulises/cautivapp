@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { firmaValida } from "./_lib/mpFirma";
+import { TIPOS_ORDEN } from "./_lib/pagosProceso";
 import { internalWebhookMutation, webhookAction } from "./_lib/wrappers";
 
 /** Stored payload cap: enough for a notification, bounded for forged floods. */
@@ -13,7 +14,7 @@ const corto = (s: string | null) => (s === null ? undefined : s.slice(0, CAMPO_M
  * pagos-mercadopago S4: `POST /mercadopago/webhook` (convex/http.ts). Checks the signature
  * (R4), records the delivery in `webhookEvents` either way, and answers fast: 200 when
  * signed, 401 (empty body, no reason) otherwise. Nothing here trusts the payload; the
- * processor re-reads the payment from the API (R1).
+ * processor re-reads the order from the API (R1). Event: "Order (Mercado Pago)", `type=order`.
  */
 export const mercadopago = webhookAction(async (ctx, request) => {
   const url = new URL(request.url);
@@ -49,7 +50,7 @@ export const registrar = internalWebhookMutation({
   handler: async (ctx, args) => {
     const estado = !args.firmaValida
       ? "rechazado"
-      : args.tipo === "payment" && args.recursoId !== undefined
+      : args.tipo !== undefined && TIPOS_ORDEN.includes(args.tipo) && args.recursoId !== undefined
         ? "recibido"
         : "ignorado";
     const id = await ctx.db.insert("webhookEvents", {
@@ -63,7 +64,7 @@ export const registrar = internalWebhookMutation({
       intentos: 0,
       recibidoEn: Date.now(),
     });
-    // L8: only a verified, payment-type delivery is processed (R4).
+    // L8 / L23 d: only a verified delivery of the Orders event is processed (R4).
     if (estado === "recibido") await ctx.scheduler.runAfter(0, internal.pagosProceso.procesar, { recordId: id });
   },
 });

@@ -14,8 +14,9 @@ const fn = {
 
 type Llamada = { url: string; method: string; headers: Record<string, string>; body: Record<string, unknown> | null };
 let llamadas: Llamada[];
-/** Mercado Pago stub: `respuesta` is the refund body, a number (HTTP status) or "red" (network failure). */
-function stubMp(respuesta: Record<string, unknown> | number | "red" = { id: 777, status: "approved" }) {
+const REEMBOLSO = { id: "ORDTST5551234", status: "processed", status_detail: "partially_refunded", transactions: { refunds: [{ id: "REF777" }] } };
+/** Mercado Pago stub (Orders API): `respuesta` answers the refund POST, `consulta` the order GET; a number is an HTTP status, "red" a network failure. */
+function stubMp(respuesta: Record<string, unknown> | number | "red" = REEMBOLSO, consulta: Record<string, unknown> | number = 404) {
   llamadas = [];
   vi.stubGlobal(
     "fetch",
@@ -26,9 +27,10 @@ function stubMp(respuesta: Record<string, unknown> | number | "red" = { id: 777,
         headers: init.headers as Record<string, string>,
         body: init.body ? JSON.parse(init.body as string) : null,
       });
-      if (respuesta === "red") throw new TypeError("fetch failed");
-      if (typeof respuesta === "number") return new Response(null, { status: respuesta });
-      return Response.json(respuesta);
+      const r = (init.method ?? "GET") === "GET" ? consulta : respuesta;
+      if (r === "red") throw new TypeError("fetch failed");
+      if (typeof r === "number") return new Response(null, { status: r });
+      return Response.json(r);
     }),
   );
 }
@@ -44,7 +46,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-type Opciones = { medio?: Doc<"payments">["medio"]; estado?: Doc<"payments">["estado"]; monto?: number; mp?: boolean; revision?: boolean };
+type Opciones = { medio?: Doc<"payments">["medio"]; estado?: Doc<"payments">["estado"]; monto?: number; mp?: boolean; revision?: boolean; tx?: boolean; soloOrden?: boolean };
 
 async function conPago(x: Opciones = {}) {
   const f = await setup();
@@ -61,7 +63,9 @@ async function conPago(x: Opciones = {}) {
       idempotencyKey: "secret-idem",
       externalReference: "secret-ref",
       checkoutUrl: "https://mp.test/secret-checkout",
-      mpPaymentId: x.mp === false ? undefined : medio === "mercadopago" ? "5551234" : undefined,
+      mpPaymentId: x.mp === false || x.soloOrden ? undefined : medio === "mercadopago" ? "ORDTST5551234" : undefined,
+      mpOrderId: x.mp === false || medio !== "mercadopago" ? undefined : "ORDTST5551234",
+      mpTransaccionId: x.mp === false || x.tx === false || medio !== "mercadopago" ? undefined : "PAYTST1",
       revision: x.revision ? { motivo: "Monto distinto", en: 1 } : undefined,
       registradoPor: medio === "mercadopago" ? undefined : f.users.encargado,
       creadoEn: 1,
@@ -152,7 +156,7 @@ describe("S7: refunds of a manual payment", () => {
 });
 
 describe("S7: refunds of a Mercado Pago payment", () => {
-  it("is created pending, reserves its amount, and the sender calls the API once with the refund's key", async () => {
+  it("is created pending, reserves its amount, and the sender calls the Orders API once with the refund's key (partial: names the transaction)", async () => {
     const { f, refunds, pago, devolver, enviar } = await conPago({ medio: "mercadopago" });
     const { refundId } = await devolver(4000);
     let [r] = await refunds();
@@ -163,21 +167,28 @@ describe("S7: refunds of a Mercado Pago payment", () => {
 
     await enviar(refundId);
     expect(llamadas).toHaveLength(1);
-    expect(llamadas[0]).toMatchObject({ url: "https://api.mercadopago.com/v1/payments/5551234/refunds", method: "POST", body: { amount: 40 } });
+    expect(llamadas[0]).toMatchObject({
+      url: "https://api.mercadopago.com/v1/orders/ORDTST5551234/refund",
+      method: "POST",
+      body: { transactions: [{ id: "PAYTST1", amount: "40.00" }] },
+    });
     expect(llamadas[0]!.headers["X-Idempotency-Key"]).toBe(r!.idempotencyKey);
     [r] = await refunds();
-    expect(r).toMatchObject({ estado: "approved", mpRefundId: "777" });
+    expect(r).toMatchObject({ estado: "approved", mpRefundId: "REF777" });
     expect((await pago())!.estado).toBe("partially_refunded");
     // A second send is a no-op (idempotent).
     await enviar(refundId);
     expect(llamadas).toHaveLength(1);
   });
 
-  it("the full amount approves the payment as refunded", async () => {
+  it("the full amount sends an empty body (whole order) and approves the payment as refunded", async () => {
+    stubMp({ id: "ORDTST5551234", status: "refunded", transactions: { refunds: [{ id: "REF778" }] } });
     const { refunds, pago, devolver, enviar } = await conPago({ medio: "mercadopago" });
     const { refundId } = await devolver(10000);
     await enviar(refundId);
-    expect(llamadas[0]!.body).toEqual({ amount: 100 });
+    expect(llamadas).toHaveLength(1);
+    expect(llamadas[0]).toMatchObject({ url: "https://api.mercadopago.com/v1/orders/ORDTST5551234/refund", method: "POST", body: null });
+    expect((await refunds())[0]).toMatchObject({ estado: "approved", mpRefundId: "REF778" });
     expect((await refunds())[0]!.estado).toBe("approved");
     expect((await pago())!.estado).toBe("refunded");
   });
@@ -222,6 +233,54 @@ describe("S7: refunds of a Mercado Pago payment", () => {
     expect(r!.intentos).toBe(2);
     // Still reserving its amount.
     await expectRejectedUnchanged(f, () => devolver(6001), "CONFLICT", PAGO_MSG.devolucionExcede);
+  });
+
+  it("L23 f: a partial refund of a payment without its transaction reads the order first, then refunds that transaction", async () => {
+    stubMp(REEMBOLSO, { id: "ORDTST5551234", status: "processed", status_detail: "accredited", total_amount: "100.00", currency: "ARS", transactions: { payments: [{ id: "PAYREAD", status: "processed" }] } });
+    const { refunds, pago, devolver, enviar } = await conPago({ medio: "mercadopago", tx: false });
+    const { refundId } = await devolver(4000);
+    await enviar(refundId);
+    expect(llamadas.map((l) => `${l.method} ${l.url}`)).toEqual([
+      "GET https://api.mercadopago.com/v1/orders/ORDTST5551234",
+      "POST https://api.mercadopago.com/v1/orders/ORDTST5551234/refund",
+    ]);
+    expect(llamadas[1]!.body).toEqual({ transactions: [{ id: "PAYREAD", amount: "40.00" }] });
+    expect((await refunds())[0]).toMatchObject({ estado: "approved" });
+    expect((await pago())!.estado).toBe("partially_refunded");
+  });
+
+  it("L23 f: a partial refund whose transaction cannot be found stays pending with the error; nothing is refunded", async () => {
+    stubMp(REEMBOLSO, { id: "ORDTST5551234", status: "created", total_amount: "100.00", currency: "ARS" });
+    const { refunds, pago, devolver, enviar } = await conPago({ medio: "mercadopago", tx: false });
+    const { refundId } = await devolver(4000);
+    await enviar(refundId);
+    expect(llamadas.map((l) => l.method)).toEqual(["GET"]);
+    const [r] = await refunds();
+    expect(r).toMatchObject({ estado: "pending", intentos: 1 });
+    expect(r!.error).toMatch(/transacci/i);
+    expect((await pago())!.estado).toBe("approved");
+    // The order read failing leaves it pending too.
+    stubMp(REEMBOLSO, 503);
+    await enviar(refundId);
+    expect((await refunds())[0]).toMatchObject({ estado: "pending", intentos: 2 });
+    expect(llamadas.map((l) => l.method)).toEqual(["GET"]);
+  });
+
+  it("L23 f: a payment known only by its mpOrderId (no mpPaymentId) is refunded through that order", async () => {
+    stubMp();
+    const { refunds, devolver, enviar } = await conPago({ medio: "mercadopago", soloOrden: true });
+    const { refundId } = await devolver(4000);
+    await enviar(refundId);
+    expect(llamadas[0]!.url).toBe("https://api.mercadopago.com/v1/orders/ORDTST5551234/refund");
+    expect((await refunds())[0]!.estado).toBe("approved");
+  });
+
+  it("an order refunded in MP with a 409 (order_already_refunded) stays pending, as every 409", async () => {
+    stubMp(409);
+    const { refunds, devolver, enviar } = await conPago({ medio: "mercadopago" });
+    const { refundId } = await devolver(10000);
+    await enviar(refundId);
+    expect((await refunds())[0]).toMatchObject({ estado: "pending", intentos: 1 });
   });
 
   it("without MP_ACCESS_TOKEN it stays pending with an error and does not call the API", async () => {

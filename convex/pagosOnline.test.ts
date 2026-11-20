@@ -45,18 +45,30 @@ const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 const AHORA = ar("2026-11-19T21:02");
 const TOTAL = 2 * 900000 + 300000;
 
+/** An order as the Orders API reports it (`GET /v1/orders/{id}`). */
+const ordenApi = (id: string, status: string, detail: string | null, monto: number, ref: string | null | undefined) => ({
+  id,
+  status,
+  status_detail: detail ?? undefined,
+  total_amount: (monto / 100).toFixed(2),
+  currency: "ARS",
+  external_reference: ref ?? undefined,
+  transactions: { payments: [{ id: `PAY${id}`, amount: (monto / 100).toFixed(2), status }] },
+});
+
 type Llamada = { url: string; method: string; body: Record<string, unknown> | null };
 let llamadas: Llamada[];
-/** Mercado Pago stub: preferences answer `pref`; searches answer `busqueda` (a number = HTTP status). */
-function stubMp(x: { pref?: number | { id: string; init_point: string }; busqueda?: number | Record<string, unknown>[] } = {}) {
+/** Mercado Pago stub (Orders API): `POST /v1/orders` answers `orden`; `GET /v1/orders/{id}` answers `consulta` (a number = HTTP status). */
+function stubMp(x: { orden?: number | { id: string; checkout_url: string }; consulta?: number | Record<string, unknown> } = {}) {
   llamadas = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       llamadas.push({ url, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body as string) : null });
-      const r = url.includes("/checkout/preferences") ? (x.pref ?? { id: "pref-1", init_point: "https://mp.test/checkout/pref-1" }) : (x.busqueda ?? []);
+      const crea = (init.method ?? "GET") === "POST";
+      const r = crea ? (x.orden ?? { id: "ORDTST1", checkout_url: "https://mp.test/checkout/ORDTST1" }) : (x.consulta ?? ordenApi("ORDTST1", "created", null, TOTAL, "ref"));
       if (typeof r === "number") return new Response(null, { status: r });
-      return Response.json(Array.isArray(r) ? { results: r } : r);
+      return Response.json(r);
     }),
   );
 }
@@ -102,16 +114,29 @@ const ordenDe = async (f: Fixture, token: string) =>
 const intentos = (f: Fixture, orderId: Id<"orders">) =>
   f.t.run((ctx) => ctx.db.query("payments").withIndex("by_order", (q) => q.eq("orderId", orderId)).collect());
 const pagosTodos = (f: Fixture) => f.t.run((ctx) => ctx.db.query("payments").collect());
-const crearPreferencia = (f: Fixture, recordId: Id<"payments">) => f.t.action(internal.pagosOnline.crearPreferencia, { recordId });
+const crearOrden = (f: Fixture, recordId: Id<"payments">) => f.t.action(internal.pagosOnline.crearOrden, { recordId });
 const vencer = (f: Fixture, recordId: Id<"payments">) => f.t.action(internal.pagosOnline.vencer, { recordId });
-/** A Mercado Pago payment as the API reports it (already verified by T3's processor). */
-const mp = (id: string, status: string, monto: number, ref: string | null) => ({ id, status, monto, moneda: "ARS", externalReference: ref });
+/** A Mercado Pago order as the processor reads it from the API (already verified by T3's processor). */
+const ESTADOS_MP = {
+  approved: { status: "processed", statusDetail: "accredited" },
+  rejected: { status: "failed", statusDetail: "rejected_by_bank" },
+  in_process: { status: "processing", statusDetail: "in_process" },
+  expired: { status: "canceled", statusDetail: "expired" },
+} as const;
+const mp = (id: string, estado: keyof typeof ESTADOS_MP, monto: number, ref: string | null | undefined) => ({
+  id,
+  ...ESTADOS_MP[estado],
+  monto,
+  moneda: "ARS",
+  externalReference: ref ?? null,
+  transaccionId: `PAY${id}`,
+});
 /** Applies an API result like a processed webhook (T3's `aplicar`, through a signed event). */
 async function notificar(f: Fixture, pago: ReturnType<typeof mp>) {
   const eventId = await f.t.run((ctx) =>
     ctx.db.insert("webhookEvents", {
       proveedor: "mercadopago",
-      tipo: "payment",
+      tipo: "order",
       recursoId: pago.id,
       firmaValida: true,
       payload: "{}",
@@ -128,7 +153,7 @@ async function pendiente() {
   const { token } = await f.t.mutation(fn.confirmar, pedido({ pago: "online" }));
   const order = await ordenDe(f, token);
   const [intento] = await intentos(f, order._id);
-  await crearPreferencia(f, intento._id);
+  await crearOrden(f, intento._id);
   return { f, pedido, token, order, intento: (await f.t.run((ctx) => ctx.db.get(intento._id)))! };
 }
 const enCola = async (f: Fixture, orderId: Id<"orders">) => {
@@ -188,24 +213,30 @@ describe("S3 S9: an online take-away order", () => {
     await expect(dueno.query(fn.obtenerPedido, { orderId: order._id })).rejects.toThrow();
   });
 
-  it("the preference carries the attempt amount, reference, key and the tracking page; the attempt becomes pending", async () => {
+  it("the order carries the attempt amount, reference, key and the tracking page; the attempt becomes pending", async () => {
     const { f, token, intento } = await pendiente();
     expect(llamadas).toHaveLength(1);
-    const [pref] = llamadas;
-    expect(pref.url).toBe("https://api.mercadopago.com/checkout/preferences");
-    expect(pref.body).toMatchObject({
+    const [orden] = llamadas;
+    expect(orden.method).toBe("POST");
+    expect(orden.url).toBe("https://api.mercadopago.com/v1/orders");
+    expect(orden.body).toMatchObject({
+      type: "online",
+      processing_mode: "manual",
+      total_amount: "21000.00",
       external_reference: intento.externalReference,
-      items: [{ unit_price: TOTAL / 100, quantity: 1, currency_id: "ARS" }],
-      back_urls: { success: `https://bar.test/take-away/pedido/${token}` },
+      expiration_time: "PT30M",
+      items: [{ unit_price: "21000.00", quantity: 1 }],
+      config: { online: { success_url: `https://bar.test/take-away/pedido/${token}`, auto_return: "approved" } },
     });
-    expect(intento).toMatchObject({ estado: "pending", mpPreferenceId: "pref-1", checkoutUrl: "https://mp.test/checkout/pref-1" });
+    expect(intento).toMatchObject({ estado: "pending", mpOrderId: "ORDTST1", checkoutUrl: "https://mp.test/checkout/ORDTST1" });
+    expect(intento.mpPaymentId).toBeUndefined();
     expect(intento.venceEn! - Date.now()).toBeGreaterThan(VENCE_MS - 1000);
     expect(intento.venceEn! - Date.now()).toBeLessThanOrEqual(VENCE_MS);
     const s = await f.t.query(fn.seguimiento, { token });
     expect(s.pago).toBe("online");
     expect(s.pagoOnline).toEqual({
       aprobado: false,
-      intento: { estado: "pending", checkoutUrl: "https://mp.test/checkout/pref-1", falloPreferencia: false },
+      intento: { estado: "pending", checkoutUrl: "https://mp.test/checkout/ORDTST1", falloPreferencia: false },
     });
     expect(JSON.stringify(s)).not.toContain(intento.externalReference!);
     expect(JSON.stringify(s)).not.toContain(intento.idempotencyKey);
@@ -213,11 +244,11 @@ describe("S3 S9: an online take-away order", () => {
 
   it("S8: Mercado Pago failing leaves the attempt created with the reason; paying again retries it", async () => {
     const { f, pedido } = await abierto();
-    stubMp({ pref: 503 });
+    stubMp({ orden: 503 });
     const { token } = await f.t.mutation(fn.confirmar, pedido({ pago: "online" }));
     const order = await ordenDe(f, token);
     const [intento] = await intentos(f, order._id);
-    await crearPreferencia(f, intento._id);
+    await crearOrden(f, intento._id);
     const [fallido] = await intentos(f, order._id);
     expect(fallido.estado).toBe("created");
     expect(fallido.falloPreferencia).toContain("503");
@@ -229,7 +260,7 @@ describe("S3 S9: an online take-away order", () => {
     expect(reintento._id).toBe(intento._id);
     expect(reintento.falloPreferencia).toBeUndefined();
     stubMp();
-    await crearPreferencia(f, intento._id);
+    await crearOrden(f, intento._id);
     expect((await intentos(f, order._id))[0].estado).toBe("pending");
   });
 
@@ -267,7 +298,7 @@ describe("S3 S9: an online take-away order", () => {
     await notificar(f, mp("903", "rejected", TOTAL, intento.externalReference!));
     await f.t.mutation(fn.pagarOnline, { token });
     const nuevo = (await intentos(f, order._id)).find((p) => p.estado === "created")!;
-    await crearPreferencia(f, nuevo._id);
+    await crearOrden(f, nuevo._id);
     // The first checkout is paid after all (another MP payment on the rejected attempt): released.
     await notificar(f, mp("904", "approved", TOTAL, intento.externalReference!));
     expect((await getOrder(f, order._id))!.takeAway!.pagoAprobadoEn).toBeTypeOf("number");
@@ -281,13 +312,15 @@ describe("S3 S9: an online take-away order", () => {
   });
 });
 
-describe("S9: expiry asks Mercado Pago first", () => {
+describe("S9: expiry asks Mercado Pago first (by order id)", () => {
   it("nothing paid by venceEn → attempt expired, order cancelled with motivo, items voided", async () => {
     const { f, token, order, intento } = await pendiente();
     vi.setSystemTime(intento.venceEn! + 1);
-    stubMp({ busqueda: [] });
+    stubMp({ consulta: ordenApi("ORDTST1", "canceled", "expired", TOTAL, intento.externalReference) });
+    llamadas.length = 0;
     await vencer(f, intento._id);
-    expect(llamadas[0].url).toBe(`https://api.mercadopago.com/v1/payments/search?external_reference=${intento.externalReference}`);
+    expect(llamadas).toHaveLength(1);
+    expect(llamadas[0]).toMatchObject({ url: "https://api.mercadopago.com/v1/orders/ORDTST1", method: "GET" });
     expect((await intentos(f, order._id))[0].estado).toBe("expired");
     const cancelado = (await getOrder(f, order._id))!;
     expect(cancelado).toMatchObject({ estado: "cancelado", motivoCancelacion: MENSAJES_PAGO_ONLINE.vencido });
@@ -298,34 +331,53 @@ describe("S9: expiry asks Mercado Pago first", () => {
   it("a payment approved before venceEn but not notified is applied: the order is released, not cancelled", async () => {
     const { f, order, intento } = await pendiente();
     vi.setSystemTime(intento.venceEn! + 1);
-    const ref = intento.externalReference!;
-    stubMp({ busqueda: [{ id: 906, status: "approved", transaction_amount: TOTAL / 100, currency_id: "ARS", external_reference: ref }] });
+    stubMp({ consulta: ordenApi("ORDTST1", "processed", "accredited", TOTAL, intento.externalReference) });
     await vencer(f, intento._id);
-    expect((await intentos(f, order._id))[0]).toMatchObject({ estado: "approved", mpPaymentId: "906" });
+    expect((await intentos(f, order._id))[0]).toMatchObject({ estado: "approved", mpPaymentId: "ORDTST1", mpOrderId: "ORDTST1", mpTransaccionId: "PAYORDTST1" });
     expect((await getOrder(f, order._id))!.estado).toBe("pendiente");
     expect(await enCola(f, order._id)).toEqual({ cocina: true, panel: true });
   });
 
   it("the API failing changes nothing; before venceEn or while processing nothing expires", async () => {
     const { f, order, intento } = await pendiente();
-    stubMp({ busqueda: [] });
+    stubMp({ consulta: ordenApi("ORDTST1", "created", null, TOTAL, intento.externalReference) });
     await vencer(f, intento._id);
     expect((await intentos(f, order._id))[0].estado).toBe("pending");
     vi.setSystemTime(intento.venceEn! + 1);
-    stubMp({ busqueda: 503 });
+    stubMp({ consulta: 503 });
     await vencer(f, intento._id);
     expect((await intentos(f, order._id))[0].estado).toBe("pending");
     expect((await getOrder(f, order._id))!.estado).toBe("pendiente");
-    stubMp({ busqueda: [{ id: 907, status: "in_process", transaction_amount: TOTAL / 100, currency_id: "ARS", external_reference: intento.externalReference }] });
+    stubMp({ consulta: ordenApi("ORDTST1", "processing", "in_process", TOTAL, intento.externalReference) });
     await vencer(f, intento._id);
     expect((await intentos(f, order._id))[0].estado).toBe("processing");
+    expect((await getOrder(f, order._id))!.estado).toBe("pendiente");
+  });
+
+  it("Mercado Pago reporting its order lapsed (webhook before our clock) expires the attempt and cancels the waiting order", async () => {
+    const { f, order, intento } = await pendiente();
+    await notificar(f, mp("ORDTST1", "expired", TOTAL, intento.externalReference));
+    expect((await intentos(f, order._id))[0]).toMatchObject({ estado: "expired", mpPaymentId: "ORDTST1" });
+    expect((await intentos(f, order._id))[0].revision).toBeUndefined();
+    expect(await getOrder(f, order._id)).toMatchObject({ estado: "cancelado", motivoCancelacion: MENSAJES_PAGO_ONLINE.vencido });
+  });
+
+  it("an attempt with no mpOrderId has nothing to ask: vencer calls no API and changes nothing", async () => {
+    const { f, order, intento } = await pendiente();
+    await f.t.run((ctx) => ctx.db.patch(intento._id, { mpOrderId: undefined }));
+    const antes = await f.t.run((ctx) => ctx.db.get(intento._id));
+    vi.setSystemTime(intento.venceEn! + 1);
+    llamadas.length = 0;
+    await vencer(f, intento._id);
+    expect(llamadas).toEqual([]);
+    expect(await f.t.run((ctx) => ctx.db.get(intento._id))).toEqual(antes);
     expect((await getOrder(f, order._id))!.estado).toBe("pendiente");
   });
 
   it("a late approval of an expired attempt becomes its own row in revision (the owner refunds)", async () => {
     const { f, order, intento } = await pendiente();
     vi.setSystemTime(intento.venceEn! + 1);
-    stubMp({ busqueda: [] });
+    stubMp({ consulta: ordenApi("ORDTST1", "canceled", "expired", TOTAL, intento.externalReference) });
     await vencer(f, intento._id);
     await notificar(f, mp("908", "approved", TOTAL, intento.externalReference!));
     const aparte = (await pagosTodos(f)).find((p) => p.mpPaymentId === "908")!;
@@ -386,7 +438,7 @@ describe("S9: online vianda orders", () => {
     const { token } = await ana.mutation(fn.pedirVianda, { platoId, cantidad: 2, pago: "online" });
     const order = (await f.t.run((ctx) => ctx.db.query("orders").withIndex("by_vianda_token", (q) => q.eq("vianda.token", token)).unique()))!;
     const [intento] = await intentos(f, order._id);
-    await crearPreferencia(f, intento._id);
+    await crearOrden(f, intento._id);
     const plato = () => f.t.run((ctx) => ctx.db.get(platoId)) as Promise<Doc<"viandaPlatos">>;
     return { f, ana, token, order, plato, intento: (await f.t.run((ctx) => ctx.db.get(intento._id)))! };
   }
@@ -396,7 +448,7 @@ describe("S9: online vianda orders", () => {
   it("holds the cupo, waits out of the panel, and is released by its approval", async () => {
     const { f, ana, token, order, plato, intento } = await vianda();
     expect(intento).toMatchObject({ monto: 1700000, estado: "pending" });
-    expect(llamadas[0].body).toMatchObject({ back_urls: { success: "https://bar.test/viandas" } });
+    expect(llamadas[0].body).toMatchObject({ total_amount: "17000.00", config: { online: { success_url: "https://bar.test/viandas" } } });
     expect((await plato()).reservados).toBe(2);
     expect(await enPanel(f, order._id)).toBe(false);
     const [mio] = await ana.query(fn.misPedidos, {});
@@ -411,7 +463,7 @@ describe("S9: online vianda orders", () => {
   it("expiry cancels it and frees its cupo", async () => {
     const { f, order, plato, intento } = await vianda();
     vi.setSystemTime(intento.venceEn! + 1);
-    stubMp({ busqueda: [] });
+    stubMp({ consulta: ordenApi("ORDTST1", "canceled", "expired", 1700000, intento.externalReference) });
     await vencer(f, intento._id);
     expect((await getOrder(f, order._id))).toMatchObject({ estado: "cancelado", motivoCancelacion: MENSAJES_PAGO_ONLINE.vencido });
     expect((await plato()).reservados).toBe(0);

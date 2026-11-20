@@ -17,27 +17,31 @@ import * as orden from "./_lib/pagosOrden";
 
 const SECRET = "test-webhook-secret";
 const MONTO = 850000;
+const APROBADO = { status: "processed", detail: "accredited" } as const;
+const PROCESANDO = { status: "processing", detail: "in_process" } as const;
 
-type MpFake = { status: string; amount: number; currency?: string; ref?: string | null };
+type MpFake = { status: string; detail?: string; amount: number; currency?: string; ref?: string | null; tx?: string | null };
 type Fetched = { url: string; auth: string | null };
 let fetched: Fetched[];
-/** API stub: a payment id answers its fake, a number answers that HTTP status, "throw" rejects. */
+/** API stub (Orders API): an order id answers its fake, a number answers that HTTP status, "throw" rejects. */
 function stubApi(pagos: Record<string, MpFake | number | "throw">) {
   fetched = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       fetched.push({ url, auth: new Headers(init.headers).get("authorization") });
-      const id = url.split("/v1/payments/")[1];
+      const id = url.split("/v1/orders/")[1];
       const r = pagos[id];
       if (r === "throw") throw new TypeError("fetch failed");
       if (r === undefined || typeof r === "number") return new Response(null, { status: r ?? 404 });
       return Response.json({
-        id: Number(id),
+        id,
         status: r.status,
-        transaction_amount: r.amount,
-        currency_id: r.currency ?? "ARS",
+        status_detail: r.detail,
+        total_amount: r.amount.toFixed(2),
+        currency: r.currency ?? "ARS",
         external_reference: r.ref === undefined ? "ref-1" : r.ref,
+        transactions: r.tx === null ? undefined : { payments: [{ id: r.tx ?? "PAY" + id, amount: r.amount.toFixed(2), status: r.status }] },
       });
     }),
   );
@@ -101,7 +105,7 @@ const evento = (t: T, recursoId: string, extra: Partial<Doc<"webhookEvents">> = 
   t.run((ctx) =>
     ctx.db.insert("webhookEvents", {
       proveedor: "mercadopago",
-      tipo: "payment",
+      tipo: "order",
       recursoId,
       firmaValida: true,
       payload: "{}",
@@ -147,7 +151,7 @@ const sinEfectos = async (t: T) => {
 describe("S4 (R1): the API is the only source of an approval", () => {
   it("pending → processing → approved through two notifications", async () => {
     const { t, paymentId, orderId } = await sembrar();
-    stubApi({ "1001": { status: "pending", amount: 8500 } });
+    stubApi({ "1001": { ...PROCESANDO, amount: 8500 } });
     const e1 = await notificar(t);
     expect(e1).toMatchObject({ estado: "procesado", intentos: 1 });
     expect(e1.error).toBeUndefined();
@@ -155,7 +159,7 @@ describe("S4 (R1): the API is the only source of an approval", () => {
     expect(await pago(t, paymentId)).toMatchObject({ estado: "processing", mpPaymentId: "1001", monto: MONTO });
     expect(orden.onPagoAprobado).not.toHaveBeenCalled();
 
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     const e2 = await notificar(t);
     expect(e2).toMatchObject({ estado: "procesado", intentos: 1 });
     const p = await pago(t, paymentId);
@@ -166,13 +170,13 @@ describe("S4 (R1): the API is the only source of an approval", () => {
     expect(vi.mocked(orden.onPagoAprobado).mock.calls[0][1]).toMatchObject({ _id: paymentId, estado: "approved" });
     await sinEfectos(t);
     // the call carried the token, and only the id from the notification
-    expect(fetched.map((f) => f.url)).toEqual(["https://api.mercadopago.com/v1/payments/1001"]);
+    expect(fetched.map((f) => f.url)).toEqual(["https://api.mercadopago.com/v1/orders/1001"]);
     expect(fetched[0].auth).toBe("Bearer TEST-token");
   });
 
   it("approved on the first notification walks the valid steps (created → … → approved)", async () => {
     const { t, paymentId } = await sembrar("created");
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await notificar(t);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
     expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
@@ -180,7 +184,7 @@ describe("S4 (R1): the API is the only source of an approval", () => {
 
   it("rejected: processing → rejected, no order hook, nothing to review", async () => {
     const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
-    stubApi({ "1001": { status: "rejected", amount: 8500 } });
+    stubApi({ "1001": { status: "failed", detail: "rejected_by_bank", amount: 8500 } });
     expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
     expect(await pago(t, paymentId)).toMatchObject({ estado: "rejected", mpPaymentId: "1001" });
     expect(orden.onPagoAprobado).not.toHaveBeenCalled();
@@ -189,7 +193,7 @@ describe("S4 (R1): the API is the only source of an approval", () => {
 
   it("MP still pending keeps the payment processing; a repeated pending changes nothing", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "in_process", amount: 8500 } });
+    stubApi({ "1001": { ...PROCESANDO, amount: 8500 } });
     await notificar(t);
     const antes = await pago(t, paymentId);
     expect(antes).toMatchObject({ estado: "processing", mpPaymentId: "1001" });
@@ -203,7 +207,7 @@ describe("S4 (R1): the API is the only source of an approval", () => {
 describe("S4 R3, S13: duplicate webhook → one movement", () => {
   it("the same payment id notified twice approves once and fires the hook once", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await notificar(t);
     const una = await pago(t, paymentId);
     const e2 = await notificar(t);
@@ -217,7 +221,7 @@ describe("S4 R3, S13: duplicate webhook → one movement", () => {
 
   it("an already-refunded payment is not flagged when MP repeats 'approved'", async () => {
     const { t, paymentId } = await sembrar("partially_refunded", { mpPaymentId: "1001" });
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await notificar(t);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "partially_refunded" });
     expect((await pago(t, paymentId))!.revision).toBeUndefined();
@@ -227,7 +231,7 @@ describe("S4 R3, S13: duplicate webhook → one movement", () => {
 
   it("re-processing a revision does not audit or notify again", async () => {
     const { t, paymentId, dueno } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 100 } });
+    stubApi({ "1001": { ...APROBADO, amount: 100 } });
     await notificar(t);
     await notificar(t);
     await esperarRevision(t, dueno, paymentId, /monto/i);
@@ -237,7 +241,7 @@ describe("S4 R3, S13: duplicate webhook → one movement", () => {
 describe("S4 R5, S13: amount, currency and reference must match", () => {
   it("a different amount → revision, never approved, owner notified and audited", async () => {
     const { t, paymentId, dueno } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 100 } });
+    stubApi({ "1001": { ...APROBADO, amount: 100 } });
     expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
     const p = await pago(t, paymentId);
     expect(p).toMatchObject({ estado: "pending", monto: MONTO });
@@ -249,7 +253,7 @@ describe("S4 R5, S13: amount, currency and reference must match", () => {
 
   it("a second mismatched payment id on a flagged attempt is audited and notified too (no lost cobro)", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 100 }, "1002": { status: "approved", amount: 200 } });
+    stubApi({ "1001": { ...APROBADO, amount: 100 }, "1002": { ...APROBADO, amount: 200 } });
     await notificar(t, "1001");
     await notificar(t, "1002");
     await notificar(t, "1002");
@@ -263,16 +267,16 @@ describe("S4 R5, S13: amount, currency and reference must match", () => {
 
   it("a different currency → revision", async () => {
     const { t, paymentId, dueno } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500, currency: "USD" } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500, currency: "USD" } });
     await notificar(t);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
     expect(orden.onPagoAprobado).not.toHaveBeenCalled();
     await esperarRevision(t, dueno, paymentId, /moneda/i);
   });
 
-  it.each([0, -85])("a non-positive API amount (%s) → revision", async (amount) => {
+  it.each([0])("a non-positive API amount (%s) → revision", async (amount) => {
     const { t, paymentId, dueno } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount } });
+    stubApi({ "1001": { ...APROBADO, amount } });
     await notificar(t);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
     expect(orden.onPagoAprobado).not.toHaveBeenCalled();
@@ -281,7 +285,7 @@ describe("S4 R5, S13: amount, currency and reference must match", () => {
 
   it.each([["other-ref"], [null]])("an unknown reference (%s) creates no payment: event processed with error, owner notified", async (ref) => {
     const { t, paymentId, dueno } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500, ref } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500, ref } });
     const e = await notificar(t);
     expect(e).toMatchObject({ estado: "procesado", intentos: 1 });
     expect(e.error).toMatch(/referencia/i);
@@ -297,14 +301,6 @@ describe("S4 R5, S13: amount, currency and reference must match", () => {
 });
 
 describe("S4 L4 D4: a status with no valid path never moves the state", () => {
-  it("cancelled on a processing payment → revision, state kept", async () => {
-    const { t, paymentId, dueno } = await sembrar("processing", { mpPaymentId: "1001" });
-    stubApi({ "1001": { status: "cancelled", amount: 8500 } });
-    expect(await notificar(t)).toMatchObject({ estado: "procesado" });
-    expect(await pago(t, paymentId)).toMatchObject({ estado: "processing" });
-    await esperarRevision(t, dueno, paymentId, /estado/i);
-  });
-
   it.each(["refunded", "charged_back", "something_new"])("%s on an approved payment → revision, still approved", async (status) => {
     const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
     stubApi({ "1001": { status, amount: 8500 } });
@@ -316,17 +312,148 @@ describe("S4 L4 D4: a status with no valid path never moves the state", () => {
 
   it("an approved payment never goes back to processing", async () => {
     const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
-    stubApi({ "1001": { status: "pending", amount: 8500 } });
+    stubApi({ "1001": { ...PROCESANDO, amount: 8500 } });
     await notificar(t);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
     await esperarRevision(t, dueno, paymentId, /estado/i);
   });
 });
 
+describe("L23 b: Orders statuses the state machine handles without a human", () => {
+  it("canceled on a pending attempt → cancelled, no revision, no hook", async () => {
+    const { t, paymentId } = await sembrar("pending");
+    stubApi({ "1001": { status: "canceled", detail: "canceled", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "cancelled", mpPaymentId: "1001" });
+    expect((await pago(t, paymentId))!.revision).toBeUndefined();
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await sinEfectos(t);
+  });
+
+  it("canceled/expired (the checkout lapsed by itself) on a pending attempt → expired, no revision", async () => {
+    const { t, paymentId } = await sembrar("pending");
+    stubApi({ "1001": { status: "canceled", detail: "expired", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "expired", mpPaymentId: "1001" });
+    expect((await pago(t, paymentId))!.revision).toBeUndefined();
+    await sinEfectos(t);
+  });
+
+  it("canceled on a processing attempt → rejected (no money moved), no revision", async () => {
+    const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "canceled", detail: "expired", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "rejected" });
+    expect((await pago(t, paymentId))!.revision).toBeUndefined();
+    await sinEfectos(t);
+  });
+
+  it("created (order waiting for the payer) on a created attempt → pending", async () => {
+    const { t, paymentId } = await sembrar("created");
+    stubApi({ "1001": { status: "created", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending", mpPaymentId: "1001" });
+    await sinEfectos(t);
+  });
+
+  it("failed on a processing attempt → rejected, nothing to review", async () => {
+    const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "failed", detail: "rejected_by_bank", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "rejected" });
+    await sinEfectos(t);
+  });
+
+  it("refunded on a payment that is already refunded, or that has an app refund → nothing changes, no revision", async () => {
+    const { t, paymentId } = await sembrar("refunded", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "refunded", detail: "refunded", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado" });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "refunded" });
+    await sinEfectos(t);
+
+    const otro = await sembrar("approved", { mpPaymentId: "1001" });
+    await otro.t.run((ctx) =>
+      ctx.db.insert("refunds", { paymentId: otro.paymentId, monto: MONTO, motivo: "x", estado: "pending", idempotencyKey: "r", registradoPor: otro.dueno, creadoEn: 0, actualizadoEn: 0 }),
+    );
+    stubApi({ "1001": { status: "refunded", detail: "refunded", amount: 8500 } });
+    await notificar(otro.t);
+    expect(await pago(otro.t, otro.paymentId)).toMatchObject({ estado: "approved" });
+    expect((await pago(otro.t, otro.paymentId))!.revision).toBeUndefined();
+    await sinEfectos(otro.t);
+  });
+
+  it("refunded on an approved payment with no refund of ours (made outside the app) → revision", async () => {
+    const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
+    stubApi({ "1001": { status: "refunded", detail: "refunded", amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
+    await esperarRevision(t, dueno, paymentId, /estado/i);
+  });
+});
+
+describe("L23 c: order ids and transactions", () => {
+  it("an attempt is found by its mpOrderId even when the API carries no reference; the approval stores the PAY transaction", async () => {
+    const { t, paymentId } = await sembrar("pending", { mpOrderId: "1001" });
+    stubApi({ "1001": { ...APROBADO, amount: 8500, ref: null, tx: "PAYTX1" } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved", mpOrderId: "1001", mpPaymentId: "1001", mpTransaccionId: "PAYTX1" });
+    expect(await pagos(t)).toHaveLength(1);
+    expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
+    await sinEfectos(t);
+  });
+
+  it("a late approval row (D2) records the order id and its transaction", async () => {
+    const { t, paymentId } = await sembrar("expired");
+    stubApi({ "1001": { ...APROBADO, amount: 8500, tx: "PAYTX2" } });
+    await notificar(t);
+    const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
+    expect(nueva).toMatchObject({ mpPaymentId: "1001", mpOrderId: "1001", mpTransaccionId: "PAYTX2", idempotencyKey: "mp:1001" });
+  });
+
+  it("an order with no transaction approves without mpTransaccionId", async () => {
+    const { t, paymentId } = await sembrar("pending");
+    stubApi({ "1001": { ...APROBADO, amount: 8500, tx: null } });
+    await notificar(t);
+    const p = await pago(t, paymentId);
+    expect(p).toMatchObject({ estado: "approved" });
+    expect(p!.mpTransaccionId).toBeUndefined();
+  });
+
+  it("a negative or malformed amount is not parseable: event fallido, payment untouched", async () => {
+    const { t, paymentId } = await sembrar();
+    const antes = await pago(t, paymentId);
+    stubApi({ "1001": { ...APROBADO, amount: -85 } });
+    const e = await notificar(t);
+    expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
+    expect(await pago(t, paymentId)).toEqual(antes);
+    expect(orden.onPagoAprobado).not.toHaveBeenCalled();
+    await sinEfectos(t);
+  });
+
+  it("a legacy event of type payment is never processed (no API call, no change)", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    const id = await evento(t, "1001", { tipo: "payment" });
+    await correr(t, id);
+    expect(fetched).toEqual([]);
+    expect(await ev(t, id)).toMatchObject({ estado: "recibido", intentos: 0 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+  });
+
+  it("an orders_v2 event is processed like an order event", async () => {
+    const { t, paymentId } = await sembrar();
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    const id = await evento(t, "1001", { tipo: "orders_v2" });
+    await correr(t, id);
+    expect(await ev(t, id)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "approved" });
+  });
+});
+
 describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", () => {
   it.each(["rejected", "expired", "cancelled"] as const)("approved on a %s attempt → new approved row with revision", async (estado) => {
     const { t, paymentId, orderId, dueno } = await sembrar(estado, estado === "rejected" ? { mpPaymentId: "999" } : {});
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
     const filas = await pagos(t);
     expect(filas).toHaveLength(2);
@@ -347,7 +474,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
   it("no revision when the order still waits for its payment and the amount matches", async () => {
     const { t, paymentId } = await sembrar("expired");
     vi.mocked(orden.pedidoEsperaPago).mockResolvedValue(true);
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await notificar(t);
     const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
     expect(nueva).toMatchObject({ estado: "approved", mpPaymentId: "1001" });
@@ -359,7 +486,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
 
   it("a second approved payment on an approved attempt → new row flagged as duplicate", async () => {
     const { t, paymentId, dueno } = await sembrar("approved", { mpPaymentId: "1001" });
-    stubApi({ "1002": { status: "approved", amount: 8500 } });
+    stubApi({ "1002": { ...APROBADO, amount: 8500 } });
     await notificar(t, "1002");
     const filas = await pagos(t);
     expect(filas).toHaveLength(2);
@@ -372,7 +499,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
 
   it("another MP payment that is not approved never changes the attempt", async () => {
     const { t, paymentId } = await sembrar("processing", { mpPaymentId: "1001" });
-    stubApi({ "1002": { status: "rejected", amount: 8500 } });
+    stubApi({ "1002": { status: "failed", detail: "rejected_by_bank", amount: 8500 } });
     expect(await notificar(t, "1002")).toMatchObject({ estado: "procesado" });
     expect(await pago(t, paymentId)).toMatchObject({ estado: "processing", mpPaymentId: "1001" });
     expect(await pagos(t)).toHaveLength(1);
@@ -381,7 +508,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
 
   it("a late approval with a different amount is flagged on the attempt, no row added", async () => {
     const { t, paymentId, dueno } = await sembrar("expired");
-    stubApi({ "1001": { status: "approved", amount: 1 } });
+    stubApi({ "1001": { ...APROBADO, amount: 1 } });
     await notificar(t);
     expect(await pagos(t)).toHaveLength(1);
     expect(await pago(t, paymentId)).toMatchObject({ estado: "expired" });
@@ -424,7 +551,7 @@ describe("S4 L8: API failures leave the payment untouched and the event retryabl
     vi.stubEnv("MP_ACCESS_TOKEN", "");
     const { t, paymentId } = await sembrar();
     const antes = await pago(t, paymentId);
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     const e = await notificar(t);
     expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
     expect(e.error).toMatch(/MP_ACCESS_TOKEN/);
@@ -440,7 +567,7 @@ describe("S4 L8: API failures leave the payment untouched and the event retryabl
     stubApi({ "1001": 500 });
     await correr(t, id);
     expect(await ev(t, id)).toMatchObject({ estado: "fallido", intentos: 2 });
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await correr(t, id);
     const e = (await ev(t, id))!;
     expect(e).toMatchObject({ estado: "procesado", intentos: 3 });
@@ -451,7 +578,7 @@ describe("S4 L8: API failures leave the payment untouched and the event retryabl
   it("an event already processed is not processed again", async () => {
     const { t } = await sembrar();
     const id = await evento(t, "1001", { estado: "procesado", intentos: 1, procesadoEn: 5 });
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     await correr(t, id);
     expect(fetched).toEqual([]);
     expect(await ev(t, id)).toMatchObject({ estado: "procesado", intentos: 1, procesadoEn: 5 });
@@ -477,8 +604,8 @@ const terminar = (t: T) => t.finishAllScheduledFunctions(() => vi.runAllTimers()
 describe("S4: the recorded webhook schedules the processor", () => {
   it("a signed payment notification is processed after being recorded (S13: webhook before the return)", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
-    expect((await enviar(t, { dataId: "1001", type: "payment" })).status).toBe(200);
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    expect((await enviar(t, { dataId: "1001", type: "order" })).status).toBe(200);
     await terminar(t);
     const [e, ...resto] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
     expect(resto).toEqual([]);
@@ -488,8 +615,8 @@ describe("S4: the recorded webhook schedules the processor", () => {
 
   it("R4: an invalid signature is recorded as rechazado and never processed", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
-    expect((await enviar(t, { dataId: "1001", type: "payment", secret: "wrong" })).status).toBe(401);
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    expect((await enviar(t, { dataId: "1001", type: "order", secret: "wrong" })).status).toBe(401);
     await terminar(t);
     const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
     expect(e).toMatchObject({ estado: "rechazado", intentos: 0, firmaValida: false });
@@ -499,7 +626,7 @@ describe("S4: the recorded webhook schedules the processor", () => {
 
   it("R4: even when asked directly, an event with an invalid signature is not processed", async () => {
     const { t, paymentId } = await sembrar();
-    stubApi({ "1001": { status: "approved", amount: 8500 } });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
     for (const estado of ["rechazado", "recibido"] as const) {
       const id = await evento(t, "1001", { firmaValida: false, estado });
       await correr(t, id);
@@ -523,7 +650,7 @@ describe("S4: the recorded webhook schedules the processor", () => {
   it("an API failure after a signed delivery leaves the event fallido for the reconciliation", async () => {
     const { t, paymentId } = await sembrar();
     stubApi({ "1001": 500 });
-    await enviar(t, { dataId: "1001", type: "payment" });
+    await enviar(t, { dataId: "1001", type: "order" });
     await terminar(t);
     const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
     expect(e).toMatchObject({ estado: "fallido", intentos: 1 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MpApiError, buscarPagos, consultarPago, crearPreferencia, devolver } from "./mpApi";
+import { MpApiError, centavosADecimal, consultarOrden, crearOrden, decimalACentavos, devolverOrden } from "./mpApi";
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -18,21 +18,62 @@ const json = (c: Call) => JSON.parse(String(c.init.body));
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Mercado Pago API client", () => {
-  it("S3: creates a Checkout Pro preference with the server amount and our own external_reference", async () => {
-    stubFetch(201, { id: "pref-1", init_point: "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=pref-1" });
-    const pref = await crearPreferencia({
+const ORDEN = {
+  id: "ORDTST01",
+  status: "processed",
+  status_detail: "accredited",
+  total_amount: "1500.50",
+  currency: "ARS",
+  external_reference: "ref-1",
+  transactions: {
+    payments: [
+      { id: "PAYTST01", amount: "1500.50", status: "processed" },
+    ],
+  },
+};
+
+describe("decimal amounts (L23 a)", () => {
+  it("converts cents to a decimal string exactly", () => {
+    expect(centavosADecimal(123450)).toBe("1234.50");
+    expect(centavosADecimal(150050)).toBe("1500.50");
+    expect(centavosADecimal(5)).toBe("0.05");
+    expect(centavosADecimal(100)).toBe("1.00");
+    expect(centavosADecimal(1999999999)).toBe("19999999.99");
+  });
+
+  it("parses a decimal string to cents without floats", () => {
+    expect(decimalACentavos("1234.50")).toBe(123450);
+    expect(decimalACentavos("1234.5")).toBe(123450);
+    expect(decimalACentavos("1234")).toBe(123400);
+    expect(decimalACentavos("0.07")).toBe(7);
+    expect(decimalACentavos("19999999.99")).toBe(1999999999);
+  });
+
+  it.each(["", "1,5", "-1.00", "1.234", "1e3", " 1.00", "abc", ".5", "1."])("rejects %j", (s) => {
+    expect(() => decimalACentavos(s)).toThrow(MpApiError);
+  });
+
+  it("rejects cents that are not a non-negative integer", () => {
+    expect(() => centavosADecimal(1.5)).toThrow(MpApiError);
+    expect(() => centavosADecimal(-1)).toThrow(MpApiError);
+  });
+});
+
+describe("Mercado Pago Orders client", () => {
+  it("S3: creates a Checkout Pro order with the server amount, our own external_reference and a 30 minute expiration", async () => {
+    stubFetch(201, { id: "ORDTST01", checkout_url: "https://www.mercadopago.com.ar/checkout/v1/orders/ORDTST01" });
+    const orden = await crearOrden({
       token: "TEST-token",
       idempotencyKey: "key-1",
       externalReference: "ref-1",
       titulo: "Take away #12",
       monto: 150050,
       backUrl: "https://bar.example/take-away/pedido/tok",
-      expiraEn: Date.UTC(2026, 10, 20, 15, 0, 0),
+      duracionMs: 30 * 60_000,
     });
-    expect(pref).toEqual({ id: "pref-1", checkoutUrl: "https://www.mercadopago.com.ar/checkout/v1/redirect?pref_id=pref-1" });
+    expect(orden).toEqual({ id: "ORDTST01", checkoutUrl: "https://www.mercadopago.com.ar/checkout/v1/orders/ORDTST01" });
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe("https://api.mercadopago.com/checkout/preferences");
+    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/orders");
     expect(calls[0].init.method).toBe("POST");
     expect(headers(calls[0])).toMatchObject({
       Authorization: "Bearer TEST-token",
@@ -40,103 +81,108 @@ describe("Mercado Pago API client", () => {
       "Content-Type": "application/json",
     });
     expect(json(calls[0])).toEqual({
-      items: [{ id: "ref-1", title: "Take away #12", quantity: 1, currency_id: "ARS", unit_price: 1500.5 }],
+      type: "online",
+      processing_mode: "manual",
+      total_amount: "1500.50",
       external_reference: "ref-1",
-      back_urls: {
-        success: "https://bar.example/take-away/pedido/tok",
-        failure: "https://bar.example/take-away/pedido/tok",
-        pending: "https://bar.example/take-away/pedido/tok",
+      expiration_time: "PT30M",
+      items: [{ title: "Take away #12", unit_price: "1500.50", quantity: 1 }],
+      config: {
+        online: {
+          success_url: "https://bar.example/take-away/pedido/tok",
+          failure_url: "https://bar.example/take-away/pedido/tok",
+          pending_url: "https://bar.example/take-away/pedido/tok",
+          auto_return: "approved",
+        },
       },
-      auto_return: "approved",
-      expires: true,
-      expiration_date_to: "2026-11-20T15:00:00.000Z",
     });
   });
 
-  it("R1: reads a payment and converts its amount to cents", async () => {
+  it("an order without id or checkout_url throws MpApiError", async () => {
+    stubFetch(201, { id: "ORDTST01" });
+    const base = { token: "t", idempotencyKey: "k", externalReference: "r", titulo: "x", monto: 100, backUrl: "https://b.example", duracionMs: 60_000 };
+    await expect(crearOrden(base)).rejects.toBeInstanceOf(MpApiError);
+  });
+
+  it("R1: reads an order, converts its amount to cents and picks the processed transaction", async () => {
     stubFetch(200, {
-      id: 987654321,
-      status: "approved",
-      status_detail: "accredited",
-      transaction_amount: 1500.5,
-      currency_id: "ARS",
-      external_reference: "ref-1",
+      ...ORDEN,
+      transactions: { payments: [{ id: "PAYTST00", amount: "1500.50", status: "failed" }, { id: "PAYTST01", amount: "1500.50", status: "processed" }] },
     });
-    expect(await consultarPago({ token: "TEST-token", paymentId: "987654321" })).toEqual({
-      id: "987654321",
-      status: "approved",
+    expect(await consultarOrden({ token: "TEST-token", orderId: "ORDTST01" })).toEqual({
+      id: "ORDTST01",
+      status: "processed",
+      statusDetail: "accredited",
       monto: 150050,
       moneda: "ARS",
       externalReference: "ref-1",
+      transaccionId: "PAYTST01",
     });
-    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/payments/987654321");
+    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/orders/ORDTST01");
     expect(calls[0].init.method).toBe("GET");
     expect(headers(calls[0])).toMatchObject({ Authorization: "Bearer TEST-token" });
   });
 
-  it("refuses a payment id that is not numeric (never builds a path from it)", async () => {
-    stubFetch(200, {});
-    await expect(consultarPago({ token: "t", paymentId: "../users/me" })).rejects.toBeInstanceOf(MpApiError);
-    expect(calls).toHaveLength(0);
+  it("the transaction falls back to the first payment, then to null", async () => {
+    stubFetch(200, { ...ORDEN, status: "failed", transactions: { payments: [{ id: "PAYTST09", amount: "1500.50", status: "failed" }] } });
+    expect((await consultarOrden({ token: "t", orderId: "ORDTST01" })).transaccionId).toBe("PAYTST09");
+    stubFetch(200, { ...ORDEN, status: "created", status_detail: undefined, transactions: undefined, external_reference: undefined });
+    expect(await consultarOrden({ token: "t", orderId: "ORDTST01" })).toMatchObject({
+      status: "created",
+      statusDetail: null,
+      externalReference: null,
+      transaccionId: null,
+    });
   });
 
-  it("S7: refunds a partial amount in pesos with an idempotency key", async () => {
-    stubFetch(201, { id: 555, status: "approved", amount: 250 });
-    expect(await devolver({ token: "t", paymentId: "987654321", monto: 25000, idempotencyKey: "r-1" })).toEqual({
-      id: "555",
-      status: "approved",
-    });
-    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/payments/987654321/refunds");
-    expect(calls[0].init.method).toBe("POST");
-    expect(headers(calls[0])).toMatchObject({ "X-Idempotency-Key": "r-1" });
-    expect(json(calls[0])).toEqual({ amount: 250 });
+  it.each(["../users/me", "ORD 1", "", "a".repeat(65), "ORD/../x"])("refuses an order id like %j (never builds a path from it)", async (orderId) => {
+    stubFetch(200, ORDEN);
+    await expect(consultarOrden({ token: "t", orderId })).rejects.toBeInstanceOf(MpApiError);
+    expect(calls).toHaveLength(0);
   });
 
   it("S8: a non-2xx answer throws MpApiError with the HTTP status and no token in the message", async () => {
     stubFetch(500, { message: "internal" });
-    const err = await consultarPago({ token: "SECRET-token", paymentId: "1" }).catch((e: unknown) => e);
+    const err = await consultarOrden({ token: "SECRET-token", orderId: "ORDTST01" }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(MpApiError);
     expect((err as MpApiError).status).toBe(500);
     expect((err as MpApiError).message).not.toContain("SECRET-token");
   });
 
-  it("S8: a malformed answer throws MpApiError instead of returning partial data", async () => {
-    stubFetch(200, { id: 1, status: "approved" });
-    await expect(consultarPago({ token: "t", paymentId: "1" })).rejects.toBeInstanceOf(MpApiError);
+  it.each([
+    ["missing currency", { ...ORDEN, currency: undefined }],
+    ["missing total_amount", { ...ORDEN, total_amount: undefined }],
+    ["numeric total_amount (decimals are strings)", { ...ORDEN, total_amount: 1500.5 }],
+    ["malformed total_amount", { ...ORDEN, total_amount: "1.500,50" }],
+    ["missing status", { ...ORDEN, status: undefined }],
+    ["missing id", { ...ORDEN, id: undefined }],
+  ])("S8: a malformed order throws MpApiError instead of partial data (%s)", async (_n, body) => {
+    stubFetch(200, body);
+    await expect(consultarOrden({ token: "t", orderId: "ORDTST01" })).rejects.toBeInstanceOf(MpApiError);
   });
 
-  it("S9: searches the payments of an external_reference and maps each result like consultarPago", async () => {
-    stubFetch(200, {
-      paging: { total: 2 },
-      results: [
-        { id: 11, status: "rejected", transaction_amount: 1500.5, currency_id: "ARS", external_reference: "ref 1/x" },
-        { id: 12, status: "approved", transaction_amount: 1500.5, currency_id: "ARS", external_reference: "ref 1/x" },
-      ],
-    });
-    expect(await buscarPagos({ token: "TEST-token", externalReference: "ref 1/x" })).toEqual([
-      { id: "11", status: "rejected", monto: 150050, moneda: "ARS", externalReference: "ref 1/x" },
-      { id: "12", status: "approved", monto: 150050, moneda: "ARS", externalReference: "ref 1/x" },
-    ]);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/payments/search?external_reference=ref%201%2Fx");
-    expect(calls[0].init.method).toBe("GET");
-    expect(headers(calls[0])).toMatchObject({ Authorization: "Bearer TEST-token" });
+  it("S7: a total refund sends an empty body with an idempotency key", async () => {
+    stubFetch(201, { id: "ORDTST01", status: "refunded", transactions: { refunds: [{ id: "REFTST01" }] } });
+    expect(await devolverOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "r-1" })).toEqual({ id: "REFTST01", status: "refunded" });
+    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/orders/ORDTST01/refund");
+    expect(calls[0].init.method).toBe("POST");
+    expect(headers(calls[0])).toMatchObject({ "X-Idempotency-Key": "r-1" });
+    expect(calls[0].init.body).toBeUndefined();
   });
 
-  it("S9: no payments found is an empty list, not an error", async () => {
-    stubFetch(200, { results: [] });
-    expect(await buscarPagos({ token: "t", externalReference: "ref-1" })).toEqual([]);
+  it("S7: a partial refund names the transaction and its decimal amount", async () => {
+    stubFetch(201, { id: "ORDTST01", status: "processed", status_detail: "partially_refunded" });
+    expect(
+      await devolverOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "r-2", transaccion: { id: "PAYTST01", monto: 25000 } }),
+    ).toEqual({ id: "ORDTST01", status: "processed" });
+    expect(json(calls[0])).toEqual({ transactions: [{ id: "PAYTST01", amount: "250.00" }] });
   });
 
-  it("S8: a failing or malformed search throws MpApiError (the caller changes nothing)", async () => {
-    stubFetch(503, {});
-    const err = await buscarPagos({ token: "SECRET-token", externalReference: "ref-1" }).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(MpApiError);
-    expect((err as MpApiError).status).toBe(503);
-    expect((err as MpApiError).message).not.toContain("SECRET-token");
-    stubFetch(200, {});
-    await expect(buscarPagos({ token: "t", externalReference: "ref-1" })).rejects.toBeInstanceOf(MpApiError);
-    stubFetch(200, { results: [{ id: 1, status: "approved" }] });
-    await expect(buscarPagos({ token: "t", externalReference: "ref-1" })).rejects.toBeInstanceOf(MpApiError);
+  it("S7: a refund answer without id or status throws; a bad order id never reaches the network", async () => {
+    stubFetch(201, {});
+    await expect(devolverOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "r" })).rejects.toBeInstanceOf(MpApiError);
+    calls = [];
+    await expect(devolverOrden({ token: "t", orderId: "../x", idempotencyKey: "r" })).rejects.toBeInstanceOf(MpApiError);
+    expect(calls).toHaveLength(0);
   });
 });

@@ -90,22 +90,27 @@ export function assertTransicion(from: PaymentEstado, to: PaymentEstado): void {
 }
 
 /**
- * Mercado Pago payment `status` onto our states. `null`: a status that needs a human
- * (refunded or charged back outside our refunds, or unknown); the payment goes to review.
+ * Mercado Pago Orders `status` (+ `status_detail`) onto our states (L23 b). `desde` is the
+ * state of the row: a `canceled` order is `cancelled` from `pending` but `rejected` from
+ * `processing` (no money moved); an order that lapsed by itself (`canceled/expired`, the checkout's
+ * own 30 minutes) is `expired` from `pending`, so the order of the customer is released like any
+ * expiry (S9; deviation from L23 b, which would strand it). `null`: a status that needs a human (`refunded` is resolved by
+ * the caller first; `charged_back`, unknown or unexpected ones); the payment goes to review.
  */
-export function estadoDesdeMp(status: string): PaymentEstado | null {
+export function estadoDesdeMp(status: string, statusDetail: string | null, desde: PaymentEstado): PaymentEstado | null {
   switch (status) {
-    case "approved":
-      return "approved";
-    case "rejected":
-      return "rejected";
-    case "cancelled":
-      return "cancelled";
-    case "pending":
-    case "in_process":
-    case "authorized":
-    case "in_mediation":
+    case "processed":
+      return statusDetail === "accredited" || statusDetail === "partially_refunded" ? "approved" : null;
+    case "created":
+      return "pending";
+    case "processing":
+    case "action_required":
       return "processing";
+    case "failed":
+      return "rejected";
+    case "canceled":
+      if (desde === "processing") return "rejected";
+      return desde === "pending" && statusDetail === "expired" ? "expired" : "cancelled";
     default:
       return null;
   }

@@ -360,7 +360,11 @@ export default defineSchema({
    * pagos-mercadopago (ADR-004): one payment attempt or one manual payment of an order.
    * `monto` in integer cents, ARS. `estado` follows the closed transitions of S12
    * (`_lib/pagos.ts`). Online attempts carry their own random `externalReference` and
-   * `idempotencyKey` (S3, S11); `mpPaymentId` is set only from the API (R1). `revision`
+   * `idempotencyKey` (S3, S11). One attempt = one Mercado Pago order (Orders API, L23):
+   * `mpOrderId` (`ORD…`) is stored when the order is created; `mpPaymentId` is the id of the
+   * Mercado Pago resource whose verified read settled the row (now the order id; R1, R3), set only
+   * from the API; `mpTransaccionId` (`PAY…`) is the transaction that carries the money, stored
+   * when an approval is applied (refunds need it). `revision`
    * flags a payment the owner must look at (R5). Never deleted: refunds reference it (R7).
    */
   payments: defineTable({
@@ -371,12 +375,13 @@ export default defineSchema({
     estado: paymentEstadoValidator,
     idempotencyKey: v.string(),
     externalReference: v.optional(v.string()),
-    mpPreferenceId: v.optional(v.string()),
+    mpOrderId: v.optional(v.string()),
     checkoutUrl: v.optional(v.string()),
     mpPaymentId: v.optional(v.string()),
+    mpTransaccionId: v.optional(v.string()),
     /** Online attempts: when an attempt still `pending` expires (S9). */
     venceEn: v.optional(v.number()),
-    /** L11 (S8): why Mercado Pago could not create the preference; the attempt stays `created`. */
+    /** L11 (S8): why Mercado Pago could not create the order (name kept: stored data); the attempt stays `created`. */
     falloPreferencia: v.optional(v.string()),
     revision: v.optional(v.object({ motivo: v.string(), en: v.number() })),
     /** R8: who loaded a manual payment. */
@@ -387,6 +392,7 @@ export default defineSchema({
     .index("by_order", ["orderId"])
     .index("by_external_reference", ["externalReference"])
     .index("by_mp_payment", ["mpPaymentId"])
+    .index("by_mp_order", ["mpOrderId"])
     .index("by_estado", ["estado"])
     // T7 (S8): bounded reads of due `pending` attempts and idle `processing`/`created` ones.
     .index("by_estado_vence", ["estado", "venceEn"])

@@ -88,11 +88,11 @@ async function hayOtroAbierto(ctx: MutationCtx, intento: Doc<"payments">, now: n
 }
 
 /**
- * S8 (d): `created` attempts (preference failed or never created), idle for a while.
+ * S8 (d): `created` attempts (Mercado Pago order failed or never created), idle for a while.
  * - The order no longer waits: ignored. S12: a `created` attempt cannot move to expired or
  *   cancelled, so it stays; its `actualizadoEn` is bumped so it goes to the back of the index
  *   and cannot starve the batch.
- * - Younger than 30 minutes: the preference is created again (idempotent by the attempt's key).
+ * - Younger than 30 minutes: the order is created again (idempotent by the attempt's key).
  * - Older, the order still waits and no other attempt is open: the order is cancelled (frees the
  *   vianda cupo); the attempt stays `created`.
  */
@@ -107,7 +107,7 @@ async function creados(ctx: MutationCtx, now: number): Promise<{ preferencias: n
     const o = await ctx.db.get(p.orderId);
     if (o !== null && esperaPago(o)) {
       if (now - p.creadoEn < VENCE_MS) {
-        await ctx.scheduler.runAfter(0, internal.pagosOnline.crearPreferencia, { recordId: p._id });
+        await ctx.scheduler.runAfter(0, internal.pagosOnline.crearOrden, { recordId: p._id });
         preferencias++;
         continue;
       }

@@ -51,3 +51,22 @@ describe("S4 R4: Mercado Pago webhook signature (x-signature)", () => {
     expect(await firmaValida({ ...base, xSignature: `ts=1,v1=${v1}`, secret: "" })).toBe(false);
   });
 });
+
+describe("L23 d: data.id as received first, lowercased as fallback", () => {
+  it("accepts a signature over the raw-case data.id (sdk-nodejs: uppercase dataId is preserved in HMAC)", async () => {
+    const v1 = hmac("id:ORDTST01;request-id:req-1;ts:1;");
+    expect(await firmaValida({ xSignature: `ts=1,v1=${v1}`, xRequestId: "req-1", dataId: "ORDTST01", secret: SECRET })).toBe(true);
+  });
+
+  it("still accepts the lowercased id (sdk-php), and rejects a signature over a differently cased id", async () => {
+    const bajo = hmac("id:ordtst01;request-id:req-1;ts:1;");
+    expect(await firmaValida({ xSignature: `ts=1,v1=${bajo}`, xRequestId: "req-1", dataId: "ORDTST01", secret: SECRET })).toBe(true);
+    const mixto = hmac("id:OrdTST01;request-id:req-1;ts:1;");
+    expect(await firmaValida({ xSignature: `ts=1,v1=${mixto}`, xRequestId: "req-1", dataId: "ORDTST01", secret: SECRET })).toBe(false);
+  });
+
+  it("neither form passes without the right secret", async () => {
+    const v1 = hmac("id:ORDTST01;request-id:req-1;ts:1;", "other");
+    expect(await firmaValida({ xSignature: `ts=1,v1=${v1}`, xRequestId: "req-1", dataId: "ORDTST01", secret: SECRET })).toBe(false);
+  });
+});

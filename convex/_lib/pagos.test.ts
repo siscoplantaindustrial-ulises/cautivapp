@@ -61,20 +61,53 @@ describe("payment state machine (S12)", () => {
   });
 });
 
-describe("Mercado Pago status mapping", () => {
-  it("maps the API statuses onto ours", () => {
-    expect(estadoDesdeMp("approved")).toBe("approved");
-    expect(estadoDesdeMp("rejected")).toBe("rejected");
-    expect(estadoDesdeMp("cancelled")).toBe("cancelled");
-    for (const s of ["pending", "in_process", "authorized", "in_mediation"]) {
-      expect(estadoDesdeMp(s), s).toBe("processing");
+describe("Mercado Pago Orders status mapping (L23 b)", () => {
+  it("processed accredited or partially_refunded → approved", () => {
+    expect(estadoDesdeMp("processed", "accredited", "processing")).toBe("approved");
+    expect(estadoDesdeMp("processed", "partially_refunded", "processing")).toBe("approved");
+  });
+
+  it("created → pending", () => {
+    expect(estadoDesdeMp("created", null, "created")).toBe("pending");
+  });
+
+  it("processing and action_required (any detail) → processing", () => {
+    for (const [s, d] of [
+      ["processing", "in_process"],
+      ["processing", "pending_review_manual"],
+      ["action_required", "waiting_payment"],
+      ["action_required", "waiting_transfer"],
+      ["action_required", "waiting_capture"],
+      ["action_required", "waiting_retry"],
+    ] as const) {
+      expect(estadoDesdeMp(s, d, "pending"), `${s}/${d}`).toBe("processing");
     }
   });
 
-  it("returns null for statuses that need a human (refunded, charged_back, unknown)", () => {
-    expect(estadoDesdeMp("refunded")).toBeNull();
-    expect(estadoDesdeMp("charged_back")).toBeNull();
-    expect(estadoDesdeMp("whatever")).toBeNull();
+  it("failed → rejected", () => {
+    expect(estadoDesdeMp("failed", "rejected_by_bank", "processing")).toBe("rejected");
+  });
+
+  it("canceled → cancelled from pending, rejected from processing (no money moved)", () => {
+    expect(estadoDesdeMp("canceled", "canceled", "pending")).toBe("cancelled");
+    expect(estadoDesdeMp("canceled", null, "pending")).toBe("cancelled");
+    expect(estadoDesdeMp("canceled", "expired", "processing")).toBe("rejected");
+  });
+
+  it("canceled/expired (the checkout lapsed by itself) → expired from pending, so the order is released", () => {
+    expect(estadoDesdeMp("canceled", "expired", "pending")).toBe("expired");
+  });
+
+  it("needs a human (null): refunded, charged_back, unknown status, processed with another detail", () => {
+    expect(estadoDesdeMp("refunded", "refunded", "approved")).toBeNull();
+    expect(estadoDesdeMp("charged_back", null, "approved")).toBeNull();
+    expect(estadoDesdeMp("whatever", null, "pending")).toBeNull();
+    expect(estadoDesdeMp("processed", "something_new", "processing")).toBeNull();
+  });
+
+  it("the old Payments API statuses no longer map", () => {
+    expect(estadoDesdeMp("approved", null, "processing")).toBeNull();
+    expect(estadoDesdeMp("in_process", null, "pending")).toBeNull();
   });
 });
 

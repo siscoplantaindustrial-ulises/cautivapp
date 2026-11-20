@@ -4,7 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { devueltoReservado, nuevaClaveDevolucion, sincronizarEstadoDelPago } from "./_lib/devoluciones";
 import { accessError } from "./_lib/errors";
-import { devolver as devolverEnMp, MpApiError } from "./_lib/mpApi";
+import { consultarOrden, devolverOrden, MpApiError } from "./_lib/mpApi";
 import { assertDevolucion } from "./_lib/pagos";
 import { motivoValido } from "./_lib/takeawayPedido";
 import { authMutation, authQuery, internalRecordAction, internalRecordQuery, internalWebhookMutation } from "./_lib/wrappers";
@@ -85,7 +85,7 @@ export const devolver = authMutation({
     const devuelto = await devueltoReservado(ctx, pago._id);
     assertDevolucion({ cobrado: pago.monto, devuelto, monto: args.monto });
     const manual = pago.medio !== "mercadopago";
-    if (!manual && pago.mpPaymentId === undefined) {
+    if (!manual && (pago.mpPaymentId ?? pago.mpOrderId) === undefined) {
       throw accessError("CONFLICT", "Este pago no tiene un id de Mercado Pago para devolverlo.");
     }
     const now = Date.now();
@@ -115,13 +115,25 @@ export const devolver = authMutation({
   },
 });
 
-/** What the sender needs from the payment of a refund. */
+/**
+ * What the sender needs from the payment of a refund (L23 f): the Mercado Pago order (`mpPaymentId`,
+ * else `mpOrderId`), its transaction, and whether this refund is the whole payment with no other
+ * refund (non-rejected) on it: only then the order is refunded without naming a transaction.
+ */
 export const datosDePago = internalRecordQuery({
   table: "refunds",
   handler: async (ctx) => {
     const r = ctx.record as Doc<"refunds">;
     const p = await ctx.db.get(r.paymentId);
-    return p === null ? null : { mpPaymentId: p.mpPaymentId ?? null };
+    if (p === null) return null;
+    const otros = (await ctx.db.query("refunds").withIndex("by_payment", (q) => q.eq("paymentId", p._id)).collect()).filter(
+      (o) => o._id !== r._id && o.estado !== "rejected",
+    );
+    return {
+      orderId: p.mpPaymentId ?? p.mpOrderId ?? null,
+      transaccionId: p.mpTransaccionId ?? null,
+      total: otros.length === 0 && r.monto === p.monto,
+    };
   },
 });
 
@@ -136,12 +148,26 @@ export const enviar = internalRecordAction({
     };
     const token = process.env.MP_ACCESS_TOKEN ?? "";
     if (token === "") return fallar("MP_ACCESS_TOKEN no está configurado.");
-    const datos: { mpPaymentId: string | null } | null = await ctx.runQuery(internal.devoluciones.datosDePago, { recordId: r._id });
-    if (datos === null || datos.mpPaymentId === null) {
+    const datos: { orderId: string | null; transaccionId: string | null; total: boolean } | null = await ctx.runQuery(
+      internal.devoluciones.datosDePago,
+      { recordId: r._id },
+    );
+    if (datos === null || datos.orderId === null) {
       return void (await ctx.runMutation(internal.devoluciones.rechazada, { refundId: r._id, error: "El pago no tiene un id de Mercado Pago." }));
     }
     try {
-      const res = await devolverEnMp({ token, paymentId: datos.mpPaymentId, monto: r.monto, idempotencyKey: r.idempotencyKey });
+      // A partial refund names the transaction (PAY…); a payment that never stored it reads the order first.
+      let transaccionId = datos.transaccionId;
+      if (!datos.total && transaccionId === null) {
+        transaccionId = (await consultarOrden({ token, orderId: datos.orderId })).transaccionId;
+        if (transaccionId === null) return fallar("No se encontró la transacción de Mercado Pago para devolver.");
+      }
+      const res = await devolverOrden({
+        token,
+        orderId: datos.orderId,
+        idempotencyKey: r.idempotencyKey,
+        transaccion: datos.total || transaccionId === null ? undefined : { id: transaccionId, monto: r.monto },
+      });
       await ctx.runMutation(internal.devoluciones.aprobada, { refundId: r._id, mpRefundId: res.id });
     } catch (err) {
       // MpApiError messages never carry the token; anything else is reported generically.

@@ -1,7 +1,7 @@
 /**
- * pagos-mercadopago: the only code that talks to the Mercado Pago API. Plain `fetch`, no
- * SDK. Amounts cross this boundary in integer cents; Mercado Pago takes pesos with
- * decimals. Errors never carry the access token.
+ * pagos-mercadopago: the only code that talks to the Mercado Pago API (Orders API, L21-L23).
+ * Plain `fetch`, no SDK. Amounts cross this boundary in integer cents; Mercado Pago takes
+ * decimal strings ("1234.50"), converted exactly (no floats). Errors never carry the access token.
  */
 const API = "https://api.mercadopago.com";
 
@@ -15,8 +15,22 @@ export class MpApiError extends Error {
   }
 }
 
-const pesos = (centavos: number) => centavos / 100;
-const centavos = (pesos: number) => Math.round(pesos * 100);
+/** Integer cents → decimal string with two decimals ("1234.50"). */
+export function centavosADecimal(centavos: number): string {
+  if (!Number.isSafeInteger(centavos) || centavos < 0) throw new MpApiError("Monto inválido");
+  const entero = Math.floor(centavos / 100);
+  const resto = centavos % 100;
+  return `${entero}.${String(resto).padStart(2, "0")}`;
+}
+
+/** Decimal string (`^\d+(\.\d{1,2})?$`) → integer cents; anything else throws. */
+export function decimalACentavos(valor: string): number {
+  const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(valor);
+  if (m === null) throw new MpApiError("Monto con formato inválido");
+  const centavos = Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
+  if (!Number.isSafeInteger(centavos)) throw new MpApiError("Monto con formato inválido");
+  return centavos;
+}
 
 async function llamar(token: string, path: string, init: { method: "GET" | "POST"; idempotencyKey?: string; body?: unknown }) {
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
@@ -31,88 +45,110 @@ async function llamar(token: string, path: string, init: { method: "GET" | "POST
   return (await res.json()) as Record<string, unknown>;
 }
 
-function idNumerico(id: string): string {
-  if (!/^\d{1,30}$/.test(id)) throw new MpApiError("Id de pago inválido");
+function idDeOrden(id: string): string {
+  if (!/^[A-Za-z0-9]{1,64}$/.test(id)) throw new MpApiError("Id de orden inválido");
   return id;
 }
 
 const texto = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : null);
+const objeto = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
 
-/** S3: a Checkout Pro preference for one attempt. `expiraEn` closes the checkout (S9). */
-export async function crearPreferencia(x: {
+/** ISO 8601 duration for the order's own expiration: whole minutes when possible. */
+function duracionIso(ms: number): string {
+  if (!Number.isSafeInteger(ms) || ms <= 0) throw new MpApiError("Duración inválida");
+  return ms % 60_000 === 0 ? `PT${ms / 60_000}M` : `PT${Math.ceil(ms / 1000)}S`;
+}
+
+/** S3: a Checkout Pro order (Orders API) for one attempt; it expires on its own after `duracionMs` (S9). */
+export async function crearOrden(x: {
   token: string;
   idempotencyKey: string;
   externalReference: string;
   titulo: string;
   monto: number;
   backUrl: string;
-  expiraEn: number;
+  duracionMs: number;
 }): Promise<{ id: string; checkoutUrl: string }> {
-  const r = await llamar(x.token, "/checkout/preferences", {
+  const total = centavosADecimal(x.monto);
+  const r = await llamar(x.token, "/v1/orders", {
     method: "POST",
     idempotencyKey: x.idempotencyKey,
     body: {
-      items: [{ id: x.externalReference, title: x.titulo, quantity: 1, currency_id: "ARS", unit_price: pesos(x.monto) }],
+      type: "online",
+      processing_mode: "manual",
+      total_amount: total,
       external_reference: x.externalReference,
-      back_urls: { success: x.backUrl, failure: x.backUrl, pending: x.backUrl },
-      auto_return: "approved",
-      expires: true,
-      expiration_date_to: new Date(x.expiraEn).toISOString(),
+      expiration_time: duracionIso(x.duracionMs),
+      items: [{ title: x.titulo, unit_price: total, quantity: 1 }],
+      config: {
+        online: { success_url: x.backUrl, failure_url: x.backUrl, pending_url: x.backUrl, auto_return: "approved" },
+      },
     },
   });
   const id = texto(r.id);
-  const checkoutUrl = texto(r.init_point);
-  if (id === null || checkoutUrl === null) throw new MpApiError("Preferencia sin id o init_point");
+  const checkoutUrl = texto(r.checkout_url);
+  if (id === null || checkoutUrl === null) throw new MpApiError("Orden sin id o checkout_url");
   return { id, checkoutUrl };
 }
 
-export type MpPago = { id: string; status: string; monto: number; moneda: string; externalReference: string | null };
+/** An order as the API reports it; `transaccionId` is the `PAY…` transaction that carries the money. */
+export type MpOrden = {
+  id: string;
+  status: string;
+  statusDetail: string | null;
+  monto: number;
+  moneda: string;
+  externalReference: string | null;
+  transaccionId: string | null;
+};
 
-/** The payment as the API reports it; null when the data is incomplete. */
-function aMpPago(r: Record<string, unknown>): MpPago | null {
+/** R1: the order as the API reports it; the only source that can approve a payment. */
+export async function consultarOrden(x: { token: string; orderId: string }): Promise<MpOrden> {
+  const r = await llamar(x.token, `/v1/orders/${idDeOrden(x.orderId)}`, { method: "GET" });
   const id = texto(r.id);
   const status = texto(r.status);
-  const moneda = texto(r.currency_id);
-  if (id === null || status === null || moneda === null || typeof r.transaction_amount !== "number") return null;
-  return { id, status, monto: centavos(r.transaction_amount), moneda, externalReference: texto(r.external_reference) };
-}
-
-/** R1: the payment as the API reports it; the only source that can approve a payment. */
-export async function consultarPago(x: { token: string; paymentId: string }): Promise<MpPago> {
-  const r = await llamar(x.token, `/v1/payments/${idNumerico(x.paymentId)}`, { method: "GET" });
-  const pago = aMpPago(r);
-  if (pago === null) throw new MpApiError("Pago con datos incompletos");
-  return pago;
+  const moneda = texto(r.currency);
+  if (id === null || status === null || moneda === null || typeof r.total_amount !== "string") {
+    throw new MpApiError("Orden con datos incompletos");
+  }
+  const pagos = Array.isArray(r.transactions && objeto(r.transactions)?.payments) ? (objeto(r.transactions)!.payments as unknown[]) : [];
+  const transacciones = pagos.flatMap((p) => {
+    const o = objeto(p);
+    const pid = o === null ? null : texto(o.id);
+    return o === null || pid === null ? [] : [{ id: pid, status: texto(o.status) }];
+  });
+  const transaccion = transacciones.find((t) => t.status === "processed") ?? transacciones[0];
+  return {
+    id,
+    status,
+    statusDetail: texto(r.status_detail),
+    monto: decimalACentavos(r.total_amount),
+    moneda,
+    externalReference: texto(r.external_reference),
+    transaccionId: transaccion?.id ?? null,
+  };
 }
 
 /**
- * S9: every payment made on one of our `external_reference`s (the expiry asks before it
- * releases an order). One incomplete result fails the whole search: the caller changes nothing.
+ * S7: refunds an order. Without `transaccion` the whole order is refunded (empty body); with
+ * it, `monto` cents of that transaction. Returns the refund id when the API names one.
  */
-export async function buscarPagos(x: { token: string; externalReference: string }): Promise<MpPago[]> {
-  const r = await llamar(x.token, `/v1/payments/search?external_reference=${encodeURIComponent(x.externalReference)}`, { method: "GET" });
-  if (!Array.isArray(r.results)) throw new MpApiError("Búsqueda de pagos sin resultados");
-  return r.results.map((item: unknown) => {
-    const pago = typeof item === "object" && item !== null ? aMpPago(item as Record<string, unknown>) : null;
-    if (pago === null) throw new MpApiError("Pago con datos incompletos");
-    return pago;
-  });
-}
-
-/** S7: refund `monto` cents of a payment (the API refunds in pesos). */
-export async function devolver(x: {
+export async function devolverOrden(x: {
   token: string;
-  paymentId: string;
-  monto: number;
+  orderId: string;
   idempotencyKey: string;
+  transaccion?: { id: string; monto: number };
 }): Promise<{ id: string; status: string }> {
-  const r = await llamar(x.token, `/v1/payments/${idNumerico(x.paymentId)}/refunds`, {
+  const body = x.transaccion === undefined ? undefined : { transactions: [{ id: x.transaccion.id, amount: centavosADecimal(x.transaccion.monto) }] };
+  const r = await llamar(x.token, `/v1/orders/${idDeOrden(x.orderId)}/refund`, {
     method: "POST",
     idempotencyKey: x.idempotencyKey,
-    body: { amount: pesos(x.monto) },
+    body,
   });
-  const id = texto(r.id);
+  const ordenId = texto(r.id);
   const status = texto(r.status);
-  if (id === null || status === null) throw new MpApiError("Devolución sin id o estado");
-  return { id, status };
+  if (ordenId === null || status === null) throw new MpApiError("Devolución sin id o estado");
+  const reembolsos = objeto(r.transactions)?.refunds;
+  const ultimo = Array.isArray(reembolsos) ? objeto(reembolsos[reembolsos.length - 1]) : null;
+  return { id: (ultimo === null ? null : texto(ultimo.id)) ?? ordenId, status };
 }

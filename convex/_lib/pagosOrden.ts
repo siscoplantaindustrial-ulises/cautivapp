@@ -74,8 +74,8 @@ const nuevaClave = () => {
 /**
  * S3 S11: opens (or reuses) the checkout attempt of an order that waits for its payment.
  * One open attempt per order: a `pending` one not expired is reused; a `created` one whose
- * preference failed is retried; otherwise a new attempt with a fresh `idempotencyKey` and
- * `externalReference`. The preference is created by `pagosOnline:crearPreferencia`.
+ * Mercado Pago order failed is retried; otherwise a new attempt with a fresh `idempotencyKey` and
+ * `externalReference`. The order is created by `pagosOnline:crearOrden`.
  */
 export async function iniciarPagoOnline(ctx: MutationCtx, o: Doc<"orders">): Promise<void> {
   if (!esperaPago(o)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noEspera);
@@ -87,7 +87,7 @@ export async function iniciarPagoOnline(ctx: MutationCtx, o: Doc<"orders">): Pro
   if (actual !== undefined) {
     if (actual.estado === "created" && actual.falloPreferencia !== undefined) {
       await ctx.db.patch(actual._id, { falloPreferencia: undefined, actualizadoEn: now });
-      await ctx.scheduler.runAfter(0, internal.pagosOnline.crearPreferencia, { recordId: actual._id });
+      await ctx.scheduler.runAfter(0, internal.pagosOnline.crearOrden, { recordId: actual._id });
     }
     return;
   }
@@ -102,7 +102,7 @@ export async function iniciarPagoOnline(ctx: MutationCtx, o: Doc<"orders">): Pro
     creadoEn: now,
     actualizadoEn: now,
   });
-  await ctx.scheduler.runAfter(0, internal.pagosOnline.crearPreferencia, { recordId: id });
+  await ctx.scheduler.runAfter(0, internal.pagosOnline.crearOrden, { recordId: id });
 }
 
 /** S12: every `pending` attempt of the order goes `cancelled` (nothing else can be cancelled). */
@@ -213,6 +213,15 @@ export async function vencerIntento(ctx: MutationCtx, paymentId: Id<"payments">)
   const now = Date.now();
   if (intento === null || intento.estado !== "pending" || (intento.venceEn ?? Infinity) > now) return;
   await ctx.db.patch(intento._id, { estado: "expired", actualizadoEn: now });
+  await liberarPedidoVencido(ctx, intento);
+}
+
+/**
+ * S9: an attempt just expired (by our clock, or because Mercado Pago reported its order lapsed):
+ * its order is cancelled only if it still waits and has no other open attempt.
+ */
+export async function liberarPedidoVencido(ctx: MutationCtx, intento: Doc<"payments">): Promise<void> {
+  const now = Date.now();
   const o = await ctx.db.get(intento.orderId);
   if (o === null || !esperaPago(o)) return;
   if ((await intentosDe(ctx, o._id)).some((p) => p._id !== intento._id && esIntento(p) && abierto(p, now))) return;

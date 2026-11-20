@@ -1,17 +1,17 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { buscarPagos, crearPreferencia as crearPreferenciaMp, MpApiError, type MpPago } from "./_lib/mpApi";
+import { consultarOrden, crearOrden as crearOrdenMp, MpApiError, type MpOrden } from "./_lib/mpApi";
 import { aplicarPago } from "./_lib/pagosProceso";
 import { esperaPago, pagoOnlineDisponible, VENCE_MS, vencerIntento } from "./_lib/pagosOrden";
 import { internalRecordAction, internalRecordQuery, internalWebhookMutation, publicQuery } from "./_lib/wrappers";
-import { pagoValidator } from "./pagosProceso";
+import { ordenValidator } from "./pagosProceso";
 
 /**
- * pagos-mercadopago T4 (S3, S8, S9; L11 b, d): the Mercado Pago side of an online attempt.
- * `crearPreferencia` turns a `created` attempt into a payable `pending` one; `vencer` runs at
- * `venceEn`, asks Mercado Pago for the attempt's payments before releasing anything (ADR-004)
- * and expires it. Any API failure changes nothing: the reconciliation (T7) retries.
+ * pagos-mercadopago T4 / T9 (S3, S8, S9; L11 b, d; L23): the Mercado Pago side of an online attempt
+ * (one attempt = one Orders API order). `crearOrden` turns a `created` attempt into a payable
+ * `pending` one; `vencer` runs at `venceEn`, reads the attempt's order from Mercado Pago before
+ * releasing anything (ADR-004) and expires it. Any API failure changes nothing: the reconciliation (T7) retries.
  */
 
 const ERROR_MAX = 300;
@@ -22,7 +22,7 @@ export const disponible = publicQuery({
   handler: async () => pagoOnlineDisponible(),
 });
 
-/** What the preference needs from the order: a title and the customer's page (back_url). */
+/** What the Mercado Pago order needs from our order: a title and the customer's page (return URLs). */
 export const datosPedido = internalRecordQuery({
   table: "orders",
   handler: async (ctx) => {
@@ -33,8 +33,8 @@ export const datosPedido = internalRecordQuery({
   },
 });
 
-/** S3: creates the Checkout Pro preference of a `created` attempt (amount from the attempt). */
-export const crearPreferencia = internalRecordAction({
+/** S3: creates the Checkout Pro order (Orders API) of a `created` attempt (amount from the attempt). */
+export const crearOrden = internalRecordAction({
   table: "payments",
   handler: async (ctx): Promise<void> => {
     const p = ctx.record as Doc<"payments">;
@@ -50,31 +50,35 @@ export const crearPreferencia = internalRecordAction({
     if (datos === null) return fallar("El pedido no admite pago online.");
     const venceEn = Date.now() + VENCE_MS;
     try {
-      const pref = await crearPreferenciaMp({
+      const orden = await crearOrdenMp({
         token,
         idempotencyKey: p.idempotencyKey,
         externalReference: p.externalReference,
         titulo: datos.titulo,
         monto: p.monto,
         backUrl: `${sitio}${datos.ruta}`,
-        expiraEn: venceEn,
+        duracionMs: VENCE_MS,
       });
       await ctx.runMutation(internal.pagosOnline.preferenciaCreada, {
         paymentId: p._id,
-        mpPreferenceId: pref.id,
-        checkoutUrl: pref.checkoutUrl,
+        mpOrderId: orden.id,
+        checkoutUrl: orden.checkoutUrl,
         venceEn,
       });
     } catch (err) {
       // MpApiError messages never carry the token; anything else is reported generically.
-      return fallar(err instanceof MpApiError ? err.message : "No se pudo crear la preferencia de Mercado Pago.");
+      return fallar(err instanceof MpApiError ? err.message : "No se pudo crear la orden de Mercado Pago.");
     }
   },
 });
 
-/** `created` → `pending` with its checkout and expiry; the expiry is scheduled at `venceEn`. */
+/**
+ * `created` → `pending` with its order, checkout and expiry; the expiry is scheduled at `venceEn`.
+ * Name kept (L23 c would call it `ordenCreada`): `_test/coverage.helper.ts` lists it by name and
+ * sits outside T9's edit surface.
+ */
 export const preferenciaCreada = internalWebhookMutation({
-  args: { paymentId: v.id("payments"), mpPreferenceId: v.string(), checkoutUrl: v.string(), venceEn: v.number() },
+  args: { paymentId: v.id("payments"), mpOrderId: v.string(), checkoutUrl: v.string(), venceEn: v.number() },
   handler: async (ctx, args): Promise<void> => {
     const p = await ctx.db.get(args.paymentId);
     if (p === null || p.estado !== "created") return;
@@ -83,7 +87,7 @@ export const preferenciaCreada = internalWebhookMutation({
     if (o === null || !esperaPago(o)) return;
     await ctx.db.patch(p._id, {
       estado: "pending",
-      mpPreferenceId: args.mpPreferenceId,
+      mpOrderId: args.mpOrderId,
       checkoutUrl: args.checkoutUrl,
       venceEn: args.venceEn,
       falloPreferencia: undefined,
@@ -93,7 +97,7 @@ export const preferenciaCreada = internalWebhookMutation({
   },
 });
 
-/** S8: Mercado Pago (or the config) failed; the attempt stays `created` with the reason. */
+/** S8: Mercado Pago (or the config) failed; the attempt stays `created` with the reason (name: see `preferenciaCreada`). */
 export const preferenciaFallida = internalWebhookMutation({
   args: { paymentId: v.id("payments"), error: v.string() },
   handler: async (ctx, { paymentId, error }): Promise<void> => {
@@ -103,29 +107,33 @@ export const preferenciaFallida = internalWebhookMutation({
   },
 });
 
-/** S9: at `venceEn`, asks Mercado Pago for the attempt's payments, then expires it. */
+/**
+ * S9 (L23 e): at `venceEn`, reads the attempt's order from Mercado Pago, then expires it. An
+ * attempt without `mpOrderId` has nothing to ask about: like a `created` one it is left alone
+ * (nothing is released without asking Mercado Pago, ADR-004).
+ */
 export const vencer = internalRecordAction({
   table: "payments",
   handler: async (ctx): Promise<void> => {
     const p = ctx.record as Doc<"payments">;
-    if (p.estado !== "pending" || p.externalReference === undefined) return;
+    if (p.estado !== "pending" || p.mpOrderId === undefined) return;
     const token = process.env.MP_ACCESS_TOKEN ?? "";
     if (token === "") return;
-    let pagos: MpPago[];
+    let orden: MpOrden;
     try {
-      pagos = await buscarPagos({ token, externalReference: p.externalReference });
+      orden = await consultarOrden({ token, orderId: p.mpOrderId });
     } catch {
       return; // Unknown real state: nothing is released (T7 retries).
     }
-    await ctx.runMutation(internal.pagosOnline.aplicarVencimiento, { paymentId: p._id, pagos });
+    await ctx.runMutation(internal.pagosOnline.aplicarVencimiento, { paymentId: p._id, orden });
   },
 });
 
 /** Applies what Mercado Pago reported (as if notified, R1 R3 R5), then expires if still due. */
 export const aplicarVencimiento = internalWebhookMutation({
-  args: { paymentId: v.id("payments"), pagos: v.array(pagoValidator) },
-  handler: async (ctx, { paymentId, pagos }): Promise<void> => {
-    for (const pago of pagos) await aplicarPago(ctx, pago);
+  args: { paymentId: v.id("payments"), orden: ordenValidator },
+  handler: async (ctx, { paymentId, orden }): Promise<void> => {
+    await aplicarPago(ctx, orden);
     await vencerIntento(ctx, paymentId);
   },
 });

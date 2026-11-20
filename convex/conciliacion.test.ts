@@ -26,7 +26,7 @@ const fn = {
 };
 
 let llamadas: string[];
-/** Mercado Pago stub: payment lookups answer `pago` (a number = HTTP status, "red" = network failure). */
+/** Mercado Pago stub (Orders API): order lookups answer `pago` (a number = HTTP status, "red" = network failure). */
 function stubMp(pago: Record<string, unknown> | number | "red" = {}) {
   llamadas = [];
   vi.stubGlobal(
@@ -75,7 +75,7 @@ const evento = (f: Fixture, x: Partial<Doc<"webhookEvents">> & { estado: Doc<"we
   f.t.run((ctx) =>
     ctx.db.insert("webhookEvents", {
       proveedor: "mercadopago",
-      tipo: "payment",
+      tipo: "order",
       recursoId: "555",
       firmaValida: true,
       payload: "{}",
@@ -166,7 +166,7 @@ describe("S8 (a): webhook events to reprocess", () => {
     const orderId = await pedidoMesa(f);
     await pago(f, orderId, { externalReference: "ref-a", monto: 10000 });
     const id = await evento(f, { estado: "fallido", intentos: 2, recursoId: "555" });
-    stubMp({ id: 555, status: "pending", transaction_amount: 100, currency_id: "ARS", external_reference: "ref-a" });
+    stubMp({ id: "555", status: "processing", status_detail: "in_process", total_amount: "100.00", currency: "ARS", external_reference: "ref-a" });
     await f.t.action(internal.pagosProceso.procesar, { recordId: id });
     expect(await eventoDe(f, id)).toMatchObject({ estado: "procesado", intentos: 3 });
     expect((await conciliar(f)).por("pagosProceso:procesar")).toEqual([]);
@@ -236,13 +236,22 @@ describe("S8 (c): payments in processing", () => {
   it("the re-query applies the approval through the API and releases the order; a second run does not ask again", async () => {
     const { f, order, intento } = await takeawayOnline();
     await f.t.run((ctx) => ctx.db.patch(intento._id, { estado: "processing", mpPaymentId: "901", externalReference: "ref-1", actualizadoEn: AHORA - 10 * MIN }));
-    stubMp({ id: 901, status: "approved", transaction_amount: TOTAL / 100, currency_id: "ARS", external_reference: "ref-1" });
+    stubMp({ id: "901", status: "processed", status_detail: "accredited", total_amount: (TOTAL / 100).toFixed(2), currency: "ARS", external_reference: "ref-1", transactions: { payments: [{ id: "PAY901", status: "processed" }] } });
     await f.t.action(internal.conciliacion.consultar, { recordId: intento._id });
-    expect(llamadas).toEqual(["https://api.mercadopago.com/v1/payments/901"]);
-    expect(await pagoDe(f, intento._id)).toMatchObject({ estado: "approved", mpPaymentId: "901" });
+    expect(llamadas).toEqual(["https://api.mercadopago.com/v1/orders/901"]);
+    expect(await pagoDe(f, intento._id)).toMatchObject({ estado: "approved", mpPaymentId: "901", mpTransaccionId: "PAY901" });
     expect((await getOrder(f, order._id))!.takeAway!.pagoAprobadoEn).toBeTypeOf("number");
     await f.t.action(internal.conciliacion.consultar, { recordId: intento._id });
     expect(llamadas).toHaveLength(1); // no longer processing: the API is not asked again
+  });
+
+  it("L23 g: a processing attempt with only its mpOrderId is re-queried by that order id", async () => {
+    const { f, intento } = await takeawayOnline();
+    await f.t.run((ctx) => ctx.db.patch(intento._id, { estado: "processing", mpOrderId: "ORDTST9", externalReference: "ref-1", actualizadoEn: AHORA - 10 * MIN }));
+    stubMp({ id: "ORDTST9", status: "processing", status_detail: "in_process", total_amount: (TOTAL / 100).toFixed(2), currency: "ARS", external_reference: "ref-1" });
+    await f.t.action(internal.conciliacion.consultar, { recordId: intento._id });
+    expect(llamadas).toEqual(["https://api.mercadopago.com/v1/orders/ORDTST9"]);
+    expect(await pagoDe(f, intento._id)).toMatchObject({ estado: "processing", mpPaymentId: "ORDTST9" });
   });
 
   it("an API failure changes nothing but the throttle (the order keeps waiting; the attempt is not re-asked right away)", async () => {
@@ -266,7 +275,7 @@ describe("S8 (c): payments in processing", () => {
   it("a payment the API still reports in process stays processing and is not re-asked right away", async () => {
     const { f, intento } = await takeawayOnline();
     await f.t.run((ctx) => ctx.db.patch(intento._id, { estado: "processing", mpPaymentId: "901", externalReference: "ref-1", actualizadoEn: AHORA - 10 * MIN }));
-    stubMp({ id: 901, status: "in_process", transaction_amount: TOTAL / 100, currency_id: "ARS", external_reference: "ref-1" });
+    stubMp({ id: "901", status: "processing", status_detail: "in_process", total_amount: (TOTAL / 100).toFixed(2), currency: "ARS", external_reference: "ref-1" });
     await f.t.action(internal.conciliacion.consultar, { recordId: intento._id });
     expect((await pagoDe(f, intento._id))!.estado).toBe("processing");
     expect((await pagoDe(f, intento._id))!.actualizadoEn).toBeGreaterThanOrEqual(AHORA);
@@ -274,12 +283,12 @@ describe("S8 (c): payments in processing", () => {
   });
 });
 
-describe("S8 (d): attempts whose preference was never created", () => {
-  it("a young created attempt of a waiting order is retried (crearPreferencia) once it was idle 5+ minutes", async () => {
+describe("S8 (d): attempts whose order was never created", () => {
+  it("a young created attempt of a waiting order is retried (crearOrden) once it was idle 5+ minutes", async () => {
     const { f, intento } = await takeawayOnline();
-    expect((await conciliar(f)).por("pagosOnline:crearPreferencia")).toEqual([]); // just created
+    expect((await conciliar(f)).por("pagosOnline:crearOrden")).toEqual([]); // just created
     vi.setSystemTime(AHORA + 6 * MIN);
-    expect((await conciliar(f)).por("pagosOnline:crearPreferencia")).toEqual([intento._id]);
+    expect((await conciliar(f)).por("pagosOnline:crearOrden")).toEqual([intento._id]);
     expect((await pagoDe(f, intento._id))!.estado).toBe("created");
   });
 
@@ -297,7 +306,7 @@ describe("S8 (d): attempts whose preference was never created", () => {
     const { f, order, intento } = await takeawayOnline();
     vi.setSystemTime(AHORA + VENCE_MS + MIN);
     const { por } = await conciliar(f);
-    expect(por("pagosOnline:crearPreferencia")).toEqual([]); // too old to retry
+    expect(por("pagosOnline:crearOrden")).toEqual([]); // too old to retry
     expect(await getOrder(f, order._id)).toMatchObject({ estado: "cancelado", motivoCancelacion: MENSAJES_PAGO_ONLINE.vencido });
     expect((await itemsOf(f, order._id)).every((i) => i.anulado === true)).toBe(true);
     expect((await pagoDe(f, intento._id))!.estado).toBe("created");
@@ -357,14 +366,14 @@ describe("S8 (e): pending refunds", () => {
   it("a retried refund goes out with its own idempotency key and is not sent again once approved", async () => {
     const f = await setup();
     const orderId = await pedidoMesa(f);
-    const p = await pago(f, orderId, { estado: "approved", mpPaymentId: "5", monto: 100000 });
+    const p = await pago(f, orderId, { estado: "approved", mpPaymentId: "5", mpTransaccionId: "PAY5", monto: 100000 });
     const r = await devolucion(f, p, { intentos: 1, error: "503" });
     const claves: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_u: string, init: RequestInit) => {
         claves.push((init.headers as Record<string, string>)["X-Idempotency-Key"]);
-        return Response.json({ id: 7, status: "approved" });
+        return Response.json({ id: "5", status: "processed", transactions: { refunds: [{ id: "REF7" }] } });
       }),
     );
     const clave = (await devolucionDe(f, r))!.idempotencyKey;

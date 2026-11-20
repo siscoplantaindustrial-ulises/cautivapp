@@ -3,7 +3,8 @@
  * (sdk-php `WebhookSignatureValidator`, checked 2026-11-20). The `x-signature` header is
  * `ts=<seconds>,v1=<hex>`; `v1` is HMAC-SHA256 with the app's secret over the manifest
  * `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`, omitting the pairs whose value is
- * missing, with `data.id` (query parameter) lowercased. No clock tolerance: a replayed
+ * missing, with `data.id` (query parameter) as received, or lowercased if that fails (L23 d:
+ * the sdk-nodejs keeps the case, the sdk-php lowercases it; T8 records which one Mercado Pago uses). No clock tolerance: a replayed
  * notification only triggers an idempotent re-query of the API (R1, R3).
  */
 export async function firmaValida(x: {
@@ -29,14 +30,20 @@ export async function firmaValida(x: {
   }
   if (ts === null || v1 === null || !/^\d+$/.test(ts)) return false;
 
-  const pares: string[] = [];
   const dataId = limpio(x.dataId);
   const requestId = limpio(x.xRequestId);
-  if (dataId !== null) pares.push(`id:${dataId.toLowerCase()}`);
-  if (requestId !== null) pares.push(`request-id:${requestId}`);
-  pares.push(`ts:${ts}`);
-  const esperado = await hmacSha256Hex(x.secret, `${pares.join(";")};`);
-  return igualesConstante(esperado, v1);
+  const manifiesto = (id: string | null) => {
+    const pares: string[] = [];
+    if (id !== null) pares.push(`id:${id}`);
+    if (requestId !== null) pares.push(`request-id:${requestId}`);
+    pares.push(`ts:${ts}`);
+    return `${pares.join(";")};`;
+  };
+  // L23 d: `data.id` as received first (sdk-nodejs), then lowercased (sdk-php). Both need the secret.
+  if (igualesConstante(await hmacSha256Hex(x.secret, manifiesto(dataId)), v1)) return true;
+  const bajo = dataId === null ? null : dataId.toLowerCase();
+  if (bajo === dataId) return false;
+  return igualesConstante(await hmacSha256Hex(x.secret, manifiesto(bajo)), v1);
 }
 
 function limpio(value: string | null): string | null {

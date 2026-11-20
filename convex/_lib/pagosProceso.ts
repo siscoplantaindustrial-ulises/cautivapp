@@ -2,15 +2,18 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { encolarAviso } from "./avisos";
-import type { MpPago } from "./mpApi";
+import type { MpOrden } from "./mpApi";
 import { camino, estadoDesdeMp } from "./pagos";
-import { onPagoAprobado, pedidoEsperaPago } from "./pagosOrden";
+import { liberarPedidoVencido, onPagoAprobado, pedidoEsperaPago } from "./pagosOrden";
+
+/** L23 d: the Orders event (`type=order`; one doc page says `orders_v2`). Anything else is ignored. */
+export const TIPOS_ORDEN: readonly string[] = ["order", "orders_v2"];
 
 /**
- * pagos-mercadopago S4 / L8: applies one payment, as the Mercado Pago API reports it, to
- * our `payments`. Runs inside a single mutation, so a payment id notified twice (or two
+ * pagos-mercadopago S4 / L8 / L23: applies one order, as the Mercado Pago Orders API reports it,
+ * to our `payments`. Runs inside a single mutation, so an order id notified twice (or two
  * events racing) moves the state once (R3). It never trusts the notification: `pago` comes
- * from `consultarPago` (R1). R5: a payment that does not match its attempt is flagged for
+ * from `consultarOrden` (R1). R5: a payment that does not match its attempt is flagged for
  * review and never approved.
  */
 
@@ -60,9 +63,10 @@ async function marcarRevision(ctx: MutationCtx, payment: Doc<"payments">, causa:
 
 const refrescar = async (ctx: MutationCtx, id: Id<"payments">) => (await ctx.db.get(id))!;
 
-export async function aplicarPago(ctx: MutationCtx, pago: MpPago): Promise<Resultado> {
-  // The row of this very MP payment wins (R3); otherwise the attempt it was paid on.
+export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resultado> {
+  // The row of this very MP order wins (R3), then the attempt that created it, then its reference.
   let intento = await ctx.db.query("payments").withIndex("by_mp_payment", (q) => q.eq("mpPaymentId", pago.id)).first();
+  if (intento === null) intento = await ctx.db.query("payments").withIndex("by_mp_order", (q) => q.eq("mpOrderId", pago.id)).first();
   if (intento === null && pago.externalReference !== null) {
     const ref = pago.externalReference;
     intento = await ctx.db.query("payments").withIndex("by_external_reference", (q) => q.eq("externalReference", ref)).first();
@@ -78,8 +82,15 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpPago): Promise<Resul
   if (pago.moneda !== "ARS") return revisar(ctx, intento, "la moneda del pago no es ARS", "moneda", pago.id);
   if (pago.monto !== intento.monto) return revisar(ctx, intento, "el monto no coincide con el del intento", "monto", pago.id);
 
-  const objetivo = estadoDesdeMp(pago.status);
   const mismo = intento.mpPaymentId === pago.id;
+
+  // L23 b: a refund made through the app (or a settled-as-refunded row) is already in our books;
+  // a `refunded` order with none of ours was refunded outside the app: a human decides.
+  if (pago.status === "refunded" && (mismo || intento.mpOrderId === pago.id)) {
+    if (intento.estado === "refunded" || (await tieneDevolucion(ctx, intento._id))) return {};
+    return revisar(ctx, intento, `estado "${pago.status}" de Mercado Pago sin una devolución de la app`, `estado:${pago.status}`, pago.id);
+  }
+  const objetivo = estadoDesdeMp(pago.status, pago.statusDetail, intento.estado);
 
   // R3: this payment is already settled in our books; MP repeating "approved" changes nothing.
   if (objetivo === "approved" && mismo && COBRADOS.includes(intento.estado)) return {};
@@ -104,12 +115,25 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpPago): Promise<Resul
     return {};
   }
   // The state machine is walked step by step; the row only keeps the last one.
-  await ctx.db.patch(intento._id, { estado: pasos[pasos.length - 1], mpPaymentId: pago.id, actualizadoEn: ahora });
+  await ctx.db.patch(intento._id, {
+    estado: pasos[pasos.length - 1],
+    mpPaymentId: pago.id,
+    ...(objetivo === "approved" && pago.transaccionId !== null ? { mpTransaccionId: pago.transaccionId } : {}),
+    actualizadoEn: ahora,
+  });
+  // S9: Mercado Pago reports the checkout lapsed: the order is released like any other expiry.
+  if (objetivo === "expired") await liberarPedidoVencido(ctx, await refrescar(ctx, intento._id));
   if (objetivo === "approved") {
     const motivo = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
     if (motivo !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), motivo, "pedido", pago.id);
   }
   return {};
+}
+
+/** A refund of ours that is not rejected (pending ones count: the order may already be refunded). */
+async function tieneDevolucion(ctx: MutationCtx, paymentId: Id<"payments">): Promise<boolean> {
+  const rs = await ctx.db.query("refunds").withIndex("by_payment", (q) => q.eq("paymentId", paymentId)).collect();
+  return rs.some((r) => r.estado !== "rejected");
 }
 
 async function revisar(ctx: MutationCtx, payment: Doc<"payments">, motivo: string, codigo: string, mpId: string): Promise<Resultado> {
@@ -123,7 +147,7 @@ async function revisar(ctx: MutationCtx, payment: Doc<"payments">, motivo: strin
  * left alone; a new `approved` row (same order, API amount) records the money received.
  * It is flagged unless the order still waits for its payment on a closed attempt.
  */
-async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: MpPago): Promise<Resultado> {
+async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: MpOrden): Promise<Resultado> {
   const ahora = Date.now();
   const id = await ctx.db.insert("payments", {
     orderId: intento.orderId,
@@ -133,6 +157,8 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
     estado: "approved",
     idempotencyKey: `mp:${pago.id}`,
     mpPaymentId: pago.id,
+    mpOrderId: pago.id,
+    ...(pago.transaccionId !== null ? { mpTransaccionId: pago.transaccionId } : {}),
     creadoEn: ahora,
     actualizadoEn: ahora,
   });

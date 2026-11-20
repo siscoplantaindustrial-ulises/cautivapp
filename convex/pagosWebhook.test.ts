@@ -21,7 +21,7 @@ async function post(t: ReturnType<typeof convexTest>, opts: { dataId?: string; t
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (opts.requestId !== undefined) headers["x-request-id"] = opts.requestId;
   if (opts.firma !== undefined) headers["x-signature"] = opts.firma;
-  const body = JSON.stringify({ action: "payment.updated", type: opts.type, data: { id: opts.dataId } });
+  const body = JSON.stringify({ action: "order.processed", type: opts.type, data: { id: opts.dataId } });
   return t.fetch(`/mercadopago/webhook?${params}`, { method: "POST", headers, body });
 }
 
@@ -35,17 +35,17 @@ afterEach(() => {
 });
 
 describe("S4: Mercado Pago webhook endpoint", () => {
-  it("records a signed payment notification and answers 200", async () => {
+  it("records a signed order notification and answers 200", async () => {
     const t = convexTest(schema, modules);
     const firma = `ts=1704908010,v1=${await hmacHex("id:123456;request-id:req-1;ts:1704908010;")}`;
-    const res = await post(t, { dataId: "123456", type: "payment", requestId: "req-1", firma });
+    const res = await post(t, { dataId: "123456", type: "order", requestId: "req-1", firma });
     expect(res.status).toBe(200);
     const [ev, ...rest] = await eventos(t);
     expect(rest).toEqual([]);
     expect(ev).toMatchObject({
       proveedor: "mercadopago",
       requestId: "req-1",
-      tipo: "payment",
+      tipo: "order",
       recursoId: "123456",
       firmaValida: true,
       intentos: 0,
@@ -54,10 +54,43 @@ describe("S4: Mercado Pago webhook endpoint", () => {
     expect(JSON.parse(ev.payload)).toMatchObject({ data: { id: "123456" } });
   });
 
+  it("L23 d: an uppercase order id signed as received is accepted; the event is recorded and processed", async () => {
+    const t = convexTest(schema, modules);
+    const firma = `ts=9,v1=${await hmacHex("id:ORDTST01ABC;request-id:req-9;ts:9;")}`;
+    const res = await post(t, { dataId: "ORDTST01ABC", type: "order", requestId: "req-9", firma });
+    expect(res.status).toBe(200);
+    expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, tipo: "order", recursoId: "ORDTST01ABC" });
+  });
+
+  it("L23 d: the lowercased id is still accepted as a fallback", async () => {
+    const t = convexTest(schema, modules);
+    const firma = `ts=9,v1=${await hmacHex("id:ordtst01abc;request-id:req-9;ts:9;")}`;
+    const res = await post(t, { dataId: "ORDTST01ABC", type: "order", requestId: "req-9", firma });
+    expect(res.status).toBe(200);
+    expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, estado: expect.stringMatching(/recibido|procesado|fallido/) });
+  });
+
+  it("L23 d: the orders_v2 topic is recorded for processing like order", async () => {
+    const t = convexTest(schema, modules);
+    const firma = `ts=9,v1=${await hmacHex("id:ORDTST02;request-id:req-9;ts:9;")}`;
+    const res = await post(t, { dataId: "ORDTST02", type: "orders_v2", requestId: "req-9", firma });
+    expect(res.status).toBe(200);
+    expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, tipo: "orders_v2", recursoId: "ORDTST02" });
+    expect(["recibido", "procesado", "fallido"]).toContain((await eventos(t))[0].estado);
+  });
+
+  it("L23 d: a payment-topic notification (the old Payments API) is signed but ignored, never processed", async () => {
+    const t = convexTest(schema, modules);
+    const firma = `ts=9,v1=${await hmacHex("id:123456;request-id:req-9;ts:9;")}`;
+    const res = await post(t, { dataId: "123456", type: "payment", requestId: "req-9", firma });
+    expect(res.status).toBe(200);
+    expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, estado: "ignorado", tipo: "payment", intentos: 0 });
+  });
+
   it("R4: an invalid signature is rejected (401) and recorded, never processed", async () => {
     const t = convexTest(schema, modules);
     const firma = `ts=1704908010,v1=${await hmacHex("id:123456;request-id:req-1;ts:1704908010;", "wrong")}`;
-    const res = await post(t, { dataId: "123456", type: "payment", requestId: "req-1", firma });
+    const res = await post(t, { dataId: "123456", type: "order", requestId: "req-1", firma });
     expect(res.status).toBe(401);
     expect(await res.text()).toBe("");
     const evs = await eventos(t);
@@ -68,7 +101,7 @@ describe("S4: Mercado Pago webhook endpoint", () => {
 
   it("R4: a missing signature header is rejected and recorded", async () => {
     const t = convexTest(schema, modules);
-    const res = await post(t, { dataId: "123456", type: "payment", requestId: "req-1" });
+    const res = await post(t, { dataId: "123456", type: "order", requestId: "req-1" });
     expect(res.status).toBe(401);
     expect((await eventos(t))[0]).toMatchObject({ firmaValida: false, estado: "rechazado" });
   });
@@ -77,7 +110,7 @@ describe("S4: Mercado Pago webhook endpoint", () => {
     vi.stubEnv("MP_WEBHOOK_SECRET", "");
     const t = convexTest(schema, modules);
     const firma = `ts=1,v1=${await hmacHex("id:1;request-id:r;ts:1;")}`;
-    const res = await post(t, { dataId: "1", type: "payment", requestId: "r", firma });
+    const res = await post(t, { dataId: "1", type: "order", requestId: "r", firma });
     expect(res.status).toBe(401);
     expect((await eventos(t))[0]).toMatchObject({ firmaValida: false, estado: "rechazado" });
   });
@@ -108,7 +141,7 @@ describe("S4: Mercado Pago webhook endpoint", () => {
   it("a signed notification without data.id is recorded as ignored", async () => {
     const t = convexTest(schema, modules);
     const firma = `ts=5,v1=${await hmacHex("request-id:r-8;ts:5;")}`;
-    const res = await post(t, { type: "payment", requestId: "r-8", firma });
+    const res = await post(t, { type: "order", requestId: "r-8", firma });
     expect(res.status).toBe(200);
     expect((await eventos(t))[0]).toMatchObject({ firmaValida: true, estado: "ignorado" });
   });

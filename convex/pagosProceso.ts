@@ -1,13 +1,13 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { consultarPago, MpApiError, type MpPago } from "./_lib/mpApi";
-import { aplicarPago } from "./_lib/pagosProceso";
+import { consultarOrden, MpApiError, type MpOrden } from "./_lib/mpApi";
+import { aplicarPago, TIPOS_ORDEN } from "./_lib/pagosProceso";
 import { internalRecordAction, internalWebhookMutation } from "./_lib/wrappers";
 
 /**
- * pagos-mercadopago S4 / L8: processing of a recorded webhook event. The action asks the
- * API for the payment (R1) and hands the result to one mutation that applies it. Any
+ * pagos-mercadopago S4 / L8 / L23: processing of a recorded webhook event. The action asks the
+ * Orders API for the order (R1) and hands the result to one mutation that applies it. Any
  * failure leaves the event `fallido` with `intentos` + 1 and the payment untouched; the
  * reconciliation (T7, S8) retries it.
  */
@@ -20,16 +20,16 @@ export const procesar = internalRecordAction({
   table: "webhookEvents",
   handler: async (ctx): Promise<void> => {
     const e = ctx.record as Doc<"webhookEvents">;
-    if (e.firmaValida !== true || !reintentable(e) || e.tipo !== "payment" || e.recursoId === undefined) return;
+    if (e.firmaValida !== true || !reintentable(e) || !TIPOS_ORDEN.includes(e.tipo ?? "") || e.recursoId === undefined) return;
     const fallar = async (error: string): Promise<void> => {
       await ctx.runMutation(internal.pagosProceso.fallar, { eventId: e._id, error: error.slice(0, ERROR_MAX) });
     };
 
     const token = process.env.MP_ACCESS_TOKEN ?? "";
     if (token === "") return fallar("MP_ACCESS_TOKEN no está configurado.");
-    let pago: MpPago;
+    let pago: MpOrden;
     try {
-      pago = await consultarPago({ token, paymentId: e.recursoId });
+      pago = await consultarOrden({ token, orderId: e.recursoId });
     } catch (err) {
       // Messages of MpApiError never carry the token; anything else is reported generically.
       return fallar(err instanceof MpApiError ? err.message : "No se pudo consultar a Mercado Pago.");
@@ -38,12 +38,15 @@ export const procesar = internalRecordAction({
   },
 });
 
-export const pagoValidator = v.object({
+/** A `MpOrden` as the internal mutations receive it. */
+export const ordenValidator = v.object({
   id: v.string(),
   status: v.string(),
+  statusDetail: v.union(v.string(), v.null()),
   monto: v.number(),
   moneda: v.string(),
   externalReference: v.union(v.string(), v.null()),
+  transaccionId: v.union(v.string(), v.null()),
 });
 
 /**
@@ -51,7 +54,7 @@ export const pagoValidator = v.object({
  * `procesar` calls it, with data it read from the API itself.
  */
 export const aplicar = internalWebhookMutation({
-  args: { eventId: v.id("webhookEvents"), pago: pagoValidator },
+  args: { eventId: v.id("webhookEvents"), pago: ordenValidator },
   handler: async (ctx, { eventId, pago }): Promise<void> => {
     const e = await ctx.db.get(eventId);
     if (e === null || !e.firmaValida || !reintentable(e)) return;
