@@ -329,7 +329,15 @@ function TarjetaPedido({
             <button type="submit" className={botonPeligro} disabled={accion.pendiente || motivo === null}>
               Confirmar rechazo
             </button>
-            <button type="button" className={botonSecundario} onClick={() => setRechazando(false)}>
+            <button
+              type="button"
+              className={botonSecundario}
+              onClick={() => {
+                // The picker unmounts and forgets its choice: drop the stale motivo too.
+                setMotivo(null);
+                setRechazando(false);
+              }}
+            >
               Volver
             </button>
           </div>

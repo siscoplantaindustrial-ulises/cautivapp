@@ -31,3 +31,13 @@ describe("resolverMotivo", () => {
     expect(resolverMotivo(OTRO, "  se cortó la luz ")).toBe("se cortó la luz");
   });
 });
+
+describe("preset reasons reach the server unchanged (usabilidad S2, S3)", () => {
+  it("a preset reason is sent as is; an empty Otro or no choice is incomplete", () => {
+    for (const m of [...MOTIVOS_RECHAZO, ...MOTIVOS_DEVOLUCION, ...MOTIVOS_ANULAR].filter((x) => x !== OTRO)) {
+      expect(resolverMotivo(m, "  ignored  ")).toBe(m);
+    }
+    expect(resolverMotivo(OTRO, "   ")).toBeNull();
+    expect(resolverMotivo(null, "x")).toBeNull();
+  });
+});
