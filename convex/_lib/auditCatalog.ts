@@ -48,6 +48,8 @@ export const AUDIT_CATALOG = {
   "orders.cancel": { entidad: "orders", motivoObligatorio: true },
   // pagos-mercadopago (R5, L4 D3): a payment flagged for review; no user (the system did it).
   "payments.revision": { entidad: "payments", motivoObligatorio: false },
+  // pagos-mercadopago (S6, R8): a manual payment (efectivo/transferencia) loaded by staff.
+  "payments.register": { entidad: "payments", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

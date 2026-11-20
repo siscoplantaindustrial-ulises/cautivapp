@@ -1,9 +1,12 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { v } from "convex/values";
+import { audit } from "./audit";
 import { avisarPedidoNuevo } from "./avisosPedido";
+import { pedidoCobrado } from "./cobros";
 import { accessError } from "./errors";
-import { assertMonto } from "./pagos";
+import { assertMonto, type MedioPago } from "./pagos";
 import { itemsDelPedido, subtotal } from "./pedidos";
 
 /**
@@ -23,6 +26,9 @@ export const MENSAJES_PAGO_ONLINE = {
   yaPagado: "Este pedido ya está pagado. Para cancelarlo comunicate con el bar.",
   esperandoPago: "Este pedido todavía espera el pago online.",
   vencido: "El pago no se aprobó a tiempo",
+  medioFalta: "Elegí cómo se cobró: efectivo o transferencia.",
+  medioSobra: "Este pedido ya está pagado online: no se registra otro cobro.",
+  yaCobrado: "Este pedido ya está cobrado.",
 } as const;
 
 /** Online payment is offered only once the deployment has its credentials (S10). */
@@ -55,7 +61,7 @@ const abierto = (p: Doc<"payments">, now: number) =>
   p.estado === "created" || p.estado === "processing" || (p.estado === "pending" && (p.venceEn ?? 0) > now);
 
 /** S3: the amount of the order, from the server's own data (items or vianda price). */
-async function montoDelPedido(ctx: QueryCtx, o: Doc<"orders">): Promise<number> {
+export async function montoDelPedido(ctx: QueryCtx, o: Doc<"orders">): Promise<number> {
   if (o.vianda !== undefined) return o.vianda.precioUnitario * o.vianda.cantidad;
   return (await itemsDelPedido(ctx, o._id)).filter((i) => !i.anulado).reduce((a, i) => a + subtotal(i), 0);
 }
@@ -211,4 +217,50 @@ export async function vencerIntento(ctx: MutationCtx, paymentId: Id<"payments">)
   if (o === null || !esperaPago(o)) return;
   if ((await intentosDe(ctx, o._id)).some((p) => p._id !== intento._id && esIntento(p) && abierto(p, now))) return;
   await cancelarPedidoImpago(ctx, o, MENSAJES_PAGO_ONLINE.vencido);
+}
+
+/** S6: the means staff can register by hand (Mercado Pago only arrives through the webhook). */
+export const medioManualValidator = v.union(v.literal("efectivo"), v.literal("transferencia"));
+
+/**
+ * S6 (L2): "entregar y cobrar" of a take-away or vianda order. An order paid online
+ * (`pagoAprobadoEn`) is delivered as is and must NOT carry a `medio` (INVALID_INPUT: nothing
+ * is collected twice). Any other order needs the `medio` ("efectivo" | "transferencia") and
+ * gets one manual payment, inserted already `approved` (L4 D2) with the amount computed here,
+ * who loaded it (R8) and a fresh `idempotencyKey`; it is audited (`payments.register`).
+ * An order that already has an approved payment (or a legacy `cobradoEn`) is CONFLICT, so a
+ * second charge never duplicates money (R3). The caller checks `payments.register`.
+ */
+export async function cobrarAlEntregar(
+  ctx: MutationCtx & { user: { _id: Id<"users"> } },
+  o: Doc<"orders">,
+  medio: MedioPago | undefined,
+): Promise<void> {
+  if (pagadoOnline(o)) {
+    if (medio !== undefined) throw accessError("INVALID_INPUT", MENSAJES_PAGO_ONLINE.medioSobra);
+    return;
+  }
+  if (medio === undefined) throw accessError("INVALID_INPUT", MENSAJES_PAGO_ONLINE.medioFalta);
+  if (await pedidoCobrado(ctx, o)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaCobrado);
+  const monto = await montoDelPedido(ctx, o);
+  assertMonto(monto);
+  const now = Date.now();
+  const id = await ctx.db.insert("payments", {
+    orderId: o._id,
+    monto,
+    moneda: "ARS",
+    medio,
+    estado: "approved",
+    idempotencyKey: `manual:${nuevaClave()}`,
+    registradoPor: ctx.user._id,
+    creadoEn: now,
+    actualizadoEn: now,
+  });
+  await audit(ctx, {
+    accion: "payments.register",
+    entidad: "payments",
+    id,
+    antes: null,
+    despues: { orderId: o._id, medio, monto, estado: "approved" },
+  });
 }

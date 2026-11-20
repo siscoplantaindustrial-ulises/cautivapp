@@ -3,10 +3,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
-import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
+import { MENSAJES_PAGO_ONLINE, cobrarAlEntregar, esperaPago, medioManualValidator } from "./_lib/pagosOrden";
 import { itemsDelPedido, subtotal, transicionValida } from "./_lib/pedidos";
 import { ABIERTOS, cierreAnterior, motivoValido } from "./_lib/takeawayPedido";
-import { authMutation, authQuery, can, internalIdentityMutation, type AuthMutationCtx } from "./_lib/wrappers";
+import { authMutation, authQuery, can, internalIdentityMutation, requirePermission, type AuthMutationCtx } from "./_lib/wrappers";
 
 /**
  * Take away panel backend (docs/features/take-away.md S7, S8, S10, S11): the queue by state,
@@ -64,14 +64,19 @@ export const rechazar = authMutation({
   },
 });
 
-/** S8: `listo` → `entregado`, recording the cash collected at pickup (no payments table yet). */
+/**
+ * S8 + pagos S6: `listo` → `entregado`. Unless the order was paid online, `medio` is required
+ * and a manual payment is recorded (`payments.register` is needed too); see `cobrarAlEntregar`.
+ */
 export const entregarYCobrar = authMutation({
-  args: { orderId: v.id("orders") },
+  args: { orderId: v.id("orders"), medio: v.optional(medioManualValidator) },
   permission: "orders.cancel",
   handler: async (ctx, args) => {
-    const { order, takeAway } = await pedidoTakeAway(ctx, args.orderId);
+    if (args.medio !== undefined) requirePermission(ctx, "payments.register");
+    const { order } = await pedidoTakeAway(ctx, args.orderId);
     if (!transicionValida(order.canal, order.estado, "entregado")) throw accessError("INVALID_TRANSITION");
-    await ctx.db.patch(order._id, { estado: "entregado", takeAway: { ...takeAway, cobradoEn: Date.now(), cobradoPor: ctx.user._id } });
+    await cobrarAlEntregar(ctx, order, args.medio);
+    await ctx.db.patch(order._id, { estado: "entregado" });
     return null;
   },
 });
@@ -100,6 +105,7 @@ export const cola = authQuery({
         loAntesPosible: ta.loAntesPosible,
         creadoEn: order._creationTime,
         revision: ta.revision === true,
+        pago: ta.pago,
         items: items.map((i) => ({
           nombre: i.nombre,
           variantes: i.variantes.map((x) => `${x.grupo}: ${x.opcion}`),

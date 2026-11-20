@@ -381,6 +381,7 @@ export const copy = {
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
       "payments.revision": "Marcó un pago para revisión",
+      "payments.register": "Registró un pago manual",
     },
     entidades: {
       memberships: "Personal",

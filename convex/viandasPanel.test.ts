@@ -56,6 +56,13 @@ async function pedir(c: Cliente, platoId: Id<"viandaPlatos">, extra: Record<stri
 type Fila = { _id: Id<"orders">; estado: string; cantidad: number; cobrado: boolean };
 const ordenes = (f: Fixture) => f.t.run((ctx) => ctx.db.query("orders").collect());
 const plato = (f: Fixture, id: Id<"viandaPlatos">) => f.t.run((ctx) => ctx.db.get(id));
+const pagosTodos = (f: Fixture) => f.t.run((ctx) => ctx.db.query("payments").collect());
+/** `expectRejectedUnchanged` does not snapshot `payments`: this proves no payment row changed either. */
+async function rechazadoSinPagos(f: Fixture, call: () => Promise<unknown>, code: string, message?: string) {
+  const antes = await pagosTodos(f);
+  await expectRejectedUnchanged(f, call, code, message);
+  expect(await pagosTodos(f)).toEqual(antes);
+}
 const lista = (f: Fixture, who: "dueno" | "encargado" | "mozo" | "cocina" = "encargado") =>
   f.as(who).query(panel.lista, { fecha: HOY });
 const auditoria = (f: Fixture) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
@@ -148,33 +155,105 @@ describe("S5: lista del día", () => {
     await expectRejectedUnchanged(f, f.as("desactivado").query(panel.lista, { fecha: HOY }), "NOT_FOUND");
     await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.cancelar, { orderId: _id, motivo: "x" }), "FORBIDDEN", MSG.noPermission);
     await expectRejectedUnchanged(f, f.as("mozo").mutation(panel.marcarListo, { orderId: _id }), "FORBIDDEN", MSG.noPermission);
-    await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.entregarYCobrar, { orderId: _id }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "FORBIDDEN", MSG.noPermission);
   });
 });
 
 describe("S12: marcar listo, entregar y cobrar", () => {
-  it("aceptado → listo (kitchen) → entregado with the cobro recorded (who cancels)", async () => {
+  it("aceptado → listo (kitchen) → entregado with a manual payment (who cancels loads it)", async () => {
     const f = await setup();
     const [mila] = await dia(f);
     await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
     const [{ _id }] = (await lista(f)).pedidos;
-    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id }), "INVALID_TRANSITION");
+    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "INVALID_TRANSITION");
     await f.as("cocina").mutation(panel.marcarListo, { orderId: _id });
     expect((await lista(f)).pedidos[0]).toMatchObject({ estado: "listo", cobrado: false });
     await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.marcarListo, { orderId: _id }), "INVALID_TRANSITION");
-    await f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id });
+    await f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "transferencia" });
     expect((await lista(f)).pedidos[0]).toMatchObject({ estado: "entregado", cobrado: true });
     const [order] = await ordenes(f);
-    expect(order.vianda?.cobradoEn).toBeGreaterThanOrEqual(ar(`${HOY}T09:00`));
-    expect(order.vianda?.cobradoPor).toBeDefined();
-    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id }), "INVALID_TRANSITION");
+    expect(order.vianda?.cobradoEn).toBeUndefined();
+    expect(order.vianda?.cobradoPor).toBeUndefined();
+    const pagos = await pagosTodos(f);
+    expect(pagos).toHaveLength(1);
+    expect(pagos[0]).toMatchObject({
+      orderId: _id,
+      medio: "transferencia",
+      estado: "approved",
+      monto: 850000,
+      moneda: "ARS",
+      registradoPor: f.users.encargado,
+    });
+    expect(pagos[0]!.creadoEn).toBeGreaterThanOrEqual(ar(`${HOY}T09:00`));
+    expect(pagos[0]!.creadoEn).toBeLessThan(ar(`${HOY}T09:01`));
+    expect(pagos[0]!.idempotencyKey).toMatch(/^manual:[0-9a-f]{32}$/);
+    const rows = (await f.t.run((ctx) => ctx.db.query("auditLog").collect())).filter((r) => r.accion === "payments.register");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entidad: "payments", entidadId: pagos[0]!._id });
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "INVALID_TRANSITION");
+  });
+
+  it("the amount is precioUnitario × cantidad; a medio is required unless paid online; no duplicate on an already collected order", async () => {
+    const f = await setup();
+    const [mila] = await dia(f);
+    await pedir(await cliente(f, "ana", "Ana Pérez"), mila, { cantidad: 2 });
+    const [{ _id }] = (await lista(f)).pedidos;
+    await f.as("cocina").mutation(panel.marcarListo, { orderId: _id });
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id }), "INVALID_INPUT", "Elegí cómo se cobró: efectivo o transferencia.");
+    const ahora = Date.now();
+    const previo = await f.t.run((ctx) =>
+      ctx.db.insert("payments", { orderId: _id, monto: 1, moneda: "ARS", medio: "efectivo", estado: "partially_refunded", idempotencyKey: "manual:previo", creadoEn: ahora, actualizadoEn: ahora }),
+    );
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "CONFLICT", "Este pedido ya está cobrado.");
+    await f.t.run((ctx) => ctx.db.delete(previo));
+    await f.as("dueno").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" });
+    expect(await pagosTodos(f)).toMatchObject([{ monto: 2 * 850000, medio: "efectivo", registradoPor: f.users.dueno }]);
+  });
+
+  it("an order paid online is delivered without a manual payment (a medio is rejected); the list reads it cobrado", async () => {
+    const f = await setup();
+    const [mila] = await dia(f);
+    await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
+    const [{ _id }] = (await lista(f)).pedidos;
+    await f.as("cocina").mutation(panel.marcarListo, { orderId: _id });
+    const [order] = await ordenes(f);
+    await f.t.run((ctx) => ctx.db.patch(_id, { vianda: { ...order.vianda!, pago: "online", pagoAprobadoEn: ar(`${HOY}T08:30`) } }));
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "INVALID_INPUT", "Este pedido ya está pagado online: no se registra otro cobro.");
+    await f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id });
+    expect((await ordenes(f))[0]!.estado).toBe("entregado");
+    expect(await pagosTodos(f)).toEqual([]);
+  });
+
+  it("a legacy order with only cobradoEn reads cobrado and cannot be collected again", async () => {
+    const f = await setup();
+    const [mila] = await dia(f);
+    await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
+    const [{ _id }] = (await lista(f)).pedidos;
+    await f.as("cocina").mutation(panel.marcarListo, { orderId: _id });
+    const [order] = await ordenes(f);
+    await f.t.run((ctx) => ctx.db.patch(_id, { vianda: { ...order.vianda!, cobradoEn: ar(`${HOY}T08:00`) } }));
+    expect((await lista(f)).pedidos[0]).toMatchObject({ cobrado: true });
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "CONFLICT", "Este pedido ya está cobrado.");
+  });
+
+  it("a medio needs payments.register on top of orders.cancel", async () => {
+    const f = await setup();
+    const [mila] = await dia(f);
+    await pedir(await cliente(f, "ana", "Ana Pérez"), mila);
+    const [{ _id }] = (await lista(f)).pedidos;
+    await f.as("cocina").mutation(panel.marcarListo, { orderId: _id });
+    await f.t.run(async (ctx) => {
+      const rol = await ctx.db.query("roles").withIndex("by_clave", (q) => q.eq("clave", "encargado")).unique();
+      await ctx.db.patch(rol!._id, { permisos: rol!.permisos.filter((p) => p !== "payments.register") });
+    });
+    await rechazadoSinPagos(f, () => f.as("encargado").mutation(panel.entregarYCobrar, { orderId: _id, medio: "efectivo" }), "FORBIDDEN", MSG.noPermission);
   });
 
   it("a non-vianda or missing order is NOT_FOUND, unchanged", async () => {
     const f = await setup();
     const mesa = await f.t.run((ctx) => ctx.db.insert("orders", { canal: "mesa", estado: "aceptado" }));
     await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.marcarListo, { orderId: mesa }), "NOT_FOUND");
-    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.entregarYCobrar, { orderId: mesa }), "NOT_FOUND");
+    await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.entregarYCobrar, { orderId: mesa, medio: "efectivo" }), "NOT_FOUND");
     await expectRejectedUnchanged(f, f.as("encargado").mutation(panel.cancelar, { orderId: mesa, motivo: "x" }), "NOT_FOUND");
     await f.t.run((ctx) => ctx.db.delete(mesa));
     await expectRejectedUnchanged(f, f.as("cocina").mutation(panel.marcarListo, { orderId: mesa }), "NOT_FOUND");
@@ -261,7 +340,7 @@ describe("S14: un día completo", () => {
     ]);
     for (const p of antes.pedidos) await f.as("cocina").mutation(panel.marcarListo, { orderId: p._id });
     vi.setSystemTime(ar(`${HOY}T12:10`));
-    for (const p of antes.pedidos) await f.as("encargado").mutation(panel.entregarYCobrar, { orderId: p._id });
+    for (const p of antes.pedidos) await f.as("encargado").mutation(panel.entregarYCobrar, { orderId: p._id, medio: "efectivo" });
     const despues = await lista(f);
     expect(despues.pedidos.every((p: Fila) => p.estado === "entregado" && p.cobrado)).toBe(true);
     expect(despues.totales).toEqual(antes.totales);
