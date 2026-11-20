@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
-import { devueltoReservado, nuevaClaveDevolucion, sincronizarEstadoDelPago } from "./_lib/devoluciones";
+import { cancelarPedidoPorDevolucionTotal, devueltoReservado, nuevaClaveDevolucion, sincronizarEstadoDelPago } from "./_lib/devoluciones";
 import { accessError } from "./_lib/errors";
 import { consultarOrden, devolverOrden, MpApiError } from "./_lib/mpApi";
 import { assertDevolucion } from "./_lib/pagos";
@@ -110,6 +110,7 @@ export const devolver = authMutation({
       despues: { refundId, monto: args.monto, estadoDevolucion: manual ? "approved" : "pending", estado, medio: pago.medio },
       motivo,
     });
+    if (estado === "refunded") await cancelarPedidoPorDevolucionTotal(ctx, pago._id, motivo);
     if (!manual) await ctx.scheduler.runAfter(0, internal.devoluciones.enviar, { recordId: refundId });
     return { refundId };
   },
@@ -193,7 +194,10 @@ export const aprobada = internalWebhookMutation({
     const r = await ctx.db.get(refundId);
     if (r === null || r.estado !== "pending") return;
     await ctx.db.patch(refundId, { estado: "approved", mpRefundId, error: undefined, actualizadoEn: Date.now() });
-    await sincronizarEstadoDelPago(ctx, r.paymentId);
+    const antes = (await ctx.db.get(r.paymentId))?.estado;
+    const estado = await sincronizarEstadoDelPago(ctx, r.paymentId);
+    // L30: only an app refund confirmed by Mercado Pago that completes the total cancels the open order.
+    if (estado === "refunded" && antes !== "refunded") await cancelarPedidoPorDevolucionTotal(ctx, r.paymentId, r.motivo);
   },
 });
 

@@ -27,7 +27,7 @@ Envío a domicilio.
 - R3. Con pago online, el pedido entra a la cola cuando el pago queda aprobado.
 - R4. El enlace de seguimiento lleva un token aleatorio y solo muestra ese pedido.
 - R5. Un pedido no retirado al cierre del día queda marcado para revisión.
-- R6. Límite de pedidos sin pagar por teléfono abiertos a la vez (por defecto 2), contra pedidos falsos.
+- R6. Límite de pedidos sin pagar por teléfono abiertos a la vez (por defecto 2), contra pedidos falsos. No cuentan los pedidos ya pagados online; sí los que esperan su pago online o se pagan al retirar.
 
 ## 6. Validaciones
 Teléfono argentino válido; nombre 2–60 caracteres; franja dentro del horario y con la anticipación mínima.

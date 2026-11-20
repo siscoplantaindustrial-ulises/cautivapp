@@ -46,12 +46,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-type Opciones = { medio?: Doc<"payments">["medio"]; estado?: Doc<"payments">["estado"]; monto?: number; mp?: boolean; revision?: boolean; tx?: boolean; soloOrden?: boolean };
+type Opciones = { medio?: Doc<"payments">["medio"]; estado?: Doc<"payments">["estado"]; monto?: number; mp?: boolean; revision?: boolean; tx?: boolean; soloOrden?: boolean; canal?: "mesa" | "takeaway" | "vianda"; estadoPedido?: Doc<"orders">["estado"] };
 
 async function conPago(x: Opciones = {}) {
   const f = await setup();
   const c = await cartaDePrueba(f);
   const { id: orderId } = await f.as("dueno").mutation(pedidos.crear, { canal: "mesa", items: [{ productId: c.agua, opciones: [], cantidad: 1 }] });
+  let platoId: Id<"viandaPlatos"> | undefined;
+  if (x.canal === "takeaway") {
+    await f.t.run((ctx) =>
+      ctx.db.patch(orderId, {
+        canal: "takeaway",
+        takeAway: { token: "tok", nombre: "Ana", telefono: "+541112345678", retiroEn: 1, loAntesPosible: true, pago: "al_retirar" },
+      }),
+    );
+  } else if (x.canal === "vianda") {
+    platoId = await f.t.run(async (ctx) => {
+      const menuId = await ctx.db.insert("viandaMenus", { fecha: "2026-11-19" });
+      const id = await ctx.db.insert("viandaPlatos", { menuId, nombre: "Milanesa", precio: 5000, cupo: 8, reservados: 3, guarniciones: [], orden: 0 });
+      const customerId = await ctx.db.insert("customers", { nombre: "Ana", consentimiento: { version: "v1", fecha: 1 }, actualizadoEn: 1 });
+      await ctx.db.patch(orderId, {
+        canal: "vianda",
+        vianda: {
+          token: "tok", customerId, nombre: "Ana", telefono: "+541112345678", fecha: "2026-11-19", franja: { desde: "12:00", hasta: "14:00" },
+          platoId: id, plato: "Milanesa", cantidad: 2, precioUnitario: 5000, pago: "al_retirar",
+        },
+      });
+      return id;
+    });
+  }
+  if (x.estadoPedido !== undefined) await f.t.run((ctx) => ctx.db.patch(orderId, { estado: x.estadoPedido }));
   const medio = x.medio ?? "efectivo";
   const paymentId = await f.t.run((ctx) =>
     ctx.db.insert("payments", {
@@ -77,7 +101,14 @@ async function conPago(x: Opciones = {}) {
   const pagos = () => f.t.run((ctx) => ctx.db.query("payments").collect());
   const enviar = (recordId: Id<"refunds">) => f.t.action(internal.devoluciones.enviar, { recordId });
   const devolver = (monto: number, motivo = "Error de cobro") => f.as("encargado").mutation(fn.devolver, { paymentId, monto, motivo });
-  return { f, paymentId, pago, refunds, pagos, enviar, devolver };
+  const pedido = () => f.t.run((ctx) => ctx.db.get(orderId));
+  const items = () => f.t.run((ctx) => ctx.db.query("orderItems").collect());
+  const plato = () => f.t.run((ctx) => ctx.db.get(platoId!));
+  const otroPago = (estado: Doc<"payments">["estado"]) =>
+    f.t.run((ctx) =>
+      ctx.db.insert("payments", { orderId, monto: 500, moneda: "ARS", medio: "efectivo", estado, idempotencyKey: "otro", creadoEn: 1, actualizadoEn: 1 }),
+    );
+  return { f, paymentId, orderId, pago, refunds, pagos, enviar, devolver, pedido, items, plato, otroPago };
 }
 
 describe("S7: refunds of a manual payment", () => {
@@ -331,5 +362,105 @@ describe("S7: the panel list", () => {
   it("does not list open attempts that have no review flag", async () => {
     const { f } = await conPago({ estado: "pending" });
     expect(await f.as("encargado").query(fn.lista, {})).toEqual([]);
+  });
+});
+
+describe("S7 L30: a total refund cancels the open order", () => {
+  const MOTIVO = "Devolución total: Error de cobro";
+  const canceladoPorDevolucion = async (c: Awaited<ReturnType<typeof conPago>>) => {
+    expect(await c.pedido()).toMatchObject({ estado: "cancelado", motivoCancelacion: MOTIVO });
+  };
+  const auditorias = (c: Awaited<ReturnType<typeof conPago>>) =>
+    c.f.t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((r) => r.accion === "orders.cancel"));
+
+  it("manual total refund of an open take-away order: cancelled with the motivo, items voided, audited", async () => {
+    const c = await conPago({ canal: "takeaway", estadoPedido: "aceptado" });
+    await c.devolver(10000);
+    await canceladoPorDevolucion(c);
+    const items = await c.items();
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) expect(i).toMatchObject({ anulado: true, motivoAnulacion: MOTIVO });
+    const rows = await auditorias(c);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entidad: "orders", entidadId: c.orderId, motivo: MOTIVO });
+  });
+
+  it("every open state is cancelled", async () => {
+    for (const estadoPedido of ["pendiente", "en_preparacion", "listo"] as const) {
+      const c = await conPago({ canal: "takeaway", estadoPedido });
+      await c.devolver(10000);
+      await canceladoPorDevolucion(c);
+    }
+  });
+
+  it("manual total refund of an open vianda order frees its cupo", async () => {
+    const c = await conPago({ canal: "vianda" });
+    await c.devolver(10000);
+    await canceladoPorDevolucion(c);
+    expect((await c.plato())!.reservados).toBe(1);
+  });
+
+  it("Mercado Pago: the order stays open while the refund is pending and is cancelled once it is approved (replay does nothing more)", async () => {
+    stubMp({ id: "ORDTST5551234", status: "refunded", transactions: { refunds: [{ id: "REF778" }] } });
+    const c = await conPago({ medio: "mercadopago", canal: "takeaway" });
+    const { refundId } = await c.devolver(10000);
+    expect((await c.pedido())!.estado).toBe("pendiente");
+    await c.enviar(refundId);
+    await canceladoPorDevolucion(c);
+    expect(await auditorias(c)).toHaveLength(1);
+    await c.f.t.mutation(internal.devoluciones.aprobada, { refundId, mpRefundId: "REF778" });
+    await canceladoPorDevolucion(c);
+    expect(await auditorias(c)).toHaveLength(1);
+  });
+
+  it("Mercado Pago: a rejected or failed refund never cancels", async () => {
+    for (const respuesta of [400, 503] as const) {
+      stubMp(respuesta);
+      const c = await conPago({ medio: "mercadopago", canal: "takeaway" });
+      const { refundId } = await c.devolver(10000);
+      await c.enviar(refundId);
+      expect((await c.pedido())!.estado).toBe("pendiente");
+      expect((await c.items()).every((i) => !i.anulado)).toBe(true);
+    }
+  });
+
+  it("a partial refund leaves the order; two partials that complete the total cancel it with the second motivo", async () => {
+    const c = await conPago({ canal: "takeaway" });
+    await c.devolver(4000, "Plato frío");
+    expect((await c.pedido())!.estado).toBe("pendiente");
+    await c.devolver(6000, "Cliente se fue");
+    expect(await c.pedido()).toMatchObject({ estado: "cancelado", motivoCancelacion: "Devolución total: Cliente se fue" });
+  });
+
+  it("delivered and already cancelled orders are not touched", async () => {
+    const entregado = await conPago({ canal: "takeaway", estadoPedido: "entregado" });
+    await entregado.devolver(10000);
+    expect((await entregado.pedido())!.estado).toBe("entregado");
+    expect((await entregado.items()).every((i) => !i.anulado)).toBe(true);
+    const cancelado = await conPago({ canal: "takeaway", estadoPedido: "cancelado" });
+    await cancelado.f.t.run((ctx) => ctx.db.patch(cancelado.orderId, { motivoCancelacion: "Antes" }));
+    await cancelado.devolver(10000);
+    expect((await cancelado.pedido())!.motivoCancelacion).toBe("Antes");
+  });
+
+  it.each(["approved", "partially_refunded"] as const)("another %s payment on the order keeps it open", async (estado) => {
+    const c = await conPago({ canal: "takeaway" });
+    await c.otroPago(estado);
+    await c.devolver(10000);
+    expect((await c.pedido())!.estado).toBe("pendiente");
+  });
+
+  it("another payment that is not collected does not prevent the cancel", async () => {
+    const c = await conPago({ canal: "takeaway" });
+    await c.otroPago("rejected");
+    await c.devolver(10000);
+    await canceladoPorDevolucion(c);
+  });
+
+  it("a mesa order is not touched", async () => {
+    const c = await conPago();
+    await c.devolver(10000);
+    expect((await c.pedido())!.estado).toBe("pendiente");
+    expect((await c.items()).every((i) => !i.anulado)).toBe(true);
   });
 });

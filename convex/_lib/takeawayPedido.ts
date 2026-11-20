@@ -1,5 +1,6 @@
 import type { DatabaseReader } from "../_generated/server";
 import { accessError } from "./errors";
+import { pagadoOnline } from "./pagosOrden";
 import type { EstadoPedido } from "./pedidos";
 import { proximoCierre } from "./tiempo";
 
@@ -75,13 +76,13 @@ export function nuevoToken(): string {
 /** States of an order still open (not delivered nor cancelled). */
 export const ABIERTOS: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_preparacion", "listo"];
 
-/** R6: open take away orders with this phone still unpaid (paid at pickup). */
+/** R6, S14: open take away orders with this phone still unpaid; one whose online payment was approved does not count. */
 export async function sinPagarAbiertos(ctx: { db: DatabaseReader }, telefono: string): Promise<number> {
   const orders = await ctx.db
     .query("orders")
     .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", telefono))
     .collect();
-  return orders.filter((o) => ABIERTOS.includes(o.estado)).length;
+  return orders.filter((o) => ABIERTOS.includes(o.estado) && !pagadoOnline(o)).length;
 }
 
 const MOTIVO_MSG = "Indicá el motivo.";

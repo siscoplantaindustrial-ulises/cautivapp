@@ -114,8 +114,10 @@ async function cancelarIntentos(ctx: MutationCtx, orderId: Id<"orders">, salvo?:
 }
 
 /**
- * Cancels an order that was not paid online: take-away items are voided, a vianda frees its
- * cupo (as the existing cancels do), and its `pending` attempts are cancelled.
+ * Cancels an open take-away or vianda order: take-away items are voided, a vianda frees its
+ * cupo (as the existing cancels do), and its `pending` attempts are cancelled. Used for
+ * unpaid orders (customer cancel, expiry) and for a total refund (L30, see
+ * `cancelarPedidoPorDevolucionTotal`); the caller decides that the order may be cancelled.
  */
 export async function cancelarPedidoImpago(ctx: MutationCtx, o: Doc<"orders">, motivo: string): Promise<void> {
   if (o.vianda !== undefined) {
