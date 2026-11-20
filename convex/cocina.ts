@@ -88,7 +88,7 @@ export const listosParaEntregar = authQuery({
       .withIndex("by_estado", (q) => q.eq("estado", "listo"))
       .collect();
     // Viandas have no items and are handed over from the viandas panel.
-    const delPiso = orders.filter((o) => o.vianda === undefined).sort(porAntiguedad);
+    const delPiso = orders.filter((o) => o.vianda === undefined && !esperaPago(o)).sort(porAntiguedad);
     return Promise.all(
       delPiso.map(async (order) => ({
         _id: order._id,

@@ -27,6 +27,9 @@ const fn = {
   colaCocina: makeFunctionReference<"query">("cocina:cola"),
   colaTakeAway: makeFunctionReference<"query">("takeawayPanel:cola"),
   aceptar: makeFunctionReference<"mutation">("takeawayPanel:aceptar"),
+  atenderPedido: makeFunctionReference<"mutation">("orders:atenderPedido"),
+  cancelarPedido: makeFunctionReference<"mutation">("orders:cancelar"),
+  obtenerPedido: makeFunctionReference<"query">("orders:obtener"),
   agregarPlato: makeFunctionReference<"mutation">("viandasMenu:agregarPlato"),
   pedirVianda: makeFunctionReference<"mutation", Record<string, unknown>, { token: string }>("viandas:pedir"),
   cancelarVianda: makeFunctionReference<"mutation">("viandas:cancelar"),
@@ -173,8 +176,16 @@ describe("S3 S9: an online take-away order", () => {
     const tercero = await f.t.mutation(fn.confirmar, pedido({ telefono: "11 4444-5555" }));
     expect((await f.t.query(fn.seguimiento, { token: tercero.token })).pedidosAntes).toBe(1);
     expect(otro.token).not.toBe(token);
-    // The staff cannot act on it by id either.
-    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(fn.aceptar, { orderId: order._id }), "CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
+    // The staff cannot read or act on it by id either.
+    const dueno = f.as("dueno");
+    for (const llamar of [
+      () => dueno.mutation(fn.aceptar, { orderId: order._id }),
+      () => dueno.mutation(fn.atenderPedido, { orderId: order._id, estado: "aceptado" }),
+      () => dueno.mutation(fn.cancelarPedido, { orderId: order._id, motivo: "x" }),
+    ]) {
+      await expectRejectedUnchanged(f, llamar, "CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
+    }
+    await expect(dueno.query(fn.obtenerPedido, { orderId: order._id })).rejects.toThrow();
   });
 
   it("the preference carries the attempt amount, reference, key and the tracking page; the attempt becomes pending", async () => {

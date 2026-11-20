@@ -4,6 +4,7 @@ import { audit } from "./_lib/audit";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
 import { accessError } from "./_lib/errors";
+import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import {
   ADMITE_ITEMS,
   AGREGAR_MSG,
@@ -33,6 +34,8 @@ const canal = v.union(v.literal("mesa"), v.literal("takeaway"), v.literal("viand
 async function getOrder(ctx: Parameters<typeof itemsDelPedido>[0], id: Doc<"orders">["_id"]) {
   const order = await ctx.db.get(id);
   if (order === null) throw accessError("NOT_FOUND");
+  // pagos-mercadopago L11: an online order is out of every staff view until it is paid.
+  if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
   return order;
 }
 
