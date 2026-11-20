@@ -16,10 +16,12 @@ interface Props {
   onSeleccionar: (id: string) => void;
   copy: BarCopy;
   puedeEditar: boolean;
+  /** False while a search shows only part of the list: moving would send partial ids. */
+  reordenable?: boolean;
 }
 
 /** Categorías en orden: elegir, crear, renombrar, activar, reordenar y borrar (si está vacía). */
-export function Categorias({ categorias, seleccionada, onSeleccionar, copy, puedeEditar }: Props) {
+export function Categorias({ categorias, seleccionada, onSeleccionar, copy, puedeEditar, reordenable = true }: Props) {
   const textos = copy.carta;
   const t = textos.categorias;
   const reordenar = useMutation(api.categories.reordenar);
@@ -52,8 +54,8 @@ export function Categorias({ categorias, seleccionada, onSeleccionar, copy, pued
               onSeleccionar={() => onSeleccionar(c._id)}
               copy={copy}
               puedeEditar={puedeEditar}
-              alSubir={i > 0 ? () => mueve(i, -1) : undefined}
-              alBajar={i < categorias.length - 1 ? () => mueve(i, 1) : undefined}
+              alSubir={reordenable && i > 0 ? () => mueve(i, -1) : undefined}
+              alBajar={reordenable && i < categorias.length - 1 ? () => mueve(i, 1) : undefined}
               ocupado={accion.pendiente}
             />
           ))}

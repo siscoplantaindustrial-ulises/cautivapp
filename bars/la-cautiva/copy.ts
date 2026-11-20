@@ -109,6 +109,8 @@ export const copy = {
     },
     activar: "Activar avisos",
     desactivar: "Desactivar avisos",
+    administrar: "Administrar avisos",
+    ocultar: "Ocultar avisos",
     activado: "Listo, este dispositivo ya recibe avisos.",
     desactivado: "Listo, este dispositivo dejó de recibir avisos.",
     permisoNegado: "No diste permiso para mostrar notificaciones.",
@@ -424,6 +426,11 @@ export const copy = {
     intro: "Categorías, platos, precios y qué hay hoy. Sin foto también se pide: la foto es opcional.",
     cargando: "Cargando la carta…",
     soloLectura: "Podés ver la carta. Para cambiarla hace falta el permiso de edición.",
+    buscar: {
+      etiqueta: "Buscar plato",
+      placeholder: "Nombre del plato",
+      sinResultados: "Ningún plato coincide con la búsqueda.",
+    },
     sobrescribio: "Alguien cambió esto mientras editabas; quedó tu versión.",
     comunes: { guardar: "Guardar", cancelar: "Cancelar", editar: "Editar", eliminar: "Borrar", subir: "Subir", bajar: "Bajar", cerrar: "Cerrar" },
     categorias: {

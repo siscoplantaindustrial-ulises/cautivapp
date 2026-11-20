@@ -14,9 +14,18 @@ import { claveServidor, datosSuscripcion, estadoSoporte, type Soporte } from "@/
 type Dispositivo = { soporte: Soporte; suscrito: boolean };
 
 /** Suscripción push de este dispositivo y preferencia de avisos (S2, S5, S6). Solo para personal activo. */
-export function PreferenciasAvisos({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: MensajesApi }) {
+export function PreferenciasAvisos({
+  copy,
+  erroresApi,
+  compacto = false,
+}: {
+  copy: TextosAvisos;
+  erroresApi: MensajesApi;
+  /** S12: small banner while not active; collapsed link once active. */
+  compacto?: boolean;
+}) {
   if (useAcceso() === null) return null;
-  return <Tarjeta copy={copy} erroresApi={erroresApi} />;
+  return <Tarjeta copy={copy} erroresApi={erroresApi} compacto={compacto} />;
 }
 
 const CLAVE = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -36,8 +45,9 @@ async function leerDispositivo(): Promise<Dispositivo> {
   return { soporte, suscrito: Boolean(suscripcion) };
 }
 
-function Tarjeta({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: MensajesApi }) {
+function Tarjeta({ copy, erroresApi, compacto }: { copy: TextosAvisos; erroresApi: MensajesApi; compacto: boolean }) {
   const [dispositivo, setDispositivo] = useState<Dispositivo | null>(null);
+  const [abierto, setAbierto] = useState(false);
   const preferencias = useQuery(api.avisos.preferencias);
   const suscribir = useMutation(api.avisos.suscribirPush);
   const desuscribir = useMutation(api.avisos.desuscribirPush);
@@ -87,7 +97,7 @@ function Tarjeta({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: Mensaje
     void accion.correr(() => guardar({ push: valor }), copy.preferencias.guardado);
   };
 
-  return (
+  const completo = (
     <section className={`${tarjeta} flex flex-col gap-3`}>
       <h2 className="text-xl font-bold">{copy.titulo}</h2>
       {dispositivo === null ? (
@@ -129,5 +139,44 @@ function Tarjeta({ copy, erroresApi }: { copy: TextosAvisos; erroresApi: Mensaje
       </fieldset>
       <Avisos error={accion.error} hecho={accion.hecho} />
     </section>
+  );
+
+  if (!compacto) return completo;
+  if (dispositivo === null || preferencias === undefined) return null;
+  const activo = dispositivo.suscrito && preferencias.push;
+  const alternar = (
+    <button
+      type="button"
+      className="min-h-12 text-sm font-semibold underline"
+      aria-expanded={abierto}
+      onClick={() => setAbierto((v) => !v)}
+    >
+      {abierto ? copy.ocultar : copy.administrar}
+    </button>
+  );
+  return (
+    <>
+      {activo ? (
+        <div>{alternar}</div>
+      ) : (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-rule px-3 py-2">
+          <p className="min-w-48 flex-1 text-sm">
+            {dispositivo.soporte === "disponible" ? copy.dispositivo.inactivo : copy.soporte[dispositivo.soporte]}
+          </p>
+          {dispositivo.soporte === "disponible" && !dispositivo.suscrito && (
+            <button
+              type="button"
+              className={botonPrincipal}
+              disabled={accion.pendiente}
+              onClick={() => accion.correr(activar, copy.activado)}
+            >
+              {copy.activar}
+            </button>
+          )}
+          {alternar}
+        </div>
+      )}
+      {abierto ? completo : <Avisos error={accion.error} hecho={accion.hecho} />}
+    </>
   );
 }
