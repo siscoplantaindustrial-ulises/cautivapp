@@ -55,7 +55,7 @@ export function QrCarta({ nombre, textos }: { nombre: string; textos: BarCopy["q
         type="button"
         onClick={() => window.print()}
         disabled={!url}
-        className="rounded-sm bg-primary px-4 py-2 font-semibold text-on-primary disabled:opacity-50 print:hidden"
+        className="rounded-sm bg-accion px-4 py-2 font-semibold text-on-accion disabled:opacity-50 print:hidden"
       >
         {textos.imprimir}
       </button>

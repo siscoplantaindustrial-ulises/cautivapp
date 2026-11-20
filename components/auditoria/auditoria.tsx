@@ -26,7 +26,7 @@ export function PantallaAuditoria(props: Props) {
   return (
     <>
       <header>
-        <h1 className="text-3xl font-bold">{props.textos.titulo}</h1>
+        <h1 className="cartel text-4xl">{props.textos.titulo}</h1>
         <p className="text-text-muted">{props.textos.intro}</p>
       </header>
       <Limite textos={props.textos}>

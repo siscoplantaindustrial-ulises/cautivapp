@@ -39,7 +39,7 @@ export function EditorMenu({ zonaHoraria, mensajes }: { zonaHoraria: string; men
   return (
     <div className="flex flex-col gap-8 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="text-2xl font-bold">Menú de viandas</h1>
+        <h1 className="cartel text-4xl">Menú de viandas</h1>
         <Link href="/panel/viandas" className={botonSecundario}>
           Volver a la lista del día
         </Link>
@@ -82,8 +82,8 @@ export function EditorMenu({ zonaHoraria, mensajes }: { zonaHoraria: string; men
 
 function DiaMenu({ dia, editable, hoy, mensajes }: { dia: Dia; editable: boolean; hoy: string; mensajes: MensajesApi }) {
   return (
-    <li className="flex flex-col gap-6 rounded-md border-2 border-rule bg-surface p-4 sm:p-6">
-      <h2 className="text-xl font-bold">
+    <li className="flex flex-col gap-6 papel p-5 sm:p-6">
+      <h2 className="cartel text-2xl">
         {etiquetaDia(dia.fecha)}
         {dia.fecha === hoy ? " (hoy)" : ""}
         {!esEditable(dia.fecha, hoy) && <span className="ml-3 text-sm font-normal text-text-muted">Día pasado: solo lectura</span>}
@@ -268,7 +268,7 @@ function FormularioPlato({
         {guarniciones.length > 0 && (
           <ul className="flex flex-wrap gap-2">
             {guarniciones.map((g, i) => (
-              <li key={g} className="flex items-center gap-2 rounded-md border border-rule px-3 py-1">
+              <li key={g} className="flex items-center gap-2 rounded-full border border-rule px-3 py-1">
                 <span>{g}</span>
                 <button type="button" aria-label={`Quitar guarnición ${g}`} className="font-bold text-danger" onClick={() => setGuarniciones(quitarGuarnicion(guarniciones, i))}>
                   ×

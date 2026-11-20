@@ -7,7 +7,7 @@ export default function MisMesasPage() {
   const { mozo } = copy;
   return (
     <>
-      <h1 className="cartel text-4xl">{mozo.nav[0].label}</h1>
+      <h1 className="cartel text-5xl">{mozo.nav[0].label}</h1>
       <ListosParaEntregar copy={copy} zonaHoraria={bar.zonaHoraria} />
       <Vacio {...mozo.vacio} />
     </>

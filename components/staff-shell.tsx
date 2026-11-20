@@ -19,6 +19,7 @@ export function StaffShell({
   nav,
   requiere,
   lateral = false,
+  noche = false,
   children,
 }: {
   titulo: string;
@@ -26,21 +27,37 @@ export function StaffShell({
   nav?: NavItem[];
   /** Permission the whole entry needs (mozo, cocina). */
   requiere?: string;
-  /** Owner panel: sidebar on wide screens, plain background (no texture). */
+  /** Owner panel: dark sidebar on wide screens, paper content. */
   lateral?: boolean;
+  /** The whole entry on the dark palette (kitchen). */
+  noche?: boolean;
   children: ReactNode;
 }) {
   const { bar, copy } = currentBar();
   const activo = clerkConfigurado();
 
+  const cabecera = (
+    <Link href={inicio} className="flex flex-col items-center gap-2 border-b border-ornament/50 pb-4 text-center">
+      <Logotipo nombre={bar.nombre} tamano="sm" />
+      <span className="rotulo text-accent">{titulo}</span>
+    </Link>
+  );
+  const salir = activo ? <CerrarSesion etiqueta={copy.acceso.cerrarSesion} className="w-full" /> : null;
+
   return (
-    <div className={`flex min-h-dvh flex-col ${lateral ? "bg-bg" : ""}`}>
+    <div
+      data-clima={noche ? "noche" : undefined}
+      className={`flex min-h-dvh flex-col ${lateral ? "bg-bg" : ""}`}
+    >
       <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={copy.conexion.detalle} />
-      <header className="flex flex-wrap items-center gap-3 border-b border-rule px-4 py-2">
+      <header
+        data-clima={lateral ? "noche" : undefined}
+        className={`flex flex-wrap items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "md:hidden" : ""}`}
+      >
         <Link href={inicio} className="flex items-baseline gap-3">
           <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
           <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
-          <span className="cartel text-2xl text-primary">{titulo}</span>
+          <span className="cartel text-2xl text-text">{titulo}</span>
         </Link>
         {activo && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
       </header>
@@ -52,6 +69,8 @@ export function StaffShell({
         requiere={requiere}
         textos={copy.acceso}
         erroresApi={copy.erroresApi}
+        cabecera={cabecera}
+        salir={salir}
       >
         {children}
       </CuerpoStaff>

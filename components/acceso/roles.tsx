@@ -23,7 +23,7 @@ export function PantallaRoles({ textos, copy }: { textos: Textos; copy: BarCopy 
   return (
     <>
       <header>
-        <h1 className="text-3xl font-bold">{textos.titulo}</h1>
+        <h1 className="cartel text-4xl">{textos.titulo}</h1>
         <p className="text-text-muted">{textos.intro}</p>
       </header>
       <Crear textos={textos} copy={copy} />
@@ -61,7 +61,7 @@ function Crear({ textos, copy }: { textos: Textos; copy: BarCopy }) {
 
   return (
     <form onSubmit={enviar} className={`${tarjeta} flex flex-col gap-4`}>
-      <h2 className="text-xl font-bold">{textos.crear.titulo}</h2>
+      <h2 className="cartel text-2xl">{textos.crear.titulo}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={etiqueta}>
           {textos.crear.nombre}
@@ -116,7 +116,7 @@ function FilaRol({ rol, textos, copy }: { rol: Rol; textos: Textos; copy: BarCop
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="flex-1 font-semibold">{rol.nombre}</p>
         <p className="text-sm text-text-muted">{rellenar(textos.cantidadPermisos, { cantidad: rol.permisos.length })}</p>
-        {rol.sistema && <p className="rounded-md border border-rule px-2 py-1 text-sm">{textos.sistema}</p>}
+        {rol.sistema && <p className="rounded-full border border-rule px-3 py-1 text-sm">{textos.sistema}</p>}
         {!rol.sistema && !editando && (
           <button type="button" className={botonSecundario} onClick={() => setEditando(true)}>
             {textos.acciones.editar}

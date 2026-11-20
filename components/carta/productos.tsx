@@ -48,7 +48,7 @@ export function Productos({ categoria, categorias, productos, sectores, copy, zo
   return (
     <section aria-labelledby="carta-productos" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="carta-productos" className="text-xl font-bold">
+        <h2 id="carta-productos" className="cartel text-2xl">
           {rellenar(t.titulo, { categoria: categoria.nombre })}
         </h2>
         {puedeEditar && !creando && (
@@ -151,7 +151,7 @@ function FilaProducto({
         </div>
         <p className="cifras text-lg font-bold">{formatearPesos(producto.precio)}</p>
         <p
-          className={`rounded-md border px-2 py-1 text-sm font-semibold ${producto.disponible ? "border-rule" : "border-danger text-danger"}`}
+          className={`rounded-full border px-3 py-1 text-sm font-semibold ${producto.disponible ? "border-rule" : "border-danger text-danger"}`}
         >
           {estado}
         </p>

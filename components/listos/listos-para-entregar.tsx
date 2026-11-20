@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "convex/react";
 import type { BarCopy } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
-import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
+import { botonPrincipal, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -26,9 +26,9 @@ function Listado({ copy, zonaHoraria }: { copy: BarCopy; zonaHoraria: string }) 
   return (
     <section className={`${tarjeta} flex flex-col gap-3`}>
       <div className="flex items-center gap-3">
-        <h2 className="text-xl font-bold">{textos.titulo}</h2>
+        <h2 className="cartel text-2xl">{textos.titulo}</h2>
         {pedidos !== undefined && pedidos.length > 0 && (
-          <span className="rounded-md border border-rule px-2 py-1 text-sm font-semibold">
+          <span className={`${insigniaAcento} px-3 py-1 text-sm tabular-nums`}>
             {rellenar(textos.cantidad, { cantidad: pedidos.length })}
           </span>
         )}
@@ -40,11 +40,11 @@ function Listado({ copy, zonaHoraria }: { copy: BarCopy; zonaHoraria: string }) 
       ) : pedidos.length === 0 ? (
         <p className="text-text-muted">{textos.vacio}</p>
       ) : (
-        <ul className="flex flex-col border-t border-rule">
+        <ul className="flex flex-col border-t border-ornament/50">
           {pedidos.map((pedido) => (
-            <li key={pedido._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule py-3">
+            <li key={pedido._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule/70 py-3 last:border-b-0">
               <div className="min-w-0 flex-1">
-                <p className="font-semibold">
+                <p className="font-sans font-semibold">
                   {copy.cocina.canales[pedido.canal]} · {formatearHora(pedido.creadoEn, zonaHoraria)}
                 </p>
                 <ul className="text-sm text-text-muted">

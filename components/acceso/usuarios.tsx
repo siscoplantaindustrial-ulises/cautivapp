@@ -26,7 +26,7 @@ export function PantallaUsuarios({ textos, copy }: { textos: Textos; copy: BarCo
   return (
     <>
       <header>
-        <h1 className="text-3xl font-bold">{textos.titulo}</h1>
+        <h1 className="cartel text-4xl">{textos.titulo}</h1>
         <p className="text-text-muted">{textos.intro}</p>
       </header>
       {roles && <Invitar textos={textos} copy={copy} roles={roles} />}
@@ -74,7 +74,7 @@ function Invitar({ textos, copy, roles }: { textos: Textos; copy: BarCopy; roles
 
   return (
     <form onSubmit={enviar} className={`${tarjeta} flex flex-col gap-4`}>
-      <h2 className="text-xl font-bold">{textos.invitar.titulo}</h2>
+      <h2 className="cartel text-2xl">{textos.invitar.titulo}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={etiqueta}>
           {textos.invitar.email}
@@ -158,7 +158,7 @@ function FilaPersonal({
         <p className="text-sm text-text-muted">
           {nombresSectores.length > 0 ? nombresSectores.join(", ") : textos.sectores.todos}
         </p>
-        <p className="rounded-md border border-rule px-2 py-1 text-sm">{textos.estados[fila.estado]}</p>
+        <p className="rounded-full border border-rule px-3 py-1 text-sm">{textos.estados[fila.estado]}</p>
       </div>
 
       {modo === null && (

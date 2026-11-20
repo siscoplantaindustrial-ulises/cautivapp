@@ -8,7 +8,7 @@ export default function PanelHoyPage() {
   const { panel } = copy;
   return (
     <>
-      <h1 className="text-3xl font-bold">{panel.nav[0].label}</h1>
+      <h1 className="cartel text-5xl">{panel.nav[0].label}</h1>
       <ListosParaEntregar copy={copy} zonaHoraria={bar.zonaHoraria} />
       <PreferenciasAvisos compacto copy={copy.avisos} erroresApi={copy.erroresApi} />
       <Vacio {...panel.vacio} />

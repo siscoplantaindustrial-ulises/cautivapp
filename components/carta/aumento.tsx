@@ -104,7 +104,7 @@ export function AumentoMasivo({
   const cambian = filas?.filter((f) => f.precioAntes !== f.precioDespues).length ?? 0;
   return (
     <div role="dialog" aria-label={t.titulo} className={`${tarjeta} flex w-full flex-col gap-4`}>
-      <h2 className="text-xl font-bold">{t.titulo}</h2>
+      <h2 className="cartel text-2xl">{t.titulo}</h2>
       <form onSubmit={verVistaPrevia} className="flex flex-wrap items-end gap-3">
         <label className={`${etiqueta} w-40`}>
           {t.porcentaje}

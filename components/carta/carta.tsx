@@ -37,7 +37,7 @@ export function PantallaCarta({ copy, zonaHoraria }: { copy: BarCopy; zonaHorari
     <>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold">{textos.titulo}</h1>
+          <h1 className="cartel text-4xl">{textos.titulo}</h1>
           <p className="text-text-muted">{textos.intro}</p>
           {!puedeEditar && <p className="text-text-muted">{textos.soloLectura}</p>}
         </div>

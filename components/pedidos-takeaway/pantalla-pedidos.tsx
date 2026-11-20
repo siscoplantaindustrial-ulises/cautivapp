@@ -107,8 +107,8 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
 
   return (
     <div className="flex flex-col gap-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="text-2xl font-bold">Pedidos take away</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-ornament/50 pb-3">
+        <h1 className="cartel text-4xl">Pedidos take away</h1>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
@@ -126,7 +126,7 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
         </div>
       </div>
       {acceso && !puedeGestionar && (
-        <p role="note" className="rounded-md border border-rule bg-surface px-4 py-3 font-semibold">
+        <p role="note" className="kraft px-4 py-3 font-semibold">
           {AVISO_SOLO_LECTURA}
         </p>
       )}
@@ -142,14 +142,14 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
         </p>
       ) : (
         <>
-          <div role="tablist" aria-label="Estado de los pedidos" className="flex gap-2 overflow-x-auto lg:hidden">
+          <div role="tablist" aria-label="Estado de los pedidos" className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
             {pestanasVisibles({ revision: cola.revision.length }).map((s) => (
               <button
                 key={s.clave}
                 type="button"
                 role="tab"
                 aria-selected={pestanaActiva === s.clave}
-                className={pestanaActiva === s.clave ? botonPrincipal : botonSecundario}
+                className={`${pestanaActiva === s.clave ? botonPrincipal : botonSecundario} shrink-0 rounded-full px-5 tabular-nums`}
                 onClick={() => setPestana(s.clave)}
               >
                 {s.titulo} ({cola[s.clave].length})
@@ -163,7 +163,7 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
                 aria-labelledby={`sec-${s.clave}`}
                 className={`${pestanaActiva === s.clave ? "flex" : "hidden"} flex-col gap-4 lg:flex`}
               >
-                <h2 id={`sec-${s.clave}`} className={`text-lg font-bold ${s.clave === "revision" ? "text-danger" : ""}`}>
+                <h2 id={`sec-${s.clave}`} className={`cartel border-b border-ornament/50 pb-2 text-xl ${s.clave === "revision" ? "text-danger" : ""}`}>
                   {s.titulo} ({cola[s.clave].length})
                 </h2>
                 {cola[s.clave].length === 0 ? (
@@ -198,7 +198,7 @@ function PausaTakeAway({ puedeGestionar, mensajes }: { puedeGestionar: boolean; 
   const accion = useAccion(mensajes);
   if (config === undefined) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md border border-rule bg-surface px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 papel px-5 py-4">
       <p className={`font-semibold ${config.pausado ? "text-danger" : "text-success"}`} role="status">
         {config.pausado ? "Take away pausado: no se reciben pedidos." : "Take away activo."}
       </p>
@@ -243,9 +243,9 @@ function TarjetaPedido({
   const acciones = accionesDe(pedido, puedeGestionar);
 
   return (
-    <li className={`flex flex-col gap-3 rounded-md border-2 bg-surface p-4 ${pedido.revision ? "border-danger" : "border-rule"}`}>
+    <li className={`papel flex flex-col gap-3 p-5 ${pedido.revision ? "border-2 border-danger" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-lg font-bold">{pedido.nombre}</p>
+        <p className="cartel text-xl">{pedido.nombre}</p>
         <p className="text-sm text-text-muted">{ahora === null ? "" : tiempoTranscurrido(pedido.creadoEn, ahora)}</p>
       </div>
       <a href={`tel:${pedido.telefono}`} className="font-semibold underline">
@@ -270,7 +270,7 @@ function TarjetaPedido({
           </li>
         ))}
       </ul>
-      {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
+      {"total" in pedido && typeof pedido.total === "number" && <p className="font-sans text-lg font-bold tabular-nums">Total: {precioTexto(pedido.total)}</p>}
       {online && <p className="font-semibold">Pagado online</p>}
 
       {acciones.length > 0 && !rechazando && (

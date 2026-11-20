@@ -20,8 +20,8 @@ export function ConfiguracionViandas({ mensajes }: { mensajes: MensajesApi }) {
   const config = useQuery(api.viandasMenu.configuracion, {});
 
   return (
-    <section aria-labelledby="horario-viandas" className="flex flex-col gap-4 rounded-md border-2 border-rule bg-surface p-4 sm:p-6">
-      <h2 id="horario-viandas" className="text-xl font-bold">
+    <section aria-labelledby="horario-viandas" className="flex flex-col gap-4 papel p-5 sm:p-6">
+      <h2 id="horario-viandas" className="cartel text-2xl">
         Horario de viandas
       </h2>
       {config === undefined ? (

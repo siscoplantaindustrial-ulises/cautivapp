@@ -9,7 +9,7 @@ export function generateMetadata(): Metadata {
 export default function CocinaLayout({ children }: LayoutProps<"/cocina">) {
   const { cocina } = currentBar().copy;
   return (
-    <StaffShell titulo={cocina.titulo} inicio="/cocina" requiere={cocina.permiso}>
+    <StaffShell titulo={cocina.titulo} inicio="/cocina" requiere={cocina.permiso} noche>
       {children}
     </StaffShell>
   );
