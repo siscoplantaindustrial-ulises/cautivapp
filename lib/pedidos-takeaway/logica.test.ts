@@ -10,6 +10,10 @@ import {
   precioTexto,
   tiempoTranscurrido,
   SECCIONES,
+  ORDEN_PESTANAS,
+  pestanasVisibles,
+  puedeActuar,
+  accionesCobro,
 } from "./logica";
 
 describe("precioTexto", () => {
@@ -111,5 +115,32 @@ describe("convertirFormulario", () => {
       false,
     );
     expect(convertirFormulario({ horario: [{ dia: 1, desde: "", hasta: "10:00" }], preparacion: "20", anticipacion: "20" }).ok).toBe(false);
+  });
+});
+
+describe("puedeActuar (S7)", () => {
+  it("solo con orders.cancel; ver no alcanza", () => {
+    expect(puedeActuar(["orders.read"])).toBe(false);
+    expect(puedeActuar(["orders.read", "orders.cancel"])).toBe(true);
+  });
+});
+
+describe("pestanasVisibles (S9)", () => {
+  it("orden Listos, Recibidos, Aceptados, En preparación; Para revisar solo si hay", () => {
+    expect(ORDEN_PESTANAS).toEqual(["listo", "pendiente", "aceptado", "en_preparacion"]);
+    expect(pestanasVisibles({ revision: 0 }).map((s) => s.titulo)).toEqual(["Listos", "Recibidos", "Aceptados", "En preparación"]);
+    expect(pestanasVisibles({ revision: 2 }).map((s) => s.clave)).toEqual(["listo", "pendiente", "aceptado", "en_preparacion", "revision"]);
+  });
+});
+
+describe("accionesCobro (S8)", () => {
+  it("online: un solo Entregar", () => {
+    expect(accionesCobro(true)).toEqual([{ etiqueta: "Entregar", medio: undefined }]);
+  });
+  it("no online: dos botones directos", () => {
+    expect(accionesCobro(false)).toEqual([
+      { etiqueta: "Cobrar efectivo", medio: "efectivo" },
+      { etiqueta: "Cobrar transf.", medio: "transferencia" },
+    ]);
   });
 });

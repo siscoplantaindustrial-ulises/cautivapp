@@ -16,6 +16,30 @@ export const SECCIONES: ReadonlyArray<{ clave: ClaveSeccion; titulo: string; vac
   { clave: "revision", titulo: "Para revisar", vacio: "Nada para revisar." },
 ];
 
+/** Phone tab order (S9). "Para revisar" is appended only when it has orders. */
+export const ORDEN_PESTANAS: readonly ClaveSeccion[] = ["listo", "pendiente", "aceptado", "en_preparacion"];
+
+export function pestanasVisibles(cuentas: { revision: number }): Array<(typeof SECCIONES)[number]> {
+  const claves: ClaveSeccion[] = cuentas.revision > 0 ? [...ORDEN_PESTANAS, "revision"] : [...ORDEN_PESTANAS];
+  return claves.map((c) => SECCIONES.find((s) => s.clave === c)!);
+}
+
+/** Acting on orders needs `orders.cancel`; without it the panel is read-only (S7). */
+export function puedeActuar(permisos: readonly string[]): boolean {
+  return permisos.includes("orders.cancel");
+}
+
+export const AVISO_SOLO_LECTURA = "Solo lectura: pedíle permiso al dueño";
+
+/** Delivery buttons for a ready order: online-paid keeps one "Entregar"; otherwise charge directly (S8). */
+export function accionesCobro(online: boolean): Array<{ etiqueta: string; medio: "efectivo" | "transferencia" | undefined }> {
+  if (online) return [{ etiqueta: "Entregar", medio: undefined }];
+  return [
+    { etiqueta: "Cobrar efectivo", medio: "efectivo" },
+    { etiqueta: "Cobrar transf.", medio: "transferencia" },
+  ];
+}
+
 export const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"] as const;
 /** Orden de la semana en el formulario: lunes primero. */
 export const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0] as const;
