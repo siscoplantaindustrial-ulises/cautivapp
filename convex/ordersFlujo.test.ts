@@ -219,7 +219,7 @@ describe("S18: transiciones del ítem", () => {
     const c = await cartaDePrueba(f);
     const id = await nuevo(f, c);
     const [item] = await itemsOf(f, id);
-    await expectRejectedUnchanged(f, () => estadoItem(f, "encargado", item._id, "listo"), "INVALID_TRANSITION");
+    await expectRejectedUnchanged(f, () => estadoItem(f, "encargado", item._id, "entregado"), "INVALID_TRANSITION"); // S4 (usabilidad): pendiente → listo is valid now; skipping to entregado is not
     await expectRejectedUnchanged(f, () => estadoItem(f, "mozo", item._id, "en_preparacion"), "FORBIDDEN", MSG.noPermission);
     await estadoItem(f, "cocina", item._id, "en_preparacion");
     await estadoItem(f, "cocina", item._id, "listo");

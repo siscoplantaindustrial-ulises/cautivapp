@@ -1,11 +1,11 @@
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
-import { esperaPago } from "./_lib/pagosOrden";
-import { itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
+import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
+import { type EstadoItem, estadoPorItems, itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
 import { SECTOR_AJENO_MSG, sectoresAsignados } from "./_lib/sectores";
-import { authQuery } from "./_lib/wrappers";
+import { authMutation, authQuery, type AuthMutationCtx } from "./_lib/wrappers";
 
 /**
  * Cocina y barra (docs/features/cocina-y-barra.md). The kitchen reads its queue here;
@@ -70,6 +70,8 @@ export const cola = authQuery({
         canal: order.canal,
         estado: order.estado,
         creadoEn: order._creationTime,
+        // usabilidad-personal S5: only the name (never phone or amounts); the data model has no table number.
+        cliente: order.takeAway?.nombre ?? order.vianda?.nombre ?? null,
         items: items.map(itemDeCola),
       });
     }
@@ -103,4 +105,54 @@ export const listosParaEntregar = authQuery({
       })),
     );
   },
+});
+
+/**
+ * usabilidad-personal S4: one order, one write. Moves every live item of the order that is
+ * in one of `desde` to `hacia`, skipping voided and already-done items. A member with
+ * assigned sectors only moves items of those sectors; `sectorId` narrows it to one sector
+ * (what the card shows). The order follows its items like in `orders:prepararItem`.
+ */
+async function moverTodo(
+  ctx: AuthMutationCtx,
+  args: { orderId: Id<"orders">; sectorId?: Id<"productionSectors"> },
+  desde: readonly EstadoItem[],
+  hacia: EstadoItem,
+) {
+  const asignados = sectoresAsignados(ctx.membership);
+  if (args.sectorId !== undefined && asignados !== null && !asignados.has(args.sectorId)) {
+    throw accessError("FORBIDDEN", SECTOR_AJENO_MSG);
+  }
+  const order = await ctx.db.get(args.orderId);
+  if (order === null) throw accessError("NOT_FOUND");
+  if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
+  if (order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
+  const items = await itemsDelPedido(ctx, order._id);
+  const alcance = (i: Doc<"orderItems">) =>
+    (args.sectorId === undefined || i.sectores.includes(args.sectorId)) &&
+    (asignados === null || i.sectores.some((s) => asignados.has(s)));
+  const aMover = items.filter((i) => !i.anulado && desde.includes(i.estadoPreparacion) && alcance(i));
+  if (aMover.length === 0) throw accessError("INVALID_TRANSITION");
+  for (const item of aMover) await ctx.db.patch(item._id, { estadoPreparacion: hacia });
+  const movidos = new Set<string>(aMover.map((i) => i._id));
+  const nuevoEstado = estadoPorItems(
+    order.estado,
+    items.map((i) => (movidos.has(i._id) ? { ...i, estadoPreparacion: hacia } : i)),
+  );
+  if (nuevoEstado !== order.estado) await ctx.db.patch(order._id, { estado: nuevoEstado });
+  return null;
+}
+
+const argsTodo = { orderId: v.id("orders"), sectorId: v.optional(v.id("productionSectors")) };
+
+export const empezarTodo = authMutation({
+  args: argsTodo,
+  permission: "orders.prepare",
+  handler: (ctx, args) => moverTodo(ctx, args, ["pendiente"], "en_preparacion"),
+});
+
+export const todoListo = authMutation({
+  args: argsTodo,
+  permission: "orders.prepare",
+  handler: (ctx, args) => moverTodo(ctx, args, ["pendiente", "en_preparacion"], "listo"),
 });
