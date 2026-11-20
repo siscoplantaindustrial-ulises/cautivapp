@@ -52,7 +52,7 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 | Tabla | Campos clave |
 | --- | --- |
-| `payments` | sessionId u orderId, monto, propina, medio (`mercadopago`, `efectivo`, `transferencia`), estado, mpPreferenceId, mpPaymentId, externalReference, idempotencyKey, registradoPor, asignación (ítems, partes, monto) |
+| `payments` | sessionId u orderId, monto, propina, medio (`mercadopago`, `efectivo`, `transferencia`), estado, mpOrderId (orden de Mercado Pago, `ORD…`), mpPaymentId (id del recurso de Mercado Pago cuya lectura verificada asentó la fila: hoy el id de la orden), mpTransaccionId (transacción `PAY…` que mueve el dinero, la usan las devoluciones parciales), externalReference, idempotencyKey, registradoPor, asignación (ítems, partes, monto) |
 | `balanceHolds` | sessionId, paymentId, monto, estado (`activa`, `liberada`, `consumida`), verificadaEn | Reserva de saldo durante un pago en curso. |
 | `refunds` | paymentId, monto, motivo, estado, mpRefundId, registradoPor |
 | `webhookEvents` **libro** | proveedor, idEvento, payload, procesado, error | Para idempotencia y conciliación. |
