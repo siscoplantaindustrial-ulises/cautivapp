@@ -29,13 +29,18 @@ export const consultar = internalRecordAction({
   handler: async (ctx): Promise<void> => {
     const p = ctx.record as Doc<"payments">;
     if (p.estado !== "processing" || p.mpPaymentId === undefined) return;
+    // Unknown real state: nothing changes but the throttle, so a payment that keeps failing goes
+    // to the back of the batch instead of starving the others (L20); the next run asks again.
+    const posponer = async (): Promise<void> => {
+      await ctx.runMutation(internal.conciliacion.posponer, { paymentId: p._id });
+    };
     const token = process.env.MP_ACCESS_TOKEN ?? "";
-    if (token === "") return;
+    if (token === "") return posponer();
     let pago: MpPago;
     try {
       pago = await consultarPago({ token, paymentId: p.mpPaymentId });
     } catch {
-      return; // Unknown real state: nothing changes, the next run asks again.
+      return posponer();
     }
     await ctx.runMutation(internal.conciliacion.aplicarConsulta, { paymentId: p._id, pago });
   },
@@ -54,5 +59,14 @@ export const aplicarConsulta = internalWebhookMutation({
     await aplicarPago(ctx, pago);
     const despues = await ctx.db.get(paymentId);
     if (despues !== null && despues.estado === "processing") await ctx.db.patch(paymentId, { actualizadoEn: Date.now() });
+  },
+});
+
+/** Throttle only: a `processing` payment the API could not answer for is asked again later. */
+export const posponer = internalWebhookMutation({
+  args: { paymentId: v.id("payments") },
+  handler: async (ctx, { paymentId }): Promise<void> => {
+    const p = await ctx.db.get(paymentId);
+    if (p !== null && p.estado === "processing") await ctx.db.patch(paymentId, { actualizadoEn: Date.now() });
   },
 });

@@ -96,6 +96,8 @@ export const devolver = authMutation({
       estado: manual ? "approved" : "pending",
       idempotencyKey: nuevaClaveDevolucion(),
       registradoPor: ctx.user._id,
+      // Explicit 0 so the reconciliation range `intentos < 10` never depends on how a missing value sorts.
+      intentos: 0,
       creadoEn: now,
       actualizadoEn: now,
     });

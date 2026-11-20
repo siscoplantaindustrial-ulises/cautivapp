@@ -245,7 +245,7 @@ describe("S8 (c): payments in processing", () => {
     expect(llamadas).toHaveLength(1); // no longer processing: the API is not asked again
   });
 
-  it("an API failure changes nothing (the order keeps waiting, the attempt stays as it was)", async () => {
+  it("an API failure changes nothing but the throttle (the order keeps waiting; the attempt is not re-asked right away)", async () => {
     const { f, order, intento } = await takeawayOnline();
     await f.t.run((ctx) => ctx.db.patch(intento._id, { estado: "processing", mpPaymentId: "901", actualizadoEn: AHORA - 10 * MIN }));
     const antes = await pagoDe(f, intento._id);
@@ -255,7 +255,11 @@ describe("S8 (c): payments in processing", () => {
     }
     vi.stubEnv("MP_ACCESS_TOKEN", "");
     await f.t.action(internal.conciliacion.consultar, { recordId: intento._id });
-    expect(await pagoDe(f, intento._id)).toEqual(antes);
+    const despues = (await pagoDe(f, intento._id))!;
+    expect({ ...despues, actualizadoEn: 0 }).toEqual({ ...antes!, actualizadoEn: 0 });
+    // B1 (L20): a failing payment moves to the back of the batch instead of starving the others.
+    expect(despues.actualizadoEn).toBeGreaterThanOrEqual(AHORA);
+    expect((await conciliar(f)).por("conciliacion:consultar")).toEqual([]);
     expect((await getOrder(f, order._id))!.takeAway!.pagoAprobadoEn).toBeUndefined();
   });
 

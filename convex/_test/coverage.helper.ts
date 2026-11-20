@@ -123,6 +123,7 @@ export const PUBLIC_MUTATIONS = [
  */
 export const WEBHOOKS = [
   "conciliacion:aplicarConsulta",
+  "conciliacion:posponer",
   "devoluciones:aprobada",
   "devoluciones:fallida",
   "devoluciones:rechazada",
