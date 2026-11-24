@@ -11,6 +11,8 @@ import { botonSecundario, botonPrincipal } from "@/components/pagina-aviso";
 import { insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Grabado } from "@/components/ornamentos/grabado";
 import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
+import { RecibosPorToken } from "@/components/recibos/lista-recibos";
+import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { mensajeDeError } from "./checkout";
 
 /** L11: the clock lives in state, read after mount and refreshed; never during render. */
@@ -26,7 +28,7 @@ function useAhora(): number | null {
 }
 
 /** S6: live tracking of one order by its token. */
-export function Seguimiento({ token, zona }: { token: string; zona: string }) {
+export function Seguimiento({ token, zona, recibo }: { token: string; zona: string; recibo: ConfigRecibo }) {
   const s = useQuery(api.takeaway.seguimiento, { token });
   const cancelar = useMutation(api.takeaway.cancelarPorCliente);
   const pagarOnline = useMutation(api.takeaway.pagarOnline);
@@ -125,6 +127,9 @@ export function Seguimiento({ token, zona }: { token: string; zona: string }) {
           mensajeError={mensajeDeError}
         />
       )}
+
+      {/* S3: shown once a receipt exists; this page is also the Mercado Pago return page. */}
+      <RecibosPorToken token={token} config={recibo} />
 
       {s.estado === "pendiente" && !pagado && (
         <div className="flex flex-col gap-2">
