@@ -1,7 +1,8 @@
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import type { TextosRecibos } from "@/bars";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { modulosCode128 } from "./code128";
+import { estetica } from "./papel";
 
 /**
  * recibo-pdf S1b: till-receipt PDF (80 mm wide, monospaced, height follows the content), pure.
@@ -239,21 +240,55 @@ export function maquetar(r: DatosRecibo, c: ConfigRecibo): { ancho: number; alto
   return { ancho: ANCHO_PT, alto: Math.ceil(y), ops };
 }
 
-/** The receipt as PDF bytes: one 80 mm wide page, Courier / Courier-Bold, barcode drawn with rectangles. */
+const COLOR_FONDO = rgb(0.9, 0.895, 0.88);
+const COLOR_PAPEL = rgb(0.985, 0.98, 0.965);
+const COLOR_SOMBRA = rgb(0.1, 0.1, 0.12);
+const COLOR_PLIEGUE = rgb(0.35, 0.35, 0.38);
+const COLOR_TINTA = rgb(0.16, 0.16, 0.18);
+
+/**
+ * The receipt as PDF bytes: an 80 mm cut paper on a background margin (S1c), Courier / Courier-Bold,
+ * barcode drawn with rectangles, worn ink.
+ */
 export async function construirPdf(r: DatosRecibo, c: ConfigRecibo): Promise<Uint8Array> {
-  const { ancho, alto, ops } = maquetar(r, c);
+  const m = maquetar(r, c);
+  const e = estetica(m, r.numero);
   const doc = await PDFDocument.create();
   doc.setTitle(`Recibo ${formatearNumero(r.numero)}`);
   const normal = await doc.embedFont(StandardFonts.Courier);
   const negrita = await doc.embedFont(StandardFonts.CourierBold);
-  const page = doc.addPage([ancho, alto]);
-  for (const o of ops) {
+  const alto = e.pagina.alto;
+  const page = doc.addPage([e.pagina.ancho, alto]);
+  // SVG paths use top-left coordinates: anchor them at the top of the page.
+  const svg = (dx = 0, dy = 0) => ({ x: dx, y: alto - dy });
+
+  page.drawRectangle({ x: 0, y: 0, width: e.pagina.ancho, height: alto, color: COLOR_FONDO });
+  page.drawSvgPath(e.contorno, { ...svg(2.4, 3.2), color: COLOR_SOMBRA, opacity: 0.06 });
+  page.drawSvgPath(e.contorno, { ...svg(1.2, 1.6), color: COLOR_SOMBRA, opacity: 0.1 });
+  page.drawSvgPath(e.contorno, { ...svg(), color: COLOR_PAPEL });
+  for (const f of e.facetas) {
+    const path = `M ${f.puntos.map(([x, y]) => `${x} ${y}`).join(" L ")} Z`;
+    page.drawSvgPath(path, { ...svg(), color: f.luz ? rgb(1, 1, 1) : COLOR_PLIEGUE, opacity: f.luz ? f.opacidad * 2 : f.opacidad });
+  }
+
+  m.ops.forEach((o, i) => {
+    const opacity = e.tintas[i];
     if (o.t === "texto") {
-      // `o.y` is the baseline measured from the top (line top + size).
-      page.drawText(o.texto, { x: o.x, y: alto - o.y, size: o.size, font: o.negrita ? negrita : normal });
+      // `o.y` is the baseline measured from the paper top (line top + size).
+      page.drawText(o.texto, {
+        x: e.papel.x + o.x,
+        y: alto - (e.papel.y + o.y),
+        size: o.size,
+        font: o.negrita ? negrita : normal,
+        color: COLOR_TINTA,
+        opacity,
+      });
     } else {
-      page.drawRectangle({ x: o.x, y: alto - o.y - o.h, width: o.w, height: o.h });
+      page.drawRectangle({ x: e.papel.x + o.x, y: alto - (e.papel.y + o.y) - o.h, width: o.w, height: o.h, color: COLOR_TINTA, opacity });
     }
+  });
+  for (const mota of e.motas) {
+    page.drawCircle({ x: mota.x, y: alto - mota.y, size: mota.r, color: COLOR_PAPEL, opacity: 0.85 });
   }
   return doc.save();
 }

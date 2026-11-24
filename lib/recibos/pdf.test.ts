@@ -1,6 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { bars } from "@/bars";
+import { FONDO } from "./papel";
 import type { ConfigRecibo, DatosRecibo } from "./pdf";
 import { ANCHO_PT, construirPdf, formatearNumero, maquetar, sanitizar } from "./pdf";
 
@@ -110,19 +111,20 @@ describe("receipt layout", () => {
 });
 
 describe("PDF bytes", () => {
-  it("builds a readable 80 mm wide PDF whose height follows the content", async () => {
+  it("builds a readable PDF: 80 mm paper on a background margin, height follows the content", async () => {
     const bytes = await construirPdf(pago, base);
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBe(1);
     const { width, height } = doc.getPage(0).getSize();
-    expect(width).toBeCloseTo((80 / 25.4) * 72, 1);
+    expect(width).toBeCloseTo((80 / 25.4) * 72 + 2 * FONDO, 1);
+    expect(height).toBe(maquetar(pago, base).alto + 2 * FONDO);
     const corto = await PDFDocument.load(await construirPdf({ ...pago, lineas: [pago.lineas[0]] }, base));
     expect(height).toBeGreaterThan(corto.getPage(0).getSize().height);
   });
 
   it("builds the refund receipt too", async () => {
     const doc = await PDFDocument.load(await construirPdf(devolucion, base));
-    expect(doc.getPage(0).getSize().width).toBeCloseTo(226.77, 1);
+    expect(doc.getPage(0).getSize().width).toBeCloseTo(226.77 + 2 * FONDO, 1);
   });
 });
