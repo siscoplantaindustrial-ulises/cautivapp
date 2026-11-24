@@ -10,12 +10,14 @@ import { Esquinas } from "@/components/ornamentos/esquinas";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { etiquetaEstado, franjaEtiqueta } from "@/lib/viandas/viandas";
 import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
+import { RecibosPorToken } from "@/components/recibos/lista-recibos";
+import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { mensajeDeError } from "./error";
 
 type Pedido = FunctionReturnType<typeof api.viandas.misPedidos>[number];
 
 /** S3 S7: the customer's viandas, with Cancelar while the day is open. */
-export function MisViandas() {
+export function MisViandas({ recibo }: { recibo: ConfigRecibo }) {
   const pedidos = useQuery(api.viandas.misPedidos, {});
   if (pedidos === undefined || pedidos.length === 0) return null;
   return (
@@ -26,7 +28,7 @@ export function MisViandas() {
       </h2>
       <ul className="flex flex-col gap-3">
         {pedidos.map((p) => (
-          <PedidoFila key={p.token} pedido={p} />
+          <PedidoFila key={p.token} pedido={p} recibo={recibo} />
         ))}
       </ul>
     </section>
@@ -36,7 +38,7 @@ export function MisViandas() {
 /** "2025-11-19" → "19/11". */
 const fechaCorta = (fecha: string): string => `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}`;
 
-function PedidoFila({ pedido: p }: { pedido: Pedido }) {
+function PedidoFila({ pedido: p, recibo }: { pedido: Pedido; recibo: ConfigRecibo }) {
   const cancelar = useMutation(api.viandas.cancelar);
   const pagarOnline = useMutation(api.viandas.pagarOnline);
   const pagarEnElLocal = useMutation(api.viandas.pagarEnElLocal);
@@ -87,6 +89,7 @@ function PedidoFila({ pedido: p }: { pedido: Pedido }) {
           {error}
         </p>
       )}
+      <RecibosPorToken token={p.token} config={recibo} compacto />
       {p.cancelable && (
         <button
           type="button"

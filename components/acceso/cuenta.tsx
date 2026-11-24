@@ -11,6 +11,8 @@ import { api } from "@/convex/_generated/api";
 import { pedirBaja } from "@/app/(comensal)/cuenta/acciones";
 import { Esquinas } from "@/components/ornamentos/esquinas";
 import { Grabado } from "@/components/ornamentos/grabado";
+import { MisRecibos } from "@/components/recibos/lista-recibos";
+import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { rellenar } from "@/lib/acceso/personal";
@@ -27,6 +29,8 @@ interface Props {
   textos: Textos;
   idioma: string;
   erroresApi: MensajesApi;
+  /** recibo-pdf S3: data to print the receipts listed here. */
+  recibo: ConfigRecibo;
 }
 
 /** Mi cuenta del comensal (RF3, R6, R7): invitación a ingresar, registro, datos propios y baja. */
@@ -156,6 +160,7 @@ function Perfil({
   textos,
   idioma,
   erroresApi,
+  recibo,
   esPersonal,
   onBaja,
 }: Props & { esPersonal: boolean; onBaja: () => void }) {
@@ -165,6 +170,7 @@ function Perfil({
   return (
     <>
       <Datos cliente={cliente} textos={textos} idioma={idioma} erroresApi={erroresApi} />
+      <MisRecibos config={recibo} />
       <Baja textos={textos} esPersonal={esPersonal} onConfirmar={onBaja} />
     </>
   );

@@ -53,3 +53,19 @@ Que se lo tome como factura: leyenda visible.
 
 ## 14. Decisiones pendientes
 Validación fiscal del dueño con su contador antes del lanzamiento.
+Dirección, CUIT y teléfono del bar: campos opcionales `direccion`, `cuit` y `telefono` en `bars/la-cautiva/bar.ts`. Hoy están vacíos y el recibo los omite hasta que el dueño los pase.
+
+## 15. Estado de implementación (24/11/2026)
+Alcance acordado: lo que existe hoy. Ver `odd/tasks/recibo-pdf.md`.
+- Hecho: recibos de take-away, viandas y cobros manuales. Tienen numeración correlativa, foto inmutable y un recibo nuevo por cada devolución aprobada. Si la emisión falla, la conciliación la reintenta.
+- El PDF tiene estilo ticket de 80 mm y se genera en el navegador.
+- Dónde se descarga:
+  - en el seguimiento del take-away, que también es la vuelta de Mercado Pago;
+  - en Viandas;
+  - en Mi cuenta;
+  - en panel → Pagos, con "Reimprimir recibo" para `payments.register`.
+- Pendiente hasta que existan sus features:
+  - el recibo de mesa y el de cuenta completa (R3, R4 de mesa);
+  - la propina y los descuentos;
+  - el pago parcial por ítems (R2).
+- Afuera por ahora: el envío por email.

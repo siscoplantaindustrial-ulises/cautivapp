@@ -38,6 +38,10 @@ export interface BarIdentity {
   zonaHoraria: string;
   idioma: string;
   moneda: string;
+  /** Printed on receipts (recibo-pdf S1) only when set; the owner provides them. */
+  direccion?: string;
+  cuit?: string;
+  telefono?: string;
 }
 
 /** Ambience photo slots (rediseno-ui S11). Public paths; the files may be missing, nothing breaks without them. */
@@ -408,6 +412,47 @@ export interface TextosCartaPublica {
   };
 }
 
+/** Receipt PDF and its download buttons (recibo-pdf). Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosRecibos {
+  titulo: string;
+  tituloDevolucion: string;
+  /** {numero} */
+  numero: string;
+  /** {numero} of the receipt being refunded. */
+  devolucionDe: string;
+  montoDevuelto: string;
+  /** {valor} */
+  direccion: string;
+  cuit: string;
+  telefono: string;
+  fecha: string;
+  canal: string;
+  canales: Record<"takeaway" | "viandas", string>;
+  columnas: { descripcion: string; precio: string };
+  total: string;
+  medio: string;
+  estado: string;
+  operacion: string;
+  /** Known payment methods and states; anything else is printed as stored. */
+  medios: Record<string, string>;
+  estados: Record<string, string>;
+  leyenda: string;
+  gracias: string;
+  /** Download buttons and lists. {numero} */
+  ui: {
+    titulo: string;
+    descargar: string;
+    descargando: string;
+    reintentar: string;
+    error: string;
+    recibo: string;
+    devolucion: string;
+    reimprimir: string;
+    sinRecibos: string;
+    cargando: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -439,6 +484,7 @@ export interface BarCopy {
     continuando: string;
   };
   cuenta: TextosCuenta;
+  recibos: TextosRecibos;
   erroresApi: MensajesApi;
   permisos: TextosPermisos;
   usuarios: TextosUsuarios;

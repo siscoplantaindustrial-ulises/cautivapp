@@ -52,11 +52,12 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 | Tabla | Campos clave |
 | --- | --- |
-| `payments` | sessionId u orderId, monto, propina, medio (`mercadopago`, `efectivo`, `transferencia`), estado, mpOrderId (orden de Mercado Pago, `ORD…`), mpPaymentId (id del recurso de Mercado Pago cuya lectura verificada asentó la fila: hoy el id de la orden), mpTransaccionId (transacción `PAY…` que mueve el dinero, la usan las devoluciones parciales), externalReference, idempotencyKey, registradoPor, asignación (ítems, partes, monto) |
+| `payments` | sessionId u orderId, monto, propina, medio (`mercadopago`, `efectivo`, `transferencia`), estado, mpOrderId (orden de Mercado Pago, `ORD…`), mpPaymentId (id del recurso de Mercado Pago cuya lectura verificada asentó la fila: hoy el id de la orden), mpTransaccionId (transacción `PAY…` que mueve el dinero, la usan las devoluciones parciales), externalReference, idempotencyKey, registradoPor, reciboId, asignación (ítems, partes, monto) |
 | `balanceHolds` | sessionId, paymentId, monto, estado (`activa`, `liberada`, `consumida`), verificadaEn | Reserva de saldo durante un pago en curso. |
-| `refunds` | paymentId, monto, motivo, estado, mpRefundId, registradoPor |
+| `refunds` | paymentId, monto, motivo, estado, mpRefundId, registradoPor, reciboId |
 | `webhookEvents` **libro** | proveedor, idEvento, payload, procesado, error | Para idempotencia y conciliación. |
-| `receipts` | paymentId, número, archivoId |
+| `recibos` | numero (correlativo global), tipo (`pago`, `devolucion`), paymentId, refundId, reciboOriginalId (la devolución apunta al recibo del pago), orderId, customerId (viandas), emitidoEn, canal (`takeaway`, `viandas`), operacion, medio, estadoPago, lineas (nombre, variantes, cantidad, precioUnitario, total), total, montoDevuelto | Foto inmutable al emitirse: no se recalcula desde la carta ni se edita. El PDF se arma en el navegador. |
+| `recibosContador` | ultimo | Fila única; se incrementa en la misma mutation que emite el recibo. |
 
 ## Caja
 

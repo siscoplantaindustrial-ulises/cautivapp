@@ -12,6 +12,7 @@ import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { useAhora } from "@/lib/viandas/ahora";
 import { diaRotulo, horarioTexto } from "@/lib/viandas/viandas";
+import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { Limite } from "./error";
 import { FormPedido } from "./form-pedido";
 import { MisViandas } from "./mis-viandas";
@@ -20,7 +21,7 @@ type Dia = FunctionReturnType<typeof api.viandas.menus>[number];
 type Plato = Dia["platos"][number];
 
 /** S3 S6 S7 S13: today's and tomorrow's viandas, the order form and "Mis viandas". */
-export function Viandas({ zona, foto }: { zona: string; foto?: string }) {
+export function Viandas({ zona, foto, recibo }: { zona: string; foto?: string; recibo: ConfigRecibo }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const menus = useQuery(api.viandas.menus, {});
   const ahora = useAhora();
@@ -66,7 +67,7 @@ export function Viandas({ zona, foto }: { zona: string; foto?: string }) {
 
       {isAuthenticated && (
         <Limite fallback={null}>
-          <MisViandas />
+          <MisViandas recibo={recibo} />
         </Limite>
       )}
     </div>

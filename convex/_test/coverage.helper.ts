@@ -82,6 +82,7 @@ export const USER_LEVEL = [
 ];
 export const CUSTOMER_LEVEL = [
   "customers:update",
+  "recibos:misRecibos",
   "viandas:cancelar",
   "viandas:misPedidos",
   "viandas:pagarEnElLocal",
@@ -105,6 +106,7 @@ export const PUBLIC_LEVEL = [
   "pagosOnline:disponible",
   "takeaway:estado",
   "takeaway:seguimiento",
+  "recibos:porToken",
   "viandas:menus",
 ];
 /**
