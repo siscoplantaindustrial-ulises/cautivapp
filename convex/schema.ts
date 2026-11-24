@@ -386,6 +386,8 @@ export default defineSchema({
     revision: v.optional(v.object({ motivo: v.string(), en: v.number() })),
     /** R8: who loaded a manual payment. */
     registradoPor: v.optional(v.id("users")),
+    /** recibo-pdf: the receipt issued for this payment once settled. */
+    reciboId: v.optional(v.id("recibos")),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
   })
@@ -396,7 +398,9 @@ export default defineSchema({
     .index("by_estado", ["estado"])
     // T7 (S8): bounded reads of due `pending` attempts and idle `processing`/`created` ones.
     .index("by_estado_vence", ["estado", "venceEn"])
-    .index("by_estado_actualizado", ["estado", "actualizadoEn"]),
+    .index("by_estado_actualizado", ["estado", "actualizadoEn"])
+    // recibo-pdf S12: settled payments still without a receipt (retried by the reconciliation).
+    .index("by_estado_recibo", ["estado", "reciboId", "actualizadoEn"]),
 
   /**
    * S7 R7: a refund is a new movement that references its payment and never deletes it.
@@ -414,12 +418,61 @@ export default defineSchema({
     /** T6: how many times it was sent to Mercado Pago and failed transiently. */
     intentos: v.optional(v.number()),
     registradoPor: v.id("users"),
+    /** recibo-pdf: the receipt issued for this refund once approved. */
+    reciboId: v.optional(v.id("recibos")),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
   })
     .index("by_payment", ["paymentId"])
     // T7 (S8): pending refunds under the retry cap.
-    .index("by_estado_intentos", ["estado", "intentos"]),
+    .index("by_estado_intentos", ["estado", "intentos"])
+    // recibo-pdf S12: approved refunds still without a receipt.
+    .index("by_estado_recibo", ["estado", "reciboId", "actualizadoEn"]),
+
+  /**
+   * recibo-pdf S1 S5 S9 S10: an immutable internal receipt (not an invoice) of one settled
+   * payment (`tipo: "pago"`) or one approved refund (`tipo: "devolucion"`, which points at the
+   * receipt it refunds). Everything the PDF shows is copied here when it is issued; it is never
+   * recomputed from the carta nor edited afterwards. `numero` is the global correlative.
+   */
+  recibos: defineTable({
+    numero: v.number(),
+    tipo: v.union(v.literal("pago"), v.literal("devolucion")),
+    paymentId: v.id("payments"),
+    refundId: v.optional(v.id("refunds")),
+    /** Refund receipts: the payment receipt they refund (S10). */
+    reciboOriginalId: v.optional(v.id("recibos")),
+    orderId: v.id("orders"),
+    /** Vianda orders: the customer who ordered (reads of "mis recibos"). */
+    customerId: v.optional(v.id("customers")),
+    emitidoEn: v.number(),
+    canal: v.union(v.literal("takeaway"), v.literal("viandas")),
+    /** Mercado Pago transaction/order id for online payments; the receipt number for manual ones. */
+    operacion: v.string(),
+    medio: medioValidator,
+    /** Payment state at issue time. */
+    estadoPago: paymentEstadoValidator,
+    lineas: v.array(
+      v.object({
+        nombre: v.string(),
+        variantes: v.array(v.string()),
+        cantidad: v.number(),
+        precioUnitario: v.number(),
+        total: v.number(),
+      }),
+    ),
+    total: v.number(),
+    /** Refund receipts: the amount returned by this refund. */
+    montoDevuelto: v.optional(v.number()),
+  })
+    .index("by_numero", ["numero"])
+    .index("by_payment", ["paymentId"])
+    .index("by_refund", ["refundId"])
+    .index("by_order", ["orderId"])
+    .index("by_customer", ["customerId"]),
+
+  /** recibo-pdf S5: the single-row counter of receipt numbers, bumped inside the issuing mutation. */
+  recibosContador: defineTable({ ultimo: v.number() }),
 
   /**
    * S4: every webhook delivery, valid or not (R4), as a ledger. `recursoId` is the

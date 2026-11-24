@@ -4,6 +4,7 @@ import { audit } from "./audit";
 import { encolarAviso } from "./avisos";
 import type { MpOrden } from "./mpApi";
 import { camino, estadoDesdeMp } from "./pagos";
+import { programarReciboPago } from "./recibos";
 import { liberarPedidoVencido, onPagoAprobado, pedidoEsperaPago } from "./pagosOrden";
 
 /** L23 d: the Orders event (`type=order`; one doc page says `orders_v2`). Anything else is ignored. */
@@ -131,6 +132,8 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   // S9: Mercado Pago reports the checkout lapsed: the order is released like any other expiry.
   if (objetivo === "expired") await liberarPedidoVencido(ctx, await refrescar(ctx, intento._id));
   if (objetivo === "approved") {
+    // recibo-pdf S6 S12: the receipt is issued apart (scheduled), so it can never undo the approval.
+    await programarReciboPago(ctx, intento._id);
     const motivo = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
     if (motivo !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), motivo, "pedido", pago.id);
   }
@@ -169,6 +172,7 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
     creadoEn: ahora,
     actualizadoEn: ahora,
   });
+  await programarReciboPago(ctx, id);
   const nueva = await refrescar(ctx, id);
   const cerrado = CERRADOS.includes(intento.estado);
   if (!(cerrado && (await pedidoEsperaPago(ctx, intento)))) {

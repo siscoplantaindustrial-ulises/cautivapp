@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { reintentarRecibos } from "./recibos";
 import { cancelarPedidoImpago, esperaPago, MENSAJES_PAGO_ONLINE, VENCE_MS } from "./pagosOrden";
 
 /**
@@ -32,6 +33,7 @@ export type Resumen = {
   preferencias: number;
   pedidosCancelados: number;
   devoluciones: number;
+  recibos: number;
   purgados: number;
 };
 
@@ -157,6 +159,8 @@ export async function conciliar(ctx: MutationCtx): Promise<Resumen> {
     preferencias,
     pedidosCancelados: cancelados,
     devoluciones: await devoluciones(ctx, now),
+    // recibo-pdf S12: settled payments and approved refunds still without a receipt.
+    recibos: await reintentarRecibos(ctx, now),
     purgados: await purgar(ctx, now),
   };
 }

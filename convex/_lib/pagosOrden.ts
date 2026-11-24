@@ -7,6 +7,7 @@ import { avisarPedidoNuevo } from "./avisosPedido";
 import { pedidoCobrado } from "./cobros";
 import { accessError } from "./errors";
 import { assertMonto, type MedioPago } from "./pagos";
+import { programarReciboPago } from "./recibos";
 import { itemsDelPedido, subtotal } from "./pedidos";
 
 /**
@@ -277,6 +278,8 @@ export async function cobrarAlEntregar(
     creadoEn: now,
     actualizadoEn: now,
   });
+  // recibo-pdf S6 S12: the receipt of a manual payment is issued apart (scheduled).
+  await programarReciboPago(ctx, id);
   await audit(ctx, {
     accion: "payments.register",
     entidad: "payments",

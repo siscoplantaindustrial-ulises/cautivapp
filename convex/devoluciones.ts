@@ -6,6 +6,7 @@ import { cancelarPedidoPorDevolucionTotal, devueltoReservado, nuevaClaveDevoluci
 import { accessError } from "./_lib/errors";
 import { consultarOrden, devolverOrden, MpApiError } from "./_lib/mpApi";
 import { assertDevolucion } from "./_lib/pagos";
+import { programarReciboDevolucion } from "./_lib/recibos";
 import { motivoValido } from "./_lib/takeawayPedido";
 import { authMutation, authQuery, internalRecordAction, internalRecordQuery, internalWebhookMutation } from "./_lib/wrappers";
 
@@ -102,6 +103,8 @@ export const devolver = authMutation({
       actualizadoEn: now,
     });
     const estado = manual ? await sincronizarEstadoDelPago(ctx, pago._id) : pago.estado;
+    // recibo-pdf S10 S12: the receipt of an approved refund is issued apart, so it cannot undo the refund.
+    if (manual) await programarReciboDevolucion(ctx, refundId);
     await audit(ctx, {
       accion: "payments.refund",
       entidad: "payments",
@@ -194,6 +197,7 @@ export const aprobada = internalWebhookMutation({
     const r = await ctx.db.get(refundId);
     if (r === null || r.estado !== "pending") return;
     await ctx.db.patch(refundId, { estado: "approved", mpRefundId, error: undefined, actualizadoEn: Date.now() });
+    await programarReciboDevolucion(ctx, refundId);
     const antes = (await ctx.db.get(r.paymentId))?.estado;
     const estado = await sincronizarEstadoDelPago(ctx, r.paymentId);
     // L30: only an app refund confirmed by Mercado Pago that completes the total cancels the open order.
