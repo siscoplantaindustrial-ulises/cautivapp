@@ -5,7 +5,10 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { useAcceso } from "@/components/acceso/contexto";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { ReimprimirRecibo } from "@/components/recibos/lista-recibos";
+import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { api } from "@/convex/_generated/api";
 import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
 import { formatearFecha } from "@/lib/auditoria/formato";
@@ -17,7 +20,7 @@ import { ESTADOS_DEVOLUCION, ESTADOS_PAGO, MEDIOS_PAGO, montoDeDevolucion, resta
 type Pago = FunctionReturnType<typeof api.devoluciones.lista>[number];
 
 /** `/panel/pagos`: pagos recientes (los que están en revisión primero) y devoluciones (S7). */
-export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
+export function PantallaPagos({ zonaHoraria, mensajes, recibo }: { zonaHoraria: string; mensajes: MensajesApi; recibo: ConfigRecibo }) {
   const pagos = useQuery(api.devoluciones.lista, {});
   const [busqueda, setBusqueda] = useState("");
   const [soloRevision, setSoloRevision] = useState(false);
@@ -60,7 +63,7 @@ export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; 
           ) : (
             <ul className="grid gap-4 lg:grid-cols-2">
               {visibles.map((p) => (
-                <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} />
+                <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} recibo={recibo} />
               ))}
             </ul>
           )}
@@ -70,12 +73,13 @@ export function PantallaPagos({ zonaHoraria, mensajes }: { zonaHoraria: string; 
   );
 }
 
-function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria: string; mensajes: MensajesApi }) {
+function TarjetaPago({ pago, zonaHoraria, mensajes, recibo }: { pago: Pago; zonaHoraria: string; mensajes: MensajesApi; recibo: ConfigRecibo }) {
   const devolver = useMutation(api.devoluciones.devolver);
   const accion = useAccion(mensajes);
   const [abierto, setAbierto] = useState(false);
   const [monto, setMonto] = useState("");
   const [motivo, setMotivo] = useState<string | null>(null);
+  const puedeReimprimir = useAcceso()?.permisos.includes("payments.register") ?? false;
   const restante = restanteDeDevolucion(pago);
   const centavos = montoDeDevolucion(monto, restante);
 
@@ -104,6 +108,8 @@ function TarjetaPago({ pago, zonaHoraria, mensajes }: { pago: Pago; zonaHoraria:
           ))}
         </ul>
       )}
+
+      {puedeReimprimir && <ReimprimirRecibo paymentId={pago._id} config={recibo} />}
 
       {pago.puedeDevolver && !abierto && (
         <div>
