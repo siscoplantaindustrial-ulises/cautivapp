@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import {
+  CLAVE_ACCESO,
+  CLAVE_DISPOSITIVO,
+  borrarAcceso,
+  codigoValido,
+  dispositivoDe,
+  guardarAcceso,
+  leerAcceso,
+  resolverIngreso,
+  soloDigitos,
+  vistaLanding,
+  type Almacen,
+} from "./acceso";
+
+function memoria(): Almacen & { datos: Map<string, string> } {
+  const datos = new Map<string, string>();
+  return {
+    datos,
+    getItem: (k) => datos.get(k) ?? null,
+    setItem: (k, v) => void datos.set(k, v),
+    removeItem: (k) => void datos.delete(k),
+  };
+}
+
+describe("codigo", () => {
+  it("valida 6 numeros exactos", () => {
+    expect(codigoValido("123456")).toBe(true);
+    for (const x of ["12345", "1234567", "12345a", "", " 123456"]) expect(codigoValido(x)).toBe(false);
+  });
+  it("soloDigitos limpia y corta a 6", () => {
+    expect(soloDigitos("12 34-5a678")).toBe("123456");
+  });
+});
+
+describe("dispositivo", () => {
+  it("se genera una vez y se reutiliza", () => {
+    const a = memoria();
+    const id = dispositivoDe(a, () => "abcdefgh-1234-5678-9012");
+    expect(id).toBe("abcdefgh-1234-5678-9012");
+    expect(dispositivoDe(a, () => "otro-otro-otro-otro-1")).toBe(id);
+  });
+  it("regenera si lo guardado no cumple el formato", () => {
+    const a = memoria();
+    a.setItem(CLAVE_DISPOSITIVO, "corto");
+    expect(dispositivoDe(a, () => "abcdefgh-1234-5678-9012")).toBe("abcdefgh-1234-5678-9012");
+  });
+  it("sin almacenamiento igual devuelve un id valido", () => {
+    expect(dispositivoDe(null, () => "abcdefgh-1234-5678-9012")).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+  });
+});
+
+describe("acceso guardado", () => {
+  it("guarda uno solo por dispositivo (el ultimo gana)", () => {
+    const a = memoria();
+    guardarAcceso(a, { qrId: "q1", token: "t1" });
+    guardarAcceso(a, { qrId: "q2", token: "t2" });
+    expect(leerAcceso(a)).toEqual({ qrId: "q2", token: "t2" });
+  });
+  it("borrar y datos corruptos dan null", () => {
+    const a = memoria();
+    guardarAcceso(a, { qrId: "q1", token: "t1" });
+    borrarAcceso(a);
+    expect(leerAcceso(a)).toBeNull();
+    a.setItem(CLAVE_ACCESO, "{no");
+    expect(leerAcceso(a)).toBeNull();
+    a.setItem(CLAVE_ACCESO, JSON.stringify({ qrId: 1 }));
+    expect(leerAcceso(a)).toBeNull();
+    expect(leerAcceso(null)).toBeNull();
+  });
+});
+
+describe("vistaLanding", () => {
+  const acc = { qrId: "q", token: "t" };
+  it("cargando mientras hay consultas pendientes", () => {
+    expect(vistaLanding(undefined, acc, undefined)).toBe("cargando");
+  });
+  it("mesa inexistente", () => expect(vistaLanding(null, null, undefined)).toBe("no_encontrada"));
+  it("sin sesion abierta va a la carta", () => expect(vistaLanding({ numero: 3, abierta: false }, null, undefined)).toBe("carta"));
+  it("con acceso valido va a la mesa", () => {
+    expect(vistaLanding({ numero: 3, abierta: true }, acc, { numero: 3 })).toBe("mesa");
+  });
+  it("acceso invalido o ausente pide codigo", () => {
+    expect(vistaLanding({ numero: 3, abierta: true }, acc, null)).toBe("codigo");
+    expect(vistaLanding({ numero: 3, abierta: true }, null, undefined)).toBe("codigo");
+  });
+});
+
+describe("resolverIngreso", () => {
+  it("ok guarda token", () => {
+    expect(resolverIngreso({ ok: true, token: "tok" })).toEqual({ tipo: "ok", token: "tok" });
+  });
+  it("error muestra el mensaje tal cual", () => {
+    expect(resolverIngreso({ ok: false, motivo: "codigo", mensaje: "Código incorrecto, te quedan 4 intentos" })).toEqual({
+      tipo: "error",
+      mensaje: "Código incorrecto, te quedan 4 intentos",
+    });
+  });
+});
