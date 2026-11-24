@@ -111,7 +111,7 @@ function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | nu
   return (
     <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full flex-col items-start gap-2 text-left`}>
       <span className="flex w-full items-center justify-between gap-2">
-        <span className="cartel text-3xl">{mesa.numero}</span>
+        <span className="cartel text-3xl">{t.mesa(mesa.numero)}</span>
         <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
       </span>
       {s && (

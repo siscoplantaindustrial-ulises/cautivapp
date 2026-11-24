@@ -38,7 +38,9 @@ export function HojaQr({ mesas }: { mesas: MesaQr[] }) {
             const qr = base ? datosQr(urlDeMesa(base, m.qrId)) : null;
             return (
               <li key={m._id} className="filete flex break-inside-avoid flex-col items-center gap-2 p-4 text-center">
-                <span className="cartel text-6xl leading-none">{m.numero}</span>
+                <span className="cartel text-5xl leading-none">
+                  {textosSalon.mesas.mesa} {m.numero}
+                </span>
                 <span className="text-sm text-text-muted">{m.sector ?? "\u00a0"}</span>
                 <div className="qr-claro w-full max-w-48 rounded-sm p-1">
                   {qr ? (
