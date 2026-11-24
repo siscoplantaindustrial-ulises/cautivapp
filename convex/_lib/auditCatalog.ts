@@ -22,6 +22,8 @@ export const AUDIT_ENTIDADES = [
   "payments",
   "salonSectors",
   "tables",
+  "tableSessions",
+  "tableAccesses",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -57,6 +59,12 @@ export const AUDIT_CATALOG = {
   // mesas-y-sesiones S1: salon configuration (auditoria RF1: configuración).
   "salonSectors.configure": { entidad: "salonSectors", motivoObligatorio: false },
   "tables.configure": { entidad: "tables", motivoObligatorio: false },
+  // mesas-y-sesiones: openings and closings (auditoria RF1). R10 demands a motivo only
+  // when the table has a pending balance, so the catalog cannot make it mandatory.
+  "tables.open": { entidad: "tableSessions", motivoObligatorio: false },
+  "tables.close": { entidad: "tableSessions", motivoObligatorio: false },
+  "tables.regenerateCode": { entidad: "tableSessions", motivoObligatorio: false },
+  "tables.revokeAccess": { entidad: "tableAccesses", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

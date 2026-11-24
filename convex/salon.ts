@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
+import { MESAS_MSG, accesosDe, sesionAbierta } from "./_lib/mesas";
 import {
   SALON_MSG,
   mesaPorNumero,
@@ -80,15 +81,32 @@ export const mesas = authQuery({
   handler: async (ctx) => {
     const sectores = new Map((await ctx.db.query("salonSectors").collect()).map((s) => [s._id, s.nombre]));
     const todas = await ctx.db.query("tables").withIndex("by_numero").collect();
-    return todas.map((m) => ({
-      _id: m._id,
-      numero: m.numero,
-      sectorId: m.sectorId ?? null,
-      sector: m.sectorId === undefined ? null : (sectores.get(m.sectorId) ?? null),
-      qrId: m.qrId,
-      activa: m.activa,
-      estado: "libre" as "libre" | "ocupada",
-    }));
+    const ahora = Date.now();
+    return Promise.all(
+      todas.map(async (m) => {
+        const s = await sesionAbierta(ctx.db, m._id);
+        const sesion =
+          s === null
+            ? null
+            : {
+                _id: s._id,
+                comensales: s.comensales,
+                abiertaEn: s.abiertaEn,
+                dispositivos: (await accesosDe(ctx.db, s._id)).filter((a) => a.estado === "activo").length,
+                bloqueadaHasta: s.bloqueadaHasta !== undefined && s.bloqueadaHasta > ahora ? s.bloqueadaHasta : null,
+              };
+        return {
+          _id: m._id,
+          numero: m.numero,
+          sectorId: m.sectorId ?? null,
+          sector: m.sectorId === undefined ? null : (sectores.get(m.sectorId) ?? null),
+          qrId: m.qrId,
+          activa: m.activa,
+          estado: (sesion === null ? "libre" : "ocupada") as "libre" | "ocupada",
+          sesion,
+        };
+      }),
+    );
   },
 });
 
@@ -147,6 +165,9 @@ export const setMesaActiva = authMutation({
   handler: async (ctx, args) => {
     const antes = await ctx.db.get(args.mesaId);
     if (antes === null) throw accessError("NOT_FOUND");
+    if (!args.activa && (await sesionAbierta(ctx.db, antes._id)) !== null) {
+      throw accessError("CONFLICT", MESAS_MSG.abierta);
+    }
     await ctx.db.patch(antes._id, { activa: args.activa });
     await audit(ctx, {
       accion: "tables.configure",

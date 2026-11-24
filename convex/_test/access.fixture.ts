@@ -114,6 +114,10 @@ export async function setup() {
       viandaPlatos: await ctx.db.query("viandaPlatos").collect(),
       salonSectors: await ctx.db.query("salonSectors").collect(),
       tables: await ctx.db.query("tables").collect(),
+      tableSessions: await ctx.db.query("tableSessions").collect(),
+      tableAccesses: await ctx.db.query("tableAccesses").collect(),
+      tableJoinDevices: await ctx.db.query("tableJoinDevices").collect(),
+      payments: await ctx.db.query("payments").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

@@ -426,6 +426,10 @@ export const copy = {
       "payments.refund": "Devolvió un pago",
       "salonSectors.configure": "Configuró un sector del salón",
       "tables.configure": "Configuró una mesa",
+      "tables.open": "Abrió una mesa",
+      "tables.close": "Cerró una mesa",
+      "tables.regenerateCode": "Regeneró el código de una mesa",
+      "tables.revokeAccess": "Revocó el acceso de un dispositivo",
     },
     entidades: {
       memberships: "Personal",
@@ -439,6 +443,8 @@ export const copy = {
       payments: "Pagos",
       salonSectors: "Sectores del salón",
       tables: "Mesas",
+      tableSessions: "Sesiones de mesa",
+      tableAccesses: "Accesos a mesas",
     },
     claves: {
       email: "Email",
