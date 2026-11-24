@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { CLAVE_ACCESO, borrarAcceso, dispositivoDe, guardarAcceso, leerAcceso, type Acceso } from "@/lib/mesa-comensal/acceso";
+import {
+  CLAVE_ACCESO,
+  borrarAcceso,
+  dispositivoDe,
+  guardarAcceso,
+  leerAcceso,
+  nuevoDispositivo,
+  type Acceso,
+} from "@/lib/mesa-comensal/acceso";
 
 const EVENTO = "mesa:acceso-cambio";
 
@@ -45,5 +53,5 @@ export function useAcceso(): { acceso: Acceso | null; cargado: boolean; guardar:
 
 /** This browser's device id (S11), created on first use. */
 export function dispositivoActual(): string {
-  return dispositivoDe(almacen(), () => crypto.randomUUID());
+  return dispositivoDe(almacen(), nuevoDispositivo);
 }

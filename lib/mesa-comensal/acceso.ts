@@ -13,6 +13,16 @@ export const codigoValido = (s: string): boolean => /^\d{6}$/.test(s);
 export const soloDigitos = (s: string): string => s.replace(/\D/g, "").slice(0, 6);
 
 /** The browser id sent on join: created once, kept in storage. Without storage it is per call. */
+/**
+ * A random device id (S11). Uses `getRandomValues`, not `randomUUID`: browsers only expose
+ * `randomUUID` in secure contexts (HTTPS or localhost), and the bar's phones may reach a
+ * dev server over plain http on the local network.
+ */
+export function nuevoDispositivo(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export function dispositivoDe(almacen: Almacen | null, generar: () => string): string {
   const guardado = almacen?.getItem(CLAVE_DISPOSITIVO) ?? null;
   if (guardado !== null && DISPOSITIVO.test(guardado)) return guardado;

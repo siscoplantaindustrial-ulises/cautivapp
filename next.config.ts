@@ -13,6 +13,9 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  // Dev only: phones on the local network reach `next dev` by IP (e.g. 192.168.0.61) to test
+  // the table QR (mesas-y-sesiones). Ignored by `next build` / `next start`.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

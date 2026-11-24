@@ -97,3 +97,19 @@ describe("resolverIngreso", () => {
     });
   });
 });
+
+describe("nuevoDispositivo", () => {
+  it("builds a valid device id with getRandomValues, even where randomUUID is missing (plain http on the LAN)", async () => {
+    const { nuevoDispositivo } = await import("./acceso");
+    const original = crypto.randomUUID;
+    Object.defineProperty(crypto, "randomUUID", { value: undefined, configurable: true });
+    try {
+      const a = nuevoDispositivo();
+      const b = nuevoDispositivo();
+      expect(a).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+      expect(b).not.toBe(a);
+    } finally {
+      Object.defineProperty(crypto, "randomUUID", { value: original, configurable: true });
+    }
+  });
+});
