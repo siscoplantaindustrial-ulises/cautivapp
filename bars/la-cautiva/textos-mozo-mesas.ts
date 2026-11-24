@@ -1,0 +1,48 @@
+/** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4. */
+export const TEXTOS_MOZO_MESAS = {
+  titulo: "Mis mesas",
+  cargando: "Cargando las mesas…",
+  sinMesas: { titulo: "Sin mesas activas", texto: "Cuando haya mesas activas en el salón, aparecen acá." },
+  sinSector: "Sin sector",
+  libre: "Libre",
+  ocupada: "Ocupada",
+  mesa: (n: number) => `Mesa ${n}`,
+  comensales: (n: number) => (n === 1 ? "1 comensal" : `${n} comensales`),
+  abiertaHace: (t: string) => `Abierta hace ${t}`,
+  dispositivos: (n: number) => (n === 1 ? "1 dispositivo" : `${n} dispositivos`),
+  bloqueada: "Bloqueada por códigos incorrectos",
+  bloqueadaHasta: (hora: string) => `Hasta las ${hora}`,
+  volver: "Volver a las mesas",
+  abrir: {
+    comensales: "Cantidad de comensales",
+    ayuda: "Entre 1 y 50.",
+    invalido: "Indicá una cantidad de comensales entre 1 y 50.",
+    confirmar: "Abrir mesa",
+  },
+  codigo: {
+    titulo: "Código de la mesa",
+    ayuda: "Dáselo a los comensales. Lo ves solo en tu celular.",
+    sinGuardar: "Regenerá el código para verlo",
+  },
+  regenerar: {
+    boton: "Regenerar código",
+    explicacion: "El código anterior deja de funcionar. Los dispositivos que ya se unieron siguen con acceso.",
+  },
+  dispositivosTitulo: "Dispositivos unidos",
+  sinDispositivos: "Todavía no se unió ningún dispositivo.",
+  estadosAcceso: { activo: "Activo", revocado: "Revocado", vencido: "Vencido" },
+  unidoHace: (t: string) => `Unido hace ${t}`,
+  revocar: "Revocar",
+  cerrar: {
+    boton: "Cerrar mesa",
+    motivo: "Motivo del cierre",
+    motivoAyuda: "La mesa tiene saldo pendiente. Indicá el motivo para cerrarla.",
+    confirmar: "Cerrar con motivo",
+    cancelar: "Cancelar",
+  },
+  hechos: {
+    abierta: "Mesa abierta.",
+    regenerado: "Código regenerado.",
+    revocado: "Acceso revocado.",
+  },
+} as const;
