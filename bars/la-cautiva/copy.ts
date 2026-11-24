@@ -424,6 +424,8 @@ export const copy = {
       "payments.revision": "Marcó un pago para revisión",
       "payments.register": "Registró un pago manual",
       "payments.refund": "Devolvió un pago",
+      "salonSectors.configure": "Configuró un sector del salón",
+      "tables.configure": "Configuró una mesa",
     },
     entidades: {
       memberships: "Personal",
@@ -435,6 +437,8 @@ export const copy = {
       orders: "Pedidos",
       orderItems: "Ítems de pedidos",
       payments: "Pagos",
+      salonSectors: "Sectores del salón",
+      tables: "Mesas",
     },
     claves: {
       email: "Email",

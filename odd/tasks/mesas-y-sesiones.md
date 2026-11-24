@@ -1,0 +1,43 @@
+# mesas-y-sesiones
+
+Tables, table sessions with a 6-digit code, and per-device diner access. Source spec: `docs/features/mesas-y-sesiones.md`, decision record `docs/decisiones/ADR-003-sesiones-mesa.md`. Branch `feature/mesas-y-sesiones` from main 8356006.
+Orders, payments and waiter calls are out of scope (spec §3). Payments stay manual for now (L1).
+
+## Specs
+
+- S1. Alcance: "Alta de mesas en el panel (15 en La Cautiva), sector del salón opcional, hoja de QR para imprimir." Salon sectors are a list managed in the panel, and each table picks one optionally (L2). They are new and unrelated to the production sectors (`productionSectors`).
+- S2. Alcance: "Abrir y cerrar mesa desde el celular del mozo, con cantidad de comensales y reserva asociada opcional." No `reservas` table exists yet, so the associated reservation waits for the reservas feature (L3).
+- S3. Alcance: "Código de 6 dígitos por sesión, visible solo para el personal."
+- S4. Alcance: "Pantalla del comensal para ingresar el código; acceso propio por dispositivo."
+- S5. Alcance: "Regenerar código; revocar accesos."
+- S6. RF1: "Escanear QR sin sesión abierta lleva a la carta." RF2: "Con sesión abierta, pide el código y une el dispositivo." RF3: "El mozo ve dispositivos unidos y puede revocarlos."
+- S7. R1: "El QR lleva un identificador aleatorio, nunca el número de mesa."
+- S8. R2: "Abrir una mesa crea una sesión con un código aleatorio de 6 dígitos, guardado hasheado." R9: "Una mesa no puede tener dos sesiones abiertas."
+- S9. R3: "Unirse exige el identificador de la mesa y el código vigente de su sesión abierta."
+- S10. R4: "Cinco códigos incorrectos en una sesión bloquean el ingreso 10 minutos y avisan al mozo." The notice goes to the waiter who opened the table (L2).
+- S11. R5: "El acceso es un token aleatorio por dispositivo, guardado hasheado, que solo sirve para esa sesión."
+- S12. R6: "Regenerar el código invalida el anterior; los accesos ya emitidos siguen salvo que se revoquen." R7: "Cerrar la mesa revoca todos los accesos."
+- S13. R8: "Ninguna consulta devuelve datos de una sesión sin un acceso válido de esa sesión o permiso de personal."
+- S14. R10: "Una mesa con saldo pendiente no se cierra sin registrar el motivo."
+- S15. Validaciones: "Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso." Today: limits per session (R4) and per device. The per-IP limit is pending (L2).
+- S16. Permisos: "`tables.open`, `tables.close`; comensal con acceso válido."
+- S17. Estados: "Mesa: `libre` → `ocupada` → `libre`. Sesión: `abierta` → `cerrada`. Acceso: `activo` → `revocado` o `vencido`."
+- S18. Errores: "Código incorrecto: "Código incorrecto, te quedan N intentos". Bloqueada: "Pedile el código al mozo"."
+- S19. Escenarios: "Ingreso desde dos dispositivos a la misma mesa." / "QR de la mesa 3 con código de la mesa 5 → rechazado." / "Acceso de una sesión cerrada → rechazado." / "5 intentos fallidos → bloqueo y aviso." / "Regenerar código → el viejo falla." / "Acceso de la mesa 3 usado para leer la mesa 5 → no encontrado."
+- S20. Aceptación: "Reglas con test; probado con dos celulares en dos mesas."
+
+## Tasks
+
+- T1 [S1 S7 S16 S17] Backend: salon sectors and tables (create, edit, deactivate, random `qrId`), staff queries, audit, tests. Route: inline. Risk: none.
+- T2 [S2-S6 S8-S19] Backend: sessions (open with diner count, hashed code, regenerate, close with R10 motivo), public join by `qrId` + code + device, lock + notice, hashed per-device access tokens, revoke, diner session query by token, tests for each rule and S19. Route: inline. Risk: item 2 (diner access).
+- T3 [S1] Panel `/panel/salon`: tables and sectors admin plus a printable QR sheet. Route: gentle-ai-worker after T2, in parallel with T4 and T5.
+- T4 [S2 S3 S5 S6 S10 S14] Waiter `/mozo`: tables by sector, open/close, show and regenerate the code, joined devices and revoke, lock warning. Route: gentle-ai-worker after T2.
+- T5 [S4 S6 S9 S18] Diner QR landing: without a session → carta; with one → code entry and join; `/mesa` with the access. Route: gentle-ai-worker after T2.
+- T6 [S8-S13 S15 S19] Independent verify of T2. Route: gentle-ai-verify.
+- T7 [S1-S20] Docs (`docs/modelo-datos.md`, `docs/arquitectura.md`, spec §14) and the owner's test with two phones. Route: inline.
+
+## Log
+
+- L1 (24/11/2026, user): "todo lo que es pedidos y llevar la cuenta en la app, los cobros se van a estar haciendo manualmente por ahora, asique seguimos con la feat mesas-y-sesiones" (caja-diaria paused just before).
+- L2 (24/11/2026, user decisions): Sectores: "Lista administrable en el panel (recomendado)". Rate limit IP: "Por sesión y dispositivo; IP después (rec.)". Aviso bloqueo: "Al mozo que abrió la mesa (recomendado)".
+- L3 (exploration): there are no tables, sessions or accesses in the schema. `orders.canal` already has "mesa", and `docs/modelo-datos.md` plans `orders.sessionId → tableSessions`. `/mesa`, `/mozo` and `/panel/salon` (nav `disponible:false`) are stubs. `tables.open` and `tables.close` exist (mozo, encargado, dueno). Take-away tokens are stored plain, and convex has no hashing helper (use `crypto.subtle.digest`). No rate limiting exists. Convex cannot see the client IP. There is no `reservas` table, so the S2 reservation is deferred. The old branch `feature/mesas-y-sesiones` (already in main) was fast-forwarded to main. A CRLF-only diff of `convex/_generated/api.d.ts` was stashed (`stash@{0}`).

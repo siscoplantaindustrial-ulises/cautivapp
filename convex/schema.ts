@@ -123,6 +123,30 @@ export default defineSchema({
   productionSectors: defineTable({ nombre: v.string() }).index("by_nombre", ["nombre"]),
 
   /**
+   * mesas-y-sesiones S1 (L2): salon sectors (Salón, Vereda, Patio…), managed in the panel.
+   * Unrelated to `productionSectors`. `nombreClave` is the lowercase name, unique.
+   */
+  salonSectors: defineTable({
+    nombre: v.string(),
+    nombreClave: v.string(),
+    activo: v.boolean(),
+  }).index("by_nombre_clave", ["nombreClave"]),
+
+  /**
+   * mesas-y-sesiones S1 + S7: the bar's tables. `qrId` is the random id printed in the
+   * table's QR (R1: never the number). `estado` (libre/ocupada) is derived from the open
+   * session, never stored.
+   */
+  tables: defineTable({
+    numero: v.number(),
+    sectorId: v.optional(v.id("salonSectors")),
+    qrId: v.string(),
+    activa: v.boolean(),
+  })
+    .index("by_numero", ["numero"])
+    .index("by_qr", ["qrId"]),
+
+  /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
    * counts edits by `actualizar`: an update that carries a stale version still wins but
    * reports `sobrescribio` (S14). `orden` is 1-based within its scope.

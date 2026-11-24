@@ -20,6 +20,8 @@ export const AUDIT_ENTIDADES = [
   "orders",
   "orderItems",
   "payments",
+  "salonSectors",
+  "tables",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -52,6 +54,9 @@ export const AUDIT_CATALOG = {
   "payments.register": { entidad: "payments", motivoObligatorio: false },
   // pagos-mercadopago (S7, R7): a total or partial refund, always with a motivo.
   "payments.refund": { entidad: "payments", motivoObligatorio: true },
+  // mesas-y-sesiones S1: salon configuration (auditoria RF1: configuración).
+  "salonSectors.configure": { entidad: "salonSectors", motivoObligatorio: false },
+  "tables.configure": { entidad: "tables", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

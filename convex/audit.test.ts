@@ -53,6 +53,7 @@ describe("S9: closed catalog", () => {
         "products.priceChange",
         "roles.create",
         "roles.update",
+        "salonSectors.configure",
         "staff.activateInvitation",
         "staff.changeRole",
         "staff.deactivate",
@@ -62,6 +63,7 @@ describe("S9: closed catalog", () => {
         "staff.revokeInvitation",
         "staff.setExtraPermissions",
         "staff.setSectors",
+        "tables.configure",
         "users.delete",
       ].sort(),
     );

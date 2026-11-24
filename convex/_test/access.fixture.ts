@@ -112,6 +112,8 @@ export async function setup() {
       notificationDeliveries: await ctx.db.query("notificationDeliveries").collect(),
       viandaMenus: await ctx.db.query("viandaMenus").collect(),
       viandaPlatos: await ctx.db.query("viandaPlatos").collect(),
+      salonSectors: await ctx.db.query("salonSectors").collect(),
+      tables: await ctx.db.query("tables").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };
