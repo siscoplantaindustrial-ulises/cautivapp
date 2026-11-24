@@ -131,7 +131,7 @@ export const copy = {
     titulo: "Panel",
     nav: [
       { label: "Hoy", href: "/panel", icono: "inicio", disponible: true, permiso: "orders.read" },
-      { label: "Salón", href: "/panel/salon", icono: "salon", disponible: false, permiso: "tables.open" },
+      { label: "Salón", href: "/panel/salon", icono: "salon", disponible: true, permiso: "tables.open" },
       { label: "Pedidos", href: "/panel/pedidos", icono: "pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", icono: "olla", disponible: true, permiso: "orders.read" },
       { label: "Pagos", href: "/panel/pagos", icono: "pagos", disponible: true, permiso: "payments.refund" },
