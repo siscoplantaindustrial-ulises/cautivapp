@@ -27,9 +27,11 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 | Tabla | Campos clave |
 | --- | --- |
-| `diningTables` | nombre visible, sector del salón opcional, qrToken aleatorio, activa |
-| `tableSessions` | tableId, estado (`abierta`, `cerrada`), codeHash, codeVersion, intentosFallidos, bloqueadaHasta, comensales, abiertaPor, reservaId opcional, anfitrionBeneficio |
-| `tableAccesses` | sessionId, tokenHash, dispositivo, revocado, expira |
+| `salonSectors` | nombre, nombreClave (minúsculas, único), activo. Salón, Vereda, Patio…; no son los sectores de producción |
+| `tables` | numero (único, 1–999), sectorId opcional, qrId (aleatorio, 32 hex; el QR lleva `/m/<qrId>`, nunca el número), activa. El estado `libre`/`ocupada` se deriva de la sesión abierta |
+| `tableSessions` | tableId, estado (`abierta`, `cerrada`), comensales, codigoHash = sha256(codigoSal + código), codigoSal, fallidos, bloqueadaHasta, abiertaPor, abiertaEn, cerradaPor, cerradaEn, motivoCierre. El código solo se muestra al abrir o regenerar. reservaId llega con reservas |
+| `tableAccesses` | sessionId, tokenHash (sha256 del token del dispositivo), dispositivo, estado (`activo`, `revocado`, `vencido`), creadoEn, finalizadoEn |
+| `tableJoinDevices` | dispositivo, fallidos, ventanaDesde, bloqueadoHasta: límite de códigos erróneos por dispositivo (10 en 10 minutos) |
 | `waiterCalls` | sessionId, motivo, estado (`activo`, `en_camino`, `atendido`, `cancelado`), atendidoPor |
 
 ## Pedidos

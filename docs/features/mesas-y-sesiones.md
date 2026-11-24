@@ -62,4 +62,28 @@ roles-y-acceso, avisos.
 Comensal que comparte el código con alguien fuera del bar: mitigado con revocación y cierre.
 
 ## 14. Decisiones pendientes
-Sectores del salón.
+Resueltas (24/11/2026):
+- Sectores del salón: es una lista que se administra en el panel. Cada mesa elige uno opcional.
+- Límite de intentos: va por sesión (R4) y por dispositivo (10 errores en 10 minutos). El límite por IP queda pendiente, porque Convex no ve la IP del cliente.
+- Aviso de bloqueo: lo recibe el mozo que abrió la mesa.
+
+## 15. Estado de implementación (24/11/2026)
+Ver `odd/tasks/mesas-y-sesiones.md`.
+- Panel → Salón:
+  - alta y edición de sectores y mesas, con `settings.manage`;
+  - listado para quien tiene `tables.open`;
+  - hoja de QR para imprimir (`/m/<qrId>`).
+- Mozo → Mis mesas:
+  - abrir con cantidad de comensales;
+  - ver y regenerar el código. El código se guarda hasheado, así que solo se ve al abrir o al regenerar; el celular del mozo lo recuerda mientras la mesa sigue abierta;
+  - ver los dispositivos unidos y revocarlos;
+  - cerrar la mesa, con motivo si tiene saldo pendiente (R10);
+  - aviso de mesa bloqueada.
+- Comensal:
+  - el QR sin sesión lleva a la carta y con sesión pide el código;
+  - cada dispositivo tiene su propio acceso;
+  - `/mesa` muestra la mesa unida.
+- Pendiente:
+  - la reserva asociada (llega con reservas);
+  - el límite por IP;
+  - los pedidos de la mesa (comandas-mozo) y la cuenta (cuenta-en-vivo).
