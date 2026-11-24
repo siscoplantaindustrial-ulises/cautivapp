@@ -30,11 +30,11 @@ Orders, payments and waiter calls are out of scope (spec §3). Payments stay man
 
 - T1 [S1 S7 S16 S17] Backend: salon sectors and tables (create, edit, deactivate, random `qrId`), staff queries, audit, tests. Route: inline. Risk: none. Done, commit 3304ff1 (suite 1197/1197, tsc and eslint clean; RED observed: the functions did not exist). That commit is a slice boundary (444 lines).
 - T2 [S2-S6 S8-S19] Backend: sessions (open with diner count, hashed code, regenerate, close with R10 motivo), public join by `qrId` + code + device, lock + notice, hashed per-device access tokens, revoke, diner session query by token, tests for each rule and S19. Route: inline, then gentle-ai-worker for the module (context backstop). Risk: item 2 (diner access). Done, commit 86a4473 (RED 23/23 observed; suite 1226/1226, tsc and eslint clean).
-- T3 [S1] Panel `/panel/salon`: tables and sectors admin plus a printable QR sheet. Route: gentle-ai-worker after T2, in parallel with T4 and T5.
-- T4 [S2 S3 S5 S6 S10 S14] Waiter `/mozo`: tables by sector, open/close, show and regenerate the code, joined devices and revoke, lock warning. Route: gentle-ai-worker after T2.
-- T5 [S4 S6 S9 S18] Diner QR landing: without a session → carta; with one → code entry and join; `/mesa` with the access. Route: gentle-ai-worker after T2.
-- T6 [S8-S13 S15 S19] Independent verify of T2. Route: gentle-ai-verify.
-- T7 [S1-S20] Docs (`docs/modelo-datos.md`, `docs/arquitectura.md`, spec §14) and the owner's test with two phones. Route: inline.
+- T3 [S1] Panel `/panel/salon`: tables and sectors admin plus a printable QR sheet. Route: gentle-ai-worker after T2, in parallel with T4 and T5. Done, commit b570791.
+- T4 [S2 S3 S5 S6 S10 S14] Waiter `/mozo`: tables by sector, open/close, show and regenerate the code, joined devices and revoke, lock warning. Route: gentle-ai-worker after T2. Done, commit cca1aac.
+- T5 [S4 S6 S9 S18] Diner QR landing: without a session → carta; with one → code entry and join; `/mesa` with the access. Route: gentle-ai-worker after T2. Done, commit d67c103 (final checks: suite 1264/1264, tsc, eslint, build ok).
+- T6 [S8-S13 S15 S19] Independent verify of T2. Route: gentle-ai-verify. Done: PASS, no blockers (L8).
+- T7 [S1-S20] Docs (`docs/modelo-datos.md`, `docs/arquitectura.md`, spec §14) and the owner's test with two phones. Route: inline. Docs done in c757316. Pending: the owner's test with two phones (S20). Slice boundaries: T2 86a4473 stands alone (Risk item 2); the UI is in b570791, cca1aac and d67c103.
 
 ## Log
 
