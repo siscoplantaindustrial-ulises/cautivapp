@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavItem } from "@/bars";
+import { etiquetaContador, textoContador } from "@/lib/panel/contador";
+import { useContadores } from "./contadores";
 import { IconoNav } from "./iconos";
 
 type Variante = "inferior" | "pestanas" | "lateral";
@@ -32,8 +34,43 @@ function esActivo(pathname: string, href: string, raiz: string) {
   return href === raiz ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Navegacion({ items, variante, etiqueta }: { items: NavItem[]; variante: Variante; etiqueta: string }) {
+/** Círculo con la cantidad a revisar; no dibuja nada para 0. El número visible es decorativo: lo leído es la etiqueta. */
+function Contador({ cantidad, plantilla }: { cantidad: number | undefined; plantilla: string }) {
+  const texto = textoContador(cantidad);
+  if (texto === null || cantidad === undefined) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-contador
+        className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-xs leading-none font-bold text-white ring-2 ring-white/80"
+      >
+        {texto}
+      </span>
+      <span className="sr-only">{etiquetaContador(cantidad, plantilla)}</span>
+    </>
+  );
+}
+
+export function Navegacion({
+  items,
+  variante,
+  etiqueta,
+  contadores,
+  etiquetaContador: plantillaContador,
+}: {
+  items: NavItem[];
+  variante: Variante;
+  etiqueta: string;
+  /** Cantidad a revisar por href. Sin esto (mozo, cocina, comensal) no hay círculos. */
+  contadores?: Readonly<Record<string, number>>;
+  /** Plantilla de la etiqueta accesible, con `{n}`. */
+  etiquetaContador?: string;
+}) {
   const pathname = usePathname();
+  const delPanel = useContadores();
+  const cantidades = contadores ?? delPanel?.cantidades;
+  const plantilla = plantillaContador ?? delPanel?.plantilla ?? "{n}";
   const raiz = items[0]?.href ?? "/";
   const e = estilos[variante];
 
@@ -45,6 +82,7 @@ export function Navegacion({ items, variante, etiqueta }: { items: NavItem[]; va
             <>
               {item.icono && <IconoNav nombre={item.icono} className="size-6" />}
               <span>{item.label}</span>
+              <Contador cantidad={cantidades?.[item.href]} plantilla={plantilla} />
             </>
           );
           if (!item.disponible) {

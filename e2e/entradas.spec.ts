@@ -69,12 +69,14 @@ test.describe("RF1: the four entries load with their layout and navigation", () 
     test(`${ruta} loads its own layout`, async ({ page }) => {
       await page.goto(ruta);
       await expect(page.getByRole("link", { name: new RegExp(seccion.titulo) }).first()).toBeVisible();
-      // /cocina is a live queue (cocina-y-barra): without a backend it stays loading, else it is empty.
-      const contenido =
-        "cargando" in seccion
-          ? page.getByText(seccion.vacio.titulo).or(page.getByText(seccion.cargando))
-          : page.getByText(seccion.vacio.titulo);
-      await expect(contenido).toBeVisible();
+      if (ruta === "/panel") {
+        // /panel has no screen of its own: it redirects to the first visible tab (panel-contadores S1).
+        const primera = copy.panel.nav.find((i) => i.disponible)!;
+        await expect(page).toHaveURL(new RegExp(primera.href + "$"));
+      } else if ("cargando" in seccion) {
+        // /mozo and /cocina are live: without a backend they stay loading, else they are empty.
+        await expect(page.getByText(seccion.vacio.titulo).or(page.getByText(seccion.cargando))).toBeVisible();
+      }
       if ("nav" in seccion) {
         await expect(page.getByRole("navigation", { name: seccion.titulo })).toBeVisible();
       }

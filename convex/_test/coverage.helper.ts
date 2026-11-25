@@ -22,7 +22,11 @@ export const IDENTITY_LEVEL = [
 ];
 
 /** Functions declared with the "member" permission marker: exact list. */
-export const MEMBER_LEVEL = ["users:me"];
+export const MEMBER_LEVEL = [
+  "users:me",
+  // panel-contadores S3: any member; each tab's counter is returned only with that tab's permission.
+  "panel:contadores",
+];
 
 type Flagged = {
   isQuery?: boolean;
