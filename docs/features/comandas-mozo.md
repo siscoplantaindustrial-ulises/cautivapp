@@ -49,4 +49,22 @@ mesas-y-sesiones, pedidos-core, cocina-y-barra.
 Adopción del personal: probar en el piloto.
 
 ## 14. Decisiones pendientes
-Ninguna.
+Resueltas (25/11/2026):
+- Cada "Enviar" crea un pedido nuevo ligado a la sesión abierta. El pedido de la mesa es la sesión entera, y la cuenta suma sus pedidos. Así cocina ve cada comanda aparte y la máquina de estados de pedidos-core no cambia.
+- El indicador de llamados de RF2 queda para llamar-mozo. Por ahora solo está el de ítems listos.
+- El mozo con `orders.cancel` anula ítems en cualquier estado no cobrado, como ya permite pedidos-core. R3 avisa a los preparadores del sector solo si el ítem está en preparación, nunca a quien anula.
+
+## 15. Estado de implementación (25/11/2026)
+Ver `odd/tasks/comandas-mozo.md`.
+- Backend:
+  - `comandas:enviar` exige una sesión abierta (R1) y es idempotente por `claveEnvio` (R2).
+  - `comandas:mesa` devuelve los ítems de la sesión con su estado, sin montos.
+  - `salon:mesas` suma la cantidad de ítems listos por mesa.
+  - `orders:anularItem` avisa al sector (R3).
+- Mozo:
+  - Mis mesas muestra cuántos ítems listos tiene cada mesa y un link "Pedidos de la mesa".
+  - `/mozo/mesa/[id]` tiene dos pestañas:
+    - Cargar pedido: buscar, elegir variantes, cantidad y nota, y enviar.
+    - Ítems de la mesa: entregar y anular con motivo.
+  - La comanda se guarda en el celular. Un envío sin confirmar conserva su clave, así que el reintento no duplica (§9).
+- Pendiente: la prueba del dueño con 5 ítems en menos de 30 segundos en un celular (§10).
