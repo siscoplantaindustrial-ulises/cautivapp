@@ -474,7 +474,14 @@ export interface BarCopy {
   cocina: TextosCocina;
   listos: TextosListos;
   avisos: TextosAvisos;
-  panel: { titulo: string; nav: NavItem[]; vacio: { titulo: string; texto: string }; paraRevisar: string };
+  panel: {
+    titulo: string;
+    nav: NavItem[];
+    vacio: { titulo: string; texto: string };
+    paraRevisar: string;
+    /** panel-mobile-y-pagos S1: the "Más" button and sheet of the phone bottom bar. */
+    mas: { etiqueta: string; titulo: string; cerrar: string };
+  };
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };
     cerrarSesion: string;

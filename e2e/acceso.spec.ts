@@ -1,7 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { findBar } from "../bars";
 
 const { copy } = findBar(process.env.BAR_ID ?? "la-cautiva")!;
+
+/**
+ * The panel navigation. Below `md` the sidebar is replaced by a bottom bar and the tabs that do not fit
+ * live in the "Más" sheet: open it first, so the same link assertions hold on desktop and on the phone.
+ */
+async function navegacionDelPanel(page: Page) {
+  const mas = page.getByRole("button", { name: copy.panel.mas.etiqueta });
+  if (await mas.isVisible()) {
+    // A click before hydration does nothing: retry until the sheet is open.
+    await expect(async () => {
+      if ((await mas.getAttribute("aria-expanded")) !== "true") await mas.click();
+      await expect(page.getByRole("dialog", { name: copy.panel.mas.titulo })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
+  return page.getByRole("navigation", { name: copy.panel.titulo });
+}
 
 // S2: the sign-in page. In CI e2e there is no Clerk key, so it renders the branded
 // notice instead of the Clerk widget; the real flow (Google / email code) needs Clerk.
@@ -23,7 +39,7 @@ test("S1: without Clerk the staff entries are not redirected", async ({ page }) 
 
 test("S8: panel nav lists Usuarios and Roles as available items", async ({ page }) => {
   await page.goto("/panel");
-  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  const nav = await navegacionDelPanel(page);
   await expect(nav.getByRole("link", { name: "Usuarios" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Roles" })).toBeVisible();
 });
@@ -52,7 +68,7 @@ test("T5: /continuar without Clerk shows the notice and a way home", async ({ pa
 
 test("S4: panel nav lists Auditoría and the screen shows 'sin acceso' without a session", async ({ page }) => {
   await page.goto("/panel");
-  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  const nav = await navegacionDelPanel(page);
   await expect(nav.getByRole("link", { name: copy.auditoria.titulo })).toBeVisible();
   await page.goto("/panel/auditoria");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
@@ -60,7 +76,7 @@ test("S4: panel nav lists Auditoría and the screen shows 'sin acceso' without a
 
 test("carta-admin: panel nav lists Carta and the screen shows 'sin acceso' without a session", async ({ page }) => {
   await page.goto("/panel");
-  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  const nav = await navegacionDelPanel(page);
   await expect(nav.getByRole("link", { name: copy.carta.titulo, exact: true })).toBeVisible();
   await page.goto("/panel/carta");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
@@ -68,7 +84,7 @@ test("carta-admin: panel nav lists Carta and the screen shows 'sin acceso' witho
 
 test("carta-publica S5: panel nav lists 'QR de la carta' and the screen shows 'sin acceso' without a session", async ({ page }) => {
   await page.goto("/panel");
-  const nav = page.getByRole("navigation", { name: copy.panel.titulo });
+  const nav = await navegacionDelPanel(page);
   await expect(nav.getByRole("link", { name: copy.qr.titulo })).toBeVisible();
   await page.goto("/panel/qr");
   await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();

@@ -30,6 +30,9 @@ Pago en mesa y reservas de saldo (pago-en-mesa). Propina (pago-en-mesa). Checkou
 - R3. El mismo id de pago procesado dos veces no crea efectos dobles.
 - R4. Webhook con firma inválida: rechazado y registrado.
 - R5. Monto, moneda o referencia que no coinciden: el pago queda en revisión y se avisa al dueño.
+  - Cada revisión guarda un código de causa. El panel muestra una frase corta en castellano llano que dice qué pasó y qué hacer; el detalle técnico, con el id de Mercado Pago, queda aparte.
+  - Quien tiene `payments.refund` la marca como solucionada, con un motivo obligatorio. Queda en la auditoría (`payments.revisionResolve`) y baja el contador de la pestaña Pagos.
+  - Un "canceled" de Mercado Pago sobre un pago que ya estaba vencido se ignora: no hay plata en juego (panel-mobile-y-pagos S4).
 - R6. Un pago aprobado no vuelve a pendiente.
 - R7. La suma devuelta nunca supera lo cobrado; la devolución referencia el pago y no lo borra.
 - R8. Un pago manual registra quién lo cargó y el medio; no es una confirmación externa.

@@ -154,7 +154,7 @@ export function AumentoMasivo({
         (filas.length === 0 ? (
           <p className="text-text-muted">{t.sinProductos}</p>
         ) : (
-          <table className="w-full border-collapse text-left">
+          <div className="overflow-x-auto"><table className="w-full border-collapse text-left">
             <caption className="mb-2 text-left font-semibold">{t.vistaPrevia}</caption>
             <thead>
               <tr className="border-b border-rule text-sm text-text-muted">
@@ -178,7 +178,7 @@ export function AumentoMasivo({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         ))}
       {filas !== null && filas.length > 0 && cambian === 0 && <p className="text-text-muted">{t.sinCambios}</p>}
       {error && (

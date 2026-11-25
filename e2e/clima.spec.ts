@@ -25,7 +25,11 @@ test.describe("rediseno-ui S4: fixed climas, paper by default", () => {
   test("the owner panel sidebar is dark and its content is paper", async ({ page }) => {
     await page.goto("/panel");
     await expect(html(page)).toHaveAttribute("data-clima", "dia");
-    const lateral = page.locator('[data-clima="noche"]').filter({ has: page.getByRole("navigation") });
+    // Desktop: the dark sidebar contains the navigation. Phone: the bottom bar is itself the dark navigation.
+    const lateral = page
+      .locator('[data-clima="noche"]')
+      .filter({ has: page.getByRole("navigation") })
+      .or(page.locator('nav[data-clima="noche"]'));
     await expect(lateral.first()).toBeVisible();
   });
 });
