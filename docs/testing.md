@@ -41,7 +41,7 @@ Conjunto fijo con resultados esperados escritos a mano:
 - Cuenta con saldo pendiente después de un cobro parcial.
 - Webhook repetido y webhook tardío.
 
-Invariante en todos: consumo − descuentos = cobrado − devuelto + saldo pendiente. La propina queda fuera de la ecuación de venta.
+Invariante en todos: consumo − descuentos = cobrado − devuelto + en proceso + saldo pendiente (el saldo puede ser negativo: crédito de la mesa). La propina queda fuera de la ecuación de venta.
 
 ## Criterios de terminado
 

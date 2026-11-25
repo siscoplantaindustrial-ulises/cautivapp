@@ -30,7 +30,7 @@ Pedidos, cobros y llamados (otras specs).
 - R7. Cerrar la mesa revoca todos los accesos.
 - R8. Ninguna consulta devuelve datos de una sesión sin un acceso válido de esa sesión o permiso de personal.
 - R9. Una mesa no puede tener dos sesiones abiertas.
-- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo.
+- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0, así que una mesa cobrada por completo se cierra sin motivo.
 
 ## 6. Validaciones
 Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso.

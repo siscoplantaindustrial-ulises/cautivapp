@@ -15,6 +15,8 @@ Que la mesa se pague desde el celular, completa, en partes iguales o por monto, 
 ## 3. Fuera de alcance
 Pago por ítems (pago-por-items).
 
+Ya existe (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo completo, con un pago por pedido y sin `sessionId` en `payments`. Esta feature se encarga de los pagos a nivel sesión, parciales, por partes o por monto, y de las reservas; deberá convivir con ese cobro y con el saldo de la cuenta (`convex/_lib/cuenta.ts`), y hará que "en proceso" de una mesa deje de ser 0.
+
 ## 4. Requisitos funcionales
 - RF1. Elegir forma, ver el monto calculado, sumar propina y pagar.
 - RF2. Ver al instante cuánto falta.

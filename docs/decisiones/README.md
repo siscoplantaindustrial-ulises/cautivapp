@@ -14,3 +14,4 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 | 006 | Decisiones técnicas de tenancy | Reemplazada por ADR-008 |
 | 007 | Roles y acceso del personal | Aceptada |
 | 008 | Un bar por repo | Aceptada |
+| 009 | Pago manual de mesa, un pago por pedido | Aceptada |

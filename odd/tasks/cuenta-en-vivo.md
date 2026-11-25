@@ -63,3 +63,8 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
   - Agent decisions: descuentos and "en proceso" lines hide at 0; an item is "pagado" when its order is fully cobrado.
 - L5 (T1 worker decisions): R4 holds as consumo − descuentos = pagado + enProceso + saldo. `created` payments are excluded from enProceso. Negative saldo (paid item later voided) is credit for the table; T3 shows it as "a favor". Staff denial returns NOT_FOUND, like the other member queries.
 - L6 (T2 decisions): the parent added the credit guard after the worker flagged that charging every owing order could exceed the session saldo when another order is in credit. Collection is all-or-nothing.
+- L7 (independent verify, gentle-ai-verify): S1-S12 PASS by code reading. The full suite passes 1427/1427 and tsc is clean. The 2-second timing in S3 was not measured, since that needs a browser.
+  - Defects found:
+    - Low: the "Cobraste $X" confirmation is lost when the Cobrar action unmounts after saldo reaches 0. It is being fixed in T3.
+    - Advisory for pago-en-mesa: R10 uses saldo net of en proceso, so a table whose only unpaid amount is an en-proceso payment closes without a motivo. This cannot happen today because mesas have no online payments. pago-en-mesa must decide how to handle it.
+    - Info: an all-voided or zero-total order no longer forces a motivo, which matches S11.
