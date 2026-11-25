@@ -193,6 +193,44 @@ export default defineSchema({
     .index("by_session_estado", ["sessionId", "estado"]),
 
   /**
+   * llamar-mozo S1 S3 S7 S9: a diner's call to the waiter. `estado`: `activo` -> `en_camino`
+   * ("Voy") -> `atendido`, or `activo` -> `cancelado` (diner, or the table closing). `texto`
+   * only for motivo "otro" (<= 80). `origen` "dispositivo" is reserved for the future
+   * physical button; only "pantalla" is created today (`accesoId` = the diner access).
+   * S7: `enCaminoEn`/`atendidoEn` plus the derived `msHastaVoy`/`msHastaAtendido` for reports.
+   */
+  waiterCalls: defineTable({
+    sessionId: v.id("tableSessions"),
+    tableId: v.id("tables"),
+    motivo: v.union(
+      v.literal("pedir_cuenta"),
+      v.literal("quiero_pedir"),
+      v.literal("necesito_algo"),
+      v.literal("otro"),
+    ),
+    texto: v.optional(v.string()),
+    origen: v.union(v.literal("pantalla"), v.literal("dispositivo")),
+    estado: v.union(
+      v.literal("activo"),
+      v.literal("en_camino"),
+      v.literal("atendido"),
+      v.literal("cancelado"),
+    ),
+    accesoId: v.optional(v.id("tableAccesses")),
+    creadoEn: v.number(),
+    enCaminoPor: v.optional(v.id("users")),
+    enCaminoEn: v.optional(v.number()),
+    msHastaVoy: v.optional(v.number()),
+    atendidoPor: v.optional(v.id("users")),
+    atendidoEn: v.optional(v.number()),
+    msHastaAtendido: v.optional(v.number()),
+    canceladoEn: v.optional(v.number()),
+  })
+    .index("by_session_estado", ["sessionId", "estado"])
+    .index("by_estado", ["estado"])
+    .index("by_acceso", ["accesoId", "creadoEn"]),
+
+  /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
    * counts edits by `actualizar`: an update that carries a stale version still wins but
    * reports `sobrescribio` (S14). `orden` is 1-based within its scope.

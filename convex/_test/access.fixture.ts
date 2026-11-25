@@ -117,6 +117,7 @@ export async function setup() {
       tableSessions: await ctx.db.query("tableSessions").collect(),
       tableAccesses: await ctx.db.query("tableAccesses").collect(),
       payments: await ctx.db.query("payments").collect(),
+      waiterCalls: await ctx.db.query("waiterCalls").collect(),
     }));
 
   return { t, as, asIdentity, snapshot, ...ids };

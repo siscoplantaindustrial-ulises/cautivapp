@@ -117,6 +117,8 @@ export const PUBLIC_LEVEL = [
   "mesas:sesion",
   "mesas:cuenta",
   "mesas:estadoAcceso",
+  // llamar-mozo: the diner reads the session's calls with a valid access only.
+  "llamados:propios",
 ];
 /**
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
@@ -124,6 +126,9 @@ export const PUBLIC_LEVEL = [
  */
 export const PUBLIC_MUTATIONS = [
   "mesas:solicitar",
+  // llamar-mozo: guarded by the diner access token (sesionDelAcceso).
+  "llamados:crear",
+  "llamados:cancelar",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",
