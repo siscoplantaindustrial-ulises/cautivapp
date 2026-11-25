@@ -27,8 +27,8 @@ interface Props {
   /** Logotipo + título y salir para la barra lateral del panel. */
   cabecera?: ReactNode;
   salir?: ReactNode;
-  /** Controles de la cuenta que en pantallas angostas van arriba del contenido (el panel los tiene al pie de la barra lateral). */
-  cuenta?: ReactNode;
+  /** Textos del botón y la hoja "Más" de la barra de abajo del panel en el celular. */
+  textosMas?: BarCopy["panel"]["mas"];
   /** Etiqueta accesible de los contadores del panel, con `{n}`. */
   paraRevisar?: string;
   children: ReactNode;
@@ -49,6 +49,7 @@ export function CuerpoStaff(props: Props) {
         lateral={props.lateral}
         cabecera={props.cabecera}
         salir={props.salir}
+        textosMas={props.textosMas}
       >
         {props.children}
       </MarcoStaff>
@@ -139,7 +140,7 @@ function ConMe({
   requiere,
   cabecera,
   salir,
-  cuenta,
+  textosMas,
   paraRevisar = "{n}",
   children,
   verificando,
@@ -151,8 +152,7 @@ function ConMe({
   return (
     <AccesoProvider valor={{ nombre: me.nombre, email: me.email, rolNombre: me.rolNombre, permisos: me.permisos }}>
       <ConContadores activo={lateral} plantilla={paraRevisar}>
-        <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir}>
-          {lateral && cuenta && <div className="md:hidden">{cuenta}</div>}
+        <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir} textosMas={textosMas}>
           {children}
         </MarcoStaff>
       </ConContadores>

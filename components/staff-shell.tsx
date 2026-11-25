@@ -43,7 +43,7 @@ export function StaffShell({
       <span className="rotulo text-accent">{titulo}</span>
     </Link>
   );
-  // panel-contadores S1: the push preferences live with the account controls of the panel (they were on Hoy).
+  // panel-contadores S1: the push preferences live with the account controls (sidebar foot on desktop, "Más" sheet on phones).
   const avisos = lateral ? <PreferenciasAvisos compacto copy={copy.avisos} erroresApi={copy.erroresApi} /> : null;
   const salir = activo ? (
     <>
@@ -60,14 +60,14 @@ export function StaffShell({
       <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={copy.conexion.detalle} />
       <header
         data-clima={lateral ? "noche" : undefined}
-        className={`flex flex-wrap items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "md:hidden" : ""}`}
+        className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "md:hidden" : "flex-wrap"}`}
       >
-        <Link href={inicio} className="flex items-baseline gap-3">
+        <Link href={inicio} className="flex min-w-0 items-baseline gap-3">
           <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
           <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
-          <span className="cartel text-2xl text-text">{titulo}</span>
+          <span className="cartel truncate text-2xl text-text">{titulo}</span>
         </Link>
-        {activo && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
+        {activo && !lateral && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
       </header>
       <CuerpoStaff
         activo={activo}
@@ -79,8 +79,8 @@ export function StaffShell({
         erroresApi={copy.erroresApi}
         cabecera={cabecera}
         salir={salir}
-        cuenta={avisos}
         paraRevisar={copy.panel.paraRevisar}
+        textosMas={lateral ? copy.panel.mas : undefined}
       >
         {children}
       </CuerpoStaff>

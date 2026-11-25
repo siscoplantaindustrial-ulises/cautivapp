@@ -25,7 +25,7 @@ const estilos: Record<Variante, { lista: string; item: string; activo: string }>
   // Owner panel sidebar (dark): icon + label, the active item lifted.
   lateral: {
     lista: "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible",
-    item: "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.95rem] font-medium text-text-muted hover:bg-surface/60 [&>svg]:size-5 [&>svg]:shrink-0",
+    item: "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.95rem] whitespace-nowrap font-medium text-text-muted hover:bg-surface/60 [&>svg]:size-5 [&>svg]:shrink-0",
     activo: "bg-surface text-text shadow-sm ring-1 ring-rule [&>svg]:text-accent",
   },
 };
@@ -35,7 +35,15 @@ function esActivo(pathname: string, href: string, raiz: string) {
 }
 
 /** Círculo con la cantidad a revisar; no dibuja nada para 0. El número visible es decorativo: lo leído es la etiqueta. */
-function Contador({ cantidad, plantilla }: { cantidad: number | undefined; plantilla: string }) {
+export function Contador({
+  cantidad,
+  plantilla,
+  className = "ml-auto",
+}: {
+  cantidad: number | undefined;
+  plantilla: string;
+  className?: string;
+}) {
   const texto = textoContador(cantidad);
   if (texto === null || cantidad === undefined) return null;
   return (
@@ -43,7 +51,7 @@ function Contador({ cantidad, plantilla }: { cantidad: number | undefined; plant
       <span
         aria-hidden="true"
         data-contador
-        className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-xs leading-none font-bold text-white ring-2 ring-white/80"
+        className={`${className} inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-xs leading-none font-bold text-white ring-2 ring-white/80`}
       >
         {texto}
       </span>

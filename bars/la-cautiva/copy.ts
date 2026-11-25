@@ -152,6 +152,7 @@ export const copy = {
     vacio: { titulo: "Nada para mostrar todavía", texto: "Las secciones del panel se van a ir habilitando." },
     /** panel-contadores S3: accessible label of the counter circle of a tab. */
     paraRevisar: "{n} para revisar",
+    mas: { etiqueta: "Más", titulo: "Más secciones", cerrar: "Cerrar" },
   },
   acceso: {
     ingresar: {
@@ -424,8 +425,8 @@ export const copy = {
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
       "payments.revision": "Marcó un pago para revisión",
-      "payments.register": "Registró un pago manual",
       "payments.revisionResolve": "Marcó como solucionada la revisión de un pago",
+      "payments.register": "Registró un pago manual",
       "payments.refund": "Devolvió un pago",
       "salonSectors.configure": "Configuró un sector del salón",
       "tables.configure": "Configuró una mesa",
