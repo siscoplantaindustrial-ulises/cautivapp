@@ -214,3 +214,52 @@ describe("S6 RF2: Mis mesas muestra el indicador de ítems listos", () => {
     expect(await listos()).toEqual([[3, 0], [5, null]]);
   });
 });
+
+describe("L5: entregar todos los ítems de un pedido de mesa lo cierra", () => {
+  const listos = makeFunctionReference<"query", Args, { _id: Id<"orders"> }[]>("cocina:listosParaEntregar");
+  const atender = mut("orders:atenderPedido");
+  const estadoDe = (f: Awaited<ReturnType<typeof salon>>["f"], id: Id<"orders">) => f.t.run(async (ctx) => (await ctx.db.get(id))!.estado);
+
+  async function pedidoListo() {
+    const s = await salon();
+    const { id } = await s.f.as("mozo").mutation(api.enviar, { mesaId: s.mesa3, clave: CLAVE, items: s.items });
+    const items = await itemsOf(s.f, id);
+    for (const it of items) {
+      await s.f.as("dueno").mutation(pedidos.prepararItem, { itemId: it._id, estado: "en_preparacion" });
+      await s.f.as("dueno").mutation(pedidos.prepararItem, { itemId: it._id, estado: "listo" });
+    }
+    return { ...s, id, items };
+  }
+
+  it("delivering every item moves the order to entregado and out of Listos para entregar", async () => {
+    const { f, id, items } = await pedidoListo();
+    await f.as("mozo").mutation(pedidos.entregarItem, { itemId: items[0]._id });
+    expect(await estadoDe(f, id)).toBe("listo");
+    await f.as("mozo").mutation(pedidos.entregarItem, { itemId: items[1]._id });
+    expect(await estadoDe(f, id)).toBe("entregado");
+    expect((await f.as("mozo").query(listos, {})).map((o) => o._id)).not.toContain(id);
+  });
+
+  it("a delivered order cannot be delivered again, and nothing changes", async () => {
+    const { f, id, items } = await pedidoListo();
+    for (const it of items) await f.as("mozo").mutation(pedidos.entregarItem, { itemId: it._id });
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(atender, { orderId: id, estado: "entregado" }), "INVALID_TRANSITION");
+  });
+
+  it("voiding the last undelivered item also closes the order", async () => {
+    const { f, id, items } = await pedidoListo();
+    await f.as("mozo").mutation(pedidos.entregarItem, { itemId: items[0]._id });
+    await f.as("encargado").mutation(pedidos.anularItem, { itemId: items[1]._id, motivo: "Se cayó" });
+    expect(await estadoDe(f, id)).toBe("entregado");
+  });
+
+  it("a take-away order is not closed by its items: delivering it also charges it", async () => {
+    const { f, c } = await salon();
+    const { id } = await f.as("mozo").mutation(pedidos.crear, { canal: "takeaway", items: [{ productId: c.flan, opciones: [], cantidad: 1 }] });
+    const [flan] = await itemsOf(f, id);
+    await f.as("dueno").mutation(pedidos.prepararItem, { itemId: flan._id, estado: "en_preparacion" });
+    await f.as("dueno").mutation(pedidos.prepararItem, { itemId: flan._id, estado: "listo" });
+    await f.as("mozo").mutation(pedidos.entregarItem, { itemId: flan._id });
+    expect(await estadoDe(f, id)).toBe("listo");
+  });
+});

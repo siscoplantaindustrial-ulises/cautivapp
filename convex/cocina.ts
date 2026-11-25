@@ -138,6 +138,7 @@ async function moverTodo(
   const nuevoEstado = estadoPorItems(
     order.estado,
     items.map((i) => (movidos.has(i._id) ? { ...i, estadoPreparacion: hacia } : i)),
+    order.canal,
   );
   if (nuevoEstado !== order.estado) await ctx.db.patch(order._id, { estado: nuevoEstado });
   return null;

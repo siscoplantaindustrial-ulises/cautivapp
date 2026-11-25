@@ -176,14 +176,20 @@ export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) =>
  * and only before `listo`: once one live item is being prepared the order is
  * `en_preparacion` (from `pendiente` or `aceptado`), and when every live item is `listo`
  * or `entregado` it is `listo`. Voided items do not count; with no live item nothing moves.
+ * comandas-mozo L5: a mesa order whose live items were all delivered is `entregado` (the
+ * waiter delivers item by item). Take away and vianda orders are not: their delivery
+ * also charges them, so it stays an order-level action.
  */
 export function estadoPorItems(
   actual: EstadoPedido,
   items: readonly Pick<Doc<"orderItems">, "estadoPreparacion" | "anulado">[],
+  canal: Doc<"orders">["canal"],
 ): EstadoPedido {
-  if (!ADMITE_ITEMS.includes(actual)) return actual;
   const vivos = items.filter((i) => !i.anulado);
   if (vivos.length === 0) return actual;
+  const entregados = vivos.every((i) => i.estadoPreparacion === "entregado");
+  if (canal === "mesa" && entregados && (actual === "listo" || ADMITE_ITEMS.includes(actual))) return "entregado";
+  if (!ADMITE_ITEMS.includes(actual)) return actual;
   if (vivos.every((i) => i.estadoPreparacion === "listo" || i.estadoPreparacion === "entregado")) return "listo";
   if (actual !== "en_preparacion" && vivos.some((i) => i.estadoPreparacion !== "pendiente")) return "en_preparacion";
   return actual;

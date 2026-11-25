@@ -105,7 +105,7 @@ export const prepararPedido = authMutation({
 
 /** cocina-y-barra R3 + L3: after an item moves or is voided, the order follows its items. */
 async function seguirItems(ctx: AuthMutationCtx, order: Doc<"orders">) {
-  const estado = estadoPorItems(order.estado, await itemsDelPedido(ctx, order._id));
+  const estado = estadoPorItems(order.estado, await itemsDelPedido(ctx, order._id), order.canal);
   if (estado !== order.estado) await ctx.db.patch(order._id, { estado });
 }
 
