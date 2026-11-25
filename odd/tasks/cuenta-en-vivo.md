@@ -45,6 +45,8 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
   - Texts are in `bars/la-cautiva/textos-cuenta.ts`, and `sesion.pronto` was removed.
   - Full suite 1427/1427, tsc, eslint and next build OK. Parent spot check: lib/cuenta 5/5, tsc clean.
   - Not rendered in a browser: diner access and the staff screens need live session data. The owner's phone check is pending.
+  - Fix after verify (L7): the "Cobraste $X" notice now lives in `CuentaMesa`'s state, so it survives when `CobrarMesa` unmounts. The fix only moves UI state, so there is no unit test. Suite 1427/1427. Parent spot check: tsc and eslint clean.
+- T4 done: docs d674d51, with ADR-009. Independent verify passed S1-S12 (L7).
 - T4 Docs (feature spec, modelo-datos, decision of per-order payment) and independent verify of S1-S12. Route: gentle-ai-worker (docs) + gentle-ai-verify.
 
 ## Log

@@ -13,13 +13,12 @@ import { formatearPesos } from "@/lib/carta/dinero";
 type Medio = "efectivo" | "transferencia";
 
 /** cuenta-en-vivo S10: cobra el saldo completo de la mesa; confirma el total exacto antes de llamar. */
-export function CobrarMesa({ mesaId, saldo, copy }: { mesaId: string; saldo: number; copy: BarCopy }) {
+export function CobrarMesa({ mesaId, saldo, copy, alCobrar }: { mesaId: string; saldo: number; copy: BarCopy; alCobrar: (total: number) => void }) {
   const cobrar = useMutation(api.comandas.cobrar);
   const [abierto, setAbierto] = useState(false);
   const [medio, setMedio] = useState<Medio | null>(null);
   const [pendiente, setPendiente] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
   const enCurso = useRef(false);
 
   async function confirmar() {
@@ -29,7 +28,7 @@ export function CobrarMesa({ mesaId, saldo, copy }: { mesaId: string; saldo: num
     setError(null);
     try {
       const r = await cobrar({ mesaId, medio });
-      setHecho(t.cobrar.hecho(formatearPesos(r.total)));
+      alCobrar(r.total); // the parent keeps the notice: this component unmounts once saldo hits 0
       setAbierto(false);
       setMedio(null);
     } catch (e) {
@@ -42,14 +41,13 @@ export function CobrarMesa({ mesaId, saldo, copy }: { mesaId: string; saldo: num
 
   return (
     <div className="flex flex-col gap-3">
-      <Avisos error={error} hecho={hecho} />
+      <Avisos error={error} hecho={null} />
       {!abierto ? (
         <button
           type="button"
           className={`${botonPrincipal} min-h-12`}
           onClick={() => {
             setAbierto(true);
-            setHecho(null);
             setError(null);
           }}
         >

@@ -143,11 +143,16 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
 function CuentaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
   const cuenta = useQuery(api.comandas.cuenta, { mesaId });
   const permisos = useAcceso()?.permisos ?? [];
+  const [cobrado, setCobrado] = useState<number | null>(null);
   if (!cuenta) return <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>;
   return (
     <div className="flex flex-col gap-4">
       <TicketCuenta cuenta={cuenta} />
-      {puedeCobrar(cuenta, permisos) && <CobrarMesa mesaId={mesaId} saldo={cuenta.saldo} copy={copy} />}
+      {puedeCobrar(cuenta, permisos) ? (
+        <CobrarMesa mesaId={mesaId} saldo={cuenta.saldo} copy={copy} alCobrar={setCobrado} />
+      ) : (
+        cobrado !== null && <Avisos error={null} hecho={TEXTOS_CUENTA.cobrar.hecho(formatearPesos(cobrado))} />
+      )}
     </div>
   );
 }
