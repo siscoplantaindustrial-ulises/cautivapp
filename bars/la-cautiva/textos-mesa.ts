@@ -22,7 +22,6 @@ export const textosMesa = {
     cargando: "Cargando tu mesa…",
     sector: (nombre: string) => `Sector: ${nombre}`,
     comensales: (n: number) => (n === 1 ? "1 comensal" : `${n} comensales`),
-    pronto: "Acá vas a ver tus pedidos y la cuenta muy pronto.",
     carta: "Ver la carta",
     terminoTitulo: "Tu acceso a la mesa terminó",
     termino: "Tu acceso a la mesa terminó, escaneá el QR de nuevo",

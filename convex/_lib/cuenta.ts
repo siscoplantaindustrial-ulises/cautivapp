@@ -39,13 +39,28 @@ export type Cuenta = {
   saldo: number;
 };
 
+/** What one order of the session still owes (same terms as the session `saldo`). */
+export type SaldoPedido = { orderId: Id<"orders">; cancelado: boolean; enProceso: number; saldo: number };
+
 export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<Cuenta> {
+  return (await cuentaConPedidos(db, sessionId)).cuenta;
+}
+
+/**
+ * The bill plus its split per order (T2 collects one payment per order). It is the same
+ * aggregation as `cuentaDeSesion`: the per-order saldos add up to `cuenta.saldo`.
+ */
+export async function cuentaConPedidos(
+  db: DatabaseReader,
+  sessionId: Id<"tableSessions">,
+): Promise<{ cuenta: Cuenta; pedidos: SaldoPedido[] }> {
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
 
   // Money per order (each order is paid on its own). `pagado` of an item: its order is fully
   // cobrado, net of refunds; a fully refunded order is not paid any more.
   const ordenes = new Map<Id<"orders">, { pagado: boolean }>();
+  const pedidos: SaldoPedido[] = [];
   let cobrado = 0;
   let devuelto = 0;
   let enProceso = 0;
@@ -54,11 +69,18 @@ export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSes
     const c = await cobrosDelPedido(ctx, order._id);
     cobrado += c.cobrado;
     devuelto += c.devuelto;
-    enProceso += await enProcesoDelPedido(ctx, order._id);
+    const enProcesoOrden = await enProcesoDelPedido(ctx, order._id);
+    enProceso += enProcesoOrden;
     const total = filas
       .filter((f) => f.order._id === order._id && !f.anulado)
       .reduce((a, f) => a + subtotal(f.item), 0);
     const completo = c.cobrado === 0 /* legacy `cobradoEn` carries no amount */ || c.cobrado - c.devuelto >= total;
+    pedidos.push({
+      orderId: order._id,
+      cancelado: order.estado === "cancelado",
+      enProceso: enProcesoOrden,
+      saldo: total - (c.cobrado - c.devuelto) - enProcesoOrden,
+    });
     ordenes.set(order._id, { pagado: completo && (await pedidoCobrado(ctx, order)) });
   }
 
@@ -82,11 +104,14 @@ export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSes
   });
 
   return {
-    items,
-    consumo: t.consumo,
-    descuentos: t.descuentos,
-    pagado: cobrado - devuelto,
-    enProceso,
-    saldo: t.saldo - enProceso,
+    cuenta: {
+      items,
+      consumo: t.consumo,
+      descuentos: t.descuentos,
+      pagado: cobrado - devuelto,
+      enProceso,
+      saldo: t.saldo - enProceso,
+    },
+    pedidos,
   };
 }

@@ -4,6 +4,7 @@ import { itemsDeSesion } from "./_lib/comandas";
 import { cuentaDeSesion } from "./_lib/cuenta";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
+import { cobrarSesion, medioManualValidator } from "./_lib/pagosOrden";
 import { armarItems, itemInput } from "./_lib/pedidos";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
@@ -98,5 +99,23 @@ export const enviar = authMutation({
     // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order.
     await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);
     return { id };
+  },
+});
+
+/**
+ * cuenta-en-vivo S10: collects the whole saldo of the table's open session by hand, one payment
+ * per order (see `cobrarSesion`). The id comes from the URL, like `cuenta`, so a malformed id is
+ * not found; a table without an open session is a CONFLICT, as in `enviar`.
+ */
+export const cobrar = authMutation({
+  args: { mesaId: v.string(), medio: medioManualValidator },
+  permission: "payments.register",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const mesa = mesaId === null ? null : await ctx.db.get(mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    const s = await sesionAbierta(ctx.db, mesa._id);
+    if (s === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    return cobrarSesion(ctx, s._id, args.medio);
   },
 });

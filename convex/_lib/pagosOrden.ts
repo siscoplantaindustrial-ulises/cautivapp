@@ -5,6 +5,7 @@ import { v } from "convex/values";
 import { audit } from "./audit";
 import { avisarPedidoNuevo } from "./avisosPedido";
 import { pedidoCobrado } from "./cobros";
+import { cuentaConPedidos } from "./cuenta";
 import { accessError } from "./errors";
 import { assertMonto, type CodigoRevision, type MedioPago } from "./pagos";
 import { programarReciboPago } from "./recibos";
@@ -287,4 +288,62 @@ export async function cobrarAlEntregar(
     antes: null,
     despues: { orderId: o._id, medio, monto, estado: "approved" },
   });
+}
+
+export const MENSAJES_COBRO_MESA = {
+  sinSaldo: "La mesa no tiene saldo para cobrar.",
+  enProceso: "La mesa tiene un pago en proceso: esperá a que se resuelva antes de cobrar.",
+  saldoAFavor: "La mesa tiene saldo a favor: resolvelo con una devolución antes de cobrar.",
+} as const;
+
+/**
+ * cuenta-en-vivo S10 (L3): the waiter collects the WHOLE saldo of an open table session by hand:
+ * one `approved` payment per order for exactly that order's saldo (the same row shape as
+ * `cobrarAlEntregar`, audited `payments.register`). Amounts come from the session bill
+ * (`cuentaConPedidos`), never from the client. No partial amounts. No receipt is scheduled
+ * (L3: no PDF for mesa; `emitirReciboPago` would not issue one for a mesa order anyway).
+ * Rejected, with nothing written: a payment en proceso on the session (it could settle and
+ * charge twice) or a saldo <= 0 (so a double tap does not charge twice). An order in credit (saldo < 0) rejects the whole collection
+ * (CONFLICT), so the sum charged is always exactly the session saldo. Paid and cancelled orders get no payment. The caller checks `payments.register`.
+ */
+export async function cobrarSesion(
+  ctx: MutationCtx & { user: { _id: Id<"users"> } },
+  sessionId: Id<"tableSessions">,
+  medio: MedioPago,
+): Promise<{ pagos: number; total: number }> {
+  const { cuenta, pedidos } = await cuentaConPedidos(ctx.db, sessionId);
+  if (cuenta.enProceso > 0) throw accessError("CONFLICT", MENSAJES_COBRO_MESA.enProceso);
+  if (cuenta.saldo <= 0) throw accessError("CONFLICT", MENSAJES_COBRO_MESA.sinSaldo);
+  // Never charge more than the session saldo: an order in credit would make the sum exceed it.
+  if (pedidos.some((p) => p.saldo < 0)) throw accessError("CONFLICT", MENSAJES_COBRO_MESA.saldoAFavor);
+  let pagos = 0;
+  let total = 0;
+  for (const p of pedidos) {
+    if (p.cancelado || p.saldo <= 0) continue;
+    assertMonto(p.saldo);
+    const now = Date.now();
+    const id = await ctx.db.insert("payments", {
+      orderId: p.orderId,
+      monto: p.saldo,
+      moneda: "ARS",
+      medio,
+      estado: "approved",
+      idempotencyKey: `manual:${nuevaClave()}`,
+      registradoPor: ctx.user._id,
+      creadoEn: now,
+      actualizadoEn: now,
+    });
+    await audit(ctx, {
+      accion: "payments.register",
+      entidad: "payments",
+      id,
+      antes: null,
+      despues: { orderId: p.orderId, medio, monto: p.saldo, estado: "approved" },
+    });
+    pagos++;
+    total += p.saldo;
+  }
+  // Invariant: what was charged is exactly the session saldo (a throw rolls the transaction back).
+  if (total !== cuenta.saldo) throw new Error("cobrarSesion: el total cobrado no coincide con el saldo de la sesión");
+  return { pagos, total };
 }

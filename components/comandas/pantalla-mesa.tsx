@@ -5,17 +5,21 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
+import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COMANDAS as t } from "@/bars/la-cautiva/textos-comandas";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
+import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { buscarProductos } from "@/lib/carta/buscar";
 import { formatearPesos } from "@/lib/carta/dinero";
+import { puedeCobrar } from "@/lib/cuenta/cuenta";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
   agregarItem,
@@ -37,7 +41,7 @@ import { claveAlmacen, leerComanda, serializarComanda } from "@/lib/comandas/per
 
 type DatosMesa = NonNullable<FunctionReturnType<typeof api.comandas.mesa>>;
 type Producto = FunctionReturnType<typeof api.cartaPublica.carta>[number]["productos"][number];
-type Pestana = "cargar" | "items";
+type Pestana = "cargar" | "items" | "cuenta";
 
 const NOTA_MAX = 140;
 const CANTIDAD_MAX = 99;
@@ -100,8 +104,8 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
   return (
     <div className="flex flex-col gap-4">
       <p className="text-text-muted">{t.comensales(comensales)}</p>
-      <div role="tablist" className="grid grid-cols-2 gap-2">
-        {(["cargar", "items"] as const).map((p) => (
+      <div role="tablist" className="grid grid-cols-3 gap-2">
+        {(["cargar", "items", "cuenta"] as const).map((p) => (
           <button
             key={p}
             type="button"
@@ -110,7 +114,7 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
             onClick={() => setPestana(p)}
             className={`${pestana === p ? botonPrincipal : botonSecundario} min-h-12`}
           >
-            {t.pestanas[p]}
+            {p === "cuenta" ? TEXTOS_CUENTA.pestana : t.pestanas[p]}
           </button>
         ))}
       </div>
@@ -126,8 +130,28 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
             setPestana("items");
           }}
         />
-      ) : (
+      ) : pestana === "items" ? (
         <ItemsMesa items={datos.items} copy={copy} />
+      ) : (
+        <CuentaMesa mesaId={datos.mesa._id} copy={copy} />
+      )}
+    </div>
+  );
+}
+
+/** cuenta-en-vivo S1 S10: la cuenta de la mesa y, con `payments.register`, el cobro. */
+function CuentaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
+  const cuenta = useQuery(api.comandas.cuenta, { mesaId });
+  const permisos = useAcceso()?.permisos ?? [];
+  const [cobrado, setCobrado] = useState<number | null>(null);
+  if (!cuenta) return <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      <TicketCuenta cuenta={cuenta} />
+      {puedeCobrar(cuenta, permisos) ? (
+        <CobrarMesa mesaId={mesaId} saldo={cuenta.saldo} copy={copy} alCobrar={setCobrado} />
+      ) : (
+        cobrado !== null && <Avisos error={null} hecho={TEXTOS_CUENTA.cobrar.hecho(formatearPesos(cobrado))} />
       )}
     </div>
   );

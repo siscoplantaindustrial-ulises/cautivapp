@@ -21,12 +21,32 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
 ## Tasks
 
 - T1 [S4 S5 S6 S7 S9 S12] Backend bill: a session bill aggregation in `convex/_lib/cobros.ts` (the only place that asks about payments), the public query `mesas:cuenta({qrId, token})` and a staff equivalent behind `orders.read`, coverage registration, tests. Route: gentle-ai-worker. Risk: item 2 (anonymous access), item 6 money invariant.
-  Done by gentle-ai-worker (commit: feat(cuenta) T1):
+  Done by gentle-ai-worker (commit 2ab8e75; that slice is 557 lines with the task doc, past ~400, so the PR shape is chosen when publishing):
   - Added `convex/_lib/cuenta.ts` with `cuentaDeSesion`, `enProcesoDelPedido` in `cobros.ts`, `mesas:cuenta({qrId, token})` in `PUBLIC_LEVEL`, and `comandas:cuenta({mesaId})` with `orders.read`.
   - `convex/cuenta.test.ts` has 23 tests. RED: 23/23 failed (no export). GREEN: 23/23 passed. Full suite 1404/1404, tsc and eslint clean. Parent spot check: 23/23.
   - Decisions (L5): `pagado` is net of non-rejected refunds. `enProceso` = pending + processing. `saldo` is derived and never clamped, so a negative saldo means credit for the table. An item is `pagado` when its order's net cobrado ≥ the order's live total.
 - T2 [S10 S11 S7] Manual mesa payment and R10 by saldo. Route: gentle-ai-worker after T1. Risk: item 3 (shared `cobros`/`pagosOrden`/`tieneSaldoPendiente`).
+  Done by gentle-ai-worker (commit: feat(cuenta) T2):
+  - `comandas:cobrar({mesaId, medio})` requires `payments.register` and returns `{pagos, total}`. It goes through `cobrarSesion` in `convex/_lib/pagosOrden.ts` and the per-order saldos of `cuentaConPedidos` in `convex/_lib/cuenta.ts`.
+  - It schedules no receipt. `emitirReciboPago` and `reintentarRecibos` already skip mesa orders.
+  - `tieneSaldoPendiente` is now `cuentaDeSesion(...).saldo > 0`. One R10 test in `convex/mesas.test.ts` changed: its "paid" order had a 100 payment against a 300000 flan, so it now pays 300000.
+  - `convex/cobroMesa.test.ts` has 18 tests. RED: 14/17 failed, then the credit test failed on its own. GREEN: 18/18. Full suite 1422/1422, tsc and eslint clean. Parent spot check: cobroMesa + mesas 47/47.
+  - Rejections (L6), all with nothing written:
+    - no open session: "La mesa no está abierta."
+    - saldo ≤ 0 or a double tap: "La mesa no tiene saldo para cobrar."
+    - a payment en proceso: "La mesa tiene un pago en proceso: esperá a que se resuelva antes de cobrar."
+    - an order in credit: "La mesa tiene saldo a favor: resolvelo con una devolución antes de cobrar."
+  - Invariant: the sum charged equals the session saldo.
 - T3 [S1 S2 S3 S8 S12 S10] UI: Mi mesa ticket (live), and "Cobrar" on the waiter's table screen. Route: gentle-ai-worker after T2.
+  Done by gentle-ai-worker (commit: feat(cuenta) T3):
+  - `lib/cuenta/cuenta.ts` holds `vistaCuenta` and `puedeCobrar`, with 5 tests. RED: the module was missing. GREEN: 5/5.
+  - `components/cuenta/ticket-cuenta.tsx` and `cobrar-mesa.tsx` are new.
+  - Mi mesa shows the ticket from `mesas:cuenta`. The waiter's table screen gets a "Cuenta" tab with Cobrar: it picks the medio, then confirms with "Cobrar $ X en efectivo". Double taps are guarded.
+  - Texts are in `bars/la-cautiva/textos-cuenta.ts`, and `sesion.pronto` was removed.
+  - Full suite 1427/1427, tsc, eslint and next build OK. Parent spot check: lib/cuenta 5/5, tsc clean.
+  - Not rendered in a browser: diner access and the staff screens need live session data. The owner's phone check is pending.
+  - Fix after verify (L7): the "Cobraste $X" notice now lives in `CuentaMesa`'s state, so it survives when `CobrarMesa` unmounts. The fix only moves UI state, so there is no unit test. Suite 1427/1427. Parent spot check: tsc and eslint clean.
+- T4 done: docs d674d51, with ADR-009. Independent verify passed S1-S12 (L7).
 - T4 Docs (feature spec, modelo-datos, decision of per-order payment) and independent verify of S1-S12. Route: gentle-ai-worker (docs) + gentle-ai-verify.
 
 ## Log
@@ -44,3 +64,10 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
   - New public queries go in `PUBLIC_LEVEL` in `convex/_test/coverage.helper.ts`.
   - Agent decisions: descuentos and "en proceso" lines hide at 0; an item is "pagado" when its order is fully cobrado.
 - L5 (T1 worker decisions): R4 holds as consumo − descuentos = pagado + enProceso + saldo. `created` payments are excluded from enProceso. Negative saldo (paid item later voided) is credit for the table; T3 shows it as "a favor". Staff denial returns NOT_FOUND, like the other member queries.
+- L6 (T2 decisions): the parent added the credit guard after the worker flagged that charging every owing order could exceed the session saldo when another order is in credit. Collection is all-or-nothing.
+- L7 (independent verify, gentle-ai-verify): S1-S12 PASS by code reading. The full suite passes 1427/1427 and tsc is clean. The 2-second timing in S3 was not measured, since that needs a browser.
+  - Defects found:
+    - Low: the "Cobraste $X" confirmation is lost when the Cobrar action unmounts after saldo reaches 0. It is being fixed in T3.
+    - Advisory for pago-en-mesa: R10 uses saldo net of en proceso, so a table whose only unpaid amount is an en-proceso payment closes without a motivo. This cannot happen today because mesas have no online payments. pago-en-mesa must decide how to handle it.
+    - Info: an all-voided or zero-total order no longer forces a motivo, which matches S11.
+- L8 (25/11/2026, user, owner phone check passed): "listo anda bien todo. algo que estaba pensando es, para cuando hagamos los pagos parciales y sea todo mas facil, por mas que se una un solo dispositivo a la mesa, cuando el mozo va a cargar la comanda pueda ponerle un nombre al item, por ejemplo, voy a atender la mesa 3, donde hay 3 personas, pepito pidio coca cola y arroz, se carga la comanda a nombre de pepito mesa 3, desps maria en la misma mesa me encarga una pizza y una cerveza, se carga la comanda a nombre de maria en mesa 3. entonces en la cuenta en vivo los items se ven por separado por persona, y subtotal, para saber cuanto tiene que pagar cada uno. despues deberiamos ver como lo adaptamos en caso de platos compartidos, volvemos al mismo ejemplo de antes. pepito se pide la coca y el arroz, y maria la pizza con 2 cervezas, pero lautaro comparte pizza con maria, por lo que no tiene nada cargado a su nombre pero la pizza tiene que dividirla con maria, en este ejemplo puntual no pasa nada, simplemente dividen la pizza entre 2 y saben cuanto poner cada uno. el problema viene en una mesa de cumpleaños por ejemplo, con 10 personas, multiples pedidos, ahi esta el lio real para organizar todo." This is a future idea for pago-por-items, not part of this feature.

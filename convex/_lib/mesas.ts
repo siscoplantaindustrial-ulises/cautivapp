@@ -1,6 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
-import { pedidoCobrado } from "./cobros";
+import { cuentaDeSesion } from "./cuenta";
 
 /** mesas-y-sesiones: tokens and limits of table sessions (ADR-003, L11: no code). */
 
@@ -81,16 +81,9 @@ export async function pendientesDe(db: DatabaseReader, sessionId: Id<"tableSessi
   return filas.filter((a) => !solicitudVencida(a, ahora));
 }
 
-/** R10: an order of the session that is neither cancelled nor collected. */
+/** R10 (cuenta-en-vivo S11): the table owes money when the session saldo of its bill is > 0. */
 export async function tieneSaldoPendiente(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<boolean> {
-  const pedidos = await db
-    .query("orders")
-    .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
-    .collect();
-  for (const p of pedidos) {
-    if (p.estado !== "cancelado" && !(await pedidoCobrado({ db }, p))) return true;
-  }
-  return false;
+  return (await cuentaDeSesion(db, sessionId)).saldo > 0;
 }
 
 /** What audit rows keep of a session. */

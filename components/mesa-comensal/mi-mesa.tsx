@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useQuery } from "convex/react";
+import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
 import { api } from "@/convex/_generated/api";
 import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
+import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { PantallaVacia } from "@/components/pantalla-vacia";
 import { useAcceso } from "./use-acceso";
 
@@ -22,6 +24,7 @@ export function MiMesa({ titulo, vacio, foto }: { titulo: string; vacio: Vacio; 
   const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
   const sesion = useQuery(api.mesas.sesion, args);
   const estado = useQuery(api.mesas.estadoAcceso, args);
+  const cuenta = useQuery(api.mesas.cuenta, args);
   const vista = !cargado ? "cargando" : vistaMesa(acceso, sesion, estado);
 
   useEffect(() => {
@@ -39,12 +42,13 @@ export function MiMesa({ titulo, vacio, foto }: { titulo: string; vacio: Vacio; 
       <div className={`${tarjeta} flex flex-col items-start gap-3`}>
         {sesion.sector !== null && <p className="font-semibold">{t.sesion.sector(sesion.sector)}</p>}
         <p className="text-text-muted">{t.sesion.comensales(sesion.comensales)}</p>
-        <p className="font-serif text-lg text-text-muted italic">{t.sesion.pronto}</p>
         <Link href={RUTA_CARTA} className={botonPrincipal}>
           {t.sesion.carta}
           <span aria-hidden="true">→</span>
         </Link>
       </div>
+      {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
+      {cuenta ? <TicketCuenta cuenta={cuenta} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
     </div>
   );
 }

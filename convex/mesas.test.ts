@@ -476,7 +476,7 @@ describe("S12 R7 + S14 R10: closing", () => {
     expect(await sesiones(f)).toHaveLength(2);
   });
 
-  it("a table with an unpaid order needs a motivo to close; a paid or cancelled one does not", async () => {
+  it("a table with saldo needs a motivo to close; a fully paid or cancelled one does not", async () => {
     const { f, mesa3 } = await salon();
     const c = await cartaDePrueba(f);
     const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2 });
@@ -499,7 +499,7 @@ describe("S12 R7 + S14 R10: closing", () => {
       await ctx.db.patch(cancelado, { sessionId: otra.sessionId, estado: "cancelado", motivoCancelacion: "error" });
       await ctx.db.insert("payments", {
         orderId: pagado,
-        monto: 100,
+        monto: 300000, // the whole flan: R10 now looks at the session saldo
         moneda: "ARS",
         medio: "efectivo",
         estado: "approved",
