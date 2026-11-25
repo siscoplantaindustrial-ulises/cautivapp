@@ -141,6 +141,7 @@ export function BarraInferior({
                 {textos.cerrar}
               </button>
             </div>
+            <nav aria-label={`${etiqueta}: ${textos.titulo}`}>
             <ul className="flex flex-col gap-1">
               {resto.map((item) => {
                 const contenido = (
@@ -174,6 +175,7 @@ export function BarraInferior({
                 );
               })}
             </ul>
+            </nav>
             {salir && <div className="flex flex-col gap-3 border-t border-ornament/50 pt-4">{salir}</div>}
           </div>
         </div>
