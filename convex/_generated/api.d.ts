@@ -21,6 +21,7 @@ import type * as _lib_comandas from "../_lib/comandas.js";
 import type * as _lib_conciliacion from "../_lib/conciliacion.js";
 import type * as _lib_configuracion from "../_lib/configuracion.js";
 import type * as _lib_contadores from "../_lib/contadores.js";
+import type * as _lib_cuenta from "../_lib/cuenta.js";
 import type * as _lib_customers from "../_lib/customers.js";
 import type * as _lib_devoluciones from "../_lib/devoluciones.js";
 import type * as _lib_errors from "../_lib/errors.js";
@@ -107,6 +108,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/conciliacion": typeof _lib_conciliacion;
   "_lib/configuracion": typeof _lib_configuracion;
   "_lib/contadores": typeof _lib_contadores;
+  "_lib/cuenta": typeof _lib_cuenta;
   "_lib/customers": typeof _lib_customers;
   "_lib/devoluciones": typeof _lib_devoluciones;
   "_lib/errors": typeof _lib_errors;

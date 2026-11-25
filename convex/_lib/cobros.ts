@@ -26,6 +26,15 @@ async function pagosCobrados(ctx: Ctx, orderId: Id<"orders">): Promise<Doc<"paym
   return todos.filter((p) => COBRADOS.includes(p.estado));
 }
 
+/** Online attempts not settled yet: the money is on its way (pagos-mercadopago `pending`/`processing`). */
+const EN_PROCESO: readonly Doc<"payments">["estado"][] = ["pending", "processing"];
+
+/** cuenta-en-vivo S7: amount of the order's payments still in process (not yet received, not failed). */
+export async function enProcesoDelPedido(ctx: Ctx, orderId: Id<"orders">): Promise<number> {
+  const todos = await ctx.db.query("payments").withIndex("by_order", (q) => q.eq("orderId", orderId)).collect();
+  return todos.filter((p) => EN_PROCESO.includes(p.estado)).reduce((a, p) => a + p.monto, 0);
+}
+
 /**
  * S6 L2: "cobrado" is derived from `payments`. Orders delivered before manual payments
  * existed only carry `cobradoEn` (stored data is not migrated), so that still reads as cobrado.
