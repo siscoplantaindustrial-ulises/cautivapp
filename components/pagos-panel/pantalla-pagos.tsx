@@ -12,9 +12,11 @@ import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { api } from "@/convex/_generated/api";
 import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
 import { formatearFecha } from "@/lib/auditoria/formato";
+import { textosPagosRevision } from "@/bars/la-cautiva/textos-pagos-revision";
 import { SelectorMotivo } from "@/components/motivos/selector-motivo";
 import { MOTIVOS_DEVOLUCION } from "@/lib/motivos/motivos";
 import { filtrarPagos } from "@/lib/pagos-panel/filtrar";
+import { explicarRevision } from "@/lib/pagos-panel/revision";
 import { ESTADOS_DEVOLUCION, ESTADOS_PAGO, MEDIOS_PAGO, montoDeDevolucion, restanteDeDevolucion } from "@/lib/pagos/devolucion";
 
 type Pago = FunctionReturnType<typeof api.devoluciones.lista>[number];
@@ -61,7 +63,7 @@ export function PantallaPagos({ zonaHoraria, mensajes, recibo }: { zonaHoraria: 
               Ningún pago coincide con la búsqueda.
             </p>
           ) : (
-            <ul className="grid gap-4 lg:grid-cols-2">
+            <ul className="grid min-w-0 gap-4 lg:grid-cols-2">
               {visibles.map((p) => (
                 <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} recibo={recibo} />
               ))}
@@ -75,34 +77,83 @@ export function PantallaPagos({ zonaHoraria, mensajes, recibo }: { zonaHoraria: 
 
 function TarjetaPago({ pago, zonaHoraria, mensajes, recibo }: { pago: Pago; zonaHoraria: string; mensajes: MensajesApi; recibo: ConfigRecibo }) {
   const devolver = useMutation(api.devoluciones.devolver);
+  const resolver = useMutation(api.devoluciones.resolverRevision);
   const accion = useAccion(mensajes);
   const [abierto, setAbierto] = useState(false);
   const [monto, setMonto] = useState("");
   const [motivo, setMotivo] = useState<string | null>(null);
+  const [resolviendo, setResolviendo] = useState(false);
+  const [motivoResolver, setMotivoResolver] = useState("");
   const puedeReimprimir = useAcceso()?.permisos.includes("payments.register") ?? false;
   const restante = restanteDeDevolucion(pago);
   const centavos = montoDeDevolucion(monto, restante);
+  const explicacion = pago.revision !== null ? explicarRevision({ motivo: pago.revision, codigo: pago.revisionCodigo }) : null;
 
   return (
-    <li className={`papel flex flex-col gap-3 p-5 ${pago.revision !== null ? "border-2 border-danger" : ""}`}>
+    <li className={`papel flex min-w-0 flex-col gap-3 p-3 sm:p-5 ${pago.revision !== null ? "border-2 border-danger" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="cartel text-xl">{pago.pedido.cliente}</p>
+        <p className="cartel min-w-0 text-xl [overflow-wrap:anywhere]">{pago.pedido.cliente}</p>
         <p className="font-sans text-xl font-bold tabular-nums">{formatearPesos(pago.monto)}</p>
       </div>
-      <p className="border-t border-ornament/40 pt-3 text-text-muted">
+      <p className="border-t border-ornament/40 pt-3 break-words text-text-muted">
         {MEDIOS_PAGO[pago.medio] ?? pago.medio} · {ESTADOS_PAGO[pago.estado] ?? pago.estado} · {formatearFecha(pago.creadoEn, zonaHoraria)}
         {pago.registradoPor !== null ? ` · Cargó ${pago.registradoPor}` : ""}
       </p>
-      {pago.revision !== null && (
-        <p role="alert" className="font-semibold text-danger">
-          En revisión: {pago.revision}
-        </p>
+      {pago.revision !== null && explicacion !== null && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <p role="alert" className="font-semibold break-words text-danger">
+            En revisión: {explicacion.explicacion}
+          </p>
+          <details className="text-sm text-text-muted">
+            <summary className="cursor-pointer">{textosPagosRevision.detalle}</summary>
+            <p className="mt-1 break-words [overflow-wrap:anywhere]">{pago.revision}</p>
+          </details>
+          {!resolviendo ? (
+            <div>
+              <button type="button" className={botonSecundario} onClick={() => setResolviendo(true)}>
+                {textosPagosRevision.solucionar}
+              </button>
+            </div>
+          ) : (
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (motivoResolver.trim() === "") return;
+                if (await accion.correr(() => resolver({ paymentId: pago._id, motivo: motivoResolver }), textosPagosRevision.hecho)) {
+                  setResolviendo(false);
+                  setMotivoResolver("");
+                }
+              }}
+            >
+              <label className={etiqueta}>
+                {textosPagosRevision.motivoEtiqueta}
+                <input
+                  className={campo}
+                  value={motivoResolver}
+                  maxLength={500}
+                  placeholder={textosPagosRevision.motivoAyuda}
+                  onChange={(e) => setMotivoResolver(e.target.value)}
+                  required
+                />
+              </label>
+              <div className="flex flex-wrap gap-3">
+                <button type="submit" className={botonPrincipal} disabled={accion.pendiente || motivoResolver.trim() === ""}>
+                  {textosPagosRevision.confirmar}
+                </button>
+                <button type="button" className={botonSecundario} onClick={() => { setResolviendo(false); setMotivoResolver(""); }}>
+                  {textosPagosRevision.volver}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       )}
       {pago.devuelto > 0 && <p className="font-sans font-semibold tabular-nums">Devuelto: {formatearPesos(pago.devuelto)}</p>}
       {pago.devoluciones.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {pago.devoluciones.map((d) => (
-            <li key={d._id}>
+            <li key={d._id} className="break-words [overflow-wrap:anywhere]">
               <span className="font-semibold">{formatearPesos(d.monto)}</span> · {ESTADOS_DEVOLUCION[d.estado] ?? d.estado} · {d.motivo}
             </li>
           ))}

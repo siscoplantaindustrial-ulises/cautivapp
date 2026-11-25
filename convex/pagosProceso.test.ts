@@ -132,7 +132,7 @@ async function notificar(t: T, recursoId = "1001") {
 /** R5: the owner (and only the owner) has one notice, and the audit row names the motivo. */
 async function esperarRevision(t: T, dueno: Id<"users">, paymentId: Id<"payments">, motivo: RegExp) {
   const p = await pago(t, paymentId);
-  expect(p!.revision).toEqual({ motivo: expect.stringMatching(motivo), en: expect.any(Number) });
+  expect(p!.revision).toEqual({ motivo: expect.stringMatching(motivo), en: expect.any(Number), codigo: expect.any(String) });
   const rows = await auditorias(t);
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ accion: "payments.revision", entidad: "payments", entidadId: paymentId, motivo: p!.revision!.motivo });
@@ -460,7 +460,7 @@ describe("S4 L4 D2: a late approval on a closed attempt is a new approved row", 
     expect(await pago(t, paymentId)).toMatchObject({ estado }); // the closed attempt is untouched
     const nueva = filas.find((p) => p._id !== paymentId)!;
     expect(nueva).toMatchObject({ orderId, monto: MONTO, moneda: "ARS", medio: "mercadopago", estado: "approved", mpPaymentId: "1001" });
-    expect(nueva.revision).toEqual({ motivo: "aprobado sobre un intento cerrado (pago de Mercado Pago 1001)", en: expect.any(Number) });
+    expect(nueva.revision).toEqual({ motivo: "aprobado sobre un intento cerrado (pago de Mercado Pago 1001)", en: expect.any(Number), codigo: "intento_cerrado" });
     expect(orden.onPagoAprobado).toHaveBeenCalledTimes(1);
     expect(vi.mocked(orden.onPagoAprobado).mock.calls[0][1]).toMatchObject({ _id: nueva._id });
     await esperarRevision(t, dueno, nueva._id, /intento cerrado/);
@@ -704,5 +704,113 @@ describe("S4: the recorded webhook schedules the processor", () => {
     const [e] = await t.run((ctx) => ctx.db.query("webhookEvents").collect());
     expect(e).toMatchObject({ estado: "fallido", intentos: 1 });
     expect(await pago(t, paymentId)).toMatchObject({ estado: "pending" });
+  });
+});
+
+describe("T2 S3: every review stores the code of its cause", () => {
+  const codigoDe = async (t: T, id: Id<"payments">) => (await pago(t, id))!.revision?.codigo;
+  const conPedido = (t: T, orderId: Id<"orders">, pago: "online" | "al_retirar", estado?: Doc<"orders">["estado"]) =>
+    t.run((ctx) =>
+      ctx.db.patch(orderId, {
+        ...(estado !== undefined ? { estado } : {}),
+        takeAway: { token: "tok", nombre: "Ana", telefono: "+541112345678", retiroEn: 1, loAntesPosible: true, pago },
+      }),
+    );
+
+  it.each([
+    ["monto_invalido", "pending", { ...APROBADO, amount: 0 }],
+    ["moneda", "pending", { ...APROBADO, amount: 8500, currency: "USD" }],
+    ["monto_distinto", "pending", { ...APROBADO, amount: 1 }],
+    ["devolucion_externa", "approved", { status: "refunded", amount: 8500 }],
+    ["estado_desconocido", "approved", { status: "something_new", amount: 8500 }],
+    ["estado_invalido", "approved", { ...PROCESANDO, amount: 8500 }],
+  ] as const)("%s", async (codigo, estado, mp) => {
+    const { t, paymentId } = await sembrar(estado, estado === "approved" ? { mpPaymentId: "1001" } : {});
+    stubApi({ "1001": mp });
+    await notificar(t);
+    expect(await codigoDe(t, paymentId)).toBe(codigo);
+  });
+
+  it("pago_duplicado: a second approved payment on an approved attempt", async () => {
+    const { t, paymentId } = await sembrar("approved", { mpPaymentId: "1001" });
+    stubApi({ "1002": { ...APROBADO, amount: 8500 } });
+    await notificar(t, "1002");
+    const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
+    expect(nueva.revision?.codigo).toBe("pago_duplicado");
+  });
+
+  it("intento_cerrado: an approval on a closed attempt", async () => {
+    const { t, paymentId } = await sembrar("expired");
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
+    expect(nueva.revision?.codigo).toBe("intento_cerrado");
+  });
+
+  it("intento_con_otro_pago: an approval on an open attempt tied to another payment", async () => {
+    const { t, paymentId } = await sembrar("pending", { mpPaymentId: "999" });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    const nueva = (await pagos(t)).find((p) => p._id !== paymentId)!;
+    expect(nueva.revision?.codigo).toBe("intento_con_otro_pago");
+  });
+
+  it("pedido_cancelado: an approval for a cancelled order", async () => {
+    const { t, paymentId, orderId } = await sembrar("pending");
+    await conPedido(t, orderId, "online", "cancelado");
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    expect(await codigoDe(t, paymentId)).toBe("pedido_cancelado");
+  });
+
+  it("pedido_al_retirar: an approval for a pay-at-pickup order", async () => {
+    const { t, paymentId, orderId } = await sembrar("pending");
+    await conPedido(t, orderId, "al_retirar");
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    expect(await codigoDe(t, paymentId)).toBe("pedido_al_retirar");
+  });
+
+  it("pago_duplicado: an approval for an order already paid", async () => {
+    const { t, paymentId, orderId } = await sembrar("pending");
+    await conPedido(t, orderId, "online");
+    await t.run(async (ctx) => {
+      const o = (await ctx.db.get(orderId))!;
+      await ctx.db.patch(orderId, { takeAway: { ...o.takeAway!, pagoAprobadoEn: 5 } });
+    });
+    stubApi({ "1001": { ...APROBADO, amount: 8500 } });
+    await notificar(t);
+    expect(await codigoDe(t, paymentId)).toBe("pago_duplicado");
+  });
+});
+
+describe("T2 S4: canceled on an expired attempt is ignored", () => {
+  it("no revision, no aviso, no audit, no state change, idempotent", async () => {
+    const { t, paymentId, orderId } = await sembrar("expired");
+    const antes = await pago(t, paymentId);
+    const pedidoAntes = await t.run((ctx) => ctx.db.get(orderId));
+    stubApi({ "1001": { status: "canceled", detail: "canceled", amount: 8500 } });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await notificar(t)).toMatchObject({ estado: "procesado", intentos: 1 });
+    expect(await pago(t, paymentId)).toEqual(antes);
+    expect(await t.run((ctx) => ctx.db.get(orderId))).toEqual(pedidoAntes);
+    expect(await pagos(t)).toHaveLength(1);
+    await sinEfectos(t);
+  });
+
+  it("another status that does not fit an expired attempt still flags", async () => {
+    const { t, paymentId, dueno } = await sembrar("expired");
+    stubApi({ "1001": { ...PROCESANDO, amount: 8500 } });
+    await notificar(t);
+    expect(await pago(t, paymentId)).toMatchObject({ estado: "expired" });
+    expect((await pago(t, paymentId))!.revision?.codigo).toBe("estado_invalido");
+    await esperarRevision(t, dueno, paymentId, /no es válido para un pago expired/);
+  });
+
+  it("a canceled order with another amount on an expired attempt still flags", async () => {
+    const { t, paymentId, dueno } = await sembrar("expired");
+    stubApi({ "1001": { status: "canceled", detail: "canceled", amount: 1 } });
+    await notificar(t);
+    await esperarRevision(t, dueno, paymentId, /monto/i);
   });
 });

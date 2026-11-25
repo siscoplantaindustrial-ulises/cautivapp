@@ -3,7 +3,7 @@ import type { MutationCtx } from "../_generated/server";
 import { audit } from "./audit";
 import { encolarAviso } from "./avisos";
 import type { MpOrden } from "./mpApi";
-import { camino, estadoDesdeMp } from "./pagos";
+import { camino, type CodigoRevision, estadoDesdeMp } from "./pagos";
 import { programarReciboPago } from "./recibos";
 import { liberarPedidoVencido, onPagoAprobado, pedidoEsperaPago } from "./pagosOrden";
 
@@ -46,20 +46,27 @@ const avisarDuenos = async (ctx: MutationCtx, clave: string) =>
  * audited and notified once (no lost cobro), while repeated notifications of the same one
  * neither re-audit nor re-notify.
  */
-async function marcarRevision(ctx: MutationCtx, payment: Doc<"payments">, causa: string, codigo: string, mpId: string) {
+async function marcarRevision(
+  ctx: MutationCtx,
+  payment: Doc<"payments">,
+  causa: string,
+  codigo: CodigoRevision,
+  clave: string,
+  mpId: string,
+) {
   const motivo = `${causa} (pago de Mercado Pago ${mpId})`;
   if (payment.revision?.motivo === motivo) return;
   const en = Date.now();
-  await ctx.db.patch(payment._id, { revision: { motivo, en }, actualizadoEn: en });
+  await ctx.db.patch(payment._id, { revision: { motivo, en, codigo }, actualizadoEn: en });
   await audit(ctx, {
     accion: "payments.revision",
     entidad: "payments",
     id: payment._id,
     antes: { estado: payment.estado, revision: payment.revision ?? null },
-    despues: { estado: payment.estado, revision: { motivo, en } },
+    despues: { estado: payment.estado, revision: { motivo, en, codigo } },
     motivo,
   });
-  await avisarDuenos(ctx, `pago.revision:${mpId}:${codigo}`);
+  await avisarDuenos(ctx, `pago.revision:${mpId}:${clave}`);
 }
 
 const refrescar = async (ctx: MutationCtx, id: Id<"payments">) => (await ctx.db.get(id))!;
@@ -79,9 +86,9 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   }
 
   // R5: amount, currency and positivity, before any state change.
-  if (pago.monto <= 0) return revisar(ctx, intento, "monto inválido informado por Mercado Pago", "monto", pago.id);
-  if (pago.moneda !== "ARS") return revisar(ctx, intento, "la moneda del pago no es ARS", "moneda", pago.id);
-  if (pago.monto !== intento.monto) return revisar(ctx, intento, "el monto no coincide con el del intento", "monto", pago.id);
+  if (pago.monto <= 0) return revisar(ctx, intento, "monto inválido informado por Mercado Pago", "monto_invalido", "monto", pago.id);
+  if (pago.moneda !== "ARS") return revisar(ctx, intento, "la moneda del pago no es ARS", "moneda", "moneda", pago.id);
+  if (pago.monto !== intento.monto) return revisar(ctx, intento, "el monto no coincide con el del intento", "monto_distinto", "monto", pago.id);
 
   const mismo = intento.mpPaymentId === pago.id;
 
@@ -89,7 +96,7 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   // a `refunded` order with none of ours was refunded outside the app: a human decides.
   if (pago.status === "refunded" && (mismo || intento.mpOrderId === pago.id)) {
     if (intento.estado === "refunded" || (await tieneDevolucion(ctx, intento._id))) return {};
-    return revisar(ctx, intento, `estado "${pago.status}" de Mercado Pago sin una devolución de la app`, `estado:${pago.status}`, pago.id);
+    return revisar(ctx, intento, `estado "${pago.status}" de Mercado Pago sin una devolución de la app`, "devolucion_externa", `estado:${pago.status}`, pago.id);
   }
   const objetivo = estadoDesdeMp(pago.status, pago.statusDetail, intento.estado);
 
@@ -110,12 +117,16 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   // Another MP payment of the same attempt that is not an approval never changes it.
   if (!mismo && intento.mpPaymentId !== undefined) return {};
 
+  // S4 (panel-mobile-y-pagos): a cancellation of an attempt that already expired moves no money and
+  // leaves nothing to decide; it is ignored (no state change, no review, no aviso).
+  if (pago.status === "canceled" && intento.estado === "expired") return {};
+
   if (objetivo === null) {
-    return revisar(ctx, intento, `estado "${pago.status}" de Mercado Pago sin correspondencia`, `estado:${pago.status}`, pago.id);
+    return revisar(ctx, intento, `estado "${pago.status}" de Mercado Pago sin correspondencia`, "estado_desconocido", `estado:${pago.status}`, pago.id);
   }
   const pasos = camino(intento.estado, objetivo);
   if (pasos === null) {
-    return revisar(ctx, intento, `el estado "${pago.status}" de Mercado Pago no es válido para un pago ${intento.estado}`, `estado:${pago.status}`, pago.id);
+    return revisar(ctx, intento, `el estado "${pago.status}" de Mercado Pago no es válido para un pago ${intento.estado}`, "estado_invalido", `estado:${pago.status}`, pago.id);
   }
   const ahora = Date.now();
   if (pasos.length === 0) {
@@ -134,8 +145,8 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   if (objetivo === "approved") {
     // recibo-pdf S6 S12: the receipt is issued apart (scheduled), so it can never undo the approval.
     await programarReciboPago(ctx, intento._id);
-    const motivo = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
-    if (motivo !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), motivo, "pedido", pago.id);
+    const pedido = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
+    if (pedido !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), pedido.motivo, pedido.codigo, "pedido", pago.id);
   }
   return {};
 }
@@ -146,8 +157,15 @@ async function tieneDevolucion(ctx: MutationCtx, paymentId: Id<"payments">): Pro
   return rs.some((r) => r.estado !== "rejected");
 }
 
-async function revisar(ctx: MutationCtx, payment: Doc<"payments">, motivo: string, codigo: string, mpId: string): Promise<Resultado> {
-  await marcarRevision(ctx, payment, motivo, codigo, mpId);
+async function revisar(
+  ctx: MutationCtx,
+  payment: Doc<"payments">,
+  motivo: string,
+  codigo: CodigoRevision,
+  clave: string,
+  mpId: string,
+): Promise<Resultado> {
+  await marcarRevision(ctx, payment, motivo, codigo, clave, mpId);
   return {};
 }
 
@@ -176,16 +194,16 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
   const nueva = await refrescar(ctx, id);
   const cerrado = CERRADOS.includes(intento.estado);
   if (!(cerrado && (await pedidoEsperaPago(ctx, intento)))) {
-    const motivo = COBRADOS.includes(intento.estado)
-      ? "pago duplicado"
+    const [motivo, codigo]: [string, CodigoRevision] = COBRADOS.includes(intento.estado)
+      ? ["pago duplicado", "pago_duplicado"]
       : cerrado
-        ? "aprobado sobre un intento cerrado"
-        : "aprobado sobre un intento con otro pago";
-    await marcarRevision(ctx, nueva, motivo, "aparte", pago.id);
+        ? ["aprobado sobre un intento cerrado", "intento_cerrado"]
+        : ["aprobado sobre un intento con otro pago", "intento_con_otro_pago"];
+    await marcarRevision(ctx, nueva, motivo, codigo, "aparte", pago.id);
   }
   // The order is released if it still waits; otherwise its motivo flags the row (once).
-  const motivo = await onPagoAprobado(ctx, await refrescar(ctx, id));
+  const pedido = await onPagoAprobado(ctx, await refrescar(ctx, id));
   const fila = await refrescar(ctx, id);
-  if (motivo !== null && fila.revision === undefined) await marcarRevision(ctx, fila, motivo, "pedido", pago.id);
+  if (pedido !== null && fila.revision === undefined) await marcarRevision(ctx, fila, pedido.motivo, pedido.codigo, "pedido", pago.id);
   return {};
 }

@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { medioValidator, paymentEstadoValidator } from "./_lib/pagos";
+import { codigoRevisionValidator, medioValidator, paymentEstadoValidator } from "./_lib/pagos";
 
 /**
  * Data model (docs/modelo-datos.md). One bar per repo (ADR-008): no tenant anywhere.
@@ -459,7 +459,8 @@ export default defineSchema({
     venceEn: v.optional(v.number()),
     /** L11 (S8): why Mercado Pago could not create the order (name kept: stored data); the attempt stays `created`. */
     falloPreferencia: v.optional(v.string()),
-    revision: v.optional(v.object({ motivo: v.string(), en: v.number() })),
+    /** `codigo`: the cause (closed set); absent on rows written before it existed. */
+    revision: v.optional(v.object({ motivo: v.string(), en: v.number(), codigo: v.optional(codigoRevisionValidator) })),
     /** R8: who loaded a manual payment. */
     registradoPor: v.optional(v.id("users")),
     /** recibo-pdf: the receipt issued for this payment once settled. */
