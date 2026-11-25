@@ -5,6 +5,8 @@ export const TEXTOS_CUENTA = {
   vacia: "Todavía no hay nada en la cuenta.",
   pagado: "Pagado",
   anulado: "Anulado",
+  /** descuentos-puntuales S9: marca de descuento en la línea. */
+  conDescuento: (monto: string) => `Descuento −${monto}`,
   lineas: {
     consumo: "Consumo",
     descuentos: "Descuentos",

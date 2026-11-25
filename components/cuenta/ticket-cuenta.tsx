@@ -34,9 +34,17 @@ export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
                   {i.opciones.length > 0 && (
                     <span className={`text-sm text-text-muted ${i.anulado ? "line-through" : ""}`}>{i.opciones.join(" · ")}</span>
                   )}
+                  {!i.anulado && v.items[n].conDescuento && (
+                    <span className="text-sm font-semibold text-success">{t.conDescuento(formatearPesos(v.items[n].descuento))}</span>
+                  )}
                   {!i.anulado && i.pagado && <span className="text-sm font-semibold text-success">✓ {t.pagado}</span>}
                 </div>
-                {!i.anulado && <span className="cifras">{formatearPesos(i.subtotal)}</span>}
+                {!i.anulado && (
+                  <span className="cifras flex flex-col items-end">
+                    {v.items[n].conDescuento && <span className="text-sm text-text-muted line-through">{formatearPesos(i.subtotal)}</span>}
+                    <span>{formatearPesos(v.items[n].conDescuento ? v.items[n].neto : i.subtotal)}</span>
+                  </span>
+                )}
               </li>
             ))}
           </ul>

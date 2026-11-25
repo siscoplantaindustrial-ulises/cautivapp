@@ -18,6 +18,30 @@ describe("vistaCuenta", () => {
     expect(w.mostrarDescuentos).toBe(true);
     expect(w.mostrarEnProceso).toBe(true);
   });
+  it("sin descuento no hay marca ni línea de descuentos", () => {
+    const v = vistaCuenta({ ...base, items: [item()], consumo: 100, saldo: 100 });
+    expect(v.mostrarDescuentos).toBe(false);
+    expect(v.items).toEqual([{ conDescuento: false, descuento: 0, neto: 100 }]);
+  });
+  it("un descuento de ítem marca esa línea con su monto y su neto", () => {
+    const v = vistaCuenta({ ...base, items: [item({ descuento: 30 }), item()], consumo: 200, descuentos: 30, saldo: 170 });
+    expect(v.mostrarDescuentos).toBe(true);
+    expect(v.items).toEqual([
+      { conDescuento: true, descuento: 30, neto: 70 },
+      { conDescuento: false, descuento: 0, neto: 100 },
+    ]);
+  });
+  it("un descuento de la cuenta repartido marca cada línea afectada; las anuladas no", () => {
+    const anulado = { anulado: true as const, nombre: "Flan", opciones: [], cantidad: 1 };
+    const v = vistaCuenta({ ...base, items: [item({ descuento: 7 }), anulado, item({ descuento: 8 }), item({ pagado: true })], consumo: 300, descuentos: 15, saldo: 285 });
+    expect(v.mostrarDescuentos).toBe(true);
+    expect(v.items).toEqual([
+      { conDescuento: true, descuento: 7, neto: 93 },
+      { conDescuento: false, descuento: 0, neto: 0 },
+      { conDescuento: true, descuento: 8, neto: 92 },
+      { conDescuento: false, descuento: 0, neto: 100 },
+    ]);
+  });
   it("un saldo negativo es a favor, por su valor absoluto", () => {
     expect(vistaCuenta({ ...base, saldo: -300 })).toMatchObject({ aFavor: true, saldoMostrado: 300 });
     expect(vistaCuenta({ ...base, saldo: 300 })).toMatchObject({ aFavor: false, saldoMostrado: 300 });
