@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
-import { avisarPedidoNuevo } from "./_lib/avisosPedido";
+import { avisarItemAnulado, avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
@@ -230,6 +230,8 @@ export const anularItem = authMutation({
     if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
     await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
     await seguirItems(ctx, order);
+    // comandas-mozo R3: enqueued only; the aviso never reverts the void.
+    await avisarItemAnulado(ctx, order, item, ctx.user._id);
     await audit(ctx, {
       accion: "orderItems.void",
       entidad: "orderItems",

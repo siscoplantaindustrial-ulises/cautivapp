@@ -27,6 +27,34 @@ async function preparadoresDe(ctx: Pick<QueryCtx, "db">, sectores: Set<string>) 
 }
 
 /**
+ * comandas-mozo S9 R3: an item voided while `en_preparacion` warns the preparers of its
+ * sectors, except the member who voided it. A pending item was not started and a ready one
+ * is already done, so neither warns. R5: place and item only, never amounts.
+ */
+export async function avisarItemAnulado(
+  ctx: MutationCtx,
+  order: Pick<Doc<"orders">, "canal" | "sessionId">,
+  item: Pick<Doc<"orderItems">, "_id" | "sectores" | "estadoPreparacion" | "nombre" | "cantidad">,
+  autor: Id<"users">,
+) {
+  if (item.estadoPreparacion !== "en_preparacion") return;
+  const sesion = order.sessionId === undefined ? null : await ctx.db.get(order.sessionId);
+  const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);
+  const lugar = mesa === null ? CANAL[order.canal] : `Mesa ${mesa.numero}`;
+  const destinatarios = (await preparadoresDe(ctx, new Set(item.sectores))).filter((u) => u !== autor);
+  await encolarAviso(
+    ctx,
+    {
+      clave: `item.anulado:${item._id}`,
+      titulo: "Ítem anulado",
+      cuerpo: `${lugar} · ${item.cantidad}× ${item.nombre}`,
+      url: "/cocina",
+    },
+    destinatarios,
+  );
+}
+
+/**
  * "Pedido nuevo" to the staff of the order's sectors. R5: the text carries only the
  * channel and the item count, never amounts, names or notes.
  */
