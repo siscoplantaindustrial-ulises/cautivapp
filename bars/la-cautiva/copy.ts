@@ -428,7 +428,8 @@ export const copy = {
       "tables.configure": "Configuró una mesa",
       "tables.open": "Abrió una mesa",
       "tables.close": "Cerró una mesa",
-      "tables.regenerateCode": "Regeneró el código de una mesa",
+      "tables.acceptAccess": "Aceptó el ingreso de un dispositivo",
+      "tables.rejectAccess": "Rechazó el ingreso de un dispositivo",
       "tables.revokeAccess": "Revocó el acceso de un dispositivo",
     },
     entidades: {

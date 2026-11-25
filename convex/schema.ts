@@ -156,10 +156,6 @@ export default defineSchema({
     tableId: v.id("tables"),
     estado: v.union(v.literal("abierta"), v.literal("cerrada")),
     comensales: v.number(),
-    codigoHash: v.string(),
-    codigoSal: v.string(),
-    fallidos: v.number(),
-    bloqueadaHasta: v.optional(v.number()),
     abiertaPor: v.id("users"),
     abiertaEn: v.number(),
     cerradaPor: v.optional(v.id("users")),
@@ -170,28 +166,31 @@ export default defineSchema({
     .index("by_estado", ["estado"]),
 
   /**
-   * mesas-y-sesiones S11 (R5): a diner device's access to one session. Only the sha256 of
-   * the random token is stored. `vencido` when the session closes (R7), `revocado` by
-   * staff or when the same device joins again.
+   * mesas-y-sesiones S11 (R5, L11): a diner device's entry request and access to one session.
+   * Only the sha256 of the random token is stored. Starts `pendiente` (`creadoEn` = request
+   * time; reads as `vencido` after 10 minutes); a waiter moves it to `activo` or `rechazado`
+   * (`resueltoPor`/`resueltoEn`). `vencido` when the session closes (R7), `revocado` by
+   * staff or when the same device is accepted again.
    */
   tableAccesses: defineTable({
     sessionId: v.id("tableSessions"),
     tokenHash: v.string(),
     dispositivo: v.string(),
-    estado: v.union(v.literal("activo"), v.literal("revocado"), v.literal("vencido")),
+    estado: v.union(
+      v.literal("pendiente"),
+      v.literal("activo"),
+      v.literal("rechazado"),
+      v.literal("revocado"),
+      v.literal("vencido"),
+    ),
     creadoEn: v.number(),
+    resueltoPor: v.optional(v.id("users")),
+    resueltoEn: v.optional(v.number()),
     finalizadoEn: v.optional(v.number()),
   })
     .index("by_token_hash", ["tokenHash"])
-    .index("by_session", ["sessionId"]),
-
-  /** mesas-y-sesiones S15: wrong codes per device in a 10-minute window (device rate limit). */
-  tableJoinDevices: defineTable({
-    dispositivo: v.string(),
-    fallidos: v.number(),
-    ventanaDesde: v.number(),
-    bloqueadoHasta: v.optional(v.number()),
-  }).index("by_dispositivo", ["dispositivo"]),
+    .index("by_session", ["sessionId"])
+    .index("by_session_estado", ["sessionId", "estado"]),
 
   /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`

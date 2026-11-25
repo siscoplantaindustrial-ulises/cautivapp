@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
-import { MESAS_MSG, accesosDe, sesionAbierta } from "./_lib/mesas";
+import { MESAS_MSG, accesosDe, pendientesDe, sesionAbierta } from "./_lib/mesas";
 import {
   SALON_MSG,
   mesaPorNumero,
@@ -93,7 +93,7 @@ export const mesas = authQuery({
                 comensales: s.comensales,
                 abiertaEn: s.abiertaEn,
                 dispositivos: (await accesosDe(ctx.db, s._id)).filter((a) => a.estado === "activo").length,
-                bloqueadaHasta: s.bloqueadaHasta !== undefined && s.bloqueadaHasta > ahora ? s.bloqueadaHasta : null,
+                pendientes: (await pendientesDe(ctx.db, s._id, ahora)).length,
               };
         return {
           _id: m._id,

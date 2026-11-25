@@ -63,7 +63,8 @@ export const AUDIT_CATALOG = {
   // when the table has a pending balance, so the catalog cannot make it mandatory.
   "tables.open": { entidad: "tableSessions", motivoObligatorio: false },
   "tables.close": { entidad: "tableSessions", motivoObligatorio: false },
-  "tables.regenerateCode": { entidad: "tableSessions", motivoObligatorio: false },
+  "tables.acceptAccess": { entidad: "tableAccesses", motivoObligatorio: false },
+  "tables.rejectAccess": { entidad: "tableAccesses", motivoObligatorio: false },
   "tables.revokeAccess": { entidad: "tableAccesses", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
