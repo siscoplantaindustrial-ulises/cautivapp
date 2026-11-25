@@ -19,6 +19,7 @@ type ItemMesa = {
   estado: "pendiente" | "en_preparacion" | "listo" | "entregado";
   anulado: boolean;
   motivoAnulacion: string | null;
+  pagado: boolean;
 };
 type VistaMesa = {
   mesa: { _id: Id<"tables">; numero: number; sector: string | null };
@@ -176,6 +177,37 @@ describe("S4: ver ítems de la mesa con su estado de preparación", () => {
     await f.as("encargado").mutation(pedidos.cancelar, { orderId: a.id, motivo: "Se fueron" });
     vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
     expect(vista.items.map((i) => i.anulado)).toEqual([true, true]);
+  });
+
+  it("descuentos-puntuales: `pagado` is true exactly when the item's order has a payment received (same rule as the discount backend)", async () => {
+    const { f, c, mesa3, items } = await salon();
+    const a = await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: CLAVE, items });
+    const b = await f.as("mozo").mutation(api.enviar, {
+      mesaId: mesa3,
+      clave: "envio-0002-abcdefgh",
+      items: [{ productId: c.agua, opciones: [], cantidad: 1 }],
+    });
+    let vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
+    expect(vista.items.map((i) => i.pagado)).toEqual([false, false, false]);
+    await f.t.run((ctx) =>
+      ctx.db.insert("payments", {
+        orderId: a.id,
+        monto: 1000,
+        moneda: "ARS",
+        medio: "efectivo",
+        estado: "approved",
+        idempotencyKey: "k-pagado-1",
+        registradoPor: f.users.mozo,
+        creadoEn: 1,
+        actualizadoEn: 1,
+      }),
+    );
+    vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
+    expect(vista.items.map((i) => [i.orderId, i.pagado])).toEqual([
+      [a.id, true],
+      [a.id, true],
+      [b.id, false],
+    ]);
   });
 
   it("only shows the current session: a closed session's items are gone, a table without session has none", async () => {

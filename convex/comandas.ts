@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { itemsDeSesion } from "./_lib/comandas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { pedidosCobrados } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { cobrarSesion, medioManualValidator } from "./_lib/pagosOrden";
@@ -36,10 +37,12 @@ export const mesa = authQuery({
     const sector = mesa.sectorId === undefined ? null : await ctx.db.get(mesa.sectorId);
     const s = await sesionAbierta(ctx.db, mesa._id);
     const filas = s === null ? [] : await itemsDeSesion(ctx.db, s._id);
+    // descuentos-puntuales: the same "paid" rule as the discount backend (any payment received on the order).
+    const cobrados = await pedidosCobrados(ctx.db, filas);
     return {
       mesa: { _id: mesa._id, numero: mesa.numero, sector: sector?.nombre ?? null },
       sesion: s === null ? null : { _id: s._id, comensales: s.comensales, abiertaEn: s.abiertaEn },
-      items: filas.map(({ item, anulado }) => ({
+      items: filas.map(({ item, order, anulado }) => ({
         _id: item._id,
         orderId: item.orderId,
         nombre: item.nombre,
@@ -49,6 +52,7 @@ export const mesa = authQuery({
         estado: item.estadoPreparacion,
         anulado,
         motivoAnulacion: item.motivoAnulacion ?? null,
+        pagado: cobrados.has(order._id),
       })),
     };
   },
