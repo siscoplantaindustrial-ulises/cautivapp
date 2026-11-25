@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorSector, esSaldoPendiente, estaBloqueada, tiempoAbierta, MENSAJE_SALDO_PENDIENTE } from "./mesas";
-import { borrarCodigo, claveCodigo, guardarCodigo, leerCodigo, type Almacen } from "./codigo";
+import { agruparPorSector, esSaldoPendiente, hace, mesasConPedidos, tiempoAbierta, MENSAJE_SALDO_PENDIENTE } from "./mesas";
 
-const mesa = (numero: number, sector: string | null) => ({ _id: `m${numero}`, numero, sector });
+const mesa = (numero: number, sector: string | null) => ({ _id: `m${numero}`, numero, sector, sesion: null });
 
 describe("agruparPorSector", () => {
   it("agrupa por sector, ordena por número y deja las mesas sin sector al final", () => {
@@ -29,14 +28,6 @@ describe("tiempoAbierta", () => {
   });
 });
 
-describe("estaBloqueada", () => {
-  it("solo si bloqueadaHasta es futuro", () => {
-    expect(estaBloqueada(null, 10)).toBe(false);
-    expect(estaBloqueada(10, 10)).toBe(false);
-    expect(estaBloqueada(11, 10)).toBe(true);
-  });
-});
-
 describe("esSaldoPendiente", () => {
   it("reconoce el mensaje R10", () => {
     expect(esSaldoPendiente(MENSAJE_SALDO_PENDIENTE)).toBe(true);
@@ -44,39 +35,30 @@ describe("esSaldoPendiente", () => {
   });
 });
 
-function almacenFalso(): Almacen & { datos: Map<string, string> } {
-  const datos = new Map<string, string>();
-  return {
-    datos,
-    getItem: (k) => datos.get(k) ?? null,
-    setItem: (k, v) => void datos.set(k, v),
-    removeItem: (k) => void datos.delete(k),
-  };
-}
-
-describe("código guardado", () => {
-  it("guarda, lee y borra por sesión", () => {
-    const a = almacenFalso();
-    guardarCodigo(a, "s1", "123456");
-    guardarCodigo(a, "s2", "654321");
-    expect(leerCodigo(a, "s1")).toBe("123456");
-    borrarCodigo(a, "s1");
-    expect(leerCodigo(a, "s1")).toBeNull();
-    expect(leerCodigo(a, "s2")).toBe("654321");
-    expect(a.datos.has(claveCodigo("s2"))).toBe(true);
+describe("hace", () => {
+  it("prefija 'hace' al tiempo transcurrido", () => {
+    expect(hace(0, 30_000)).toBe("hace menos de 1 min");
+    expect(hace(0, 3 * 60_000)).toBe("hace 3 min");
   });
-  it("ignora valores que no son 6 dígitos y tolera almacenamiento roto", () => {
-    const a = almacenFalso();
-    a.setItem(claveCodigo("s1"), "abc");
-    expect(leerCodigo(a, "s1")).toBeNull();
-    const roto: Almacen = {
-      getItem: () => { throw new Error("x"); },
-      setItem: () => { throw new Error("x"); },
-      removeItem: () => { throw new Error("x"); },
-    };
-    expect(leerCodigo(roto, "s1")).toBeNull();
-    expect(() => guardarCodigo(roto, "s1", "123456")).not.toThrow();
-    expect(() => borrarCodigo(roto, "s1")).not.toThrow();
-    expect(leerCodigo(null, "s1")).toBeNull();
+});
+
+const conSesion = (numero: number, pendientes: number | null, sector: string | null = null) => ({
+  _id: `m${numero}`,
+  numero,
+  sector,
+  sesion: pendientes === null ? null : { pendientes },
+});
+
+describe("mesasConPedidos", () => {
+  it("devuelve solo las mesas con pedidos pendientes, por número", () => {
+    const r = mesasConPedidos([conSesion(4, 1), conSesion(1, 0), conSesion(2, null), conSesion(3, 2)]);
+    expect(r.map((m) => m.numero)).toEqual([3, 4]);
+  });
+});
+
+describe("agruparPorSector con pedidos", () => {
+  it("dentro de cada sector pone primero las mesas con pedidos pendientes", () => {
+    const g = agruparPorSector([conSesion(1, 0, "A"), conSesion(2, 3, "A"), conSesion(3, null, "A"), conSesion(4, 1, "A")], "x");
+    expect(g[0].mesas.map((m) => m.numero)).toEqual([2, 4, 1, 3]);
   });
 });

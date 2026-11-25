@@ -1,4 +1,4 @@
-/** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4. */
+/** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4/T10 (sin código: el mozo habilita el ingreso). */
 export const TEXTOS_MOZO_MESAS = {
   titulo: "Mis mesas",
   cargando: "Cargando las mesas…",
@@ -10,8 +10,7 @@ export const TEXTOS_MOZO_MESAS = {
   comensales: (n: number) => (n === 1 ? "1 comensal" : `${n} comensales`),
   abiertaHace: (t: string) => `Abierta hace ${t}`,
   dispositivos: (n: number) => (n === 1 ? "1 dispositivo" : `${n} dispositivos`),
-  bloqueada: "Bloqueada por códigos incorrectos",
-  bloqueadaHasta: (hora: string) => `Hasta las ${hora}`,
+  quiereEntrar: (n: number) => (n === 1 ? "1 quiere entrar" : `${n} quieren entrar`),
   volver: "Volver a las mesas",
   abrir: {
     comensales: "Cantidad de comensales",
@@ -19,19 +18,23 @@ export const TEXTOS_MOZO_MESAS = {
     invalido: "Indicá una cantidad de comensales entre 1 y 50.",
     confirmar: "Abrir mesa",
   },
-  codigo: {
-    titulo: "Código de la mesa",
-    ayuda: "Dáselo a los comensales. Lo ves solo en tu celular.",
-    sinGuardar: "Regenerá el código para verlo",
+  pedidos: {
+    titulo: "Pedidos de ingreso",
+    sinPedidos: "No hay pedidos de ingreso.",
+    pidioHace: (t: string) => `Pidió entrar ${t}`,
+    aceptar: "Aceptar",
+    rechazar: "Rechazar",
   },
-  regenerar: {
-    boton: "Regenerar código",
-    explicacion: "El código anterior deja de funcionar. Los dispositivos que ya se unieron siguen con acceso.",
+  dispositivosTitulo: "Dispositivos",
+  sinDispositivos: "Todavía no hay dispositivos en esta mesa.",
+  estadosAcceso: {
+    pendiente: "Esperando",
+    activo: "Activo",
+    rechazado: "Rechazado",
+    revocado: "Revocado",
+    vencido: "Vencido",
   },
-  dispositivosTitulo: "Dispositivos unidos",
-  sinDispositivos: "Todavía no se unió ningún dispositivo.",
-  estadosAcceso: { activo: "Activo", revocado: "Revocado", vencido: "Vencido" },
-  unidoHace: (t: string) => `Unido hace ${t}`,
+  desdeHace: (t: string) => `Desde ${t}`,
   revocar: "Revocar",
   cerrar: {
     boton: "Cerrar mesa",
@@ -41,8 +44,9 @@ export const TEXTOS_MOZO_MESAS = {
     cancelar: "Cancelar",
   },
   hechos: {
-    abierta: "Mesa abierta.",
-    regenerado: "Código regenerado.",
+    abierta: (n: number) => `Mesa ${n} abierta. Los comensales escanean el QR y vos los habilitás desde acá.`,
+    aceptado: "Pedido aceptado.",
+    rechazado: "Pedido rechazado.",
     revocado: "Acceso revocado.",
   },
 } as const;
