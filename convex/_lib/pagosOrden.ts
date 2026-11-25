@@ -6,7 +6,7 @@ import { audit } from "./audit";
 import { avisarPedidoNuevo } from "./avisosPedido";
 import { pedidoCobrado } from "./cobros";
 import { accessError } from "./errors";
-import { assertMonto, type MedioPago } from "./pagos";
+import { assertMonto, type CodigoRevision, type MedioPago } from "./pagos";
 import { programarReciboPago } from "./recibos";
 import { itemsDelPedido, subtotal } from "./pedidos";
 
@@ -189,16 +189,16 @@ export async function estadoPagoOnline(ctx: QueryCtx, o: Doc<"orders">) {
  * moves a payment to `approved` (and for a new approved row of a late approval), once per
  * approval. An online order waiting for its payment is released into the queue (the staff
  * "pedido nuevo" aviso fires now) and its other `pending` attempts are cancelled, so a second
- * checkout cannot charge it again. Returns a revision motivo when the money arrived for an
+ * checkout cannot charge it again. Returns a revision `{motivo, codigo}` when the money arrived for an
  * order that no longer waits for it (the owner decides, T6 refunds); null otherwise.
  */
-export async function onPagoAprobado(ctx: MutationCtx, payment: Doc<"payments">): Promise<string | null> {
+export async function onPagoAprobado(ctx: MutationCtx, payment: Doc<"payments">): Promise<{ motivo: string; codigo: CodigoRevision } | null> {
   const o = await ctx.db.get(payment.orderId);
   const p = o === null ? undefined : datosPago(o);
   if (o === null || p === undefined) return null;
-  if (o.estado === "cancelado") return "aprobado sobre un pedido cancelado";
-  if (p.pago !== "online") return "aprobado sobre un pedido que se cobra al retirar";
-  if (p.pagoAprobadoEn !== undefined) return "pago duplicado";
+  if (o.estado === "cancelado") return { motivo: "aprobado sobre un pedido cancelado", codigo: "pedido_cancelado" };
+  if (p.pago !== "online") return { motivo: "aprobado sobre un pedido que se cobra al retirar", codigo: "pedido_al_retirar" };
+  if (p.pagoAprobadoEn !== undefined) return { motivo: "pago duplicado", codigo: "pago_duplicado" };
   const en = Date.now();
   if (o.takeAway !== undefined) {
     await ctx.db.patch(o._id, { takeAway: { ...o.takeAway, pagoAprobadoEn: en } });

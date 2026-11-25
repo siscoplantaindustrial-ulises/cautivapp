@@ -56,6 +56,8 @@ export const AUDIT_CATALOG = {
   "payments.register": { entidad: "payments", motivoObligatorio: false },
   // pagos-mercadopago (S7, R7): a total or partial refund, always with a motivo.
   "payments.refund": { entidad: "payments", motivoObligatorio: true },
+  // panel-mobile-y-pagos S2: staff marks a payment under review as solved, always with a motivo.
+  "payments.revisionResolve": { entidad: "payments", motivoObligatorio: true },
   // mesas-y-sesiones S1: salon configuration (auditoria RF1: configuración).
   "salonSectors.configure": { entidad: "salonSectors", motivoObligatorio: false },
   "tables.configure": { entidad: "tables", motivoObligatorio: false },

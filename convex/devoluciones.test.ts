@@ -10,6 +10,8 @@ import { cartaDePrueba, pedidos } from "./_test/orders.helper";
 const fn = {
   lista: makeFunctionReference<"query">("devoluciones:lista"),
   devolver: makeFunctionReference<"mutation", Record<string, unknown>, { refundId: Id<"refunds"> }>("devoluciones:devolver"),
+  resolver: makeFunctionReference<"mutation", Record<string, unknown>, null>("devoluciones:resolverRevision"),
+  contadores: makeFunctionReference<"query", Record<string, never>, Record<string, number>>("panel:contadores"),
 };
 
 type Llamada = { url: string; method: string; headers: Record<string, string>; body: Record<string, unknown> | null };
@@ -462,5 +464,62 @@ describe("S7 L30: a total refund cancels the open order", () => {
     await c.devolver(10000);
     expect((await c.pedido())!.estado).toBe("pendiente");
     expect((await c.items()).every((i) => !i.anulado)).toBe(true);
+  });
+});
+
+describe("T2 S2: resolverRevision", () => {
+  const MOTIVO_REQUERIDO = "Indicá el motivo.";
+  const auditoria = (f: Awaited<ReturnType<typeof conPago>>["f"]) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
+
+  it("clears the review, audits who/when/motivo/previous review, and the Pagos counter drops", async () => {
+    const { f, paymentId, pago } = await conPago({ revision: true });
+    await f.t.run((ctx) => ctx.db.patch(paymentId, { revision: { motivo: "Monto distinto", en: 1, codigo: "monto_distinto" } }));
+    expect((await f.as("encargado").query(fn.contadores, {}))["/panel/pagos"]).toBe(1);
+    const antes = await pago();
+
+    await f.as("encargado").mutation(fn.resolver, { paymentId, motivo: "  Devolví el pago repetido  " });
+
+    const despues = (await pago())!;
+    expect(despues.revision).toBeUndefined();
+    expect(despues).toMatchObject({ estado: antes!.estado, monto: antes!.monto });
+    expect((await f.as("encargado").query(fn.contadores, {}))["/panel/pagos"]).toBe(0);
+    const filas = await auditoria(f);
+    expect(filas).toHaveLength(1);
+    expect(filas[0]).toMatchObject({
+      accion: "payments.revisionResolve",
+      entidad: "payments",
+      entidadId: paymentId,
+      userId: f.users.encargado,
+      motivo: "Devolví el pago repetido",
+      antes: expect.objectContaining({ revision: { motivo: "Monto distinto", en: 1, codigo: "monto_distinto" } }),
+    });
+    expect(filas[0]!.despues).toMatchObject({ revision: null });
+    expect((await f.as("encargado").query(fn.lista, {}))[0].revision).toBeNull();
+  });
+
+  it("a payment without a review is CONFLICT and nothing changes", async () => {
+    const { f, paymentId } = await conPago();
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(fn.resolver, { paymentId, motivo: "ya está" }), "CONFLICT", "Este pago no está en revisión.");
+  });
+
+  it("a missing or blank motivo is INVALID_INPUT and the review stays", async () => {
+    const { f, paymentId, pago } = await conPago({ revision: true });
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(fn.resolver, { paymentId, motivo: "   " }), "INVALID_INPUT", MOTIVO_REQUERIDO);
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(fn.resolver, { paymentId, motivo: "x".repeat(501) }), "INVALID_INPUT");
+    expect((await pago())!.revision).toBeDefined();
+  });
+
+  it("without payments.refund it is FORBIDDEN and nothing changes", async () => {
+    const { f, paymentId } = await conPago({ revision: true });
+    for (const quien of ["mozo", "cocina"] as const) {
+      await expectRejectedUnchanged(f, () => f.as(quien).mutation(fn.resolver, { paymentId, motivo: "x" }), "FORBIDDEN", MSG.noPermission);
+    }
+  });
+
+  it("the list exposes the review code (null for rows without one)", async () => {
+    const { f, paymentId } = await conPago({ revision: true });
+    expect((await f.as("encargado").query(fn.lista, {}))[0]).toMatchObject({ revision: "Monto distinto", revisionCodigo: null });
+    await f.t.run((ctx) => ctx.db.patch(paymentId, { revision: { motivo: "Monto distinto", en: 1, codigo: "monto_distinto" } }));
+    expect((await f.as("encargado").query(fn.lista, {}))[0]).toMatchObject({ revision: "Monto distinto", revisionCodigo: "monto_distinto" });
   });
 });

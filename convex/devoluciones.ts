@@ -61,6 +61,7 @@ export const lista = authQuery({
         monto: p.monto,
         estado: p.estado,
         revision: p.revision?.motivo ?? null,
+        revisionCodigo: p.revision?.codigo ?? null,
         registradoPor,
         pedido: { canal: order?.canal ?? null, estado: order?.estado ?? null, cliente },
         devuelto,
@@ -71,6 +72,32 @@ export const lista = authQuery({
       });
     }
     return out;
+  },
+});
+
+/**
+ * panel-mobile-y-pagos S2: staff marks a payment under review as solved. The motivo is mandatory
+ * (same rules as a refund); the review is cleared (so the Pagos counter drops) and the audit row
+ * keeps the previous review and the actor. A payment with no review is CONFLICT.
+ */
+export const resolverRevision = authMutation({
+  args: { paymentId: v.id("payments"), motivo: v.string() },
+  permission: "payments.refund",
+  handler: async (ctx, args): Promise<null> => {
+    const motivo = motivoValido(args.motivo);
+    const pago = await ctx.db.get(args.paymentId);
+    if (pago === null) throw accessError("NOT_FOUND");
+    if (pago.revision === undefined) throw accessError("CONFLICT", "Este pago no está en revisión.");
+    await ctx.db.patch(pago._id, { revision: undefined, actualizadoEn: Date.now() });
+    await audit(ctx, {
+      accion: "payments.revisionResolve",
+      entidad: "payments",
+      id: pago._id,
+      antes: { estado: pago.estado, revision: pago.revision },
+      despues: { estado: pago.estado, revision: null },
+      motivo,
+    });
+    return null;
   },
 });
 

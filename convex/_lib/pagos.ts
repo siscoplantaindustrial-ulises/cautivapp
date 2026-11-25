@@ -31,6 +31,38 @@ export const paymentEstadoValidator = v.union(
   v.literal("refunded"),
 );
 
+/**
+ * Closed set of causes a payment can be flagged for review (one per `marcarRevision` cause).
+ * Stored in `payments.revision.codigo`; optional there, so older rows (no code) stay valid.
+ */
+export const CODIGOS_REVISION = [
+  "monto_invalido",
+  "moneda",
+  "monto_distinto",
+  "devolucion_externa",
+  "estado_desconocido",
+  "estado_invalido",
+  "pago_duplicado",
+  "intento_cerrado",
+  "intento_con_otro_pago",
+  "pedido_cancelado",
+  "pedido_al_retirar",
+] as const;
+export type CodigoRevision = (typeof CODIGOS_REVISION)[number];
+export const codigoRevisionValidator = v.union(
+  v.literal("monto_invalido"),
+  v.literal("moneda"),
+  v.literal("monto_distinto"),
+  v.literal("devolucion_externa"),
+  v.literal("estado_desconocido"),
+  v.literal("estado_invalido"),
+  v.literal("pago_duplicado"),
+  v.literal("intento_cerrado"),
+  v.literal("intento_con_otro_pago"),
+  v.literal("pedido_cancelado"),
+  v.literal("pedido_al_retirar"),
+);
+
 export const MEDIOS = ["mercadopago", "efectivo", "transferencia"] as const;
 export type MedioPago = (typeof MEDIOS)[number];
 export const medioValidator = v.union(

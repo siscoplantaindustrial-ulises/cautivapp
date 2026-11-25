@@ -425,6 +425,7 @@ export const copy = {
       "orders.cancel": "Canceló un pedido",
       "payments.revision": "Marcó un pago para revisión",
       "payments.register": "Registró un pago manual",
+      "payments.revisionResolve": "Marcó como solucionada la revisión de un pago",
       "payments.refund": "Devolvió un pago",
       "salonSectors.configure": "Configuró un sector del salón",
       "tables.configure": "Configuró una mesa",
