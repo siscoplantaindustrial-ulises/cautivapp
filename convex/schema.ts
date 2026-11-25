@@ -319,9 +319,12 @@ export default defineSchema({
     ),
     /** mesas-y-sesiones S14: the table session of a mesa order (filled by comandas-mozo). */
     sessionId: v.optional(v.id("tableSessions")),
+    /** comandas-mozo S8 S11: the waiter's client key of one "Enviar"; a retry returns this order. */
+    claveEnvio: v.optional(v.string()),
   })
     .index("by_estado", ["estado"])
     .index("by_session", ["sessionId"])
+    .index("by_clave_envio", ["claveEnvio"])
     .index("by_takeaway_token", ["takeAway.token"])
     .index("by_takeaway_telefono", ["takeAway.telefono"])
     .index("by_vianda_token", ["vianda.token"])
