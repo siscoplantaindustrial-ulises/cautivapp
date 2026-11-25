@@ -108,12 +108,17 @@ export const PUBLIC_LEVEL = [
   "takeaway:seguimiento",
   "recibos:porToken",
   "viandas:menus",
+  // mesas-y-sesiones: the QR landing and the diner's session, read with a valid access only (R8).
+  "mesas:porQr",
+  "mesas:sesion",
+  "mesas:estadoAcceso",
 ];
 /**
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
  * each validates every input itself and returns only what the caller created.
  */
 export const PUBLIC_MUTATIONS = [
+  "mesas:solicitar",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",

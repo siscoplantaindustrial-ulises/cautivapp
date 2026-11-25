@@ -71,7 +71,8 @@ export const copy = {
       { label: "Mis mesas", href: "/mozo", icono: "mesa", disponible: true, permiso: "tables.open" },
       { label: "Llamados", href: "/mozo/llamados", icono: "llamados", disponible: false, permiso: "calls.attend" },
     ],
-    vacio: { titulo: "Salón tranquilo", texto: "Cuando tengas mesas asignadas, aparecen acá." },
+    cargando: "Cargando las mesas…",
+    vacio: { titulo: "Salón tranquilo", texto: "Cuando haya mesas activas en el salón, aparecen acá." },
   },
   cocina: {
     titulo: "Cocina",
@@ -131,7 +132,7 @@ export const copy = {
     titulo: "Panel",
     nav: [
       { label: "Hoy", href: "/panel", icono: "inicio", disponible: true, permiso: "orders.read" },
-      { label: "Salón", href: "/panel/salon", icono: "salon", disponible: false, permiso: "tables.open" },
+      { label: "Salón", href: "/panel/salon", icono: "salon", disponible: true, permiso: "tables.open" },
       { label: "Pedidos", href: "/panel/pedidos", icono: "pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", icono: "olla", disponible: true, permiso: "orders.read" },
       { label: "Pagos", href: "/panel/pagos", icono: "pagos", disponible: true, permiso: "payments.refund" },
@@ -424,6 +425,13 @@ export const copy = {
       "payments.revision": "Marcó un pago para revisión",
       "payments.register": "Registró un pago manual",
       "payments.refund": "Devolvió un pago",
+      "salonSectors.configure": "Configuró un sector del salón",
+      "tables.configure": "Configuró una mesa",
+      "tables.open": "Abrió una mesa",
+      "tables.close": "Cerró una mesa",
+      "tables.acceptAccess": "Aceptó el ingreso de un dispositivo",
+      "tables.rejectAccess": "Rechazó el ingreso de un dispositivo",
+      "tables.revokeAccess": "Revocó el acceso de un dispositivo",
     },
     entidades: {
       memberships: "Personal",
@@ -435,6 +443,10 @@ export const copy = {
       orders: "Pedidos",
       orderItems: "Ítems de pedidos",
       payments: "Pagos",
+      salonSectors: "Sectores del salón",
+      tables: "Mesas",
+      tableSessions: "Sesiones de mesa",
+      tableAccesses: "Accesos a mesas",
     },
     claves: {
       email: "Email",

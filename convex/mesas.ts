@@ -1,0 +1,271 @@
+import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
+import { audit } from "./_lib/audit";
+import { encolarAviso } from "./_lib/avisos";
+import { accessError } from "./_lib/errors";
+import {
+  AVISO_VENTANA_MS,
+  COMENSALES_MAX,
+  MESAS_MSG,
+  PENDIENTES_MAX,
+  accesoAuditable,
+  accesoDelToken,
+  accesosDe,
+  aleatorioHex,
+  esDispositivo,
+  esQrId,
+  mesaPorQr,
+  pendientesDe,
+  sesionAbierta,
+  sesionAuditable,
+  sesionDelAcceso,
+  sha256Hex,
+  solicitudVencida,
+  tieneSaldoPendiente,
+} from "./_lib/mesas";
+import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
+
+/**
+ * mesas-y-sesiones S2-S6, S8-S19 (L11: no code): table sessions; a diner's device requests
+ * entry with `solicitar` (a `pendiente` access with a hashed token) and a waiter with
+ * `tables.open` accepts or rejects it. `solicitar` never throws on business outcomes.
+ */
+
+export const abrir = authMutation({
+  args: { mesaId: v.id("tables"), comensales: v.number() },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const mesa = await ctx.db.get(args.mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    if (!mesa.activa) throw accessError("INVALID_INPUT", MESAS_MSG.inactiva);
+    if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
+      throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
+    }
+    if ((await sesionAbierta(ctx.db, mesa._id)) !== null) throw accessError("CONFLICT", MESAS_MSG.yaAbierta);
+    const sessionId = await ctx.db.insert("tableSessions", {
+      tableId: mesa._id,
+      estado: "abierta",
+      comensales: args.comensales,
+      abiertaPor: ctx.user._id,
+      abiertaEn: Date.now(),
+    });
+    const sesion = (await ctx.db.get(sessionId))!;
+    await audit(ctx, {
+      accion: "tables.open",
+      entidad: "tableSessions",
+      id: sessionId,
+      antes: null,
+      despues: sesionAuditable(sesion),
+    });
+    return { sessionId };
+  },
+});
+
+export const cerrar = authMutation({
+  args: { sessionId: v.id("tableSessions"), motivo: v.optional(v.string()) },
+  permission: "tables.close",
+  handler: async (ctx, args) => {
+    const antes = await ctx.db.get(args.sessionId);
+    if (antes === null) throw accessError("NOT_FOUND");
+    if (antes.estado !== "abierta") throw accessError("INVALID_TRANSITION", MESAS_MSG.cerrada);
+    const motivo = args.motivo?.trim() ?? "";
+    if (motivo === "" && (await tieneSaldoPendiente(ctx.db, antes._id))) {
+      throw accessError("INVALID_INPUT", MESAS_MSG.saldo);
+    }
+    const ahora = Date.now();
+    await ctx.db.patch(antes._id, {
+      estado: "cerrada",
+      cerradaPor: ctx.user._id,
+      cerradaEn: ahora,
+      ...(motivo !== "" ? { motivoCierre: motivo } : {}),
+    });
+    for (const a of await accesosDe(ctx.db, antes._id)) {
+      if (a.estado === "activo" || a.estado === "pendiente") {
+        await ctx.db.patch(a._id, { estado: "vencido", finalizadoEn: ahora });
+      }
+    }
+    const despues = (await ctx.db.get(antes._id))!;
+    await audit(ctx, {
+      accion: "tables.close",
+      entidad: "tableSessions",
+      id: antes._id,
+      antes: sesionAuditable(antes),
+      despues: sesionAuditable(despues),
+      ...(motivo !== "" ? { motivo } : {}),
+    });
+    return null;
+  },
+});
+
+export const dispositivos = authQuery({
+  args: { sessionId: v.id("tableSessions") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const todos = await accesosDe(ctx.db, args.sessionId);
+    return todos.map((a) => ({ _id: a._id, estado: a.estado, creadoEn: a.creadoEn }));
+  },
+});
+
+export const revocar = authMutation({
+  args: { accesoId: v.id("tableAccesses") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const antes = await ctx.db.get(args.accesoId);
+    if (antes === null) throw accessError("NOT_FOUND");
+    if (antes.estado !== "activo") throw accessError("INVALID_TRANSITION", MESAS_MSG.accesoInactivo);
+    const ahora = Date.now();
+    await ctx.db.patch(antes._id, { estado: "revocado", finalizadoEn: ahora });
+    await audit(ctx, {
+      accion: "tables.revokeAccess",
+      entidad: "tableAccesses",
+      id: antes._id,
+      antes: { sessionId: antes.sessionId, estado: antes.estado, creadoEn: antes.creadoEn },
+      despues: { sessionId: antes.sessionId, estado: "revocado", creadoEn: antes.creadoEn, finalizadoEn: ahora },
+    });
+    return null;
+  },
+});
+
+export const porQr = publicQuery({
+  args: { qrId: v.string() },
+  handler: async (ctx, args) => {
+    if (!esQrId(args.qrId)) return null;
+    const mesa = await mesaPorQr(ctx.db, args.qrId);
+    if (mesa === null || !mesa.activa) return null;
+    return { numero: mesa.numero, abierta: (await sesionAbierta(ctx.db, mesa._id)) !== null };
+  },
+});
+
+type Solicitar =
+  | { ok: true; token: string }
+  | { ok: false; motivo: "sin_sesion" | "muchos"; mensaje: string };
+
+/**
+ * A diner device asks to enter the open session of a table. Tokens are stored hashed, so an
+ * earlier token can never be returned: every request issues a fresh token. Re-request rules:
+ * - the device's previous `pendiente` access in this session becomes `vencido` (one pending
+ *   request per device; scanning again replaces it and does not count twice toward the cap);
+ * - a device that already has an `activo` access may ask again (it may have lost its
+ *   localStorage token); the old access stays valid until the new request is accepted, then
+ *   `aceptar` revokes it.
+ */
+export const solicitar = publicMutation({
+  args: { qrId: v.string(), dispositivo: v.string() },
+  handler: async (ctx, args): Promise<Solicitar> => {
+    if (!esDispositivo(args.dispositivo)) throw accessError("INVALID_INPUT");
+    if (!esQrId(args.qrId)) throw accessError("NOT_FOUND");
+    const mesa = await mesaPorQr(ctx.db, args.qrId);
+    if (mesa === null || !mesa.activa) throw accessError("NOT_FOUND");
+    const sesion = await sesionAbierta(ctx.db, mesa._id);
+    if (sesion === null) return { ok: false, motivo: "sin_sesion", mensaje: MESAS_MSG.sinSesion };
+    const ahora = Date.now();
+    const pendientes = await pendientesDe(ctx.db, sesion._id, ahora);
+    const propias = pendientes.filter((a) => a.dispositivo === args.dispositivo);
+    if (pendientes.length - propias.length >= PENDIENTES_MAX) {
+      return { ok: false, motivo: "muchos", mensaje: MESAS_MSG.muchos };
+    }
+    for (const a of await accesosDe(ctx.db, sesion._id)) {
+      if (a.estado === "pendiente" && a.dispositivo === args.dispositivo) {
+        await ctx.db.patch(a._id, { estado: "vencido", finalizadoEn: ahora });
+      }
+    }
+    const token = aleatorioHex(32);
+    await ctx.db.insert("tableAccesses", {
+      sessionId: sesion._id,
+      tokenHash: await sha256Hex(token),
+      dispositivo: args.dispositivo,
+      estado: "pendiente",
+      creadoEn: ahora,
+    });
+    await encolarAviso(
+      ctx,
+      {
+        clave: `mesa.ingreso:${sesion._id}:${Math.floor(ahora / AVISO_VENTANA_MS)}`,
+        titulo: "Quieren entrar a la mesa",
+        cuerpo: `Mesa ${mesa.numero}`,
+        url: "/mozo",
+      },
+      [sesion.abiertaPor],
+    );
+    return { ok: true, token };
+  },
+});
+
+export const estadoAcceso = publicQuery({
+  args: { qrId: v.string(), token: v.string() },
+  handler: async (ctx, args) => {
+    const r = await accesoDelToken(ctx.db, args.qrId, args.token, Date.now());
+    return r === null ? null : { estado: r.estado };
+  },
+});
+
+export const solicitudes = authQuery({
+  args: { sessionId: v.id("tableSessions") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const filas = await pendientesDe(ctx.db, args.sessionId, Date.now());
+    return filas.map((a) => ({ _id: a._id, solicitadoEn: a.creadoEn }));
+  },
+});
+
+async function pendienteOError(ctx: { db: DatabaseReader }, id: Id<"tableAccesses">) {
+  const antes = await ctx.db.get(id);
+  if (antes === null) throw accessError("NOT_FOUND");
+  if (antes.estado !== "pendiente" || solicitudVencida(antes, Date.now())) {
+    throw accessError("INVALID_TRANSITION", MESAS_MSG.noPendiente);
+  }
+  return antes;
+}
+
+export const aceptar = authMutation({
+  args: { accesoId: v.id("tableAccesses") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const antes = await pendienteOError(ctx, args.accesoId);
+    const ahora = Date.now();
+    // The same device keeps a single active access per session.
+    for (const a of await accesosDe(ctx.db, antes.sessionId)) {
+      if (a._id !== antes._id && a.estado === "activo" && a.dispositivo === antes.dispositivo) {
+        await ctx.db.patch(a._id, { estado: "revocado", finalizadoEn: ahora });
+      }
+    }
+    await ctx.db.patch(antes._id, { estado: "activo", resueltoPor: ctx.user._id, resueltoEn: ahora });
+    await audit(ctx, {
+      accion: "tables.acceptAccess",
+      entidad: "tableAccesses",
+      id: antes._id,
+      antes: accesoAuditable(antes),
+      despues: accesoAuditable((await ctx.db.get(antes._id))!),
+    });
+    return null;
+  },
+});
+
+export const rechazar = authMutation({
+  args: { accesoId: v.id("tableAccesses") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const antes = await pendienteOError(ctx, args.accesoId);
+    const ahora = Date.now();
+    await ctx.db.patch(antes._id, { estado: "rechazado", resueltoPor: ctx.user._id, resueltoEn: ahora, finalizadoEn: ahora });
+    await audit(ctx, {
+      accion: "tables.rejectAccess",
+      entidad: "tableAccesses",
+      id: antes._id,
+      antes: accesoAuditable(antes),
+      despues: accesoAuditable((await ctx.db.get(antes._id))!),
+    });
+    return null;
+  },
+});
+
+export const sesion = publicQuery({
+  args: { qrId: v.string(), token: v.string() },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) return null;
+    const sector = r.mesa.sectorId === undefined ? null : ((await ctx.db.get(r.mesa.sectorId))?.nombre ?? null);
+    return { numero: r.mesa.numero, sector, comensales: r.sesion.comensales, abiertaEn: r.sesion.abiertaEn };
+  },
+});

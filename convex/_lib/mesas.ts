@@ -1,0 +1,143 @@
+import type { Doc, Id } from "../_generated/dataModel";
+import type { DatabaseReader } from "../_generated/server";
+import { pedidoCobrado } from "./cobros";
+
+/** mesas-y-sesiones: tokens and limits of table sessions (ADR-003, L11: no code). */
+
+/** L12: a pending entry request expires after 10 minutes. */
+export const SOLICITUD_VENCE_MS = 10 * 60_000;
+/** L12: pending (non-expired) entry requests allowed per session. */
+export const PENDIENTES_MAX = 10;
+/** L12: one push to the opener per table per minute. */
+export const AVISO_VENTANA_MS = 60_000;
+export const COMENSALES_MAX = 50;
+
+export const MESAS_MSG = {
+  comensales: `La cantidad de comensales tiene que ser un entero entre 1 y ${COMENSALES_MAX}.`,
+  inactiva: "La mesa no está activa.",
+  yaAbierta: "La mesa ya está abierta.",
+  abierta: "La mesa está abierta.",
+  cerrada: "La mesa ya está cerrada.",
+  saldo: "La mesa tiene saldo pendiente: indicá el motivo para cerrarla.",
+  accesoInactivo: "Ese acceso ya no está activo.",
+  sinSesion: "La mesa no está abierta.",
+  muchos: "Hay muchos pedidos de ingreso; llamá al mozo.",
+  noPendiente: "Ese pedido ya no está pendiente.",
+} as const;
+
+const QR_ID = /^[0-9a-f]{32}$/;
+const TOKEN = /^[0-9a-f]{64}$/;
+const DISPOSITIVO = /^[A-Za-z0-9_-]{16,64}$/;
+
+export const esQrId = (s: string) => QR_ID.test(s);
+export const esToken = (s: string) => TOKEN.test(s);
+export const esDispositivo = (s: string) => DISPOSITIVO.test(s);
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function aleatorioHex(bytes: number): string {
+  return hex(crypto.getRandomValues(new Uint8Array(bytes)));
+}
+
+export async function sha256Hex(texto: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return hex(new Uint8Array(digest));
+}
+
+export function mesaPorQr(db: DatabaseReader, qrId: string) {
+  return db
+    .query("tables")
+    .withIndex("by_qr", (q) => q.eq("qrId", qrId))
+    .first();
+}
+
+/** R9: the only open session of a table, if any. */
+export function sesionAbierta(db: DatabaseReader, tableId: Id<"tables">) {
+  return db
+    .query("tableSessions")
+    .withIndex("by_table_estado", (q) => q.eq("tableId", tableId).eq("estado", "abierta"))
+    .first();
+}
+
+export function accesosDe(db: DatabaseReader, sessionId: Id<"tableSessions">) {
+  return db
+    .query("tableAccesses")
+    .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+    .collect();
+}
+
+/** L12: a pending request older than 10 minutes reads as expired (computed on read). */
+export const solicitudVencida = (a: Doc<"tableAccesses">, ahora: number) =>
+  a.estado === "pendiente" && ahora - a.creadoEn >= SOLICITUD_VENCE_MS;
+
+/** Pending, non-expired entry requests of a session. */
+export async function pendientesDe(db: DatabaseReader, sessionId: Id<"tableSessions">, ahora: number) {
+  const filas = await db
+    .query("tableAccesses")
+    .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", "pendiente"))
+    .collect();
+  return filas.filter((a) => !solicitudVencida(a, ahora));
+}
+
+/** R10: an order of the session that is neither cancelled nor collected. */
+export async function tieneSaldoPendiente(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<boolean> {
+  const pedidos = await db
+    .query("orders")
+    .withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+    .collect();
+  for (const p of pedidos) {
+    if (p.estado !== "cancelado" && !(await pedidoCobrado({ db }, p))) return true;
+  }
+  return false;
+}
+
+/** What audit rows keep of a session. */
+export function sesionAuditable(s: Doc<"tableSessions">) {
+  return {
+    tableId: s.tableId,
+    estado: s.estado,
+    comensales: s.comensales,
+    abiertaPor: s.abiertaPor,
+    abiertaEn: s.abiertaEn,
+    cerradaPor: s.cerradaPor ?? null,
+    cerradaEn: s.cerradaEn ?? null,
+  };
+}
+
+/** What audit rows keep of an access: never the token, its hash or the device id. */
+export function accesoAuditable(a: Doc<"tableAccesses">) {
+  return {
+    sessionId: a.sessionId,
+    estado: a.estado,
+    creadoEn: a.creadoEn,
+    resueltoPor: a.resueltoPor ?? null,
+    resueltoEn: a.resueltoEn ?? null,
+    finalizadoEn: a.finalizadoEn ?? null,
+  };
+}
+
+/** The access (any state) of a token on this table, with its effective state; else null. */
+export async function accesoDelToken(db: DatabaseReader, qrId: string, token: string, ahora: number) {
+  if (!esQrId(qrId) || !esToken(token)) return null;
+  const mesa = await mesaPorQr(db, qrId);
+  if (mesa === null || !mesa.activa) return null;
+  const tokenHash = await sha256Hex(token);
+  const acceso = await db
+    .query("tableAccesses")
+    .withIndex("by_token_hash", (q) => q.eq("tokenHash", tokenHash))
+    .first();
+  if (acceso === null) return null;
+  const sesion = await db.get(acceso.sessionId);
+  if (sesion === null || sesion.tableId !== mesa._id) return null;
+  const estado = solicitudVencida(acceso, ahora) ? ("vencido" as const) : acceso.estado;
+  return { mesa, sesion, acceso, estado };
+}
+
+/** R8: the open session a diner token gives access to, for this table only; else null. */
+export async function sesionDelAcceso(db: DatabaseReader, qrId: string, token: string) {
+  const r = await accesoDelToken(db, qrId, token, Date.now());
+  if (r === null || r.estado !== "activo" || r.sesion.estado !== "abierta") return null;
+  return { mesa: r.mesa, sesion: r.sesion, acceso: r.acceso };
+}

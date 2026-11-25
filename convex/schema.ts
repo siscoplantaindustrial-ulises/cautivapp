@@ -123,6 +123,76 @@ export default defineSchema({
   productionSectors: defineTable({ nombre: v.string() }).index("by_nombre", ["nombre"]),
 
   /**
+   * mesas-y-sesiones S1 (L2): salon sectors (Salón, Vereda, Patio…), managed in the panel.
+   * Unrelated to `productionSectors`. `nombreClave` is the lowercase name, unique.
+   */
+  salonSectors: defineTable({
+    nombre: v.string(),
+    nombreClave: v.string(),
+    activo: v.boolean(),
+  }).index("by_nombre_clave", ["nombreClave"]),
+
+  /**
+   * mesas-y-sesiones S1 + S7: the bar's tables. `qrId` is the random id printed in the
+   * table's QR (R1: never the number). `estado` (libre/ocupada) is derived from the open
+   * session, never stored.
+   */
+  tables: defineTable({
+    numero: v.number(),
+    sectorId: v.optional(v.id("salonSectors")),
+    qrId: v.string(),
+    activa: v.boolean(),
+  })
+    .index("by_numero", ["numero"])
+    .index("by_qr", ["qrId"]),
+
+  /**
+   * mesas-y-sesiones S8 (R2, R9): one seating of a table. The 6-digit code is stored only as
+   * `codigoHash` = sha256(`codigoSal` + code) (R2); it is shown to staff once, on open or
+   * regenerate. `fallidos` counts wrong codes since the last lock or regeneration;
+   * five lock joining until `bloqueadaHasta` (R4).
+   */
+  tableSessions: defineTable({
+    tableId: v.id("tables"),
+    estado: v.union(v.literal("abierta"), v.literal("cerrada")),
+    comensales: v.number(),
+    abiertaPor: v.id("users"),
+    abiertaEn: v.number(),
+    cerradaPor: v.optional(v.id("users")),
+    cerradaEn: v.optional(v.number()),
+    motivoCierre: v.optional(v.string()),
+  })
+    .index("by_table_estado", ["tableId", "estado"])
+    .index("by_estado", ["estado"]),
+
+  /**
+   * mesas-y-sesiones S11 (R5, L11): a diner device's entry request and access to one session.
+   * Only the sha256 of the random token is stored. Starts `pendiente` (`creadoEn` = request
+   * time; reads as `vencido` after 10 minutes); a waiter moves it to `activo` or `rechazado`
+   * (`resueltoPor`/`resueltoEn`). `vencido` when the session closes (R7), `revocado` by
+   * staff or when the same device is accepted again.
+   */
+  tableAccesses: defineTable({
+    sessionId: v.id("tableSessions"),
+    tokenHash: v.string(),
+    dispositivo: v.string(),
+    estado: v.union(
+      v.literal("pendiente"),
+      v.literal("activo"),
+      v.literal("rechazado"),
+      v.literal("revocado"),
+      v.literal("vencido"),
+    ),
+    creadoEn: v.number(),
+    resueltoPor: v.optional(v.id("users")),
+    resueltoEn: v.optional(v.number()),
+    finalizadoEn: v.optional(v.number()),
+  })
+    .index("by_token_hash", ["tokenHash"])
+    .index("by_session", ["sessionId"])
+    .index("by_session_estado", ["sessionId", "estado"]),
+
+  /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
    * counts edits by `actualizar`: an update that carries a stale version still wins but
    * reports `sobrescribio` (S14). `orden` is 1-based within its scope.
@@ -247,8 +317,11 @@ export default defineSchema({
         cobradoPor: v.optional(v.id("users")),
       }),
     ),
+    /** mesas-y-sesiones S14: the table session of a mesa order (filled by comandas-mozo). */
+    sessionId: v.optional(v.id("tableSessions")),
   })
     .index("by_estado", ["estado"])
+    .index("by_session", ["sessionId"])
     .index("by_takeaway_token", ["takeAway.token"])
     .index("by_takeaway_telefono", ["takeAway.telefono"])
     .index("by_vianda_token", ["vianda.token"])

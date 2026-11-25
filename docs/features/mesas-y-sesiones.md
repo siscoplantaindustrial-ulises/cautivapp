@@ -62,4 +62,27 @@ roles-y-acceso, avisos.
 Comensal que comparte el código con alguien fuera del bar: mitigado con revocación y cierre.
 
 ## 14. Decisiones pendientes
-Sectores del salón.
+Resueltas (24/11/2026):
+- Sectores del salón: es una lista que se administra en el panel. Cada mesa elige uno opcional.
+- Ingreso sin código (enmienda de ADR-003): el código de 6 dígitos se eliminó. El comensal escanea el QR impreso y pide ingreso, y cualquier mozo con `tables.open` lo acepta o lo rechaza. El mozo que abrió la mesa recibe un push, como máximo uno por minuto por mesa. Reemplaza R2 (código), R3 (código vigente), R4 (bloqueo por códigos) y R6 (regenerar).
+- Límites: un pedido pendiente por dispositivo y sesión, 10 pendientes por sesión y vencimiento a los 10 minutos. El límite por IP queda pendiente, porque Convex no ve la IP del cliente.
+
+## 15. Estado de implementación (24/11/2026)
+Ver `odd/tasks/mesas-y-sesiones.md`.
+- Panel → Salón:
+  - alta y edición de sectores y mesas, con `settings.manage`;
+  - listado para quien tiene `tables.open`;
+  - hoja de QR para imprimir (`/m/<qrId>`).
+- Mozo → Mis mesas:
+  - abrir con cantidad de comensales;
+  - aceptar o rechazar pedidos de ingreso, desde una franja arriba de todo o desde el detalle de la mesa;
+  - ver los dispositivos y revocarlos;
+  - cerrar la mesa, con motivo si tiene saldo pendiente (R10).
+- Comensal:
+  - el QR sin sesión lleva a la carta; con sesión, un botón "Pedir ingreso a la mesa N" y la espera "Esperando que el mozo te habilite", que pasa sola a `/mesa` cuando el mozo acepta;
+  - cada dispositivo tiene su propio acceso;
+  - `/mesa` muestra la mesa unida.
+- Pendiente:
+  - la reserva asociada (llega con reservas);
+  - el límite por IP;
+  - los pedidos de la mesa (comandas-mozo) y la cuenta (cuenta-en-vivo).

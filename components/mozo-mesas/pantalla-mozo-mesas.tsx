@@ -1,0 +1,288 @@
+"use client";
+
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useState } from "react";
+import type { BarCopy } from "@/bars";
+import { TEXTOS_MOZO_MESAS as t } from "@/bars/la-cautiva/textos-mozo-mesas";
+import { useAcceso } from "@/components/acceso/contexto";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { Vacio } from "@/components/vacio";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { agruparPorSector, esSaldoPendiente, hace, mesasConPedidos, tiempoAbierta } from "@/lib/mozo-mesas/mesas";
+
+type Mesa = FunctionReturnType<typeof api.salon.mesas>[number];
+type Sesion = NonNullable<Mesa["sesion"]>;
+
+const CADA_30S = 30_000;
+
+/** Hora actual; `null` hasta montar (leer el reloj en el render rompe el prerender). */
+function useAhora(): number | null {
+  const [ahora, setAhora] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setAhora(Date.now());
+    const primero = setTimeout(tick, 0);
+    const id = setInterval(tick, CADA_30S);
+    return () => {
+      clearTimeout(primero);
+      clearInterval(id);
+    };
+  }, []);
+  return ahora;
+}
+
+function mensajeDe(e: unknown): string {
+  const data: unknown = (e as { data?: unknown } | null)?.data;
+  const m = typeof data === "object" && data !== null ? (data as { message?: unknown }).message : undefined;
+  return typeof m === "string" ? m : "";
+}
+
+/**
+ * `/mozo`: mis mesas por sector, abrir/cerrar, pedidos de ingreso y dispositivos (mesas-y-sesiones T4/T10).
+ * Arriba, una franja "Pedidos de ingreso" con Aceptar/Rechazar por mesa; en la grilla, las mesas con
+ * pedidos se resaltan y van primero dentro de su sector.
+ */
+export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
+  const mesas = useQuery(api.salon.mesas, {});
+  const ahora = useAhora();
+  const [elegida, setElegida] = useState<Id<"tables"> | null>(null);
+
+  const mesa = mesas?.find((m) => m._id === elegida) ?? null;
+  if (mesa) return <DetalleMesa mesa={mesa} copy={copy} ahora={ahora} volver={() => setElegida(null)} />;
+
+  const activas = mesas?.filter((m) => m.activa) ?? [];
+  const conPedidos = mesasConPedidos(activas);
+  return (
+    <div className="flex flex-col gap-6">
+      {conPedidos.length > 0 && (
+        <section aria-label={t.pedidos.titulo} className="flex flex-col gap-3">
+          <h2 className="cartel text-2xl">{t.pedidos.titulo}</h2>
+          {conPedidos.map((m) => (
+            <div key={m._id} className={`${tarjeta} flex flex-col gap-3 border-2 border-accent`}>
+              <h3 className="cartel text-2xl">{t.mesa(m.numero)}</h3>
+              {m.sesion && <ListaPedidos sessionId={m.sesion._id} copy={copy} ahora={ahora} />}
+            </div>
+          ))}
+        </section>
+      )}
+      {mesas === undefined ? (
+        <p role="status" className="text-text-muted">{t.cargando}</p>
+      ) : activas.length === 0 ? (
+        <Vacio {...t.sinMesas} />
+      ) : (
+        agruparPorSector(activas, t.sinSector).map((g) => (
+          <section key={g.nombre} aria-label={g.nombre} className="flex flex-col gap-3">
+            <h2 className="cartel text-2xl">{g.nombre}</h2>
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {g.mesas.map((m) => (
+                <li key={m._id}>
+                  <TarjetaMesa mesa={m} ahora={ahora} alElegir={() => setElegida(m._id)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | null; alElegir: () => void }) {
+  const s = mesa.sesion;
+  const pedidos = s?.pendientes ?? 0;
+  return (
+    <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full flex-col items-start gap-2 text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="cartel text-3xl">{t.mesa(mesa.numero)}</span>
+        <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
+      </span>
+      {s && (
+        <span className="flex flex-col gap-1 text-sm text-text-muted">
+          <span>{t.comensales(s.comensales)}</span>
+          {ahora !== null && <span>{t.abiertaHace(tiempoAbierta(s.abiertaEn, ahora))}</span>}
+          <span>{t.dispositivos(s.dispositivos)}</span>
+        </span>
+      )}
+      {pedidos > 0 && <span className={`${insigniaAcento} animate-pulse`}>{t.quiereEntrar(pedidos)}</span>}
+    </button>
+  );
+}
+
+function ListaPedidos({ sessionId, copy, ahora }: { sessionId: Id<"tableSessions">; copy: BarCopy; ahora: number | null }) {
+  const pedidos = useQuery(api.mesas.solicitudes, { sessionId });
+  const aceptar = useMutation(api.mesas.aceptar);
+  const rechazar = useMutation(api.mesas.rechazar);
+  const accion = useAccion(copy.erroresApi);
+  if (pedidos === undefined) return <p role="status" className="text-text-muted">{t.cargando}</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      {pedidos.length === 0 && <p className="text-text-muted">{t.pedidos.sinPedidos}</p>}
+      <ul className="flex flex-col gap-3">
+        {pedidos.map((p) => (
+          <li key={p._id} className="flex flex-col gap-2">
+            {ahora !== null && <span className="font-semibold">{t.pedidos.pidioHace(hace(p.solicitadoEn, ahora))}</span>}
+            <span className="grid grid-cols-2 gap-3">
+              <button type="button" className={`${botonPrincipal} min-h-14 text-lg`} disabled={accion.pendiente} onClick={() => accion.correr(() => aceptar({ accesoId: p._id }), t.hechos.aceptado)}>
+                {t.pedidos.aceptar}
+              </button>
+              <button type="button" className={`${botonPeligro} min-h-14 text-lg`} disabled={accion.pendiente} onClick={() => accion.correr(() => rechazar({ accesoId: p._id }), t.hechos.rechazado)}>
+                {t.pedidos.rechazar}
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Avisos error={accion.error} hecho={accion.hecho} />
+    </div>
+  );
+}
+
+function DetalleMesa({ mesa, copy, ahora, volver }: { mesa: Mesa; copy: BarCopy; ahora: number | null; volver: () => void }) {
+  const permisos = useAcceso()?.permisos ?? [];
+  const s = mesa.sesion;
+  const [abierta, setAbierta] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-5">
+      <button type="button" className={`${botonSecundario} self-start`} onClick={volver}>
+        ← {t.volver}
+      </button>
+      <h2 className="cartel text-4xl">{t.mesa(mesa.numero)}</h2>
+      {s ? (
+        <MesaOcupada sesion={s} confirmacion={abierta} copy={copy} ahora={ahora} puedeCerrar={permisos.includes("tables.close")} alCerrar={volver} />
+      ) : (
+        <AbrirMesa mesaId={mesa._id} numero={mesa.numero} copy={copy} alAbrir={setAbierta} />
+      )}
+    </div>
+  );
+}
+
+function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; numero: number; copy: BarCopy; alAbrir: (aviso: string) => void }) {
+  const abrir = useMutation(api.mesas.abrir);
+  const accion = useAccion(copy.erroresApi);
+  const [texto, setTexto] = useState("");
+  const n = Number(texto);
+  const valido = texto !== "" && Number.isInteger(n) && n >= 1 && n <= 50;
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valido) return;
+    await accion.correr(async () => {
+      await abrir({ mesaId, comensales: n });
+      alAbrir(t.hechos.abierta(numero));
+    }, "");
+  }
+
+  return (
+    <form onSubmit={enviar} className={`${tarjeta} flex flex-col gap-3`}>
+      <label className={etiqueta}>
+        {t.abrir.comensales}
+        <input className={campo} type="number" inputMode="numeric" min={1} max={50} value={texto} onChange={(e) => setTexto(e.target.value)} />
+        <span className="font-normal">{t.abrir.ayuda}</span>
+      </label>
+      {texto !== "" && !valido && <p role="alert" className="font-semibold text-danger">{t.abrir.invalido}</p>}
+      <Avisos error={accion.error} hecho={null} />
+      <button type="submit" className={botonPrincipal} disabled={!valido || accion.pendiente}>
+        {t.abrir.confirmar}
+      </button>
+    </form>
+  );
+}
+
+function MesaOcupada({ sesion, confirmacion, copy, ahora, puedeCerrar, alCerrar }: { sesion: Sesion; confirmacion: string | null; copy: BarCopy; ahora: number | null; puedeCerrar: boolean; alCerrar: () => void }) {
+  const sessionId = sesion._id;
+  const dispositivos = useQuery(api.mesas.dispositivos, { sessionId });
+  const revocar = useMutation(api.mesas.revocar);
+  const cerrar = useMutation(api.mesas.cerrar);
+  const accion = useAccion(copy.erroresApi);
+  const [pidiendoMotivo, setPidiendoMotivo] = useState(false);
+  const [motivo, setMotivo] = useState("");
+
+  async function hacerCerrar(conMotivo: string | undefined) {
+    await accion.correr(async () => {
+      try {
+        await cerrar({ sessionId, ...(conMotivo ? { motivo: conMotivo } : {}) });
+      } catch (e) {
+        // R10: el servidor pide el motivo; se pregunta y se reintenta.
+        if (!conMotivo && esSaldoPendiente(mensajeDe(e))) {
+          setPidiendoMotivo(true);
+          return;
+        }
+        throw e;
+      }
+      alCerrar();
+    }, "");
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-text-muted">
+        {t.comensales(sesion.comensales)}
+        {ahora !== null && ` · ${t.abiertaHace(tiempoAbierta(sesion.abiertaEn, ahora))}`}
+      </p>
+      {confirmacion && <p role="status" className="font-semibold text-success">{confirmacion}</p>}
+
+      <section aria-label={t.pedidos.titulo} className={`${tarjeta} flex flex-col gap-3 ${sesion.pendientes > 0 ? "border-2 border-accent" : ""}`}>
+        <h3 className="font-semibold">{t.pedidos.titulo}</h3>
+        <ListaPedidos sessionId={sessionId} copy={copy} ahora={ahora} />
+      </section>
+
+      <section className={`${tarjeta} flex flex-col gap-3`}>
+        <h3 className="font-semibold">{t.dispositivosTitulo}</h3>
+        {dispositivos === undefined ? (
+          <p role="status" className="text-text-muted">{t.cargando}</p>
+        ) : dispositivos.length === 0 ? (
+          <p className="text-text-muted">{t.sinDispositivos}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {dispositivos.map((d) => (
+              <li key={d._id} className="flex items-center justify-between gap-3">
+                <span className="flex flex-col gap-1">
+                  <span className={d.estado === "activo" ? insigniaAcento : insignia}>{t.estadosAcceso[d.estado]}</span>
+                  {ahora !== null && <span className="text-sm text-text-muted">{t.desdeHace(tiempoAbierta(d.creadoEn, ahora))}</span>}
+                </span>
+                {d.estado === "activo" && (
+                  <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => accion.correr(() => revocar({ accesoId: d._id }), t.hechos.revocado)}>
+                    {t.revocar}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <Avisos error={accion.error} hecho={accion.hecho} />
+
+      {puedeCerrar &&
+        (pidiendoMotivo ? (
+          <form
+            className={`${tarjeta} flex flex-col gap-3`}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (motivo.trim() !== "") void hacerCerrar(motivo.trim());
+            }}
+          >
+            <label className={etiqueta}>
+              {t.cerrar.motivo}
+              <input className={campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <span className="font-normal">{t.cerrar.motivoAyuda}</span>
+            </label>
+            <div className="flex gap-3">
+              <button type="submit" className={botonPeligro} disabled={motivo.trim() === "" || accion.pendiente}>
+                {t.cerrar.confirmar}
+              </button>
+              <button type="button" className={botonSecundario} onClick={() => setPidiendoMotivo(false)}>
+                {t.cerrar.cancelar}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => hacerCerrar(undefined)}>
+            {t.cerrar.boton}
+          </button>
+        ))}
+    </div>
+  );
+}
