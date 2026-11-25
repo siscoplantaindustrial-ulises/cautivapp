@@ -1,0 +1,46 @@
+# cuenta-en-vivo
+
+The diner sees their table's bill live on the phone, and the waiter can register a simple manual payment of the whole saldo so that closing a table (R10) no longer always asks for a motivo. Branch `feature/cuenta-en-vivo`, from main c7288d7. Risk: high (money invariants, an anonymous diner query, shared payment code).
+Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3): PDF receipt for mesa, partial or per-person payments, online "en proceso" payments (pago-en-mesa), discounts and host bonificados (descuentos-puntuales, pago-por-items).
+
+## Specs
+
+- S1. "Pantalla Mi mesa con la cuenta como ticket: ítems, descuentos, consumo, pagado, en proceso y saldo." Discounts do not exist yet: the descuentos line shows only when it is greater than 0. "En proceso" is 0 for a mesa until pago-en-mesa, and shows only when greater than 0 (L4).
+- S2. "Marca de ítems ya pagados". An item is marked paid when its order is fully cobrado (L4). "ítems del anfitrión bonificados" is out of scope (L3).
+- S3. "RF1. Cada ítem cargado, anulado o descontado aparece sin recargar." Acceptance: "ítem cargado por el mozo aparece en el celular del comensal en menos de 2 segundos."
+- S4. "R1. Solo se ve con acceso válido de la sesión." The diner query takes `{qrId, token}` and resolves the session through `sesionDelAcceso`; it never accepts a sessionId from the client. Revoked access, closed session, a pending access, or a token of another table returns no bill.
+- S5. "R2. Totales calculados en el servidor con pedidos-core." The session bill sums the non-cancelled orders of the session (each "Enviar" creates an order), excluding voided items, using the existing helpers in `convex/_lib/totales.ts`, `convex/_lib/pedidos.ts` and `convex/_lib/cobros.ts`.
+- S6. "R3. No muestra quién pagó cada parte, solo qué está pagado." Scenario: "La respuesta no contiene datos de quién pagó." The response carries no `registradoPor`, MP ids, `externalReference`, `reciboId`, `medio`, payment timestamps, nor access `dispositivo`/`tokenHash`.
+- S7. "R4. Consumo − descuentos = pagado + en proceso + saldo, siempre." Tested for every state the tests build (no payment, paid, refunded, voided item, cancelled order).
+- S8. "Acceso revocado o sesión cerrada: la pantalla lo dice y vuelve a la carta." Scenario: "Cierre de mesa con comensal mirando → pantalla de sesión cerrada."
+- S9. "Permisos: Comensal con acceso; personal con `orders.read`." Staff sees the same bill for a table with `orders.read`.
+- S10. Manual mesa payment: "Saldo completo, un pago por pedido (Recomendado)". The waiter with `payments.register` registers efectivo or transferencia for the whole session saldo. It creates one approved payment per order that still has saldo, audited as `payments.register`, with no change to the `payments` schema and no partial amounts. "No por ahora (Recomendado)": no PDF receipt is issued for mesa payments.
+- S11. Closing a table (mesas-y-sesiones R10) asks for a motivo only when the session saldo (S5) is greater than 0. Take-away, viandas and recibos behave exactly as before.
+- S12. Voided items: "Tachados, sin monto ni motivo (Recomendado)". The diner sees them struck through, with no amount and no `motivoAnulacion`; they do not count in consumo.
+
+## Tasks
+
+- T1 [S4 S5 S6 S7 S9 S12] Backend bill: a session bill aggregation in `convex/_lib/cobros.ts` (the only place that asks about payments), the public query `mesas:cuenta({qrId, token})` and a staff equivalent behind `orders.read`, coverage registration, tests. Route: gentle-ai-worker. Risk: item 2 (anonymous access), item 6 money invariant.
+  Done by gentle-ai-worker (commit: feat(cuenta) T1):
+  - Added `convex/_lib/cuenta.ts` with `cuentaDeSesion`, `enProcesoDelPedido` in `cobros.ts`, `mesas:cuenta({qrId, token})` in `PUBLIC_LEVEL`, and `comandas:cuenta({mesaId})` with `orders.read`.
+  - `convex/cuenta.test.ts` has 23 tests. RED: 23/23 failed (no export). GREEN: 23/23 passed. Full suite 1404/1404, tsc and eslint clean. Parent spot check: 23/23.
+  - Decisions (L5): `pagado` is net of non-rejected refunds. `enProceso` = pending + processing. `saldo` is derived and never clamped, so a negative saldo means credit for the table. An item is `pagado` when its order's net cobrado ≥ the order's live total.
+- T2 [S10 S11 S7] Manual mesa payment and R10 by saldo. Route: gentle-ai-worker after T1. Risk: item 3 (shared `cobros`/`pagosOrden`/`tieneSaldoPendiente`).
+- T3 [S1 S2 S3 S8 S12 S10] UI: Mi mesa ticket (live), and "Cobrar" on the waiter's table screen. Route: gentle-ai-worker after T2.
+- T4 Docs (feature spec, modelo-datos, decision of per-order payment) and independent verify of S1-S12. Route: gentle-ai-worker (docs) + gentle-ai-verify.
+
+## Log
+
+- L1 (25/11/2026, user): "vamos a trabajar en la feat cuenta en vivo, fijate que es de riesgo alto asique hay que ver como implementarla antes de empezar". Then, after the plan: "si".
+- L2 (roadmap, 24/11/2026, user): "entonces hacemos todo menos stock, caja-diaria, puntos y reportes. el resto se hace TODO". Order: comandas-mozo → cuenta-en-vivo (with a simple manual mesa payment) → llamar-mozo → …
+- L3 (25/11/2026, user decisions):
+  - Pago de mesa: "Saldo completo, un pago por pedido (Recomendado)".
+  - Recibo: "No por ahora (Recomendado)".
+  - Anulados: "Tachados, sin monto ni motivo (Recomendado)".
+- L4 (exploration and agent decisions):
+  - Diner access: `convex/_lib/mesas.ts` `accesoDelToken` / `sesionDelAcceso` (active access + open session, sha256 token). `components/mesa-comensal/mi-mesa.tsx` already shows `TerminoAcceso` when the session closes.
+  - Schema: `orders.sessionId` (index `by_session`), orders store no amounts; `orderItems.precioUnitario`, `cantidad`, `anulado`; `payments` only has `orderId`; no discounts table.
+  - Helpers: `calcularTotales` (`convex/_lib/totales.ts`), `subtotal`/`itemsDelPedido` (`convex/_lib/pedidos.ts`), `cobrosDelPedido`/`pedidoCobrado` (`convex/_lib/cobros.ts`), `montoDelPedido`/`cobrarAlEntregar` (`convex/_lib/pagosOrden.ts`, take-away and viandas only, rejects a second payment of the same order), `itemsDeSesion` (`convex/_lib/comandas.ts`, no amounts), `tieneSaldoPendiente` (`convex/_lib/mesas.ts`, boolean "some order without payment").
+  - New public queries go in `PUBLIC_LEVEL` in `convex/_test/coverage.helper.ts`.
+  - Agent decisions: descuentos and "en proceso" lines hide at 0; an item is "pagado" when its order is fully cobrado.
+- L5 (T1 worker decisions): R4 holds as consumo − descuentos = pagado + enProceso + saldo. `created` payments are excluded from enProceso. Negative saldo (paid item later voided) is credit for the table; T3 shows it as "a favor". Staff denial returns NOT_FOUND, like the other member queries.

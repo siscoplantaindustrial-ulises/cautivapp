@@ -24,6 +24,7 @@ import {
   solicitudVencida,
   tieneSaldoPendiente,
 } from "./_lib/mesas";
+import { cuentaDeSesion } from "./_lib/cuenta";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
@@ -257,6 +258,18 @@ export const rechazar = authMutation({
       despues: accesoAuditable((await ctx.db.get(antes._id))!),
     });
     return null;
+  },
+});
+
+/**
+ * cuenta-en-vivo S4 S6: the live bill of the diner's session. The session comes from the access
+ * token (never from the client); revoked, pending, foreign or closed reads as null.
+ */
+export const cuenta = publicQuery({
+  args: { qrId: v.string(), token: v.string() },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    return r === null ? null : cuentaDeSesion(ctx.db, r.sesion._id);
   },
 });
 

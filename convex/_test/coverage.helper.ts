@@ -115,6 +115,7 @@ export const PUBLIC_LEVEL = [
   // mesas-y-sesiones: the QR landing and the diner's session, read with a valid access only (R8).
   "mesas:porQr",
   "mesas:sesion",
+  "mesas:cuenta",
   "mesas:estadoAcceso",
 ];
 /**

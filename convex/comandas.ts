@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { itemsDeSesion } from "./_lib/comandas";
+import { cuentaDeSesion } from "./_lib/cuenta";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { armarItems, itemInput } from "./_lib/pedidos";
@@ -49,6 +50,21 @@ export const mesa = authQuery({
         motivoAnulacion: item.motivoAnulacion ?? null,
       })),
     };
+  },
+});
+
+/**
+ * cuenta-en-vivo S9: the same bill the diner sees, for the table's open session. The id comes
+ * from the URL, so a malformed or foreign id, or a table without an open session, reads as null.
+ */
+export const cuenta = authQuery({
+  args: { mesaId: v.string() },
+  permission: "orders.read",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    if (mesaId === null) return null;
+    const s = await sesionAbierta(ctx.db, mesaId);
+    return s === null ? null : cuentaDeSesion(ctx.db, s._id);
   },
 });
 
