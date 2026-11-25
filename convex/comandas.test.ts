@@ -31,7 +31,7 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
-  mesa: qry<VistaMesa>("comandas:mesa"),
+  mesa: qry<VistaMesa | null>("comandas:mesa"),
   mesas: qry<{ numero: number; sesion: { listos: number } | null }[]>("salon:mesas"),
 };
 
@@ -152,7 +152,7 @@ describe("S4: ver ítems de la mesa con su estado de preparación", () => {
     });
     const [mila] = await itemsOf(f, a.id);
     await f.as("dueno").mutation(pedidos.prepararItem, { itemId: mila._id, estado: "en_preparacion" });
-    const vista = await f.as("mozo").query(api.mesa, { mesaId: mesa3 });
+    const vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
     expect(vista.mesa).toEqual({ _id: mesa3, numero: 3, sector: null });
     expect(vista.sesion).toMatchObject({ _id: sessionId, comensales: 2 });
     expect(vista.items.map((i) => [i.orderId, i.nombre, i.variantes, i.cantidad, i.notas, i.estado, i.anulado])).toEqual([
@@ -168,13 +168,13 @@ describe("S4: ver ítems de la mesa con su estado de preparación", () => {
     const a = await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: CLAVE, items });
     const [mila] = await itemsOf(f, a.id);
     await f.as("encargado").mutation(pedidos.anularItem, { itemId: mila._id, motivo: "No había más" });
-    let vista = await f.as("mozo").query(api.mesa, { mesaId: mesa3 });
+    let vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
     expect(vista.items.map((i) => [i.nombre, i.anulado, i.motivoAnulacion])).toEqual([
       ["Milanesa", true, "No había más"],
       ["Flan", false, null],
     ]);
     await f.as("encargado").mutation(pedidos.cancelar, { orderId: a.id, motivo: "Se fueron" });
-    vista = await f.as("mozo").query(api.mesa, { mesaId: mesa3 });
+    vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
     expect(vista.items.map((i) => i.anulado)).toEqual([true, true]);
   });
 
@@ -183,10 +183,16 @@ describe("S4: ver ítems de la mesa con su estado de preparación", () => {
     await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: CLAVE, items });
     await f.as("encargado").mutation(api.cerrar, { sessionId, motivo: "Pagaron en efectivo" });
     await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 4 });
-    const vista = await f.as("mozo").query(api.mesa, { mesaId: mesa3 });
+    const vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
     expect(vista.sesion).toMatchObject({ comensales: 4 });
     expect(vista.items).toEqual([]);
     expect(await f.as("mozo").query(api.mesa, { mesaId: mesa5 })).toMatchObject({ mesa: { numero: 5 }, sesion: null, items: [] });
+  });
+
+  it("the id comes from the URL: a malformed or foreign id reads as null", async () => {
+    const { f, sessionId } = await salon();
+    expect(await f.as("mozo").query(api.mesa, { mesaId: "no-es-un-id" })).toBeNull();
+    expect(await f.as("mozo").query(api.mesa, { mesaId: sessionId })).toBeNull();
   });
 });
 

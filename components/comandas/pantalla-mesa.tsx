@@ -1,0 +1,459 @@
+"use client";
+
+import Link from "next/link";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import { useRef, useState } from "react";
+import type { BarCopy } from "@/bars";
+import { TEXTOS_COMANDAS as t } from "@/bars/la-cautiva/textos-comandas";
+import { useAcceso } from "@/components/acceso/contexto";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { Vacio } from "@/components/vacio";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { mensajeDeError } from "@/lib/acceso/errores";
+import { buscarProductos } from "@/lib/carta/buscar";
+import { formatearPesos } from "@/lib/carta/dinero";
+import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
+import {
+  agregarItem,
+  cambiarCantidad,
+  cambiarNotas,
+  cargaDelEnvio,
+  COMANDA_VACIA,
+  envioConfirmado,
+  envioRechazado,
+  esRechazoDelServidor,
+  iniciarEnvio,
+  ordenarItems,
+  quitarItem,
+  seleccionCompleta,
+  type Comanda,
+  type ItemComanda,
+} from "@/lib/comandas/comanda";
+import { claveAlmacen, leerComanda, serializarComanda } from "@/lib/comandas/persistencia";
+
+type DatosMesa = NonNullable<FunctionReturnType<typeof api.comandas.mesa>>;
+type Producto = FunctionReturnType<typeof api.cartaPublica.carta>[number]["productos"][number];
+type Pestana = "cargar" | "items";
+
+const NOTA_MAX = 140;
+const CANTIDAD_MAX = 99;
+
+/** S2: `/mozo/mesa/[id]`: load the table's orders and follow their items. */
+export function PantallaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
+  const datos = useQuery(api.comandas.mesa, { mesaId });
+  const volver = (
+    <Link href="/mozo" className="inline-flex min-h-11 items-center self-start font-sans font-semibold text-primary underline underline-offset-4">
+      ← {t.volver}
+    </Link>
+  );
+
+  if (datos === undefined) {
+    return (
+      <div className="flex flex-col gap-5">
+        {volver}
+        <p role="status" className="text-text-muted">{t.cargando}</p>
+      </div>
+    );
+  }
+  if (datos === null) {
+    return (
+      <div className="flex flex-col gap-5">
+        {volver}
+        <Vacio {...t.noEncontrada} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-5">
+      {volver}
+      <h1 className="cartel text-4xl">{t.mesa(datos.mesa.numero)}</h1>
+      {datos.sesion === null ? (
+        <Vacio {...t.sinSesion} />
+      ) : (
+        <PanelMesa datos={datos} sessionId={datos.sesion._id} comensales={datos.sesion.comensales} copy={copy} />
+      )}
+    </div>
+  );
+}
+
+function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; sessionId: string; comensales: number; copy: BarCopy }) {
+  const [pestana, setPestana] = useState<Pestana>("cargar");
+  const [aviso, setAviso] = useState<string | null>(null);
+  // Only mounted once the query has answered on the client, so reading storage here is safe.
+  const [comanda, setComanda] = useState<Comanda>(() =>
+    typeof window === "undefined" ? COMANDA_VACIA : leerComanda(window.localStorage.getItem(claveAlmacen(sessionId))),
+  );
+
+  function cambiar(c: Comanda) {
+    setComanda(c);
+    try {
+      window.localStorage.setItem(claveAlmacen(sessionId), serializarComanda(c));
+    } catch {
+      // Private mode or full storage: the comanda still works in memory.
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-text-muted">{t.comensales(comensales)}</p>
+      <div role="tablist" className="grid grid-cols-2 gap-2">
+        {(["cargar", "items"] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            role="tab"
+            aria-selected={pestana === p}
+            onClick={() => setPestana(p)}
+            className={`${pestana === p ? botonPrincipal : botonSecundario} min-h-12`}
+          >
+            {t.pestanas[p]}
+          </button>
+        ))}
+      </div>
+      {aviso && pestana === "items" && <p role="status" className="font-semibold text-success">{aviso}</p>}
+      {pestana === "cargar" ? (
+        <Cargador
+          mesaId={datos.mesa._id as Id<"tables">}
+          comanda={comanda}
+          cambiar={cambiar}
+          copy={copy}
+          alEnviar={() => {
+            setAviso(t.cargar.enviado);
+            setPestana("items");
+          }}
+        />
+      ) : (
+        <ItemsMesa items={datos.items} copy={copy} />
+      )}
+    </div>
+  );
+}
+
+function ItemsMesa({ items, copy }: { items: DatosMesa["items"]; copy: BarCopy }) {
+  const puedeAnular = (useAcceso()?.permisos ?? []).includes("orders.cancel");
+  const entregar = useMutation(api.orders.entregarItem);
+  const anular = useMutation(api.orders.anularItem);
+  const accion = useAccion(copy.erroresApi);
+  const [anulando, setAnulando] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+
+  if (items.length === 0) return <p className="text-text-muted">{t.items.vacio}</p>;
+  return (
+    <div className="flex flex-col gap-3">
+      <Avisos error={accion.error} hecho={accion.hecho} />
+      <ul className="flex flex-col gap-3">
+        {ordenarItems(items).map((i) => (
+          <li key={i._id} className={`${tarjeta} flex flex-col gap-2 ${i.estado === "listo" && !i.anulado ? "border-2 border-accent" : ""}`}>
+            <div className="flex items-start justify-between gap-3">
+              <span className="font-semibold">
+                {i.cantidad} × {i.nombre}
+              </span>
+              <span className={i.anulado ? insignia : insigniaAcento}>{i.anulado ? t.items.anulado : (t.items.estados[i.estado] ?? i.estado)}</span>
+            </div>
+            {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+            {i.notas && <p className="text-sm italic">{i.notas}</p>}
+            {i.anulado && i.motivoAnulacion && <p className="text-sm text-text-muted">{i.motivoAnulacion}</p>}
+            {!i.anulado && (
+              <div className="flex flex-wrap gap-2">
+                {i.estado === "listo" && (
+                  <button
+                    type="button"
+                    className={`${botonPrincipal} min-h-12`}
+                    disabled={accion.pendiente}
+                    onClick={() => accion.correr(() => entregar({ itemId: i._id as Id<"orderItems"> }), t.items.hechoEntregado)}
+                  >
+                    {t.items.entregar}
+                  </button>
+                )}
+                {puedeAnular && anulando !== i._id && (
+                  <button
+                    type="button"
+                    className={botonPeligro}
+                    disabled={accion.pendiente}
+                    onClick={() => {
+                      setAnulando(i._id);
+                      setMotivo("");
+                    }}
+                  >
+                    {t.items.anular}
+                  </button>
+                )}
+              </div>
+            )}
+            {anulando === i._id && (
+              <form
+                className="flex flex-col gap-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (motivo.trim() === "") return;
+                  const ok = await accion.correr(() => anular({ itemId: i._id as Id<"orderItems">, motivo: motivo.trim() }), t.items.hechoAnulado);
+                  if (ok) setAnulando(null);
+                }}
+              >
+                <label className={etiqueta}>
+                  {t.items.motivo}
+                  <input className={campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+                </label>
+                <div className="flex gap-3">
+                  <button type="submit" className={botonPeligro} disabled={motivo.trim() === "" || accion.pendiente}>
+                    {t.items.confirmarAnular}
+                  </button>
+                  <button type="button" className={botonSecundario} onClick={() => setAnulando(null)}>
+                    {t.items.cancelar}
+                  </button>
+                </div>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"tables">; comanda: Comanda; cambiar: (c: Comanda) => void; copy: BarCopy; alEnviar: () => void }) {
+  const carta = useQuery(api.cartaPublica.carta, {});
+  const enviar = useMutation(api.comandas.enviar);
+  const sinConexion = useAvisoConexion();
+  const [consulta, setConsulta] = useState("");
+  const [eligiendo, setEligiendo] = useState<Producto | null>(null);
+  const [pendiente, setPendiente] = useState(false);
+  const enCurso = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const bloqueada = comanda.clave !== null;
+
+  async function hacerEnvio() {
+    if (enCurso.current || comanda.items.length === 0) return;
+    enCurso.current = true;
+    setPendiente(true);
+    setError(null);
+    const c = iniciarEnvio(comanda);
+    cambiar(c); // persisted before the call: a reload keeps the same key
+    try {
+      await enviar({ mesaId, clave: c.clave!, items: cargaDelEnvio(c) as FunctionArgs<typeof api.comandas.enviar>["items"] });
+      cambiar(envioConfirmado());
+      alEnviar();
+    } catch (e) {
+      if (esRechazoDelServidor(e)) {
+        cambiar(envioRechazado(c));
+        setError(mensajeDeError(e, copy.erroresApi));
+      }
+      // Anything else: not confirmed; keep the key and the lock so the retry sends the same thing.
+    } finally {
+      enCurso.current = false;
+      setPendiente(false);
+    }
+  }
+
+  const categorias = (carta ?? [])
+    .map((c) => ({ ...c, productos: buscarProductos(c.productos, consulta) }))
+    .filter((c) => c.productos.length > 0);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!bloqueada && (
+        <>
+          <label className={etiqueta}>
+            {t.cargar.buscar}
+            <input className={campo} type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)} />
+            <span className="font-normal">{t.cargar.buscarAyuda}</span>
+          </label>
+          {eligiendo && (
+            <ElegirVariantes
+              key={eligiendo._id}
+              producto={eligiendo}
+              copy={copy}
+              cancelar={() => setEligiendo(null)}
+              agregar={(item) => {
+                cambiar(agregarItem(comanda, item));
+                setEligiendo(null);
+              }}
+            />
+          )}
+          {carta === undefined ? (
+            <p role="status" className="text-text-muted">{t.cargando}</p>
+          ) : categorias.length === 0 ? (
+            <p className="text-text-muted">{t.cargar.sinResultados}</p>
+          ) : (
+            categorias.map((c) => (
+              <section key={c._id} aria-label={c.nombre} className="flex flex-col gap-2">
+                <h2 className="cartel text-xl">{c.nombre}</h2>
+                <ul className="flex flex-col gap-2">
+                  {c.productos.map((p) => (
+                    <li key={p._id}>
+                      <button
+                        type="button"
+                        disabled={!p.disponible}
+                        onClick={() =>
+                          p.tieneVariantes
+                            ? setEligiendo(p)
+                            : cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "" }))
+                        }
+                        className={`${tarjeta} flex min-h-14 w-full items-center justify-between gap-3 text-left disabled:opacity-50`}
+                      >
+                        <span className="font-semibold">{p.nombre}</span>
+                        <span className="flex items-center gap-2">
+                          {!p.disponible && <span className={insignia}>{t.cargar.agotado}</span>}
+                          <span className="cifras text-sm">{formatearPesos(p.precio)}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </>
+      )}
+
+      <section aria-label={t.cargar.comanda} className={`${tarjeta} flex flex-col gap-3`}>
+        <h2 className="cartel text-xl">{t.cargar.comanda}</h2>
+        {comanda.items.length === 0 && <p className="text-text-muted">{t.cargar.comandaVacia}</p>}
+        <ul className="flex flex-col gap-3">
+          {comanda.items.map((i) => (
+            <li key={i.id} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{i.nombre}</span>
+                {!bloqueada && (
+                  <button type="button" className={botonSecundario} onClick={() => cambiar(quitarItem(comanda, i.id))}>
+                    {t.cargar.quitar}
+                  </button>
+                )}
+              </div>
+              {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+              <div className="flex items-center gap-3">
+                <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
+                  −
+                </button>
+                <span className="cifras min-w-8 text-center text-xl" aria-label={t.cargar.cantidad}>{i.cantidad}</span>
+                <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidad(comanda, i.id, 1))}>
+                  +
+                </button>
+              </div>
+              {bloqueada ? (
+                i.notas && <p className="text-sm italic">{i.notas}</p>
+              ) : (
+                <input
+                  className={campo}
+                  aria-label={t.cargar.notas}
+                  placeholder={t.cargar.notasEjemplo}
+                  maxLength={NOTA_MAX}
+                  value={i.notas}
+                  onChange={(e) => cambiar(cambiarNotas(comanda, i.id, e.target.value))}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {sinConexion && <p role="status" className="font-semibold text-danger">{t.cargar.sinConexion}</p>}
+      {bloqueada && !pendiente && <p role="alert" className="font-semibold text-danger">{t.cargar.noConfirmado}</p>}
+      {error && <p role="alert" className="font-semibold text-danger">{error}</p>}
+      <button
+        type="button"
+        className={`${botonPrincipal} sticky bottom-3 z-20 min-h-14 text-lg shadow-lg`}
+        disabled={pendiente || comanda.items.length === 0}
+        onClick={hacerEnvio}
+      >
+        {pendiente ? t.cargar.enviando : bloqueada ? t.cargar.reintentar : t.cargar.enviar(comanda.items.reduce((n, i) => n + i.cantidad, 0))}
+      </button>
+    </div>
+  );
+}
+
+function ElegirVariantes({
+  producto,
+  copy,
+  cancelar,
+  agregar,
+}: {
+  producto: Producto;
+  copy: BarCopy;
+  cancelar: () => void;
+  agregar: (item: Omit<ItemComanda, "id">) => void;
+}) {
+  const plato = useQuery(api.cartaPublica.plato, { productId: producto._id });
+  const [seleccion, setSeleccion] = useState<Seleccion>({});
+  const [cantidad, setCantidad] = useState(1);
+  const [notas, setNotas] = useState("");
+  const regla = copy.comensal.carta.plato.regla;
+
+  if (plato === undefined) return <p role="status" className="text-text-muted">{t.cargando}</p>;
+  if (plato === null) return <p className="text-text-muted">{t.cargar.sinResultados}</p>;
+
+  const completa = seleccionCompleta(plato.grupos, seleccion);
+  const ids = opcionesElegidas(seleccion, plato.grupos);
+  const nombres = plato.grupos.flatMap((g) => g.opciones.filter((o) => ids.includes(o._id)).map((o) => o.nombre));
+
+  return (
+    <section aria-label={plato.nombre} className={`${tarjeta} flex flex-col gap-4 border-2 border-primary`}>
+      <h2 className="cartel text-2xl">{plato.nombre}</h2>
+      {plato.grupos.map((grupo) => {
+        const actuales = seleccion[grupo._id] ?? [];
+        const tipo = grupo.maximo === 1 ? "radio" : "checkbox";
+        return (
+          <fieldset key={grupo._id} className="flex flex-col gap-2">
+            <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">{grupo.nombre}</span>
+              <span className="text-sm text-text-muted">{reglaGrupo(grupo, regla)}</span>
+            </legend>
+            {grupo.opciones.map((o) => {
+              const elegida = actuales.includes(o._id);
+              const lleno = tipo === "checkbox" && !elegida && actuales.length >= grupo.maximo;
+              return (
+                <label key={o._id} className="flex min-h-12 items-center gap-3 rounded-xl border border-rule px-3 has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25">
+                  <input
+                    type={tipo}
+                    name={grupo._id}
+                    checked={elegida}
+                    disabled={lleno}
+                    onChange={() => setSeleccion((s) => alternarOpcion(s, grupo, o._id))}
+                    onClick={() => {
+                      // A checked radio fires no change event: let an optional single group clear it.
+                      if (tipo === "radio" && elegida) setSeleccion((s) => alternarOpcion(s, grupo, o._id));
+                    }}
+                    className="size-5 accent-primary"
+                  />
+                  <span className="flex-1">{o.nombre}</span>
+                  {o.precioAdicional > 0 && <span className="cifras text-sm">+ {formatearPesos(o.precioAdicional)}</span>}
+                </label>
+              );
+            })}
+          </fieldset>
+        );
+      })}
+      <div className="flex items-center gap-3">
+        <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={cantidad <= 1} onClick={() => setCantidad((n) => n - 1)}>
+          −
+        </button>
+        <span className="cifras min-w-8 text-center text-xl" aria-label={t.cargar.cantidad}>{cantidad}</span>
+        <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={cantidad >= CANTIDAD_MAX} onClick={() => setCantidad((n) => n + 1)}>
+          +
+        </button>
+      </div>
+      <label className={etiqueta}>
+        {t.cargar.notas}
+        <input className={campo} maxLength={NOTA_MAX} placeholder={t.cargar.notasEjemplo} value={notas} onChange={(e) => setNotas(e.target.value)} />
+      </label>
+      {!completa && <p className="text-sm text-text-muted">{t.cargar.incompleto}</p>}
+      <div className="flex gap-3">
+        <button
+          type="button"
+          className={`${botonPrincipal} flex-1`}
+          disabled={!completa || !plato.disponible}
+          onClick={() => agregar({ productId: plato._id, nombre: plato.nombre, opciones: ids, variantes: nombres, cantidad, notas })}
+        >
+          {t.cargar.agregar}
+        </button>
+        <button type="button" className={botonSecundario} onClick={cancelar}>
+          {t.cargar.cancelar}
+        </button>
+      </div>
+    </section>
+  );
+}

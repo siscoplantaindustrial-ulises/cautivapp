@@ -20,13 +20,17 @@ export const COMANDAS_MSG = {
 /** The client generates it once per send and reuses it on every retry (S11). */
 const CLAVE = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** S4: the Mesa screen; the open session's items with their state, never amounts. */
+/**
+ * S4: the Mesa screen; the open session's items with their state, never amounts. The id
+ * comes from the URL (`/mozo/mesa/[id]`), so a malformed or foreign id reads as null.
+ */
 export const mesa = authQuery({
-  args: { mesaId: v.id("tables") },
+  args: { mesaId: v.string() },
   permission: "orders.read",
   handler: async (ctx, args) => {
-    const mesa = await ctx.db.get(args.mesaId);
-    if (mesa === null) throw accessError("NOT_FOUND");
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const mesa = mesaId === null ? null : await ctx.db.get(mesaId);
+    if (mesa === null) return null;
     const sector = mesa.sectorId === undefined ? null : await ctx.db.get(mesa.sectorId);
     const s = await sesionAbierta(ctx.db, mesa._id);
     const filas = s === null ? [] : await itemsDeSesion(ctx.db, s._id);
