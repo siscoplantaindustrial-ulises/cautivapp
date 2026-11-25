@@ -21,11 +21,22 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
 ## Tasks
 
 - T1 [S4 S5 S6 S7 S9 S12] Backend bill: a session bill aggregation in `convex/_lib/cobros.ts` (the only place that asks about payments), the public query `mesas:cuenta({qrId, token})` and a staff equivalent behind `orders.read`, coverage registration, tests. Route: gentle-ai-worker. Risk: item 2 (anonymous access), item 6 money invariant.
-  Done by gentle-ai-worker (commit: feat(cuenta) T1):
+  Done by gentle-ai-worker (commit 2ab8e75; that slice is 557 lines with the task doc, past ~400, so the PR shape is chosen when publishing):
   - Added `convex/_lib/cuenta.ts` with `cuentaDeSesion`, `enProcesoDelPedido` in `cobros.ts`, `mesas:cuenta({qrId, token})` in `PUBLIC_LEVEL`, and `comandas:cuenta({mesaId})` with `orders.read`.
   - `convex/cuenta.test.ts` has 23 tests. RED: 23/23 failed (no export). GREEN: 23/23 passed. Full suite 1404/1404, tsc and eslint clean. Parent spot check: 23/23.
   - Decisions (L5): `pagado` is net of non-rejected refunds. `enProceso` = pending + processing. `saldo` is derived and never clamped, so a negative saldo means credit for the table. An item is `pagado` when its order's net cobrado ≥ the order's live total.
 - T2 [S10 S11 S7] Manual mesa payment and R10 by saldo. Route: gentle-ai-worker after T1. Risk: item 3 (shared `cobros`/`pagosOrden`/`tieneSaldoPendiente`).
+  Done by gentle-ai-worker (commit: feat(cuenta) T2):
+  - `comandas:cobrar({mesaId, medio})` requires `payments.register` and returns `{pagos, total}`. It goes through `cobrarSesion` in `convex/_lib/pagosOrden.ts` and the per-order saldos of `cuentaConPedidos` in `convex/_lib/cuenta.ts`.
+  - It schedules no receipt. `emitirReciboPago` and `reintentarRecibos` already skip mesa orders.
+  - `tieneSaldoPendiente` is now `cuentaDeSesion(...).saldo > 0`. One R10 test in `convex/mesas.test.ts` changed: its "paid" order had a 100 payment against a 300000 flan, so it now pays 300000.
+  - `convex/cobroMesa.test.ts` has 18 tests. RED: 14/17 failed, then the credit test failed on its own. GREEN: 18/18. Full suite 1422/1422, tsc and eslint clean. Parent spot check: cobroMesa + mesas 47/47.
+  - Rejections (L6), all with nothing written:
+    - no open session: "La mesa no está abierta."
+    - saldo ≤ 0 or a double tap: "La mesa no tiene saldo para cobrar."
+    - a payment en proceso: "La mesa tiene un pago en proceso: esperá a que se resuelva antes de cobrar."
+    - an order in credit: "La mesa tiene saldo a favor: resolvelo con una devolución antes de cobrar."
+  - Invariant: the sum charged equals the session saldo.
 - T3 [S1 S2 S3 S8 S12 S10] UI: Mi mesa ticket (live), and "Cobrar" on the waiter's table screen. Route: gentle-ai-worker after T2.
 - T4 Docs (feature spec, modelo-datos, decision of per-order payment) and independent verify of S1-S12. Route: gentle-ai-worker (docs) + gentle-ai-verify.
 
@@ -44,3 +55,4 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
   - New public queries go in `PUBLIC_LEVEL` in `convex/_test/coverage.helper.ts`.
   - Agent decisions: descuentos and "en proceso" lines hide at 0; an item is "pagado" when its order is fully cobrado.
 - L5 (T1 worker decisions): R4 holds as consumo − descuentos = pagado + enProceso + saldo. `created` payments are excluded from enProceso. Negative saldo (paid item later voided) is credit for the table; T3 shows it as "a favor". Staff denial returns NOT_FOUND, like the other member queries.
+- L6 (T2 decisions): the parent added the credit guard after the worker flagged that charging every owing order could exceed the session saldo when another order is in credit. Collection is all-or-nothing.
