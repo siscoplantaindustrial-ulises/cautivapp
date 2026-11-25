@@ -30,7 +30,7 @@ Source: the owner's request after the comandas-mozo phone test (L1). Out of scop
   - `panel:contadores` uses the `member` level and filters each counter by its tab's permission. The parent added it to `MEMBER_LEVEL` in `convex/_test/coverage.helper.ts`, so Pagos is not hidden from a member with `payments.refund` and no `orders.read`.
   - The push preferences sit in the panel sidebar foot on desktop and above the content on mobile.
   - The e2e test was edited but not run.
-- T3 Docs and the owner's check on the panel. Route: inline.
+- T3 Docs and the owner's check on the panel. Route: inline. Docs done: `docs/features/cocina-y-barra.md` no longer lists Hoy. The `reportes.md` "Pantalla Hoy" is a future spec, so it stays. The branch was rebased onto comandas-mozo 8c1fe80. Pending: the owner's check on the panel.
 
 ## Log
 
