@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { audit } from "./_lib/audit";
 import { accessError, MESSAGES } from "./_lib/errors";
 import { assertCanGrant, assertNotHigher, roleView, validPermisos } from "./_lib/manage";
-import { deny, effectivePermissions } from "./_lib/permissions";
+import { deny, effectivePermissions, rolePermissions } from "./_lib/permissions";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /**
@@ -27,7 +27,7 @@ export const list = authQuery({
       roleId: r._id,
       clave: r.clave,
       nombre: r.nombre,
-      permisos: r.permisos,
+      permisos: [...rolePermissions(r)],
       sistema: r.sistema,
     })),
 });
@@ -73,7 +73,7 @@ export const update = authMutation({
     const role = await ctx.db.get(args.roleId);
     if (role === null) throw accessError("NOT_FOUND");
     if (role.sistema) deny(ctx, "system_role", MESSAGES.systemRole, { targetId: role._id });
-    assertNotHigher(ctx, role.permisos, role._id);
+    assertNotHigher(ctx, rolePermissions(role), role._id);
     // Rule 3 also covers the holders: editing the role changes what they can do.
     // Every estado counts: an invitada can be activated and a desactivada reactivated.
     const holders = await ctx.db

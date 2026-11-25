@@ -11,8 +11,8 @@ const MATRIX: Record<string, string[]> = {
   encargado: [
     "products.read", "products.availability", "orders.read", "orders.create", "orders.cancel",
     "orders.prepare", "tables.open", "tables.close", "calls.attend", "payments.register",
-    "payments.refund", "discounts.apply", "coupons.redeem", "cash.open", "cash.close",
-    "reservations.manage",
+    "payments.refund", "discounts.apply", "discounts.approve", "coupons.redeem", "cash.open",
+    "cash.close", "reservations.manage",
   ],
   cocina: ["products.read", "products.availability", "orders.read", "orders.prepare"],
 };
@@ -23,8 +23,8 @@ describe("S3/S18: permission catalog and default roles", () => {
       [
         "products.read", "products.write", "products.availability", "orders.read", "orders.create",
         "orders.cancel", "orders.prepare", "tables.open", "tables.close", "calls.attend",
-        "payments.register", "payments.refund", "discounts.apply", "coupons.redeem", "cash.open",
-        "cash.close", "reservations.manage", "promos.manage", "points.manage", "reports.read",
+        "payments.register", "payments.refund", "discounts.apply", "discounts.approve", "coupons.redeem",
+        "cash.open", "cash.close", "reservations.manage", "promos.manage", "points.manage", "reports.read",
         "audit.read", "users.manage", "settings.manage",
       ].sort(),
     );

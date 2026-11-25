@@ -2,6 +2,7 @@ import type { Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 import { cobrosDelPedido, enProcesoDelPedido, pedidoCobrado } from "./cobros";
 import { itemsDeSesion } from "./comandas";
+import { descuentoPorItem, descuentosAplicados } from "./descuentos";
 import { subtotal } from "./pedidos";
 import { calcularTotales } from "./totales";
 
@@ -17,6 +18,10 @@ import { calcularTotales } from "./totales";
  * is what is left: it is derived, never clamped. A negative saldo means the table paid more
  * than it consumes (e.g. an item was voided after being paid): it stays visible as a credit
  * instead of being hidden at 0, so the identity never breaks.
+ *
+ * descuentos-puntuales S4 S5 S9: the `aplicado` discounts of the session reduce each item
+ * (`descuento`, whole cents, computed on read with `allocate`) and so each order's `saldo`;
+ * `descuentos` is their sum and `consumo` stays the undiscounted total.
  */
 export type ItemCuenta =
   | { anulado: true; nombre: string; opciones: string[]; cantidad: number }
@@ -27,6 +32,8 @@ export type ItemCuenta =
       cantidad: number;
       precioUnitario: number;
       subtotal: number;
+      /** S9: what the discounts take off this item (0 when it has none). */
+      descuento: number;
       pagado: boolean;
     };
 
@@ -56,6 +63,8 @@ export async function cuentaConPedidos(
 ): Promise<{ cuenta: Cuenta; pedidos: SaldoPedido[] }> {
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
+  // S5: the discount of each row; an order's total is its items net of them.
+  const descuentoDe = descuentoPorItem(await descuentosAplicados(db, sessionId), filas);
 
   // Money per order (each order is paid on its own). `pagado` of an item: its order is fully
   // cobrado, net of refunds; a fully refunded order is not paid any more.
@@ -71,9 +80,10 @@ export async function cuentaConPedidos(
     devuelto += c.devuelto;
     const enProcesoOrden = await enProcesoDelPedido(ctx, order._id);
     enProceso += enProcesoOrden;
-    const total = filas
-      .filter((f) => f.order._id === order._id && !f.anulado)
-      .reduce((a, f) => a + subtotal(f.item), 0);
+    const total = filas.reduce(
+      (a, f, i) => (f.order._id === order._id && !f.anulado ? a + subtotal(f.item) - descuentoDe[i] : a),
+      0,
+    );
     const completo = c.cobrado === 0 /* legacy `cobradoEn` carries no amount */ || c.cobrado - c.devuelto >= total;
     pedidos.push({
       orderId: order._id,
@@ -84,14 +94,16 @@ export async function cuentaConPedidos(
     ordenes.set(order._id, { pagado: completo && (await pedidoCobrado(ctx, order)) });
   }
 
+  // The split is already capped per item, so the sum is one exact discount (never above consumo).
+  const descuentoTotal = descuentoDe.reduce((a, b) => a + b, 0);
   const t = calcularTotales({
     items: filas.map((f) => ({ subtotal: subtotal(f.item), anulado: f.anulado })),
-    descuentos: [],
+    descuentos: descuentoTotal > 0 ? [{ tipo: "monto", valor: descuentoTotal }] : [],
     cobrado,
     devuelto,
   });
 
-  const items = filas.map(({ order, item, anulado }): ItemCuenta => {
+  const items = filas.map(({ order, item, anulado }, i): ItemCuenta => {
     const base = { nombre: item.nombre, opciones: item.variantes.map((x) => x.opcion), cantidad: item.cantidad };
     if (anulado) return { anulado: true, ...base };
     return {
@@ -99,6 +111,7 @@ export async function cuentaConPedidos(
       ...base,
       precioUnitario: item.precioUnitario,
       subtotal: subtotal(item),
+      descuento: descuentoDe[i],
       pagado: ordenes.get(order._id)!.pagado,
     };
   });

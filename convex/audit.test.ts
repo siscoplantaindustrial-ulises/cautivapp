@@ -43,7 +43,12 @@ describe("S9: closed catalog", () => {
     expect([...AUDIT_ACCIONES].sort()).toEqual(
       [
         "bootstrap.owner",
+        "configuracion.discountLimits",
         "customers.anonymize",
+        "discounts.apply",
+        "discounts.approve",
+        "discounts.reject",
+        "discounts.void",
         "modifierOptions.priceChange",
         "orderItems.void",
         "orders.cancel",
@@ -74,7 +79,8 @@ describe("S9: closed catalog", () => {
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".
-    const conMotivo = ["orderItems.void", "orders.cancel", "payments.refund", "payments.revisionResolve"];
+    // descuentos-puntuales R1: applying a discount also needs one.
+    const conMotivo = ["discounts.apply", "orderItems.void", "orders.cancel", "payments.refund", "payments.revisionResolve"];
     for (const [accion, def] of Object.entries(AUDIT_CATALOG)) {
       expect(AUDIT_ENTIDADES).toContain(def.entidad);
       expect(def.motivoObligatorio, accion).toBe(conMotivo.includes(accion));

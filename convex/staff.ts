@@ -11,7 +11,7 @@ import {
   validEmail,
   validPermisos,
 } from "./_lib/manage";
-import { effectivePermissions } from "./_lib/permissions";
+import { effectivePermissions, rolePermissions } from "./_lib/permissions";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /**
@@ -58,7 +58,7 @@ export const invite = authMutation({
     const permisosExtra = validPermisos(args.permisosExtra ?? []);
     const role = await ctx.db.get(args.roleId);
     if (role === null) throw accessError("NOT_FOUND");
-    assertCanGrant(ctx, [...role.permisos, ...permisosExtra]);
+    assertCanGrant(ctx, [...rolePermissions(role), ...permisosExtra]);
 
     const pending = await ctx.db
       .query("memberships")

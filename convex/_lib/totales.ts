@@ -3,8 +3,8 @@ import { accessError } from "./errors";
 
 /**
  * Domain functions of an order's money (pedidos-core S4, S8, S11). Amounts are integer
- * cents. Discounts are a parameter: the `discounts` table arrives with
- * descuentos-puntuales (L2), so orders pass none today.
+ * cents. Discounts are a parameter: the `discounts` table of descuentos-puntuales feeds them
+ * through `_lib/descuentos.ts`.
  */
 export type Descuento = { tipo: "porcentaje"; valor: number } | { tipo: "monto"; valor: number };
 
@@ -26,6 +26,32 @@ export function montoDescuento(base: number, descuento: Descuento): number {
 export function repartirDescuento(descuento: Descuento, subtotales: readonly number[]): number[] {
   const consumo = subtotales.reduce((a, b) => a + b, 0);
   return allocate(Math.min(montoDescuento(consumo, descuento), consumo), subtotales);
+}
+
+/** One discount and the items (positions in `subtotales`) it affects. */
+export type DescuentoSobreItems = { descuento: Descuento; items: readonly number[] };
+
+/**
+ * descuentos-puntuales S5 (R4): the discount of each item when several discounts apply, in
+ * the order given. Each discount is computed on the original subtotals of the items it
+ * affects (they do not compound), capped at what those items still have left, and split with
+ * `allocate` weighted by what each item has left: so every part is whole cents, the parts add
+ * up exactly to the discount and no item goes below 0. With one discount it is the same
+ * split as `repartirDescuento`.
+ */
+export function repartirDescuentos(subtotales: readonly number[], descuentos: readonly DescuentoSobreItems[]): number[] {
+  const aplicado = subtotales.map(() => 0);
+  for (const { descuento, items } of descuentos) {
+    if (items.length === 0) continue;
+    const restos = items.map((i) => subtotales[i] - aplicado[i]);
+    const disponible = restos.reduce((a, b) => a + b, 0);
+    const base = items.reduce((a, i) => a + subtotales[i], 0);
+    const partes = allocate(Math.min(montoDescuento(base, descuento), disponible), restos);
+    items.forEach((i, k) => {
+      aplicado[i] += partes[k];
+    });
+  }
+  return aplicado;
 }
 
 export type Totales = {

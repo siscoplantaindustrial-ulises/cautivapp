@@ -2,7 +2,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 import { isPermission } from "./catalog";
 import { accessError, MESSAGES } from "./errors";
-import { deny, effectivePermissions, type PermissionCtx } from "./permissions";
+import { deny, effectivePermissions, rolePermissions, type PermissionCtx } from "./permissions";
 
 /**
  * Rules shared by the staff and roles functions (ADR-007): validations (S15), the
@@ -26,7 +26,7 @@ export const membershipView = (m: Doc<"memberships">, role: Doc<"roles">) => ({
 export const roleView = (r: Pick<Doc<"roles">, "clave" | "nombre" | "permisos" | "sistema">) => ({
   clave: r.clave,
   nombre: r.nombre,
-  permisos: r.permisos,
+  permisos: [...rolePermissions(r)],
   sistema: r.sistema,
 });
 

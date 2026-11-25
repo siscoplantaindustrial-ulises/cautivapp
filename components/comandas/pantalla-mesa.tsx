@@ -13,6 +13,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
+import { AccionDescuento, ListaDescuentos } from "@/components/comandas/descuentos-mesa";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -20,6 +21,7 @@ import { mensajeDeError } from "@/lib/acceso/errores";
 import { buscarProductos } from "@/lib/carta/buscar";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { puedeCobrar } from "@/lib/cuenta/cuenta";
+import { puedeDescontarItem } from "@/lib/descuentos/descuentos";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
   agregarItem,
@@ -131,7 +133,7 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
           }}
         />
       ) : pestana === "items" ? (
-        <ItemsMesa items={datos.items} copy={copy} />
+        <ItemsMesa mesaId={datos.mesa._id} items={datos.items} copy={copy} />
       ) : (
         <CuentaMesa mesaId={datos.mesa._id} copy={copy} />
       )}
@@ -153,12 +155,15 @@ function CuentaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
       ) : (
         cobrado !== null && <Avisos error={null} hecho={TEXTOS_CUENTA.cobrar.hecho(formatearPesos(cobrado))} />
       )}
+      <AccionDescuento mesaId={mesaId} copy={copy} />
+      <ListaDescuentos mesaId={mesaId} copy={copy} />
     </div>
   );
 }
 
-function ItemsMesa({ items, copy }: { items: DatosMesa["items"]; copy: BarCopy }) {
-  const puedeAnular = (useAcceso()?.permisos ?? []).includes("orders.cancel");
+function ItemsMesa({ mesaId, items, copy }: { mesaId: string; items: DatosMesa["items"]; copy: BarCopy }) {
+  const permisos = useAcceso()?.permisos ?? [];
+  const puedeAnular = permisos.includes("orders.cancel");
   const entregar = useMutation(api.orders.entregarItem);
   const anular = useMutation(api.orders.anularItem);
   const accion = useAccion(copy.erroresApi);
@@ -208,6 +213,7 @@ function ItemsMesa({ items, copy }: { items: DatosMesa["items"]; copy: BarCopy }
                 )}
               </div>
             )}
+            {puedeDescontarItem(permisos, i) && <AccionDescuento mesaId={mesaId} itemId={i._id} copy={copy} />}
             {anulando === i._id && (
               <form
                 className="flex flex-col gap-3"

@@ -39,3 +39,26 @@ export async function getConfiguracion(ctx: { db: DatabaseReader }): Promise<Con
         : DEFAULT_CONFIGURACION.demoraMinutos,
   };
 }
+
+/**
+ * descuentos-puntuales S10 R2: the per-role limit of a discount. Off by default. Kept apart from
+ * `DEFAULT_CONFIGURACION` (which is copied into a new settings row): no row or no `limitesDescuento` = off.
+ * Roles are keyed by `clave`; a role without an entry, or an entry without bounds, is not limited.
+ */
+export type LimiteRol = { rol: string; porcentajeMax?: number; montoMax?: number };
+export type LimitesDescuento = { activo: boolean; roles: LimiteRol[] };
+export const DEFAULT_LIMITES_DESCUENTO: LimitesDescuento = { activo: false, roles: [] };
+
+/** A stored bound is used only when valid: percentage in 1–100, amount a positive whole number of cents. */
+export function limiteValido(l: LimiteRol): LimiteRol {
+  const out: LimiteRol = { rol: l.rol };
+  if (l.porcentajeMax !== undefined && l.porcentajeMax >= 1 && l.porcentajeMax <= 100) out.porcentajeMax = l.porcentajeMax;
+  if (l.montoMax !== undefined && Number.isSafeInteger(l.montoMax) && l.montoMax > 0) out.montoMax = l.montoMax;
+  return out;
+}
+
+export async function getLimitesDescuento(ctx: { db: DatabaseReader }): Promise<LimitesDescuento> {
+  const stored = (await ctx.db.query("configuracion").first())?.limitesDescuento;
+  if (stored === undefined) return { activo: DEFAULT_LIMITES_DESCUENTO.activo, roles: [] };
+  return { activo: stored.activo, roles: stored.roles.map(limiteValido) };
+}

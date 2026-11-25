@@ -24,6 +24,7 @@ Seña o pago anticipado. Venta de entradas para shows.
 - R1. Una reserva confirmada ocupa cupo; cancelarla lo libera.
 - R2. Dos reservas simultáneas nunca superan el cupo de la franja.
 - R3. El beneficio del anfitrión requiere una reserva asociada a la sesión (ver descuentos-puntuales).
+  - El beneficio del anfitrión (R6 de descuentos-puntuales) se deja para esta feature: llega junto con reservas, no antes.
 - R4. Una reserva no presentada pasada la tolerancia queda como `no_presentada` y libera cupo.
 
 ## 6. Validaciones

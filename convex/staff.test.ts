@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { makeFunctionReference } from "convex/server";
 import type { Id } from "./_generated/dataModel";
+import { PERMISSIONS } from "./_lib/catalog";
 import { MSG, expectRejectedUnchanged, setup } from "./_test/access.fixture";
 import type { Fixture } from "./_test/access.fixture";
 
@@ -318,5 +319,50 @@ describe("invitation rules apply to invitations too", () => {
     await expectRejectedUnchanged(f, f.as("gestor").mutation(m("revokeInvitation"), { membershipId: inv }), "FORBIDDEN", MSG.higher);
     await f.as("dueno").mutation(m("revokeInvitation"), { membershipId: inv });
     expect(await membershipRow(f, inv)).toBeNull();
+  });
+});
+
+describe("T6: the system role dueno grants the whole catalog, even with a stale stored row", () => {
+  /** Stored dueno row without discounts.approve; the mozo user becomes an almost-owner: users.manage and everything but discounts.approve. */
+  async function casiDueno() {
+    const f = await setup();
+    await f.t.run(async (ctx) => {
+      await ctx.db.patch(f.roles.dueno, { permisos: PERMISSIONS.filter((p) => p !== "discounts.approve") });
+      const roleId = await ctx.db.insert("roles", {
+        clave: "casi",
+        nombre: "Casi dueño",
+        permisos: PERMISSIONS.filter((p) => p !== "discounts.approve"),
+        sistema: false,
+      });
+      await ctx.db.patch(f.memberships.mozo, { roleId });
+    });
+    return f;
+  }
+
+  it("inviting as dueno without holding discounts.approve is FORBIDDEN and writes nothing", async () => {
+    const f = await casiDueno();
+    await expectRejectedUnchanged(
+      f,
+      f.as("mozo").mutation(m("invite"), { email: "nuevo@example.com", roleId: f.roles.dueno }),
+      "FORBIDDEN",
+      MSG.grant,
+    );
+  });
+
+  it("moving a member to dueno without holding discounts.approve is FORBIDDEN and writes nothing", async () => {
+    const f = await casiDueno();
+    await expectRejectedUnchanged(
+      f,
+      f.as("mozo").mutation(m("changeRole"), { membershipId: f.memberships.cocina, roleId: f.roles.dueno }),
+      "FORBIDDEN",
+      MSG.grant,
+    );
+  });
+
+  it("the real owner can still invite as dueno, and the invitation is audited", async () => {
+    const f = await casiDueno();
+    await f.as("dueno").mutation(m("invite"), { email: "nuevo@example.com", roleId: f.roles.dueno });
+    const row = await f.t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).find((a) => a.accion === "staff.invite"));
+    expect(row).toBeDefined();
   });
 });
