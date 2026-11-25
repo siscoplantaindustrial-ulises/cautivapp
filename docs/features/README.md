@@ -9,7 +9,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 1 | project-scaffold | medio | Hecho |
 | 1 | roles-y-acceso | alto | Hecho |
 | 1 | auditoria | alto | Hecho |
-| 2 | carta-admin | medio | Hecho |
+| 2 | carta-admin | medio | Pendiente |
 | 2 | carta-publica | bajo | Hecho |
 | 2 | pedidos-core | alto | Hecho |
 | 2 | cocina-y-barra | medio | Hecho |
@@ -31,9 +31,9 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 5 | puntos | alto | Pendiente (en pausa) |
 | 5 | stock | alto | Pendiente (en pausa) |
 | 5 | reportes | medio | Pendiente (en pausa) |
-**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): pago-en-mesa, pago-por-items, reservas y promos. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
+**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): pago-en-mesa, pago-por-items, reservas y promos; además `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
 
-Notas: `carta-admin` queda como Hecho aunque su tarea T4 (cargar la carta real en staging) espera la carta del dueño. `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
+Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
 
 ## Dependencias entre features
 
@@ -52,7 +52,7 @@ flowchart TB
     tenancy["tenancy"]:::reemplazada
   end
   subgraph E2["Etapa 2"]
-    carta_admin["carta-admin"]:::hecho
+    carta_admin["carta-admin"]:::pendiente
     carta_publica["carta-publica"]:::hecho
     pedidos_core["pedidos-core"]:::hecho
     cocina_y_barra["cocina-y-barra"]:::hecho
