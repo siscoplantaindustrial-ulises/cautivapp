@@ -31,7 +31,7 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 | `tables` | numero (único, 1–999), sectorId opcional, qrId (aleatorio, 32 hex; el QR lleva `/m/<qrId>`, nunca el número), activa. El estado `libre`/`ocupada` se deriva de la sesión abierta |
 | `tableSessions` | tableId, estado (`abierta`, `cerrada`), comensales, abiertaPor, abiertaEn, cerradaPor, cerradaEn, motivoCierre. No tiene código: el ingreso lo habilita el mozo (ADR-003, enmienda). reservaId llega con reservas |
 | `tableAccesses` | sessionId, tokenHash (sha256 del token del dispositivo), dispositivo, estado (`pendiente`, `activo`, `rechazado`, `revocado`, `vencido`), creadoEn (momento del pedido), resueltoPor, resueltoEn, finalizadoEn. Un pedido `pendiente` vence a los 10 minutos; hay como máximo 10 pendientes por sesión |
-| `waiterCalls` | sessionId, motivo, estado (`activo`, `en_camino`, `atendido`, `cancelado`), atendidoPor |
+| `waiterCalls` | sessionId, tableId, motivo (`pedir_cuenta`, `quiero_pedir`, `necesito_algo`, `otro`), texto (solo "otro", hasta 80), origen (`pantalla`; `dispositivo` reservado), estado (`activo`, `en_camino`, `atendido`, `cancelado`), accesoId, creadoEn, enCaminoPor, enCaminoEn, msHastaVoy, atendidoPor, atendidoEn, msHastaAtendido, canceladoEn. Un solo llamado activo por mesa y motivo; los `ms*` quedan para reportes |
 
 ## Pedidos
 

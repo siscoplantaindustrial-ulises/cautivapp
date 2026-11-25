@@ -179,6 +179,24 @@ export interface TextosListos {
   cargando: string;
 }
 
+export interface TextosLlamados {
+  titulo: string;
+  cargando: string;
+  vacio: { titulo: string; texto: string };
+  /** Plantillas con `{n}` (mesa, cantidad) y `{quien}`. */
+  mesa: string;
+  estados: { activo: string; en_camino: string };
+  enCaminoPor: string;
+  voy: string;
+  atendido: string;
+  hechoAtendido: string;
+  yaVa: string;
+  sonido: { activar: string; silenciar: string };
+  nuevo: string;
+  /** Marca en las tarjetas de Mis mesas. */
+  marca: { uno: string; varios: string };
+}
+
 export interface TextosRoles {
   titulo: string;
   intro: string;
@@ -473,6 +491,7 @@ export interface BarCopy {
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; cargando: string; vacio: { titulo: string; texto: string } };
   cocina: TextosCocina;
   listos: TextosListos;
+  llamados: TextosLlamados;
   avisos: TextosAvisos;
   panel: {
     titulo: string;
