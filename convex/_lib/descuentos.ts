@@ -4,6 +4,7 @@ import { encolarAviso } from "./avisos";
 import type { Permission } from "./catalog";
 import { pedidoCobrado } from "./cobros";
 import type { itemsDeSesion } from "./comandas";
+import type { LimiteRol } from "./configuracion";
 import { effectivePermissions } from "./permissions";
 import { subtotal } from "./pedidos";
 import { repartirDescuentos, type DescuentoSobreItems } from "./totales";
@@ -27,7 +28,12 @@ export const DESCUENTOS_MSG = {
   itemAnulado: "Ese ítem está anulado.",
   nadaPendiente: "No hay nada pendiente de pago para descontar.",
   anularPagado: "No se puede anular: lo que alcanza este descuento ya está pagado.",
+  aprobarPagado: "No se puede aprobar: lo que alcanza este descuento ya está pagado.",
+  aprobarExcede: "No se puede aprobar: el monto supera lo que queda por descontar.",
 } as const;
+
+/** What of a discount the split needs: it is also used for one not stored yet or not applied yet. */
+type Afectados = Pick<Doc<"discounts">, "tipo" | "valor" | "itemsAfectados">;
 
 type Filas = Awaited<ReturnType<typeof itemsDeSesion>>;
 
@@ -37,7 +43,7 @@ export async function descuentosAplicados(db: DatabaseReader, sessionId: Id<"tab
   return todos.filter((d) => d.estado === "aplicado").sort((a, b) => a._creationTime - b._creationTime);
 }
 
-const sobreItems = (d: Doc<"discounts">, posicion: Map<Id<"orderItems">, number>, filas: Filas): DescuentoSobreItems => ({
+const sobreItems = (d: Afectados, posicion: Map<Id<"orderItems">, number>, filas: Filas): DescuentoSobreItems => ({
   descuento: { tipo: d.tipo, valor: d.valor },
   items: d.itemsAfectados.flatMap((id) => {
     const i = posicion.get(id);
@@ -46,7 +52,7 @@ const sobreItems = (d: Doc<"discounts">, posicion: Map<Id<"orderItems">, number>
 });
 
 /** S4 S5: the discount of each row of `filas` (same positions), whole cents, never above its subtotal. */
-export function descuentoPorItem(descuentos: readonly Doc<"discounts">[], filas: Filas): number[] {
+export function descuentoPorItem(descuentos: readonly Afectados[], filas: Filas): number[] {
   const posicion = new Map(filas.map((f, i) => [f.item._id, i]));
   return repartirDescuentos(
     filas.map((f) => (f.anulado ? 0 : subtotal(f.item))),
@@ -64,6 +70,40 @@ export function montosDeDescuentos(descuentos: readonly Doc<"discounts">[], fila
     anterior = acumulado;
     return monto;
   });
+}
+
+/**
+ * S10 R2: what a discount that is not applied yet would take off the bill now, after the `aplicados`
+ * ones, over the affected items that are still unpaid and not voided; `disponible` is what those
+ * items still have. `conflicto` is why it can not be applied now (`aprobar` re-validates with it): an
+ * affected item got paid, nothing is left, or a monto no longer fits. Then `monto` is 0.
+ */
+export function evaluarDescuento(
+  d: Afectados,
+  filas: Filas,
+  cobrados: ReadonlySet<Id<"orders">>,
+  aplicados: readonly Doc<"discounts">[],
+): { monto: number; disponible: number; conflicto: string | null } {
+  const vivos = filas.flatMap((f, i) => (!f.anulado && d.itemsAfectados.includes(f.item._id) ? [i] : []));
+  const yaDescontado = descuentoPorItem(aplicados, filas);
+  const disponible = vivos.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
+  let conflicto: string | null = null;
+  if (vivos.some((i) => cobrados.has(filas[i].order._id))) conflicto = DESCUENTOS_MSG.aprobarPagado;
+  else if (disponible <= 0) conflicto = DESCUENTOS_MSG.nadaPendiente;
+  else if (d.tipo === "monto" && d.valor > disponible) conflicto = DESCUENTOS_MSG.aprobarExcede;
+  const suma = (xs: readonly Afectados[]) => descuentoPorItem(xs, filas).reduce((a, b) => a + b, 0);
+  const vigente: Afectados = { ...d, itemsAfectados: vivos.map((i) => filas[i].item._id) };
+  return { monto: conflicto === null ? suma([...aplicados, vigente]) - suma(aplicados) : 0, disponible, conflicto };
+}
+
+/** S10 R2: whether the discount (its percentage of what it affects, or its `monto`) is over the role's limit. */
+export function superaLimite(limite: LimiteRol | undefined, d: Pick<Afectados, "tipo" | "valor">, monto: number, disponible: number): boolean {
+  if (limite === undefined) return false;
+  // Percentage of what it affects: a monto is compared as valor / disponible (cross-multiplied: no float error).
+  const sobrePorcentaje =
+    limite.porcentajeMax !== undefined &&
+    (d.tipo === "porcentaje" ? d.valor > limite.porcentajeMax : d.valor * 100 > limite.porcentajeMax * disponible);
+  return sobrePorcentaje || (limite.montoMax !== undefined && monto > limite.montoMax);
 }
 
 /** What the discounts of the session take off one order (a mesa order of an open or closed session). */
@@ -129,5 +169,23 @@ export async function avisarDescuento(
       url: "/panel/auditoria",
     },
     await duenos(ctx),
+  );
+}
+
+/**
+ * S10 S8: a discount went over its limit and waits for approval. It goes to every active user
+ * with `discounts.approve` (the owners included: this is their aviso for this discount, so the
+ * owner aviso of `avisarDescuento` is not sent for it, nor when it is approved). Same R5: no amount.
+ */
+export async function avisarPendiente(ctx: MutationCtx, descuento: Pick<Doc<"discounts">, "_id" | "alcance">, mesaNumero: number) {
+  await encolarAviso(
+    ctx,
+    {
+      clave: `descuento.pendiente:${descuento._id}`,
+      titulo: "Descuento para aprobar",
+      cuerpo: `Mesa ${mesaNumero} · Descuento sobre ${descuento.alcance === "sesion" ? "la cuenta" : "un ítem"}`,
+      url: "/panel/descuentos",
+    },
+    await usuariosConPermiso(ctx, "discounts.approve"),
   );
 }

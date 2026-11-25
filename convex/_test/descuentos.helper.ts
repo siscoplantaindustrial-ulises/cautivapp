@@ -34,6 +34,26 @@ export type DescuentoVista = {
   anulable: boolean;
 };
 
+export type Pendiente = {
+  _id: Id<"discounts">;
+  mesaNumero: number;
+  alcance: "sesion" | "item";
+  itemNombre: string | null;
+  tipo: "porcentaje" | "monto";
+  valor: number;
+  monto: number;
+  motivo: string;
+  aplicadoPor: { _id: Id<"users">; nombre: string } | null;
+  autorizadoPor: { _id: Id<"users">; nombre: string } | null;
+  creadoEn: number;
+  aprobable: boolean;
+  conflicto: string | null;
+};
+export type LimitesVista = {
+  activo: boolean;
+  roles: { rol: string; nombre: string; porcentajeMax: number | null; montoMax: number | null }[];
+};
+
 export const api = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
@@ -47,6 +67,11 @@ export const api = {
   aplicar: mut<{ id: Id<"discounts"> }>("descuentos:aplicar"),
   anular: mut("descuentos:anular"),
   deSesion: qry<DescuentoVista[]>("descuentos:deSesion"),
+  pendientes: qry<Pendiente[]>("descuentos:pendientes"),
+  aprobar: mut("descuentos:aprobar"),
+  rechazar: mut("descuentos:rechazar"),
+  limites: qry<LimitesVista>("configuracion:limitesDescuento"),
+  guardarLimites: mut("configuracion:guardarLimitesDescuento"),
   autorizadores: qry<{ _id: Id<"users">; nombre: string }[]>("descuentos:autorizadores"),
 };
 

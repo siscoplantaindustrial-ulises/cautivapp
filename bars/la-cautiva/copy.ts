@@ -445,6 +445,7 @@ export const copy = {
       "discounts.void": "Anuló un descuento",
       "discounts.approve": "Aprobó un descuento",
       "discounts.reject": "Rechazó un descuento",
+      "configuracion.discountLimits": "Cambió los límites de descuento",
     },
     entidades: {
       memberships: "Personal",
@@ -461,6 +462,7 @@ export const copy = {
       tableSessions: "Sesiones de mesa",
       tableAccesses: "Accesos a mesas",
       discounts: "Descuentos",
+      configuracion: "Configuración",
     },
     claves: {
       email: "Email",

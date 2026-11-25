@@ -63,6 +63,7 @@ import type * as categories from "../categories.js";
 import type * as cocina from "../cocina.js";
 import type * as comandas from "../comandas.js";
 import type * as conciliacion from "../conciliacion.js";
+import type * as configuracion from "../configuracion.js";
 import type * as crons from "../crons.js";
 import type * as customers from "../customers.js";
 import type * as descuentos from "../descuentos.js";
@@ -154,6 +155,7 @@ declare const fullApi: ApiFromModules<{
   cocina: typeof cocina;
   comandas: typeof comandas;
   conciliacion: typeof conciliacion;
+  configuracion: typeof configuracion;
   crons: typeof crons;
   customers: typeof customers;
   descuentos: typeof descuentos;

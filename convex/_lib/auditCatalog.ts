@@ -25,6 +25,7 @@ export const AUDIT_ENTIDADES = [
   "tableSessions",
   "tableAccesses",
   "discounts",
+  "configuracion",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -75,6 +76,8 @@ export const AUDIT_CATALOG = {
   "discounts.void": { entidad: "discounts", motivoObligatorio: false },
   "discounts.approve": { entidad: "discounts", motivoObligatorio: false },
   "discounts.reject": { entidad: "discounts", motivoObligatorio: false },
+  // descuentos-puntuales S10: the per-role discount limit configuration (auditoria RF1: configuración).
+  "configuracion.discountLimits": { entidad: "configuracion", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

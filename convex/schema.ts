@@ -117,6 +117,17 @@ export default defineSchema({
         retiro: v.object({ desde: v.string(), hasta: v.string() }),
       }),
     ),
+    /**
+     * descuentos-puntuales S10 R2: the per-role limit of a discount. `activo` is the global
+     * switch (absent = off); each entry limits a role by its `clave`, by percentage and/or by
+     * amount in cents. Read through `getLimitesDescuento` (`_lib/configuracion.ts`).
+     */
+    limitesDescuento: v.optional(
+      v.object({
+        activo: v.boolean(),
+        roles: v.array(v.object({ rol: v.string(), porcentajeMax: v.optional(v.number()), montoMax: v.optional(v.number()) })),
+      }),
+    ),
   }),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
@@ -432,8 +443,13 @@ export default defineSchema({
     anuladoPor: v.optional(v.id("users")),
     anuladoEn: v.optional(v.number()),
     motivoAnulacion: v.optional(v.string()),
+    /** S10: who approved or rejected a `pendiente_aprobacion` discount, when, and the optional motivo. */
+    resueltoPor: v.optional(v.id("users")),
+    resueltoEn: v.optional(v.number()),
+    motivoResolucion: v.optional(v.string()),
   })
     .index("by_session", ["sessionId"])
+    .index("by_estado", ["estado"])
     .index("by_idempotency_key", ["idempotencyKey"]),
 
   /**

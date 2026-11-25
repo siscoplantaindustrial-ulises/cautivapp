@@ -2,13 +2,17 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { itemsDeSesion } from "./_lib/comandas";
+import { getLimitesDescuento } from "./_lib/configuracion";
 import {
   avisarDescuento,
+  avisarPendiente,
   DESCUENTOS_MSG,
   descuentoPorItem,
   descuentosAplicados,
+  evaluarDescuento,
   montosDeDescuentos,
   pedidosCobrados,
+  superaLimite,
   usuariosConPermiso,
 } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
@@ -104,7 +108,8 @@ export const deSesion = authQuery({
  * only the unpaid, non-voided items) or on one item (`alcance` "item" with `itemId`). The same
  * `clave` never creates a second discount (R5), even if the session closed since then.
  * Everything is checked before any write; the discount is audited with its motivo and
- * `autorizadoPor` (R1) and the owners get an aviso (S8).
+ * `autorizadoPor` (R1) and the owners get an aviso (S8). S10: with the per-role limit on and
+ * exceeded it is stored `pendiente_aprobacion` instead (the approvers get the aviso).
  */
 export const aplicar = authMutation({
   args: {
@@ -170,15 +175,26 @@ export const aplicar = authMutation({
     if (disponible <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
     if (args.tipo === "monto" && args.valor > disponible) throw accessError("INVALID_INPUT", DESCUENTOS_MSG.montoExcede);
 
+    // S10 R2: with the limit on and over it, the discount waits for approval and counts for nothing.
+    // Whoever holds `discounts.approve` is never limited: they could approve it themselves.
+    const itemsAfectados = afectados.map((i) => filas[i].item._id);
+    const limites = await getLimitesDescuento(ctx);
+    let pendiente = false;
+    if (limites.activo && !ctx.permissions.has("discounts.approve")) {
+      const { monto } = evaluarDescuento({ tipo: args.tipo, valor: args.valor, itemsAfectados }, filas, cobrados, await descuentosAplicados(ctx.db, sesion._id));
+      pendiente = superaLimite(limites.roles.find((l) => l.rol === ctx.role.clave), args, monto, disponible);
+    }
+    const estado = pendiente ? "pendiente_aprobacion" : "aplicado";
+
     const id = await ctx.db.insert("discounts", {
       sessionId: sesion._id,
       alcance: args.alcance,
       orderItemId: args.itemId,
-      itemsAfectados: afectados.map((i) => filas[i].item._id),
+      itemsAfectados,
       tipo: args.tipo,
       valor: args.valor,
       origen: "manual",
-      estado: "aplicado",
+      estado,
       motivo,
       aplicadoPor: ctx.user._id,
       autorizadoPor: args.autorizadoPor,
@@ -190,11 +206,13 @@ export const aplicar = authMutation({
       entidad: "discounts",
       id,
       antes: null,
-      despues: { sessionId: sesion._id, alcance: args.alcance, orderItemId: args.itemId, tipo: args.tipo, valor: args.valor, estado: "aplicado" },
+      despues: { sessionId: sesion._id, alcance: args.alcance, orderItemId: args.itemId, tipo: args.tipo, valor: args.valor, estado },
       motivo,
       autorizadoPor: args.autorizadoPor,
     });
-    await avisarDescuento(ctx, { _id: id, alcance: args.alcance }, mesa.numero);
+    // S8 S10: each discount notifies the owners once: when it is loaded, or (pending) with the approvers' aviso.
+    if (pendiente) await avisarPendiente(ctx, { _id: id, alcance: args.alcance }, mesa.numero);
+    else await avisarDescuento(ctx, { _id: id, alcance: args.alcance }, mesa.numero);
     return { id };
   },
 });
@@ -223,6 +241,105 @@ export const anular = authMutation({
       id: d._id,
       antes: { estado: "aplicado" },
       despues: { estado: "anulado" },
+      motivo,
+    });
+    return null;
+  },
+});
+
+/** The motivo of an approval decision is optional: blank = none. */
+const motivoOpcional = (m: string | undefined) => (m === undefined || m.trim() === "" ? undefined : motivoValido(m));
+
+/**
+ * S10 R2: pending discounts of every table, oldest first, for the approvals screen. `monto` is what
+ * each would take off the bill now; `aprobable` / `conflicto` say whether approving would be
+ * refused now (item paid, nothing left, amount no longer fits, table closed) and why.
+ */
+export const pendientes = authQuery({
+  args: {},
+  permission: "discounts.approve",
+  handler: async (ctx) => {
+    const lista = (await ctx.db.query("discounts").withIndex("by_estado", (q) => q.eq("estado", "pendiente_aprobacion")).collect()).sort(
+      (a, b) => a._creationTime - b._creationTime,
+    );
+    const persona = async (id: Id<"users">) => {
+      const u = await ctx.db.get(id);
+      return u === null ? null : { _id: u._id, nombre: u.nombre };
+    };
+    return Promise.all(
+      lista.map(async (d) => {
+        const sesion = await ctx.db.get(d.sessionId);
+        const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);
+        const item = d.orderItemId === undefined ? null : await ctx.db.get(d.orderItemId);
+        const filas = await itemsDeSesion(ctx.db, d.sessionId);
+        const evaluado = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
+        const conflicto = sesion?.estado === "abierta" ? evaluado.conflicto : MESAS_MSG.sinSesion;
+        return {
+          _id: d._id,
+          mesaNumero: mesa?.numero ?? null,
+          alcance: d.alcance,
+          itemNombre: item?.nombre ?? null,
+          tipo: d.tipo,
+          valor: d.valor,
+          monto: conflicto === null ? evaluado.monto : 0,
+          motivo: d.motivo,
+          aplicadoPor: await persona(d.aplicadoPor),
+          autorizadoPor: await persona(d.autorizadoPor),
+          creadoEn: d.creadoEn,
+          aprobable: conflicto === null,
+          conflicto,
+        };
+      }),
+    );
+  },
+});
+
+/**
+ * S10 R2: approves a `pendiente_aprobacion` discount: it becomes `aplicado` and counts. It is
+ * re-validated now, as when loading: the table still open, the affected items still unpaid and
+ * the amount still within what is left; otherwise `CONFLICT` (Spanish message) and nothing changes.
+ * No owner aviso here: the approvers' aviso already was the owners' one (S8, once per discount).
+ */
+export const aprobar = authMutation({
+  args: { discountId: v.id("discounts") },
+  permission: "discounts.approve",
+  handler: async (ctx, args) => {
+    const d = await ctx.db.get(args.discountId);
+    if (d === null) throw accessError("NOT_FOUND");
+    if (d.estado !== "pendiente_aprobacion") throw accessError("INVALID_TRANSITION");
+    const sesion = await ctx.db.get(d.sessionId);
+    if (sesion?.estado !== "abierta") throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    const filas = await itemsDeSesion(ctx.db, d.sessionId);
+    const { conflicto } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
+    if (conflicto !== null) throw accessError("CONFLICT", conflicto);
+    await ctx.db.patch(d._id, { estado: "aplicado", resueltoPor: ctx.user._id, resueltoEn: Date.now() });
+    await audit(ctx, {
+      accion: "discounts.approve",
+      entidad: "discounts",
+      id: d._id,
+      antes: { estado: "pendiente_aprobacion" },
+      despues: { estado: "aplicado" },
+    });
+    return null;
+  },
+});
+
+/** S10 R2: rejects a `pendiente_aprobacion` discount (`rechazado`, never counts), with an optional motivo. */
+export const rechazar = authMutation({
+  args: { discountId: v.id("discounts"), motivo: v.optional(v.string()) },
+  permission: "discounts.approve",
+  handler: async (ctx, args) => {
+    const d = await ctx.db.get(args.discountId);
+    if (d === null) throw accessError("NOT_FOUND");
+    if (d.estado !== "pendiente_aprobacion") throw accessError("INVALID_TRANSITION");
+    const motivo = motivoOpcional(args.motivo);
+    await ctx.db.patch(d._id, { estado: "rechazado", resueltoPor: ctx.user._id, resueltoEn: Date.now(), motivoResolucion: motivo });
+    await audit(ctx, {
+      accion: "discounts.reject",
+      entidad: "discounts",
+      id: d._id,
+      antes: { estado: "pendiente_aprobacion" },
+      despues: { estado: "rechazado" },
       motivo,
     });
     return null;
