@@ -54,11 +54,16 @@ cuenta-en-vivo, auditoria, avisos.
 Abuso por parte del personal: mitigado con aviso al dueño y reportes.
 
 ## 14. Decisiones pendientes
-Límites por rol (por defecto, desactivados).
+Resueltas (ver `odd/tasks/descuentos-puntuales.md`, L2, L3 y L6):
+- Límites por rol: se construyen completos pero apagados por defecto.
+- Autorizado por: se elige de una lista de usuarios con `discounts.approve`.
+- Sobre qué: se elige al cargarlo, la cuenta entera o un ítem (una línea de la cuenta).
+- R6 (beneficio del anfitrión): se deja para reservas; no se implementa acá.
+- Quien tiene `discounts.approve` nunca queda limitado; el mozo no cancela su propio descuento pendiente.
 
 ## 15. Estado de implementación (26/11/2026)
 Ver `odd/tasks/descuentos-puntuales.md`.
-- Backend (T1, S1–S9) y límites por rol con aprobación (T2, S10): hecho. Pendiente: pantallas (T3–T5).
+- Backend (T1, S1–S9) y límites por rol con aprobación (T2, S10): hecho. Pantalla del mozo (T3), cuenta del comensal y ticket (T4) y panel (T5): ver abajo. R6 queda para reservas.
 - **Tabla `discounts`**: ver `docs/modelo-datos.md`. El importe no se guarda. `itemsAfectados` se congela al cargar: el ítem elegido (`item`) o los ítems no anulados y sin cobrar de la sesión (`sesion`). Los ítems que se piden después no entran en un descuento ya cargado.
 - **API** (`convex/descuentos.ts`, todas con `discounts.apply`):
   - `descuentos:aplicar` `{ mesaId, clave, alcance, itemId?, tipo, valor, motivo, autorizadoPor }` → `{ id }`. `mesaId` es el id de la URL (inválido: `NOT_FOUND`). `clave` de 16 a 64 caracteres `[A-Za-z0-9_-]`, la genera el cliente una vez por envío (R5). El mismo envío devuelve el mismo `id`, aunque la sesión ya se haya cerrado; la misma clave desde otra mesa es `CONFLICT`.
@@ -85,3 +90,10 @@ Ver `odd/tasks/descuentos-puntuales.md`.
 - **API de límites** (`convex/configuracion.ts`, con `settings.manage`): `configuracion:limitesDescuento` `{}` → `{ activo, roles: [{ rol, nombre, porcentajeMax | null, montoMax | null }] }` (todos los roles del bar); `configuracion:guardarLimitesDescuento` `{ activo, roles: [{ rol, porcentajeMax?, montoMax? }] }` → `null`, reemplaza los límites. Validaciones (`INVALID_INPUT`, antes de escribir): porcentaje 1–100 ("El porcentaje máximo tiene que estar entre 1 y 100."), monto entero > 0 ("El monto máximo tiene que ser un importe entero mayor a 0."), rol existente ("Ese rol no existe.") y sin repetir ("Cada rol puede figurar una sola vez."); las entradas sin cotas se descartan. Crea la fila de `configuracion` con los valores por defecto si no existía. Audita `configuracion.discountLimits` (antes/después).
 - **Avisos (S8, S10)**: un descuento pendiente avisa a todos los usuarios activos con `discounts.approve` (el dueño incluido) con clave `descuento.pendiente:<id>`, título "Descuento para aprobar", cuerpo "Mesa N · Descuento sobre la cuenta|un ítem", sin montos (avisos R5) y con enlace a `/panel/descuentos` (la pantalla llega en T5). Ese es el aviso al dueño de ese descuento: no se manda además `descuento.aplicado:<id>`, ni al aprobarlo. Un descuento que se aplica directo sigue avisando al dueño como en T1.
 - **Tests (T2)**: `convex/descuentosLimites.test.ts`.
+- **Pantalla del mozo** (T3, `components/comandas/`): en la pantalla de la mesa, "Descuento" sobre la cuenta entera y por ítem. El formulario pide tipo (% o monto), valor, motivo y "autorizado por" (lista de `descuentos:autorizadores`) y manda una clave de idempotencia por envío. La lista muestra los descuentos de la sesión con su estado y "Anular" donde el servidor lo permite.
+- **Ticket** (T4, `components/cuenta/ticket-cuenta.tsx`, igual en Mi mesa y en la cuenta del mozo): cada línea con descuento muestra "Descuento −$X" con el importe bruto tachado; abajo, la línea de descuentos del total.
+- **Panel `/panel/descuentos`** (T5, `components/panel-descuentos/`, `lib/descuentos-panel/`): entrada "Descuentos" en la navegación del panel (permiso `discounts.approve`). Dos secciones según permiso:
+  - "Para aprobar" (`discounts.approve`): lista `descuentos:pendientes` con mesa, cuenta o ítem, tipo y valor, monto, motivo, quién lo cargó, quién lo autorizó y la hora. "Aprobar" (`descuentos:aprobar`) y "Rechazar" con motivo opcional (`descuentos:rechazar`). Las filas con `aprobable: false` muestran el `conflicto` y solo permiten Rechazar. El aviso "Descuento para aprobar" enlaza acá.
+  - "Límites por rol" (`settings.manage`): interruptor y, por rol, máximo en % (1–100) y máximo en $; vacío = sin tope. Aclara que viene apagado. Lee y guarda con `configuracion:limitesDescuento` / `guardarLimitesDescuento`.
+  - Validación y etiquetas puras con test en `lib/descuentos-panel/`; textos en `bars/la-cautiva/textos-panel-descuentos.ts`.
+- **Pendiente**: R6 (beneficio del anfitrión) llega con reservas. Prueba del dueño en el navegador y el celular de las pantallas.

@@ -1,0 +1,37 @@
+/** descuentos-puntuales S10: textos de `/panel/descuentos` (aprobaciones y límites por rol). */
+export const textosPanelDescuentos = {
+  titulo: "Descuentos",
+  cargando: "Cargando…",
+  aprobar: {
+    titulo: "Para aprobar",
+    vacio: "No hay descuentos esperando aprobación.",
+    intro: "Estos descuentos superaron el límite del rol de quien los cargó y no cuentan hasta que alguien los apruebe.",
+    cargo: "Cargó",
+    autorizo: "Autorizó",
+    motivo: "Motivo",
+    monto: "Descuenta",
+    mesa: "Mesa",
+    conflicto: "No se puede aprobar",
+    aprobar: "Aprobar",
+    rechazar: "Rechazar",
+    confirmarRechazo: "Confirmar rechazo",
+    volver: "Volver",
+    motivoRechazo: "Motivo del rechazo (opcional)",
+    aprobado: "Descuento aprobado.",
+    rechazado: "Descuento rechazado.",
+  },
+  limites: {
+    titulo: "Límites por rol",
+    intro:
+      "Con el límite prendido, un descuento que supera el tope del rol de quien lo carga queda pendiente hasta que lo apruebe alguien con permiso. Quienes pueden aprobar no tienen límite. Un rol sin tope no tiene límite.",
+    apagadoPorDefecto: "Viene apagado: mientras no lo prendas, ningún descuento necesita aprobación.",
+    interruptor: "Pedir aprobación a los descuentos que superen el límite",
+    prendido: "Prendido",
+    apagado: "Apagado",
+    porcentaje: "Máximo en %",
+    monto: "Máximo en $",
+    sinTope: "Sin tope",
+    guardar: "Guardar límites",
+    guardado: "Límites guardados.",
+  },
+} as const;

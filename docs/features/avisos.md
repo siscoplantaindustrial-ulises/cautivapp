@@ -9,7 +9,8 @@ Avisar a clientes y personal cuando algo cambia, aunque no tengan la app abierta
 - Push web (Android; iPhone con la app agregada a la pantalla de inicio).
 - Cliente: pedido aceptado y listo, reserva confirmada, recordatorio de reserva.
 - Personal: pedido nuevo, llamado de mesa, pago en revisión.
-- Dueño: descuento cargado, diferencia de caja.
+- Dueño: descuento cargado, diferencia de caja. "Descuento cargado" (clave `descuento.aplicado:<id>`) se manda al dueño cuando un descuento se aplica directo.
+- Quienes aprueban descuentos (`discounts.approve`, el dueño incluido): "Descuento para aprobar" (clave `descuento.pendiente:<id>`) cuando un descuento supera el límite del rol y queda pendiente; enlaza a `/panel/descuentos`. Reemplaza al "Descuento cargado" de ese descuento. Ninguno de los dos lleva montos, motivo ni autorizador (R5).
 - Preferencias por usuario.
 
 ## 3. Fuera de alcance

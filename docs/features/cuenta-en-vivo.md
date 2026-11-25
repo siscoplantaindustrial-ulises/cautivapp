@@ -7,14 +7,14 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 
 ## 2. Alcance
 - Pantalla Mi mesa con la cuenta como ticket: ítems, descuentos, consumo, pagado, en proceso y saldo.
-- Marca de ítems ya pagados. Un ítem figura pagado cuando su pedido está cobrado por completo (neto de devoluciones). La marca de ítems del anfitrión bonificados queda para descuentos-puntuales y pago-por-items.
+- Marca de ítems ya pagados. Un ítem figura pagado cuando su pedido está cobrado por completo (neto de devoluciones). Los ítems con descuento llevan la marca "Descuento −$X" con el importe bruto tachado (descuentos-puntuales); los bonificados del anfitrión quedan para reservas y pago-por-items.
 - Los ítems anulados se muestran tachados, sin monto ni motivo, y no cuentan en el consumo.
 - Cobro manual simple de la mesa: el mozo registra efectivo o transferencia por el saldo completo, para que cerrar la mesa (mesas-y-sesiones R10) no pida siempre un motivo.
 
 ## 3. Fuera de alcance
 - Pago en línea, pago parcial o por persona, y cobro de la mesa desde el celular (pago-en-mesa).
 - Recibo PDF de mesa.
-- Descuentos y bonificados del anfitrión (descuentos-puntuales, pago-por-items).
+- Bonificados del anfitrión (beneficio R6 de descuentos-puntuales, que llega con reservas, y pago-por-items). Los descuentos puntuales ya están hechos (descuentos-puntuales).
 
 ## 4. Requisitos funcionales
 - RF1. Cada ítem cargado, anulado o descontado aparece sin recargar.
@@ -26,7 +26,7 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 - R3. No muestra quién pagó cada parte, solo qué está pagado.
 - R4. Consumo − descuentos = pagado + en proceso + saldo, siempre.
   - Consumo: suma de los ítems no anulados de los pedidos no cancelados de la sesión (cada "Enviar" es un pedido). Se calcula con `calcularTotales` y los helpers de `convex/_lib/` (`totales.ts`, `pedidos.ts`, `cobros.ts`); la agregación vive en `convex/_lib/cuenta.ts`.
-  - Descuentos: todavía no existen; la línea solo se muestra si es mayor que 0.
+  - Descuentos: suma de los descuentos `aplicado` (descuentos-puntuales); los pendientes de aprobación, rechazados o anulados no cuentan. La línea solo se muestra si es mayor que 0.
   - Pagado: lo cobrado menos lo devuelto (devoluciones no rechazadas).
   - En proceso: pagos `pending` o `processing`; los `created` no cuentan. Hoy es 0 en una mesa (llega con pago-en-mesa) y la línea solo se muestra si es mayor que 0.
   - Saldo: lo que resta, siempre derivado y nunca recortado a 0. Un saldo negativo es crédito de la mesa (por ejemplo, un ítem ya pagado que se anula después): se muestra como "A favor" para no romper la identidad.
@@ -90,6 +90,6 @@ Decididas por el equipo:
 Postergadas:
 - Recibo de mesa: queda para una feature propia si el dueño lo pide.
 - Pago parcial o por persona, y pagos en proceso de una mesa: pago-en-mesa (necesita pagos a nivel sesión, ver ADR-009).
-- Descuentos y bonificados del anfitrión: descuentos-puntuales y pago-por-items.
+- Bonificados del anfitrión: el beneficio R6 de descuentos-puntuales llega con reservas; pago-por-items. Los descuentos puntuales ya están en la cuenta.
 
 Pendiente: prueba del dueño en el celular (acceso del comensal y pantallas del mozo con datos reales).

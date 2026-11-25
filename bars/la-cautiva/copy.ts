@@ -140,6 +140,7 @@ export const copy = {
       { label: "Take away", href: "/panel/pedidos", icono: "pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", icono: "olla", disponible: true, permiso: "orders.read" },
       { label: "Pagos", href: "/panel/pagos", icono: "pagos", disponible: true, permiso: "payments.refund" },
+      { label: "Descuentos", href: "/panel/descuentos", icono: "promos", disponible: true, permiso: "discounts.approve" },
       { label: "Reservas", href: "/panel/reservas", icono: "reservas", disponible: false, permiso: "reservations.manage" },
       { label: "Caja", href: "/panel/caja", icono: "caja", disponible: false, permiso: "cash.open" },
       { label: "Carta", href: "/panel/carta", icono: "carta", disponible: true, permiso: "products.read" },
