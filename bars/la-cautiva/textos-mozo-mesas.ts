@@ -1,8 +1,11 @@
+import { copy } from "./copy";
+
 /** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4/T10 (sin código: el mozo habilita el ingreso). */
 export const TEXTOS_MOZO_MESAS = {
   titulo: "Mis mesas",
-  cargando: "Cargando las mesas…",
-  sinMesas: { titulo: "Sin mesas activas", texto: "Cuando haya mesas activas en el salón, aparecen acá." },
+  // The section contract (`copy.mozo`) owns these: the e2e entry test checks them on /mozo.
+  cargando: copy.mozo.cargando,
+  sinMesas: copy.mozo.vacio,
   sinSector: "Sin sector",
   libre: "Libre",
   ocupada: "Ocupada",

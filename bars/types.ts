@@ -469,7 +469,8 @@ export interface BarCopy {
     };
     carta: TextosCartaPublica;
   };
-  mozo: { titulo: string; permiso: Permission; nav: NavItem[]; vacio: { titulo: string; texto: string } };
+  /** `cargando` and `vacio` are what /mozo shows before and without active tables (e2e RF1). */
+  mozo: { titulo: string; permiso: Permission; nav: NavItem[]; cargando: string; vacio: { titulo: string; texto: string } };
   cocina: TextosCocina;
   listos: TextosListos;
   avisos: TextosAvisos;

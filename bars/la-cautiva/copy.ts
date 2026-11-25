@@ -71,7 +71,8 @@ export const copy = {
       { label: "Mis mesas", href: "/mozo", icono: "mesa", disponible: true, permiso: "tables.open" },
       { label: "Llamados", href: "/mozo/llamados", icono: "llamados", disponible: false, permiso: "calls.attend" },
     ],
-    vacio: { titulo: "Salón tranquilo", texto: "Cuando tengas mesas asignadas, aparecen acá." },
+    cargando: "Cargando las mesas…",
+    vacio: { titulo: "Salón tranquilo", texto: "Cuando haya mesas activas en el salón, aparecen acá." },
   },
   cocina: {
     titulo: "Cocina",
