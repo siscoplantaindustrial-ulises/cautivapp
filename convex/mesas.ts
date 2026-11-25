@@ -25,6 +25,7 @@ import {
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { cancelarLlamadosDeSesion } from "./_lib/llamados";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
@@ -86,6 +87,8 @@ export const cerrar = authMutation({
         await ctx.db.patch(a._id, { estado: "vencido", finalizadoEn: ahora });
       }
     }
+    // llamar-mozo S6 R3: closing the table cancels its active waiter calls.
+    await cancelarLlamadosDeSesion(ctx, antes._id, ahora);
     const despues = (await ctx.db.get(antes._id))!;
     await audit(ctx, {
       accion: "tables.close",

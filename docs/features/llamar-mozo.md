@@ -7,7 +7,7 @@ Que el comensal llame al mozo con un motivo y sepa que lo vieron.
 
 ## 2. Alcance
 - Motivos: pedir la cuenta, quiero pedir, necesito algo, otro (con texto corto).
-- Pantalla Llamados del mozo con aviso y sonido; respuesta "Voy" y "Atendido".
+- En Mis mesas, la mesa que llama muestra sus motivos y un botón "Voy" debajo; con aviso y sonido.
 - Punto de entrada para un llamador físico (ESP32) que crea llamados con un secreto por dispositivo.
 
 ## 3. Fuera de alcance
@@ -21,7 +21,7 @@ Asignación de mesas por mozo.
 - R1. Un solo llamado activo por mesa y motivo.
 - R2. Solo con acceso válido de la sesión, o desde un llamador físico registrado.
 - R3. Cerrar la mesa cancela sus llamados activos.
-- R4. Se guarda el tiempo hasta "Voy" y hasta "Atendido" para reportes.
+- R4. Se guarda el tiempo hasta "Voy" (quién y cuándo) para reportes. "Voy" es también la hora de atendido: no hay un "Atendido" aparte.
 
 ## 6. Validaciones
 Texto de "otro" hasta 80 caracteres; rate limit de 1 llamado cada 30 segundos por acceso.
@@ -30,7 +30,7 @@ Texto de "otro" hasta 80 caracteres; rate limit de 1 llamado cada 30 segundos po
 Comensal con acceso; `calls.attend` para el personal.
 
 ## 8. Estados y transiciones
-`activo` → `en_camino` → `atendido`; `activo` → `cancelado`.
+`activo` → `atendido` (por "Voy", que lo cierra); `activo` → `cancelado` (el comensal o el cierre de la mesa). No hay `en_camino`.
 
 ## 9. Manejo de errores
 Llamado duplicado: se muestra el existente.
@@ -49,4 +49,30 @@ mesas-y-sesiones, avisos.
 Ninguno relevante.
 
 ## 14. Decisiones pendientes
-Ninguna.
+Resueltas (25/11/2026):
+- El dueño está armando un aparato físico para esto. El botón en pantalla es temporal: cuando el aparato esté listo se conecta a esta app y reemplaza al botón (L1).
+- El aparato manda "varios botones con motivo": son los mismos motivos de §2, sin texto libre. La entrada del aparato queda "más adelante, con el aparato armado" (L2).
+- El aviso (push y sonido) va "a todos los que atienden llamados": cada miembro con `calls.attend`. El primero que toca "Voy" lo toma (L2).
+- ~~La vista del personal es una pestaña Llamados más una marca en cada tarjeta de Mis mesas (L2).~~ Reemplazada en L6 (abajo).
+- Cambio del dueño (L6, 25/11/2026): "quitamos la pestaña llamados, agrega un botoncito "voy" abajo de la mesa que llama y con eso lo cubrimos". Respuestas: "Voy lo cierra (queda atendido)"; "Un solo Voy por mesa"; sonido "Sí, con el mismo interruptor". Se quitaron la pestaña y la página Llamados (`/mozo/llamados` ya no existe); el aviso (push) abre Mis mesas.
+- Modelo listo para el aparato (L3): una sola entidad `waiterCalls` con `origen` (`pantalla` hoy; `dispositivo` reservado). El botón en pantalla y el aparato son dos entradas al mismo flujo, así que el lado del personal no cambia. En esta feature no hay endpoint HTTP ni registro de dispositivos; el "Punto de entrada para un llamador físico" de §2 y el escenario del secreto inválido (§11) quedan para esa etapa.
+- Decisiones de la API (L4, reescritas por L6, `convex/llamados.ts`):
+  - Comensal: `llamados:crear`, `llamados:cancelar` y `llamados:propios` con `{qrId, token}`, con la misma guarda que `mesas:cuenta` (la sesión sale del token, nunca del cliente). `propios` devuelve también `atendidoEn` (o `null`).
+  - Personal (`calls.attend`): `llamados:voyMesa({ sessionId })` pasa a `atendido` todos los llamados `activo` de esa sesión y guarda quién (`atendidoPor`), cuándo (`atendidoEn`) y `msHastaVoy` (S7). Devuelve `{ atendidos }`. Sin llamados activos no hace nada y devuelve `{ atendidos: 0 }` (dos mozos que tocan a la vez no ven error). Una sesión cerrada se rechaza (`INVALID_TRANSITION`) y una inexistente da `NOT_FOUND`. No toca otras mesas ni llamados cancelados. Se quitaron `llamados:voy`, `llamados:atendido` y `llamados:activos`.
+  - Un duplicado (R1) mira solo los `activo`: devuelve el llamado existente (`existente: true`) y no cuenta para el límite. Después de un "Voy" el comensal puede volver a llamar por el mismo motivo.
+  - El límite de 1 llamado cada 30 segundos por acceso devuelve `{ok: false, motivo: "muy_seguido", mensaje, esperarMs}`. Cuenta desde el último llamado que el acceso creó, aunque se haya cancelado o atendido.
+  - El push es "Llamado de mesa" / "Mesa N · <Motivo>" y abre Mis mesas (`/mozo`). Nunca incluye el texto libre.
+  - `salon:mesas` suma `sesion.llamados` (cantidad) y `sesion.llamadosMotivos` (`{motivo, texto}` de los `activo`, el más viejo primero; `texto` solo en "otro").
+- Comensal tras el "Voy" (L6): sigue viendo "El mozo va para tu mesa" hasta 2 minutos después de `atendidoEn` (solo el último llamado atendido) y después se oculta. Los cancelados no se muestran.
+
+## 15. Estado de implementación (25/11/2026)
+Ver `odd/tasks/llamar-mozo.md`.
+- Backend: hecho (T1), ver §14.
+- Personal (L6):
+  - Sin pestaña Llamados. En Mis mesas, la tarjeta de una mesa con llamados activos lista sus motivos (con el texto si es "Otro") y un solo botón "Voy" debajo, que cierra todos los llamados de esa mesa. El botón solo se ofrece a quien tiene `calls.attend`.
+  - Suena cuando aparece un llamado activo nuevo con Mis mesas abierta (un "Voy" no suena). El interruptor de sonido es el mismo de antes (misma clave por dispositivo, beep de cocina), ahora arriba en Mis mesas. El navegador exige un gesto para activarlo.
+  - No hay contador en la navegación.
+- Comensal (T2): botón en Mi mesa, ver `odd/tasks/llamar-mozo.md`.
+- Pendiente:
+  - Prueba del dueño en celular: "llamado visible en el celular del mozo en menos de 2 segundos" (§10).
+  - Entrada del aparato físico (S9), cuando esté armado.

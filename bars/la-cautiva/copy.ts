@@ -69,7 +69,6 @@ export const copy = {
     permiso: "tables.open",
     nav: [
       { label: "Mis mesas", href: "/mozo", icono: "mesa", disponible: true, permiso: "tables.open" },
-      { label: "Llamados", href: "/mozo/llamados", icono: "llamados", disponible: false, permiso: "calls.attend" },
     ],
     cargando: "Cargando las mesas…",
     vacio: { titulo: "Salón tranquilo", texto: "Cuando haya mesas activas en el salón, aparecen acá." },
@@ -100,6 +99,12 @@ export const copy = {
     entregar: "Entregado",
     hecho: "Pedido entregado.",
     cargando: "Buscando pedidos listos…",
+  },
+  llamados: {
+    voy: "Voy",
+    hecho: "Listo, avisaste que vas.",
+    sonido: { activar: "Activar sonido de llamados", silenciar: "Silenciar llamados" },
+    nuevo: "Llamado nuevo",
   },
   avisos: {
     titulo: "Avisos",

@@ -179,6 +179,14 @@ export interface TextosListos {
   cargando: string;
 }
 
+export interface TextosLlamados {
+  /** Botón "Voy" bajo la mesa que llama (cierra todos sus llamados activos). */
+  voy: string;
+  hecho: string;
+  sonido: { activar: string; silenciar: string };
+  nuevo: string;
+}
+
 export interface TextosRoles {
   titulo: string;
   intro: string;
@@ -473,6 +481,7 @@ export interface BarCopy {
   mozo: { titulo: string; permiso: Permission; nav: NavItem[]; cargando: string; vacio: { titulo: string; texto: string } };
   cocina: TextosCocina;
   listos: TextosListos;
+  llamados: TextosLlamados;
   avisos: TextosAvisos;
   panel: {
     titulo: string;

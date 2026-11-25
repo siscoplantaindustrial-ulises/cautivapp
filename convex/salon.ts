@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { audit } from "./_lib/audit";
 import { listosDeSesion } from "./_lib/comandas";
 import { accessError } from "./_lib/errors";
+import { resumenLlamados } from "./_lib/llamados";
 import { MESAS_MSG, accesosDe, pendientesDe, sesionAbierta } from "./_lib/mesas";
 import {
   SALON_MSG,
@@ -97,6 +98,8 @@ export const mesas = authQuery({
                 pendientes: (await pendientesDe(ctx.db, s._id, ahora)).length,
                 // comandas-mozo S6 RF2: ready items waiting for the waiter.
                 listos: await listosDeSesion(ctx.db, s._id),
+                // llamar-mozo S8: active waiter calls: count and motivos for the card's "Voy".
+                ...(await resumenLlamados(ctx.db, s._id)),
               };
         return {
           _id: m._id,

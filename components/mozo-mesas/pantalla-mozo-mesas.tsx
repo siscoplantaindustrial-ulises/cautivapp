@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_MOZO_MESAS as t } from "@/bars/la-cautiva/textos-mozo-mesas";
 import { useAcceso } from "@/components/acceso/contexto";
@@ -12,12 +12,17 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import { useAlmacenado } from "@/lib/cocina/almacen";
+import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
+import { clavesLlamados, llamadosNuevos, motivoTexto } from "@/lib/llamados/llamados";
 import { agruparPorSector, esSaldoPendiente, hace, mesasConPedidos, tiempoAbierta } from "@/lib/mozo-mesas/mesas";
 
 type Mesa = FunctionReturnType<typeof api.salon.mesas>[number];
 type Sesion = NonNullable<Mesa["sesion"]>;
 
 const CADA_30S = 30_000;
+/** Mismo interruptor de sonido que tenía la pantalla Llamados (se recuerda por dispositivo). */
+const CLAVE_SONIDO = "llamados.sonido";
 
 /** Hora actual; `null` hasta montar (leer el reloj en el render rompe el prerender). */
 function useAhora(): number | null {
@@ -34,6 +39,54 @@ function useAhora(): number | null {
   return ahora;
 }
 
+/**
+ * llamar-mozo S8 (L6): sonido en Mis mesas cuando aparece un llamado activo nuevo. La primera
+ * lectura es la línea de base; un "Voy" que cierra llamados no suena.
+ */
+function useSonidoLlamados(mesas: Mesa[] | undefined, t: BarCopy["llamados"]) {
+  const [guardado, guardar] = useAlmacenado(CLAVE_SONIDO);
+  const activo = guardado === "1";
+  const audio = useRef<AudioContext | null>(null);
+  const visto = useRef<Set<string> | null>(null);
+  const [anuncio, setAnuncio] = useState("");
+
+  useEffect(() => {
+    if (mesas === undefined) {
+      visto.current = null;
+      return;
+    }
+    const actuales = clavesLlamados(mesas);
+    const nuevos = llamadosNuevos(visto.current, actuales);
+    visto.current = actuales;
+    if (nuevos === 0) return;
+    // Evento externo (datos en vivo): se anuncia en pantalla y, si está activo, suena.
+    setAnuncio((a) => (a === t.nuevo ? `${t.nuevo} ` : t.nuevo));
+    if (activo && audio.current) beep(audio.current);
+  }, [mesas, activo, t.nuevo]);
+
+  // Sonido recordado de una visita anterior: el navegador exige un gesto para audio.
+  useEffect(() => {
+    if (!activo) return;
+    const habilitar = () => {
+      audio.current ??= crearContextoAudio();
+      void audio.current?.resume();
+    };
+    window.addEventListener("pointerdown", habilitar, { once: true });
+    return () => window.removeEventListener("pointerdown", habilitar);
+  }, [activo]);
+
+  function alternar() {
+    if (activo) {
+      guardar("0");
+      return;
+    }
+    audio.current ??= crearContextoAudio();
+    if (audio.current) beep(audio.current);
+    guardar("1");
+  }
+  return { activo, alternar, anuncio };
+}
+
 function mensajeDe(e: unknown): string {
   const data: unknown = (e as { data?: unknown } | null)?.data;
   const m = typeof data === "object" && data !== null ? (data as { message?: unknown }).message : undefined;
@@ -48,6 +101,9 @@ function mensajeDe(e: unknown): string {
 export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
   const mesas = useQuery(api.salon.mesas, {});
   const ahora = useAhora();
+  const permisos = useAcceso()?.permisos ?? [];
+  const atiende = permisos.includes("calls.attend");
+  const sonido = useSonidoLlamados(mesas, copy.llamados);
   const [elegida, setElegida] = useState<Id<"tables"> | null>(null);
 
   const mesa = mesas?.find((m) => m._id === elegida) ?? null;
@@ -57,6 +113,21 @@ export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
   const conPedidos = mesasConPedidos(activas);
   return (
     <div className="flex flex-col gap-6">
+      {atiende && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            aria-pressed={sonido.activo}
+            className={`${sonido.activo ? botonSecundario : botonPrincipal} rounded-full px-6`}
+            onClick={sonido.alternar}
+          >
+            {sonido.activo ? copy.llamados.sonido.silenciar : copy.llamados.sonido.activar}
+          </button>
+        </div>
+      )}
+      <p aria-live="polite" role="status" className="sr-only">
+        {sonido.anuncio}
+      </p>
       {conPedidos.length > 0 && (
         <section aria-label={t.pedidos.titulo} className="flex flex-col gap-3">
           <h2 className="cartel text-2xl">{t.pedidos.titulo}</h2>
@@ -79,7 +150,7 @@ export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {g.mesas.map((m) => (
                 <li key={m._id}>
-                  <TarjetaMesa mesa={m} ahora={ahora} alElegir={() => setElegida(m._id)} />
+                  <TarjetaMesa mesa={m} copy={copy} ahora={ahora} atiende={atiende} alElegir={() => setElegida(m._id)} />
                 </li>
               ))}
             </ul>
@@ -90,25 +161,52 @@ export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
   );
 }
 
-function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | null; alElegir: () => void }) {
+function TarjetaMesa({ mesa, copy, ahora, atiende, alElegir }: { mesa: Mesa; copy: BarCopy; ahora: number | null; atiende: boolean; alElegir: () => void }) {
   const s = mesa.sesion;
   const pedidos = s?.pendientes ?? 0;
   const listos = s?.listos ?? 0;
+  const llamados = s?.llamadosMotivos ?? [];
   return (
-    <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full min-w-0 flex-col items-start gap-2 overflow-hidden text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
-      {/* Title on one line, status badge under it: a narrow phone card has no room for both side by side. */}
-      <span className="cartel text-2xl leading-tight whitespace-nowrap">{t.mesa(mesa.numero)}</span>
-      <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
-      {s && (
-        <span className="flex flex-col gap-1 text-sm text-text-muted">
-          <span>{t.comensales(s.comensales)}</span>
-          {ahora !== null && <span>{t.abiertaHace(tiempoAbierta(s.abiertaEn, ahora))}</span>}
-          <span>{t.dispositivos(s.dispositivos)}</span>
-        </span>
+    <div className="flex flex-col gap-2">
+      <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full min-w-0 flex-col items-start gap-2 overflow-hidden text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
+        {/* Title on one line, status badge under it: a narrow phone card has no room for both side by side. */}
+        <span className="cartel text-2xl leading-tight whitespace-nowrap">{t.mesa(mesa.numero)}</span>
+        <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
+        {s && (
+          <span className="flex flex-col gap-1 text-sm text-text-muted">
+            <span>{t.comensales(s.comensales)}</span>
+            {ahora !== null && <span>{t.abiertaHace(tiempoAbierta(s.abiertaEn, ahora))}</span>}
+            <span>{t.dispositivos(s.dispositivos)}</span>
+          </span>
+        )}
+        {listos > 0 && <span className={`${insigniaAcento} ring-2 ring-accent/60`}>{t.listos(listos)}</span>}
+        {pedidos > 0 && <span className={`${insigniaAcento} animate-pulse`}>{t.quiereEntrar(pedidos)}</span>}
+      </button>
+      {s && llamados.length > 0 && (
+        // S8 (L6): los motivos de la mesa que llama y un solo "Voy" debajo que los cierra todos.
+        <div className={`${tarjeta} flex flex-col gap-2 border-2 border-accent`}>
+          <ul className="flex flex-col gap-1 text-sm font-semibold">
+            {llamados.map((l, i) => (
+              <li key={i}>{motivoTexto(l.motivo, l.texto)}</li>
+            ))}
+          </ul>
+          {atiende && <BotonVoy sessionId={s._id} copy={copy} />}
+        </div>
       )}
-      {listos > 0 && <span className={`${insigniaAcento} ring-2 ring-accent/60`}>{t.listos(listos)}</span>}
-      {pedidos > 0 && <span className={`${insigniaAcento} animate-pulse`}>{t.quiereEntrar(pedidos)}</span>}
-    </button>
+    </div>
+  );
+}
+
+function BotonVoy({ sessionId, copy }: { sessionId: Id<"tableSessions">; copy: BarCopy }) {
+  const voy = useMutation(api.llamados.voyMesa);
+  const accion = useAccion(copy.erroresApi);
+  return (
+    <>
+      <button type="button" className={`${botonPrincipal} min-h-11 self-start px-6 text-base`} disabled={accion.pendiente} onClick={() => accion.correr(() => voy({ sessionId }), copy.llamados.hecho)}>
+        {copy.llamados.voy}
+      </button>
+      <Avisos error={accion.error} hecho={accion.hecho} />
+    </>
   );
 }
 
