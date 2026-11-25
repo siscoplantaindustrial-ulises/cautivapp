@@ -3,6 +3,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import { avisarItemAnulado, avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
+import { itemsDeSesion } from "./_lib/comandas";
+import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import {
@@ -177,6 +179,9 @@ export const obtener = authQuery({
     });
     if (!conMontos) return { ...base, items: items.map(itemSinMontos) };
     const { cobrado, devuelto } = await cobrosDelPedido(ctx, order._id);
+    // descuentos-puntuales S5: the share of the session's discounts on this order (mesa orders only).
+    const descuento =
+      order.sessionId === undefined ? 0 : await descuentoDelPedido(ctx.db, order, await itemsDeSesion(ctx.db, order.sessionId));
     return {
       ...base,
       items: items.map((i) => ({
@@ -185,10 +190,9 @@ export const obtener = authQuery({
         precioUnitario: i.precioUnitario,
         subtotal: subtotal(i),
       })),
-      // L2: no discounts until descuentos-puntuales.
       totales: calcularTotales({
         items: items.map((i) => ({ subtotal: subtotal(i), anulado: i.anulado })),
-        descuentos: [],
+        descuentos: descuento > 0 ? [{ tipo: "monto", valor: descuento }] : [],
         cobrado,
         devuelto,
       }),

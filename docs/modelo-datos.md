@@ -39,7 +39,7 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 | --- | --- |
 | `orders` | canal (`mesa`, `takeaway`, `vianda`), estado, creadoPor, motivoCancelacion opcional | Implementado. Los totales no se guardan: se calculan al leer desde los ítems no anulados. Llegan después, como campos opcionales: `sessionId` (mesas-y-sesiones), `customerId`, `retiroEn` y `formaDePagoElegida` (take-away). Los pedidos del mozo (comandas-mozo) llevan `sessionId` y `claveEnvio`: cada "Enviar" es un pedido nuevo de la sesión abierta, y `claveEnvio` hace que un reintento con la misma clave devuelva el mismo pedido. Índices `by_estado`, `by_session` y `by_clave_envio`. |
 | `orderItems` | orderId, productId, nombre, descripción opcional, variantes, precioUnitario, cantidad, notas opcional, sectores, estadoPreparacion, anulado, motivoAnulacion opcional, agregado opcional | Implementado. Snapshot del producto al pedir (nunca referencia viva): `variantes` es una lista de `{ grupoId, grupo, opcionId, opcion, precioAdicional }`; `sectores` es una lista de ids de `productionSectors`. `productId` solo sirve para saber si un producto tiene ventas. `agregado` es verdadero en los ítems sumados con `orders:agregarItems` después de crear el pedido (cocina-y-barra RF3). Si el producto no tenía sectores, `sectores` guarda `barra` (cocina-y-barra L4). Índices `by_order` y `by_product`. |
-| `discounts` | alcance (pedido, ítem, sesión), tipo (porcentaje, monto), valor, origen (promo, manual, anfitrión, cupón), motivo, aplicadoPor, autorizadoPor, idempotencyKey |
+| `discounts` | sessionId, alcance (`sesion`, `item`), orderItemId opcional, itemsAfectados, tipo (porcentaje, monto), valor, origen (promo, manual, anfitrión, cupón), estado, motivo, aplicadoPor, autorizadoPor, idempotencyKey, creadoEn, anuladoPor/anuladoEn/motivoAnulacion opcionales | Implementado (descuentos-puntuales T1). Los importes no se guardan: se calculan al leer desde `tipo`, `valor` e `itemsAfectados` (los ítems no anulados y sin pagar de la sesión al cargarlo, o el ítem elegido). `estado`: `aplicado`, `pendiente_aprobacion`, `rechazado`, `anulado`; solo `aplicado` cuenta. Hoy solo se carga `origen` `manual`. Índices `by_session` y `by_idempotency_key`. |
 | `itemShares` | orderItemId, participante, fracción | Reparto de ítems compartidos al pagar por ítems. |
 
 ## Viandas
@@ -84,5 +84,5 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 - Una sesión de mesa tiene muchos pedidos, accesos, llamados, pagos y reservas de saldo.
 - Un pago puede cubrir ítems de varios pedidos de la misma sesión.
-- Un descuento se aplica a un pedido, un ítem o una sesión; su reparto por ítem se calcula, no se guarda a mano.
+- Un descuento se aplica a la cuenta de la sesión o a un ítem; su reparto por ítem se calcula, no se guarda a mano.
 - Saldos de caja, puntos y stock se calculan desde su libro.

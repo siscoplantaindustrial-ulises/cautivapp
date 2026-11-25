@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allocate } from "./allocate";
-import { calcularTotales, montoDescuento, repartirDescuento } from "./totales";
+import { calcularTotales, montoDescuento, repartirDescuento, repartirDescuentos } from "./totales";
 
 const codigo = (fn: () => unknown) => {
   try {
@@ -132,5 +132,34 @@ describe("calcularTotales (S8, S11, S20)", () => {
     expect(
       calcularTotales({ items, descuentos: [], cobrado: 5000, devuelto: 0 }).saldo,
     ).toBe(5149);
+  });
+});
+
+describe("descuentos-puntuales S5: repartirDescuentos (several discounts over some items)", () => {
+  it("one discount over a subset splits exactly and leaves the others at 0", () => {
+    const subtotales = [1001, 1002, 7997, 5000];
+    const r = repartirDescuentos(subtotales, [{ descuento: { tipo: "porcentaje", valor: 15 }, items: [0, 1, 2] }]);
+    expect(r).toEqual([150, 150, 1200, 0]);
+    expect(r.reduce((a, b) => a + b, 0)).toBe(1500);
+  });
+
+  it("a single discount matches repartirDescuento", () => {
+    const subtotales = [3333, 3333, 3334];
+    const d = { tipo: "porcentaje", valor: 15 } as const;
+    expect(repartirDescuentos(subtotales, [{ descuento: d, items: [0, 1, 2] }])).toEqual(repartirDescuento(d, subtotales));
+  });
+
+  it("each discount is computed on the original subtotals and capped at what is left (never negative)", () => {
+    const r = repartirDescuentos([1000, 500], [
+      { descuento: { tipo: "monto", valor: 900 }, items: [0, 1] },
+      { descuento: { tipo: "porcentaje", valor: 50 }, items: [0, 1] },
+    ]);
+    expect(r).toEqual([1000, 500]);
+  });
+
+  it("a discount over no item or over items with nothing left adds 0", () => {
+    expect(repartirDescuentos([0, 0], [{ descuento: { tipo: "monto", valor: 5 }, items: [0, 1] }])).toEqual([0, 0]);
+    expect(repartirDescuentos([100], [{ descuento: { tipo: "monto", valor: 5 }, items: [] }])).toEqual([0]);
+    expect(repartirDescuentos([100], [])).toEqual([0]);
   });
 });

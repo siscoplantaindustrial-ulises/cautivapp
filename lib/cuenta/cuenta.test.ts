@@ -3,7 +3,7 @@ import type { Cuenta } from "@/convex/_lib/cuenta";
 import { puedeCobrar, vistaCuenta } from "./cuenta";
 
 const base: Cuenta = { items: [], consumo: 0, descuentos: 0, pagado: 0, enProceso: 0, saldo: 0 };
-const item = (o: object = {}) => ({ anulado: false as const, nombre: "Locro", opciones: [], cantidad: 1, precioUnitario: 100, subtotal: 100, pagado: false, ...o });
+const item = (o: object = {}) => ({ anulado: false as const, nombre: "Locro", opciones: [], cantidad: 1, precioUnitario: 100, subtotal: 100, descuento: 0, pagado: false, ...o });
 
 describe("vistaCuenta", () => {
   it("sin ítems es una cuenta vacía", () => {

@@ -291,6 +291,7 @@ export const copy = {
       "payments.register": "Registrar cobros",
       "payments.refund": "Devolver pagos",
       "discounts.apply": "Aplicar descuentos",
+      "discounts.approve": "Autorizar y aprobar descuentos",
       "coupons.redeem": "Canjear cupones",
       "cash.open": "Abrir la caja",
       "cash.close": "Cerrar la caja",
@@ -440,6 +441,10 @@ export const copy = {
       "tables.acceptAccess": "Aceptó el ingreso de un dispositivo",
       "tables.rejectAccess": "Rechazó el ingreso de un dispositivo",
       "tables.revokeAccess": "Revocó el acceso de un dispositivo",
+      "discounts.apply": "Aplicó un descuento",
+      "discounts.void": "Anuló un descuento",
+      "discounts.approve": "Aprobó un descuento",
+      "discounts.reject": "Rechazó un descuento",
     },
     entidades: {
       memberships: "Personal",
@@ -455,6 +460,7 @@ export const copy = {
       tables: "Mesas",
       tableSessions: "Sesiones de mesa",
       tableAccesses: "Accesos a mesas",
+      discounts: "Descuentos",
     },
     claves: {
       email: "Email",

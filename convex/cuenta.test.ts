@@ -174,9 +174,9 @@ describe("S5 R2: totales del servidor sobre los pedidos de la sesión", () => {
     const { token } = await comensal(f, qr3, sessionId);
     const b = (await f.t.query(api.cuenta, { qrId: qr3, token }))!;
     expect(b.items).toEqual([
-      { anulado: false, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 2, precioUnitario: 900000, subtotal: 1800000, pagado: false },
-      { anulado: false, nombre: "Flan", opciones: [], cantidad: 1, precioUnitario: 300000, subtotal: 300000, pagado: false },
-      { anulado: false, nombre: "Agua", opciones: [], cantidad: 1, precioUnitario: 150000, subtotal: 150000, pagado: false },
+      { anulado: false, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 2, precioUnitario: 900000, subtotal: 1800000, descuento: 0, pagado: false },
+      { anulado: false, nombre: "Flan", opciones: [], cantidad: 1, precioUnitario: 300000, subtotal: 300000, descuento: 0, pagado: false },
+      { anulado: false, nombre: "Agua", opciones: [], cantidad: 1, precioUnitario: 150000, subtotal: 150000, descuento: 0, pagado: false },
     ]);
     expect(b).toMatchObject({ consumo: 2250000, descuentos: 0, pagado: 0, enProceso: 0, saldo: 2250000 });
   });

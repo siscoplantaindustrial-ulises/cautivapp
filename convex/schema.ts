@@ -403,6 +403,40 @@ export default defineSchema({
     .index("by_product", ["productId"]),
 
   /**
+   * descuentos-puntuales S1-S6: a discount on a table session's bill (`sesion`) or on one bill
+   * line (`item`). The money is never stored: it is computed on read from `tipo`/`valor` and the
+   * items it affects (`itemsAfectados`, frozen when it was applied: the unpaid, non-voided items
+   * for `sesion`, the one item for `item`), split with `allocate`. Only `aplicado` counts.
+   * `estado` (§8): `pendiente_aprobacion` -> `aplicado` | `rechazado` (per-role limit, T2);
+   * `aplicado` -> `anulado`. Never deleted. `idempotencyKey` is the client's send key (R5).
+   */
+  discounts: defineTable({
+    sessionId: v.id("tableSessions"),
+    alcance: v.union(v.literal("sesion"), v.literal("item")),
+    orderItemId: v.optional(v.id("orderItems")),
+    itemsAfectados: v.array(v.id("orderItems")),
+    tipo: v.union(v.literal("porcentaje"), v.literal("monto")),
+    valor: v.number(),
+    origen: v.union(v.literal("promo"), v.literal("manual"), v.literal("anfitrion"), v.literal("cupon")),
+    estado: v.union(
+      v.literal("aplicado"),
+      v.literal("pendiente_aprobacion"),
+      v.literal("rechazado"),
+      v.literal("anulado"),
+    ),
+    motivo: v.string(),
+    aplicadoPor: v.id("users"),
+    autorizadoPor: v.id("users"),
+    idempotencyKey: v.string(),
+    creadoEn: v.number(),
+    anuladoPor: v.optional(v.id("users")),
+    anuladoEn: v.optional(v.number()),
+    motivoAnulacion: v.optional(v.string()),
+  })
+    .index("by_session", ["sessionId"])
+    .index("by_idempotency_key", ["idempotencyKey"]),
+
+  /**
    * avisos RF1: one row per device (browser push endpoint). A device belongs to the
    * last user who subscribed it. Expired subscriptions are deleted (§9).
    */
