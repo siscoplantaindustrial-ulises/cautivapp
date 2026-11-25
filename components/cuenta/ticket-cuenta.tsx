@@ -1,0 +1,54 @@
+import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
+import { tarjeta } from "@/components/acceso/estilos";
+import type { Cuenta } from "@/convex/_lib/cuenta";
+import { formatearPesos } from "@/lib/carta/dinero";
+import { vistaCuenta } from "@/lib/cuenta/cuenta";
+
+function Linea({ etiqueta, monto, fuerte }: { etiqueta: string; monto: number; fuerte?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 ${fuerte ? "cartel text-2xl" : ""}`}>
+      <dt>{etiqueta}</dt>
+      <dd className="cifras">{formatearPesos(monto)}</dd>
+    </div>
+  );
+}
+
+/** cuenta-en-vivo S1 S2 S12: la cuenta de la mesa como ticket. Sin datos de quién pagó (R3). */
+export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
+  const v = vistaCuenta(cuenta);
+  return (
+    <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-4`}>
+      <h2 className="cartel text-2xl">{t.titulo}</h2>
+      {v.vacia ? (
+        <p className="font-serif text-lg text-text-muted italic">{t.vacia}</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-3">
+            {cuenta.items.map((i, n) => (
+              <li key={n} className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-3 last:border-0">
+                <div className="flex flex-col">
+                  <span className={i.anulado ? "line-through text-text-muted" : "font-semibold"}>
+                    {i.cantidad} × {i.nombre}
+                    {i.anulado && <span className="sr-only"> ({t.anulado})</span>}
+                  </span>
+                  {i.opciones.length > 0 && (
+                    <span className={`text-sm text-text-muted ${i.anulado ? "line-through" : ""}`}>{i.opciones.join(" · ")}</span>
+                  )}
+                  {!i.anulado && i.pagado && <span className="text-sm font-semibold text-success">✓ {t.pagado}</span>}
+                </div>
+                {!i.anulado && <span className="cifras">{formatearPesos(i.subtotal)}</span>}
+              </li>
+            ))}
+          </ul>
+          <dl className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3">
+            <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />
+            {v.mostrarDescuentos && <Linea etiqueta={t.lineas.descuentos} monto={-cuenta.descuentos} />}
+            <Linea etiqueta={t.lineas.pagado} monto={cuenta.pagado} />
+            {v.mostrarEnProceso && <Linea etiqueta={t.lineas.enProceso} monto={cuenta.enProceso} />}
+            <Linea etiqueta={v.aFavor ? t.lineas.aFavor : t.lineas.saldo} monto={v.saldoMostrado} fuerte />
+          </dl>
+        </>
+      )}
+    </section>
+  );
+}

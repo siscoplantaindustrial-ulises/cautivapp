@@ -38,6 +38,13 @@ Source: docs/features/cuenta-en-vivo.md and the roadmap (L2). Out of scope (L3):
     - an order in credit: "La mesa tiene saldo a favor: resolvelo con una devolución antes de cobrar."
   - Invariant: the sum charged equals the session saldo.
 - T3 [S1 S2 S3 S8 S12 S10] UI: Mi mesa ticket (live), and "Cobrar" on the waiter's table screen. Route: gentle-ai-worker after T2.
+  Done by gentle-ai-worker (commit: feat(cuenta) T3):
+  - `lib/cuenta/cuenta.ts` holds `vistaCuenta` and `puedeCobrar`, with 5 tests. RED: the module was missing. GREEN: 5/5.
+  - `components/cuenta/ticket-cuenta.tsx` and `cobrar-mesa.tsx` are new.
+  - Mi mesa shows the ticket from `mesas:cuenta`. The waiter's table screen gets a "Cuenta" tab with Cobrar: it picks the medio, then confirms with "Cobrar $ X en efectivo". Double taps are guarded.
+  - Texts are in `bars/la-cautiva/textos-cuenta.ts`, and `sesion.pronto` was removed.
+  - Full suite 1427/1427, tsc, eslint and next build OK. Parent spot check: lib/cuenta 5/5, tsc clean.
+  - Not rendered in a browser: diner access and the staff screens need live session data. The owner's phone check is pending.
 - T4 Docs (feature spec, modelo-datos, decision of per-order payment) and independent verify of S1-S12. Route: gentle-ai-worker (docs) + gentle-ai-verify.
 
 ## Log
