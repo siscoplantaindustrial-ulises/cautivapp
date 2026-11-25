@@ -1,0 +1,34 @@
+# comandas-mozo
+
+The waiter loads each table's orders from the phone: search products, pick variants, quantity and note, and send them to the kitchen. Source spec: `docs/features/comandas-mozo.md`. Branch `feature/comandas-mozo` from main c92df41.
+Each "Enviar" creates one order linked to the open table session (L2). Diner-placed orders are out of scope (spec §3). The waiter-calls indicator waits for llamar-mozo (L2).
+
+## Specs
+
+- S1. Objetivo: "Que el mozo cargue los pedidos de cada mesa desde su celular, rápido."
+- S2. Alcance: "Pantallas de mozo: Mis mesas, Mesa." Mesa gets its own route, `/mozo/mesa/[id]`, so a push can deep-link to it (L3).
+- S3. Alcance: "Buscar producto, elegir variantes, cantidad y nota, enviar a cocina." RF1: "Cargar varios ítems y enviarlos juntos."
+- S4. Alcance: "Ver ítems de la mesa con su estado de preparación."
+- S5. Alcance: "Marcar entregado; anular ítem pendiente con motivo (si tiene permiso)." After L2 the waiter with `orders.cancel` may void an item in any state that is not paid ("Cualquier estado no cobrado"), as pedidos-core already allows.
+- S6. RF2: "Ver mesas abiertas con indicador de llamados y de ítems listos." After L2 only the ready-items indicator ships now ("Dejarlo para llamar-mozo"); the calls indicator is added by llamar-mozo.
+- S7. R1: "Los ítems se agregan al pedido de la sesión abierta; no hay pedidos de mesa sin sesión." After L2 every "Enviar" creates a new order with the open session's `sessionId` ("A: un pedido por envío, ligado a la sesión"); the table's order is the whole session. Escenario: "Cargar en mesa sin sesión → rechazado."
+- S8. R2: "El envío es idempotente: tocar dos veces "Enviar" no duplica." Escenario: "Doble toque en Enviar → un solo pedido."
+- S9. R3: "Anular un ítem ya en preparación avisa a su sector."
+- S10. Validaciones: "Las de pedidos-core." Permisos: "`orders.create`; anular con `orders.cancel`."
+- S11. Manejo de errores: "Sin conexión al enviar: el envío no se da por hecho; se reintenta con la misma clave."
+- S12. Criterios de aceptación: "Reglas con test; cargar un pedido de 5 ítems en menos de 30 segundos en un celular." The 30-second check is the owner's test on a phone.
+
+## Tasks
+
+- T1 [S7 S8 S10 S11] Backend: `comandas.enviar` (`orders.create`) with the table, a client send key and items. It rejects a table without an open session, links the order to the session, and returns the same order when the same key is sent again (new optional `orders.claveEnvio` + index). Tests for each rule. Route: inline. Risk: none.
+- T2 [S9] Backend: voiding an item `en_preparacion` notifies its production sectors with a push. Tests. Route: inline. Risk: shared `orders.anularItem` also serves the panel; differential check required.
+- T3 [S4 S6] Backend queries: the table's session items with their preparation state, and a ready-items count per table in `salon.mesas`. Tests. Route: inline.
+- T4 [S2-S5 S11] Waiter UI `/mozo/mesa/[id]`: items by state, Entregar, Anular with motivo (only with `orders.cancel`), and the loader (search, variants, quantity, note, cart, Enviar with a stable key that retries offline). Route: decided after T1-T3.
+- T5 [S2 S6] Mis mesas: the ready-items indicator and navigation to the Mesa route, keeping the e2e `/mozo` cargando/vacio contract. Route: decided after T1-T3.
+- T6 [S1-S12] Docs (`docs/modelo-datos.md`, `docs/features/comandas-mozo.md` §14, pedidos-core note), final checks, and the owner's 5-item, 30-second phone test (S12). Route: inline.
+
+## Log
+
+- L1 (25/11/2026, user): "holis vamos con la feat comandas-mozo"
+- L2 (25/11/2026, user decisions): Pedido por envío: "A: un pedido por envío, ligado a la sesión (Recomendado)". Llamados: "Dejarlo para llamar-mozo (Recomendado)". Anular ítem: "Cualquier estado no cobrado".
+- L3 (exploration): `orders.sessionId` and index `by_session` exist, but no mutation sets them or checks the session (`convex/orders.ts:38` `crear`). There is no send key; `idempotencyKey` exists only in payments. `anularItem` (`convex/orders.ts:215`) does not notify sectors; `avisarPedidoNuevo` (`convex/_lib/avisosPedido.ts:35`) is the model. `salon.mesas` has no ready-items data. `DetalleMesa` in `components/mozo-mesas/pantalla-mozo-mesas.tsx` has no route. There is no `waiterCalls` table. The default `mozo` role has `orders.create` but not `orders.cancel`. Agent decision: Mesa gets the route `/mozo/mesa/[id]`.
