@@ -19,13 +19,15 @@ Branch `feature/llamar-mozo`, stacked on `feature/cuenta-en-vivo` (3e57c15). Pro
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S3-S7, S9 + S8 backend (queries, Voy/Atendido, push to calls.attend) | gentle-ai-worker; Risk: item 2 (diner access guard) → independent verify | |
-| T2 | S2 diner UI in Mi mesa (motivos, estado, cancelar) | gentle-ai-worker | |
-| T3 | S8 staff UI (/mozo/llamados with sound, Voy/Atendido, mark on Mis mesas) | gentle-ai-worker | |
-| T4 | Docs: docs/features/llamar-mozo.md §14-15, docs/modelo-datos.md waiterCalls | gentle-ai-worker (with T3) | |
+| T1 | S1, S3-S7, S9 + S8 backend (queries, Voy/Atendido, push to calls.attend) | gentle-ai-worker; Risk: item 2 (diner access guard) → independent verify | fc14c4b |
+| T2 | S2 diner UI in Mi mesa (motivos, estado, cancelar) | gentle-ai-worker | d0846d3 |
+| T3 | S8 staff UI (/mozo/llamados with sound, Voy/Atendido, mark on Mis mesas) | gentle-ai-worker | 395a276 |
+| T4 | Docs: docs/features/llamar-mozo.md §14-15, docs/modelo-datos.md waiterCalls | gentle-ai-worker (with T3) | 395a276 |
 
 ## Log
 
 - L1 (25/11/2026, owner, verbatim): "seguimos con la feat llamar-mozo, estoy trabajando en un aparato fisico para hacer esto asique es temporal, una vez lo tenga armado lo conectamos a esta app y en lugar de usar un boton en la pantalla usan este aparato"
 - L2 (25/11/2026, owner answers): device sends "Varios botones con motivo"; device entry "Más adelante, con el aparato armado"; aviso "A todos los que atienden llamados"; staff view "Pestaña Llamados + marca en Mis mesas".
 - L3 (agent): one `waiterCalls` entity with `origen` so the screen button and the future device are two inputs into the same flow.
+- L4 (T1 worker, fc14c4b): API `llamados:crear|cancelar|propios` (diner, `{qrId, token}`, same guard as `mesas:cuenta`), `llamados:activos|voy|atendido` (calls.attend), `salon:mesas` sesion.llamados / llamadosSinVoy. Rate-limited create returns `{ok:false, motivo:"muy_seguido", mensaje, esperarMs}`; a duplicate returns the existing call `{ok:true, existente:true}` and doesn't count. Second Voy → INVALID_TRANSITION (first wins). Atendido only from en_camino. Push "Llamado de mesa" / "Mesa N · <Motivo>" to /mozo/llamados. Suite 1458/1458. Slice boundary: the branch is stacked on unpublished cuenta-en-vivo, so the stack is past 400 lines; choose the PR shape when publishing.
+- L5 (agent, 25/11/2026): independent verify of T1 (item 2) PASS for every S#, no blockers. T2 d0846d3 and T3+T4 395a276 by gentle-ai-worker. Suite 108 files / 1483 tests, tsc clean, next build OK. Pending: the owner's phone check (diner call → waiter screen in < 2 s, two waiters on Voy, Mis mesas mark). The device entry (S9) waits for the device. Deferred: a Llamados counter in the mozo nav (ContadoresDelPanel is panel-only).
