@@ -95,11 +95,10 @@ function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | nu
   const pedidos = s?.pendientes ?? 0;
   const listos = s?.listos ?? 0;
   return (
-    <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full flex-col items-start gap-2 text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
-      <span className="flex w-full items-center justify-between gap-2">
-        <span className="cartel text-3xl">{t.mesa(mesa.numero)}</span>
-        <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
-      </span>
+    <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full min-w-0 flex-col items-start gap-2 overflow-hidden text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
+      {/* Title on one line, status badge under it: a narrow phone card has no room for both side by side. */}
+      <span className="cartel text-2xl leading-tight whitespace-nowrap">{t.mesa(mesa.numero)}</span>
+      <span className={s ? insigniaAcento : insignia}>{s ? t.ocupada : t.libre}</span>
       {s && (
         <span className="flex flex-col gap-1 text-sm text-text-muted">
           <span>{t.comensales(s.comensales)}</span>
