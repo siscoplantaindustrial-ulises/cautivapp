@@ -18,7 +18,7 @@ Source: the owner's report with a phone screenshot of /panel/pagos (L1). Two ind
 
 ## Tasks
 
-- T1 [S1] Panel shell on mobile: bottom bar with the 4 main tabs plus "Más" (sheet with the rest, the push preferences and the summed counter), and overflow fixes on the panel pages except Pagos. Route: gentle-ai-worker, in parallel with T2. Done, commit bb7c4d4. Not checked on a phone (login).
+- T1 [S1] Panel shell on mobile: bottom bar with the 4 main tabs plus "Más" (sheet with the rest, the push preferences and the summed counter), and overflow fixes on the panel pages except Pagos. Route: gentle-ai-worker, in parallel with T2. Done, commit bb7c4d4. Owner checked it on the phone (L6).
 - T2 [S2-S4] Payment review:
   - Store a review code.
   - Write a plain-language text per code, with a fallback for existing rows.
@@ -27,7 +27,7 @@ Source: the owner's report with a phone screenshot of /panel/pagos (L1). Two ind
   - Pagos card: the button and form, plus its mobile overflow fix.
   Route: gentle-ai-worker, in parallel with T1. Risk: item 1 (payment processing state, and what gets flagged). Done, commit a7ce120 (its own commit for review).
 - T3 [S2 S4] Independent verification of T2. Route: gentle-ai-verify. PASS on S2, S3 and S4, with no blockers (203 focused tests). Non-blocking: if Mercado Pago sends the same bad cause again after a resolve, the payment is flagged again. Possible follow-up: remember resolved causes per MP id.
-- T4 Docs, full checks, and the owner's phone check. Route: inline. Full checks: suite 1381/1381; lint, typecheck and `next build` clean. Docs: `docs/features/pagos-mercadopago.md` R5. Pending: the owner's phone check.
+- T4 Docs, full checks, and the owner's phone check. Route: inline. Full checks: suite 1381/1381; lint, typecheck and `next build` clean. Docs: `docs/features/pagos-mercadopago.md` R5. Owner phone check passed (L6).
 - T5 [S5] Remove the push preferences section from /cocina (`app/cocina/page.tsx`). Who receives pushes does not change. Route: inline. Risk: none. Done, commit 8ab29cf.
 
 ## Log
@@ -58,3 +58,4 @@ Source: the owner's report with a phone screenshot of /panel/pagos (L1). Two ind
   - T1 restored 5 of its own files after a corrupting patch script.
   - S4 guard: `aplicarPago` returns early when `pago.status === "canceled"` and the attempt is `expired`, leaving `TRANSICIONES` untouched.
   - The parent added the `payments.revisionResolve` audit label to copy.ts, because that file was T1's surface.
+- L6 (25/11/2026, user): "listo todo, funciona de 10, commit push y merge, los pr por separados para mejor lectura". Delivery: separate stacked PRs, then merge in order.

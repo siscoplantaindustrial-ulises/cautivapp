@@ -30,7 +30,7 @@ Source: the owner's request after the comandas-mozo phone test (L1). Out of scop
   - `panel:contadores` uses the `member` level and filters each counter by its tab's permission. The parent added it to `MEMBER_LEVEL` in `convex/_test/coverage.helper.ts`, so Pagos is not hidden from a member with `payments.refund` and no `orders.read`.
   - The push preferences sit in the panel sidebar foot on desktop and above the content on mobile.
   - The e2e test was edited but not run.
-- T3 Docs and the owner's check on the panel. Route: inline. Docs done: `docs/features/cocina-y-barra.md` no longer lists Hoy. The `reportes.md` "Pantalla Hoy" is a future spec, so it stays. The branch was rebased onto comandas-mozo 8c1fe80. Pending: the owner's check on the panel.
+- T3 Docs and the owner's check on the panel. Route: inline. Docs done: `docs/features/cocina-y-barra.md` no longer lists Hoy. The `reportes.md` "Pantalla Hoy" is a future spec, so it stays. The branch was rebased onto comandas-mozo 8c1fe80. Owner check passed (see odd/tasks/panel-mobile-y-pagos.md L6).
 
 ## Log
 
@@ -45,3 +45,4 @@ Source: the owner's request after the comandas-mozo phone test (L1). Out of scop
   - `/panel` is Hoy (`app/panel/page.tsx`: ListosParaEntregar, PreferenciasAvisos, Vacio). `lib/acceso/aterrizaje.ts:25` lands owners on `/panel`. `e2e/entradas.spec.ts:65-80` expects `copy.panel.vacio` on `/panel`, and `lib/acceso/nav.test.ts:60` lists the visible labels.
   - Sources: `takeawayPanel.cola` (`convex/takeawayPanel.ts:91`, heavy), `viandasPanel.lista` (`:30`, index `by_vianda_fecha`), and `devoluciones.lista` (`convex/devoluciones.ts:36`, payments with `revision`). A light count query is new.
   - Agent decisions: `/panel` redirects to the first visible tab, and the push preferences move to the account menu.
+- L4 (25/11/2026, user): "listo todo, funciona de 10, commit push y merge, los pr por separados para mejor lectura".
