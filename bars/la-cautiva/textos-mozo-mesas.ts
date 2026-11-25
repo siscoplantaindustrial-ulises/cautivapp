@@ -15,6 +15,8 @@ export const TEXTOS_MOZO_MESAS = {
   dispositivos: (n: number) => (n === 1 ? "1 dispositivo" : `${n} dispositivos`),
   quiereEntrar: (n: number) => (n === 1 ? "1 quiere entrar" : `${n} quieren entrar`),
   volver: "Volver a las mesas",
+  pedidosDeLaMesa: "Pedidos de la mesa",
+  listos: (n: number) => (n === 1 ? "1 listo" : `${n} listos`),
   abrir: {
     comensales: "Cantidad de comensales",
     ayuda: "Entre 1 y 50.",

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useEffect, useState } from "react";
@@ -92,6 +93,7 @@ export function PantallaMozoMesas({ copy }: { copy: BarCopy }) {
 function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | null; alElegir: () => void }) {
   const s = mesa.sesion;
   const pedidos = s?.pendientes ?? 0;
+  const listos = s?.listos ?? 0;
   return (
     <button type="button" onClick={alElegir} className={`${tarjeta} flex min-h-32 w-full flex-col items-start gap-2 text-left ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}>
       <span className="flex w-full items-center justify-between gap-2">
@@ -105,6 +107,7 @@ function TarjetaMesa({ mesa, ahora, alElegir }: { mesa: Mesa; ahora: number | nu
           <span>{t.dispositivos(s.dispositivos)}</span>
         </span>
       )}
+      {listos > 0 && <span className={`${insigniaAcento} ring-2 ring-accent/60`}>{t.listos(listos)}</span>}
       {pedidos > 0 && <span className={`${insigniaAcento} animate-pulse`}>{t.quiereEntrar(pedidos)}</span>}
     </button>
   );
@@ -150,7 +153,7 @@ function DetalleMesa({ mesa, copy, ahora, volver }: { mesa: Mesa; copy: BarCopy;
       </button>
       <h2 className="cartel text-4xl">{t.mesa(mesa.numero)}</h2>
       {s ? (
-        <MesaOcupada sesion={s} confirmacion={abierta} copy={copy} ahora={ahora} puedeCerrar={permisos.includes("tables.close")} alCerrar={volver} />
+        <MesaOcupada mesaId={mesa._id} sesion={s} confirmacion={abierta} copy={copy} ahora={ahora} puedeCerrar={permisos.includes("tables.close")} alCerrar={volver} />
       ) : (
         <AbrirMesa mesaId={mesa._id} numero={mesa.numero} copy={copy} alAbrir={setAbierta} />
       )}
@@ -190,7 +193,7 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
   );
 }
 
-function MesaOcupada({ sesion, confirmacion, copy, ahora, puedeCerrar, alCerrar }: { sesion: Sesion; confirmacion: string | null; copy: BarCopy; ahora: number | null; puedeCerrar: boolean; alCerrar: () => void }) {
+function MesaOcupada({ mesaId, sesion, confirmacion, copy, ahora, puedeCerrar, alCerrar }: { mesaId: Id<"tables">; sesion: Sesion; confirmacion: string | null; copy: BarCopy; ahora: number | null; puedeCerrar: boolean; alCerrar: () => void }) {
   const sessionId = sesion._id;
   const dispositivos = useQuery(api.mesas.dispositivos, { sessionId });
   const revocar = useMutation(api.mesas.revocar);
@@ -217,6 +220,9 @@ function MesaOcupada({ sesion, confirmacion, copy, ahora, puedeCerrar, alCerrar 
 
   return (
     <div className="flex flex-col gap-5">
+      <Link href={`/mozo/mesa/${mesaId}`} className={`${botonPrincipal} min-h-14 text-lg`}>
+        {t.pedidosDeLaMesa}
+      </Link>
       <p className="text-text-muted">
         {t.comensales(sesion.comensales)}
         {ahora !== null && ` · ${t.abiertaHace(tiempoAbierta(sesion.abiertaEn, ahora))}`}
