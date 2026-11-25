@@ -135,7 +135,7 @@ function FormularioDescuento({
             </option>
           ))}
         </select>
-        {autorizadores !== undefined && autorizadores.length === 0 && <span className="font-normal">{t.sinAutorizadores}</span>}
+        {autorizadores !== undefined && autorizadores.length === 0 && <span role="status" className="font-normal">{t.sinAutorizadores}</span>}
         {errores.autorizadoPor && <span role="alert" className="font-semibold text-danger">{t.errores.autorizador}</span>}
       </label>
       <Avisos error={accion.error} hecho={null} />

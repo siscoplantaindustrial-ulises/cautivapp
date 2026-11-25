@@ -1,12 +1,24 @@
 import { accessError, MESSAGES } from "./errors";
-import type { Permission } from "./catalog";
+import { PERMISSIONS, type Permission } from "./catalog";
+
+/**
+ * The one rule for what a role holds: a system role (dueno) always holds the whole
+ * catalog, computed here and never trusted from its stored array (which goes stale
+ * when a permission is added); any other role holds exactly its stored list.
+ */
+export function rolePermissions(role: {
+  permisos: readonly string[];
+  sistema?: boolean;
+}): readonly string[] {
+  return role.sistema === true ? PERMISSIONS : role.permisos;
+}
 
 /** Effective permissions = role permissions ∪ membership extras (re-read on every call). */
 export function effectivePermissions(
-  role: { permisos: readonly string[] },
+  role: { permisos: readonly string[]; sistema?: boolean },
   membership: { permisosExtra: readonly string[] },
 ): ReadonlySet<string> {
-  return new Set([...role.permisos, ...membership.permisosExtra]);
+  return new Set([...rolePermissions(role), ...membership.permisosExtra]);
 }
 
 export type PermissionCtx = {

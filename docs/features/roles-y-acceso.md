@@ -29,6 +29,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 - R2. Solo quien tenga `users.manage` crea, edita o desactiva personal.
 - R3. Nadie puede darse a sí mismo un permiso que no tiene.
 - R4. Debe existir siempre al menos un dueño activo.
+- R4b. El rol de sistema `dueno` (`sistema: true`) siempre tiene todos los permisos del catálogo (`PERMISSIONS`), calculados al leer con `rolePermissions`/`effectivePermissions` (`convex/_lib/permissions.ts`) sin importar su lista guardada, que puede quedar vieja cuando se agrega un permiso. Vale para los wrappers, las listas de usuarios con un permiso (`usuariosConPermiso`, `atiendenLlamados`), `users:me` y `roles:list`. Los demás roles conservan exactamente la lista guardada y el dueño los edita. El rol `dueno` sigue sin poder editarse. No se reescriben datos guardados.
 - R5. Un usuario desactivado pierde el acceso en su siguiente llamada.
 - R6. Registrarse como cliente exige aceptar la política de privacidad vigente.
 - R7. Eliminar un cliente anonimiza sus datos personales y conserva pagos y auditoría. Además se borran su fila de `users` y su cuenta de Clerk, salvo que también sea personal (membresía en cualquier estado): en ese caso ambas se conservan.

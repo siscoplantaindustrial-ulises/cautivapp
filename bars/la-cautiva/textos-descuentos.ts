@@ -16,7 +16,7 @@ export const TEXTOS_DESCUENTOS = {
   motivoEjemplo: "Ej.: familia del dueño",
   autorizadoPor: "Autorizado por",
   elegirAutorizador: "Elegí quién lo autorizó",
-  sinAutorizadores: "No hay nadie habilitado para autorizar descuentos.",
+  sinAutorizadores: "Todavía no hay nadie que pueda autorizar descuentos. El dueño tiene que darle el permiso a un rol en Roles.",
   aplicar: "Aplicar descuento",
   aplicando: "Aplicando…",
   cancelar: "Cancelar",
