@@ -9,8 +9,8 @@ import {
   avisarLlamado,
   llamadosActivosDe,
 } from "./_lib/llamados";
-import { sesionDelAcceso } from "./_lib/mesas";
-import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
+import { MESAS_MSG, sesionDelAcceso } from "./_lib/mesas";
+import { authMutation, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
  * llamar-mozo: waiter calls. Diner functions are guarded by `sesionDelAcceso` (the same
@@ -21,9 +21,9 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
  * - S5 rate limit: 1 call per 30 s per access, counted from the last call the access
  *   *created* (cancelled ones count). A duplicate (R1) returns the existing call before the
  *   limit is checked and does not count as a new call.
- * - A second "Voy" on an `en_camino` call is rejected (INVALID_TRANSITION): first one wins.
- * - "Atendido" only from `en_camino` (S3: activo -> en_camino -> atendido); a call still
- *   `activo` must be answered with "Voy" first.
+ * - S3 (L6): `activo` -> `atendido` by "Voy" (one per table, closes all its active calls) or
+ *   `activo` -> `cancelado`. R1 dedupe only looks at `activo`, so right after Voy the diner can
+ *   call again for the same motivo (the rate limit still applies).
  */
 
 const motivoValidator = v.union(
@@ -51,8 +51,7 @@ export const crear = publicMutation({
     } else if (args.texto !== undefined) {
       throw accessError("INVALID_INPUT", LLAMADOS_MSG.texto);
     }
-    const { activos, enCamino } = await llamadosActivosDe(ctx.db, r.sesion._id);
-    const existente = [...activos, ...enCamino].find((c) => c.motivo === args.motivo);
+    const existente = (await llamadosActivosDe(ctx.db, r.sesion._id)).find((c) => c.motivo === args.motivo);
     if (existente !== undefined) return { ok: true, id: existente._id, existente: true };
     const ahora = Date.now();
     const ultimo = await ctx.db
@@ -115,73 +114,34 @@ export const propios = publicQuery({
         texto: c.texto ?? null,
         estado: c.estado,
         creadoEn: c.creadoEn,
+        atendidoEn: c.atendidoEn ?? null,
       }));
   },
 });
 
-/** Staff: active (`activo`, `en_camino`) calls of every table, oldest first. */
-export const activos = authQuery({
-  args: {},
-  permission: "calls.attend",
-  handler: async (ctx) => {
-    const filas = [
-      ...(await ctx.db.query("waiterCalls").withIndex("by_estado", (q) => q.eq("estado", "activo")).collect()),
-      ...(await ctx.db.query("waiterCalls").withIndex("by_estado", (q) => q.eq("estado", "en_camino")).collect()),
-    ].sort((a, b) => a.creadoEn - b.creadoEn);
-    return Promise.all(
-      filas.map(async (c) => {
-        const mesa = await ctx.db.get(c.tableId);
-        const quien = c.enCaminoPor === undefined ? null : await ctx.db.get(c.enCaminoPor);
-        return {
-          _id: c._id,
-          mesaId: c.tableId,
-          mesaNumero: mesa?.numero ?? 0,
-          motivo: c.motivo,
-          texto: c.texto ?? null,
-          estado: c.estado,
-          creadoEn: c.creadoEn,
-          enCaminoEn: c.enCaminoEn ?? null,
-          enCaminoPor: quien === null ? null : (quien.nombre ?? null),
-        };
-      }),
-    );
-  },
-});
-
-/** Staff "Voy": activo -> en_camino. The first one wins; anyone after gets INVALID_TRANSITION. */
-export const voy = authMutation({
-  args: { llamadoId: v.id("waiterCalls") },
+/**
+ * Staff "Voy" (S8, L6): one per table. Closes every `activo` call of the session as `atendido`
+ * ("Voy lo cierra"), recording who and when; `msHastaVoy` is the time from creation (S7).
+ * No active calls is an idempotent no-op (`atendidos: 0`): two waiters tapping together must
+ * not fail. A session that is not open is rejected.
+ */
+export const voyMesa = authMutation({
+  args: { sessionId: v.id("tableSessions") },
   permission: "calls.attend",
   handler: async (ctx, args) => {
-    const c = await ctx.db.get(args.llamadoId);
-    if (c === null) throw accessError("NOT_FOUND");
-    if (c.estado !== "activo") throw accessError("INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
+    const sesion = await ctx.db.get(args.sessionId);
+    if (sesion === null) throw accessError("NOT_FOUND");
+    if (sesion.estado !== "abierta") throw accessError("INVALID_TRANSITION", MESAS_MSG.cerrada);
     const ahora = Date.now();
-    await ctx.db.patch(c._id, {
-      estado: "en_camino",
-      enCaminoPor: ctx.user._id,
-      enCaminoEn: ahora,
-      msHastaVoy: ahora - c.creadoEn,
-    });
-    return null;
-  },
-});
-
-/** Staff "Atendido": en_camino -> atendido (any member with `calls.attend`). */
-export const atendido = authMutation({
-  args: { llamadoId: v.id("waiterCalls") },
-  permission: "calls.attend",
-  handler: async (ctx, args) => {
-    const c = await ctx.db.get(args.llamadoId);
-    if (c === null) throw accessError("NOT_FOUND");
-    if (c.estado !== "en_camino") throw accessError("INVALID_TRANSITION", LLAMADOS_MSG.noEnCamino);
-    const ahora = Date.now();
-    await ctx.db.patch(c._id, {
-      estado: "atendido",
-      atendidoPor: ctx.user._id,
-      atendidoEn: ahora,
-      msHastaAtendido: ahora - c.creadoEn,
-    });
-    return null;
+    const activos = await llamadosActivosDe(ctx.db, sesion._id);
+    for (const c of activos) {
+      await ctx.db.patch(c._id, {
+        estado: "atendido",
+        atendidoPor: ctx.user._id,
+        atendidoEn: ahora,
+        msHastaVoy: ahora - c.creadoEn,
+      });
+    }
+    return { atendidos: activos.length };
   },
 });

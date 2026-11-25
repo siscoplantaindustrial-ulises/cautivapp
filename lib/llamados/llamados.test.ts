@@ -1,44 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { accionDe, enOrden, esTransicionInvalida, llamadosNuevos, motivoTexto, tiempoDesde } from "./llamados";
+import { clavesLlamados, llamadosNuevos, motivoTexto } from "./llamados";
 
-const MIN = 60_000;
-
-describe("accionDe", () => {
-  it("activo ofrece Voy, en_camino ofrece Atendido (S3)", () => {
-    expect(accionDe("activo")).toBe("voy");
-    expect(accionDe("en_camino")).toBe("atendido");
-  });
-  it("los estados cerrados no ofrecen acción", () => {
-    expect(accionDe("atendido")).toBeNull();
-    expect(accionDe("cancelado")).toBeNull();
-  });
-});
+type L = { motivo: "pedir_cuenta" | "otro" | "necesito_algo"; texto: string | null };
+const mesa = (id: string, ls: L[] | null) => ({ _id: id, sesion: ls === null ? null : { llamadosMotivos: ls } });
 
 describe("llamadosNuevos", () => {
-  const l = (id: string, estado: "activo" | "en_camino") => ({ _id: id, estado });
+  const cuenta: L = { motivo: "pedir_cuenta", texto: null };
   it("la primera lectura es la línea de base: nada suena", () => {
-    expect(llamadosNuevos(null, [l("a", "activo")])).toEqual([]);
+    expect(llamadosNuevos(null, clavesLlamados([mesa("m1", [cuenta])]))).toBe(0);
   });
-  it("un activo que no estaba suena", () => {
-    expect(llamadosNuevos(new Set(["a"]), [l("a", "activo"), l("b", "activo")])).toEqual(["b"]);
+  it("un llamado de una mesa que no estaba suena", () => {
+    const antes = clavesLlamados([mesa("m1", [cuenta]), mesa("m2", [])]);
+    const ahora = clavesLlamados([mesa("m1", [cuenta]), mesa("m2", [{ motivo: "necesito_algo", texto: null }])]);
+    expect(llamadosNuevos(antes, ahora)).toBe(1);
   });
-  it("un en_camino que no estaba no suena (otro mozo ya respondió)", () => {
-    expect(llamadosNuevos(new Set(), [l("b", "en_camino")])).toEqual([]);
+  it("el mismo motivo en otra mesa es otro llamado; el texto de 'otro' distingue", () => {
+    const antes = clavesLlamados([mesa("m1", [cuenta]), mesa("m2", [{ motivo: "otro", texto: "agua" }])]);
+    const ahora = clavesLlamados([
+      mesa("m1", [cuenta]),
+      mesa("m2", [{ motivo: "otro", texto: "agua" }, { motivo: "otro", texto: "hielo" }, cuenta]),
+    ]);
+    expect(llamadosNuevos(antes, ahora)).toBe(2);
   });
-  it("un llamado que pasa de activo a en_camino y vuelve a verse no repite el sonido", () => {
-    expect(llamadosNuevos(new Set(["a"]), [l("a", "en_camino")])).toEqual([]);
+  it("un Voy que cierra llamados no suena", () => {
+    const antes = clavesLlamados([mesa("m1", [cuenta])]);
+    expect(llamadosNuevos(antes, clavesLlamados([mesa("m1", [])]))).toBe(0);
   });
-});
-
-describe("tiempoDesde", () => {
-  it("menos de un minuto", () => {
-    expect(tiempoDesde(1_000, 1_000 + 59_000)).toBe("hace menos de 1 min");
+  it("volver a llamar el mismo motivo después de un Voy suena de nuevo", () => {
+    const conLlamado = clavesLlamados([mesa("m1", [cuenta])]);
+    const sinLlamado = clavesLlamados([mesa("m1", [])]);
+    expect(llamadosNuevos(conLlamado, sinLlamado)).toBe(0);
+    expect(llamadosNuevos(sinLlamado, conLlamado)).toBe(1);
   });
-  it("minutos", () => {
-    expect(tiempoDesde(0, 5 * MIN + 10)).toBe("hace 5 min");
-  });
-  it("un reloj atrasado no da negativos", () => {
-    expect(tiempoDesde(10_000, 0)).toBe("hace menos de 1 min");
+  it("mesas libres no aportan claves", () => {
+    expect(clavesLlamados([mesa("m1", null)]).size).toBe(0);
   });
 });
 
@@ -51,24 +46,5 @@ describe("motivoTexto", () => {
   });
   it("otro sin texto queda solo con el rótulo", () => {
     expect(motivoTexto("otro", null)).toBe("Otro");
-  });
-});
-
-describe("enOrden", () => {
-  it("el más viejo primero, sin mutar la entrada", () => {
-    const entrada = [{ creadoEn: 3 }, { creadoEn: 1 }, { creadoEn: 2 }];
-    expect(enOrden(entrada).map((c) => c.creadoEn)).toEqual([1, 2, 3]);
-    expect(entrada[0].creadoEn).toBe(3);
-  });
-});
-
-describe("esTransicionInvalida", () => {
-  it("reconoce INVALID_TRANSITION de un ConvexError", () => {
-    expect(esTransicionInvalida({ data: { code: "INVALID_TRANSITION", message: "x" } })).toBe(true);
-  });
-  it("otros errores no", () => {
-    expect(esTransicionInvalida({ data: { code: "FORBIDDEN" } })).toBe(false);
-    expect(esTransicionInvalida(new Error("x"))).toBe(false);
-    expect(esTransicionInvalida(null)).toBe(false);
   });
 });

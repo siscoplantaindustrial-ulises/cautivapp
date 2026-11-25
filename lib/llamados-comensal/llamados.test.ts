@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import {
   TEXTO_ERROR_GENERICO,
+  VOY_VISIBLE_MS,
   llamadosVisibles,
   mensajeDeLlamado,
   resolverCrear,
@@ -12,8 +13,7 @@ import {
 describe("textoEstado", () => {
   it("dice en rioplatense cada estado", () => {
     expect(textoEstado("activo")).toBe("Avisamos al mozo");
-    expect(textoEstado("en_camino")).toBe("El mozo va para tu mesa");
-    expect(textoEstado("atendido")).toBe("Atendido");
+    expect(textoEstado("atendido")).toBe("El mozo va para tu mesa");
     expect(textoEstado("cancelado")).toBe("Cancelado");
   });
 });
@@ -33,15 +33,30 @@ describe("validarTextoOtro", () => {
 });
 
 describe("llamadosVisibles", () => {
-  const f = (id: string, estado: string, creadoEn: number) => ({ _id: id, estado, creadoEn });
-  it("deja solo los pendientes (activo, en_camino), el más nuevo primero", () => {
-    const r = llamadosVisibles<{ _id: string; estado: string; creadoEn: number }>([
-      f("a", "atendido", 1),
-      f("b", "activo", 2),
-      f("c", "cancelado", 3),
-      f("d", "en_camino", 4),
-    ]);
-    expect(r.map((x) => x._id)).toEqual(["d", "b"]);
+  const AHORA = 1_000_000;
+  type F = { _id: string; estado: string; creadoEn: number; atendidoEn: number | null };
+  const f = (id: string, estado: string, creadoEn: number, atendidoEn: number | null = null): F => ({ _id: id, estado, creadoEn, atendidoEn });
+  const ids = (r: F[]) => r.map((x) => x._id);
+
+  it("muestra los activos, el más nuevo primero, y nunca los cancelados", () => {
+    expect(ids(llamadosVisibles([f("a", "activo", 1), f("b", "cancelado", 3), f("c", "activo", 2)], AHORA))).toEqual(["c", "a"]);
+  });
+  it("tras el Voy sigue visible hasta 2 minutos (inclusive) y después se oculta", () => {
+    expect(VOY_VISIBLE_MS).toBe(120_000);
+    expect(ids(llamadosVisibles([f("a", "atendido", 1, AHORA - 119_000)], AHORA))).toEqual(["a"]);
+    expect(ids(llamadosVisibles([f("a", "atendido", 1, AHORA - VOY_VISIBLE_MS)], AHORA))).toEqual(["a"]);
+    expect(llamadosVisibles([f("a", "atendido", 1, AHORA - VOY_VISIBLE_MS - 1)], AHORA)).toEqual([]);
+  });
+  it("de los atendidos muestra solo el último", () => {
+    const r = llamadosVisibles([f("a", "atendido", 1, AHORA - 50_000), f("b", "atendido", 2, AHORA - 10_000)], AHORA);
+    expect(ids(r)).toEqual(["b"]);
+  });
+  it("un atendido sin hora no se muestra", () => {
+    expect(llamadosVisibles([f("a", "atendido", 1)], AHORA)).toEqual([]);
+  });
+  it("un llamado nuevo del mismo motivo convive con el atendido reciente", () => {
+    const r = llamadosVisibles([f("viejo", "atendido", 1, AHORA - 5_000), f("nuevo", "activo", 2)], AHORA);
+    expect(ids(r)).toEqual(["nuevo", "viejo"]);
   });
 });
 

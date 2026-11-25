@@ -4,6 +4,7 @@ import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { LLAMADOS_MSG } from "./_lib/llamados";
+import { MESAS_MSG } from "./_lib/mesas";
 import { MSG, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
 
 type Args = Record<string, unknown>;
@@ -11,22 +12,22 @@ const mut = <R = unknown>(name: string) => makeFunctionReference<"mutation", Arg
 const qry = <R = unknown>(name: string) => makeFunctionReference<"query", Args, R>(name);
 
 type Motivo = "pedir_cuenta" | "quiero_pedir" | "necesito_algo" | "otro";
-type Estado = "activo" | "en_camino" | "atendido" | "cancelado";
+type Estado = "activo" | "atendido" | "cancelado";
 type Crear =
   | { ok: true; id: Id<"waiterCalls">; existente: boolean }
   | { ok: false; motivo: "muy_seguido"; mensaje: string; esperarMs: number };
-type Propio = { _id: Id<"waiterCalls">; motivo: Motivo; texto: string | null; estado: Estado; creadoEn: number };
-type Activo = {
+type Propio = {
   _id: Id<"waiterCalls">;
-  mesaNumero: number;
   motivo: Motivo;
   texto: string | null;
   estado: Estado;
   creadoEn: number;
-  enCaminoEn: number | null;
-  enCaminoPor: string | null;
+  atendidoEn: number | null;
 };
-type MesaListada = { _id: Id<"tables">; sesion: { llamados: number; llamadosSinVoy: number } | null };
+type MesaListada = {
+  _id: Id<"tables">;
+  sesion: { llamados: number; llamadosMotivos: { motivo: Motivo; texto: string | null }[] } | null;
+};
 
 const api = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
@@ -39,9 +40,7 @@ const api = {
   llamar: mut<Crear>("llamados:crear"),
   cancelar: mut("llamados:cancelar"),
   propios: qry<Propio[] | null>("llamados:propios"),
-  activos: qry<Activo[]>("llamados:activos"),
-  voy: mut("llamados:voy"),
-  atendido: mut("llamados:atendido"),
+  voyMesa: mut<{ atendidos: number }>("llamados:voyMesa"),
 };
 
 const AHORA = Date.UTC(2026, 10, 25, 21, 0);
@@ -106,7 +105,7 @@ describe("S1 S3 S9: creating a call", () => {
     });
     expect(c.texto).toBeUndefined();
     expect(await s.f.t.query(api.propios, { qrId: s.qr3, token: s.tokenA })).toEqual([
-      { _id: r.id, motivo: "quiero_pedir", texto: null, estado: "activo", creadoEn: aprox(AHORA) },
+      { _id: r.id, motivo: "quiero_pedir", texto: null, estado: "activo", creadoEn: aprox(AHORA), atendidoEn: null },
     ]);
   });
 
@@ -196,13 +195,11 @@ describe("S4 R1: one active call per table and motivo", () => {
     expect(await filas(s.f)).toHaveLength(1);
   });
 
-  it("an en_camino call is still active; after atendido or cancelado a new one can be made", async () => {
+  it("after Voy (atendido) or cancelado a new call for the same motivo can be made", async () => {
     const s = await salon();
     const a = ok(await llamar(s));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
+    await s.f.as("mozo").mutation(api.voyMesa, { sessionId: s.sessionId });
     vi.setSystemTime(AHORA + 40_000);
-    expect(ok(await llamar(s))).toEqual({ ok: true, id: a.id, existente: true });
-    await s.f.as("mozo").mutation(api.atendido, { llamadoId: a.id });
     const b = ok(await llamar(s));
     expect(b.existente).toBe(false);
     expect(b.id).not.toBe(a.id);
@@ -280,16 +277,18 @@ describe("S3 RF1 RF2: the diner cancels and sees the estado", () => {
     expect(await cancelarA(s, a.id)).toBeNull();
     const [c] = await filas(s.f);
     expect(c).toMatchObject({ estado: "cancelado", canceladoEn: aprox(AHORA + 5000) });
-    expect(await s.f.as("mozo").query(api.activos, {})).toEqual([]);
+    expect((await s.f.as("mozo").query(api.mesas, {})).find((m) => m._id === s.mesa3)?.sesion?.llamados).toBe(0);
   });
 
-  it("cannot cancel once en_camino or atendido, or twice; the call stays unchanged", async () => {
+  it("cannot cancel once atendido (Voy) or twice; the call stays unchanged", async () => {
     const s = await salon();
     const a = ok(await llamar(s));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
+    await s.f.as("mozo").mutation(api.voyMesa, { sessionId: s.sessionId });
     await expectRejectedUnchanged(s.f, () => cancelarA(s, a.id), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
-    await s.f.as("mozo").mutation(api.atendido, { llamadoId: a.id });
-    await expectRejectedUnchanged(s.f, () => cancelarA(s, a.id), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
+    vi.setSystemTime(AHORA + 31_000);
+    const b = ok(await llamar(s, "quiero_pedir"));
+    await cancelarA(s, b.id);
+    await expectRejectedUnchanged(s.f, () => cancelarA(s, b.id), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
   });
 
   it("cannot cancel a call of another table's session", async () => {
@@ -310,105 +309,110 @@ describe("S3 RF1 RF2: the diner cancels and sees the estado", () => {
     const otro = await unido(s.f, s.qr5, sessionId, DISPO_B);
     const a = ok(await llamar(s));
     await s.f.t.mutation(api.llamar, { qrId: s.qr5, token: otro.token, motivo: "otro", texto: "agua" });
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
+    vi.setSystemTime(AHORA + 9_000);
+    await s.f.as("mozo").mutation(api.voyMesa, { sessionId: s.sessionId });
     const lista = await s.f.t.query(api.propios, { qrId: s.qr3, token: s.tokenA });
     expect(lista).toEqual([
-      { _id: a.id, motivo: "pedir_cuenta", texto: null, estado: "en_camino", creadoEn: aprox(AHORA) },
+      { _id: a.id, motivo: "pedir_cuenta", texto: null, estado: "atendido", creadoEn: aprox(AHORA), atendidoEn: aprox(AHORA + 9_000) },
     ]);
   });
 });
 
-describe("S8 S3 S7: staff with calls.attend", () => {
-  it("lists active calls with table number, motivo, texto, estado and timestamps, oldest first", async () => {
+describe("S8 S3 S7: staff Voy on the table (calls.attend)", () => {
+  const voy = (s: Salon, quien: "mozo" | "encargado" = "mozo", sessionId = s.sessionId) =>
+    s.f.as(quien).mutation(api.voyMesa, { sessionId });
+
+  it("closes ALL activo calls of the session: atendido, who, when and the time to Voy (R4)", async () => {
     const s = await salon();
     const a = ok(await llamar(s, "otro", { texto: "cuchara" }));
     vi.setSystemTime(AHORA + 31_000);
     const b = ok(await llamar(s, "pedir_cuenta"));
-    const lista = await s.f.as("mozo").query(api.activos, {});
-    expect(lista).toEqual([
-      {
-        _id: a.id,
-        mesaId: s.mesa3,
-        mesaNumero: 3,
-        motivo: "otro",
-        texto: "cuchara",
-        estado: "activo",
-        creadoEn: aprox(AHORA),
-        enCaminoEn: null,
-        enCaminoPor: null,
-      },
-      expect.objectContaining({ _id: b.id, mesaNumero: 3, motivo: "pedir_cuenta", texto: null }),
-    ]);
+    vi.setSystemTime(AHORA + 40_000);
+    expect(await voy(s)).toEqual({ atendidos: 2 });
+    const por = new Map((await filas(s.f)).map((x) => [x._id, x]));
+    expect(por.get(a.id)).toMatchObject({ estado: "atendido", atendidoPor: s.f.users.mozo, atendidoEn: aprox(AHORA + 40_000) });
+    expect(por.get(a.id)?.msHastaVoy).toBeCloseTo(40_000, -2);
+    expect(por.get(b.id)).toMatchObject({ estado: "atendido", atendidoPor: s.f.users.mozo });
+    expect(por.get(b.id)?.msHastaVoy).toBeCloseTo(9_000, -2);
+    const mesa = (await s.f.as("mozo").query(api.mesas, {})).find((m) => m._id === s.mesa3);
+    expect(mesa?.sesion).toMatchObject({ llamados: 0, llamadosMotivos: [] });
   });
 
-  it("Voy moves activo to en_camino and records who, when and the time to Voy (R4)", async () => {
+  it("leaves other sessions' calls and cancelled calls untouched", async () => {
     const s = await salon();
-    const a = ok(await llamar(s));
-    vi.setSystemTime(AHORA + 12_000);
-    expect(await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id })).toBeNull();
-    const [c] = await filas(s.f);
-    expect(c).toMatchObject({ estado: "en_camino", enCaminoPor: s.f.users.mozo, enCaminoEn: aprox(AHORA + 12_000) });
-    expect(c.msHastaVoy).toBeCloseTo(12_000, -2);
-    const [fila] = await s.f.as("encargado").query(api.activos, {});
-    expect(fila).toMatchObject({ estado: "en_camino", enCaminoPor: "mozo", enCaminoEn: aprox(AHORA + 12_000) });
+    const { sessionId } = await s.f.as("mozo").mutation(api.abrir, { mesaId: s.mesa5, comensales: 2 });
+    const otro = await unido(s.f, s.qr5, sessionId, DISPO_B);
+    const enOtra = ok(await s.f.t.mutation(api.llamar, { qrId: s.qr5, token: otro.token, motivo: "pedir_cuenta" }));
+    const cancelada = ok(await llamar(s, "quiero_pedir"));
+    await cancelarA(s, cancelada.id);
+    vi.setSystemTime(AHORA + 31_000);
+    const viva = ok(await llamar(s, "necesito_algo"));
+    const antes = new Map((await filas(s.f)).map((x) => [x._id, x]));
+    expect(await voy(s)).toEqual({ atendidos: 1 });
+    const por = new Map((await filas(s.f)).map((x) => [x._id, x]));
+    expect(por.get(viva.id)?.estado).toBe("atendido");
+    expect(por.get(cancelada.id)).toEqual(antes.get(cancelada.id));
+    expect(por.get(enOtra.id)).toEqual(antes.get(enOtra.id));
+    expect(por.get(enOtra.id)?.estado).toBe("activo");
   });
 
-  it("the first Voy wins: a second Voy (other or same member) is rejected and changes nothing", async () => {
+  it("a session with no active calls is an idempotent no-op: { atendidos: 0 } and nothing written", async () => {
     const s = await salon();
-    const a = ok(await llamar(s));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
-    await expectRejectedUnchanged(s.f, () => s.f.as("encargado").mutation(api.voy, { llamadoId: a.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.voy, { llamadoId: a.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
-    expect((await filas(s.f))[0].enCaminoPor).toBe(s.f.users.mozo);
+    const antes = await s.f.snapshot();
+    expect(await voy(s)).toEqual({ atendidos: 0 });
+    expect(await s.f.snapshot()).toEqual(antes);
+    ok(await llamar(s));
+    await voy(s);
+    const despues = await s.f.snapshot();
+    expect(await voy(s, "encargado")).toEqual({ atendidos: 0 });
+    expect(await s.f.snapshot()).toEqual(despues);
+    expect((await filas(s.f))[0].atendidoPor).toBe(s.f.users.mozo);
   });
 
-  it("Atendido moves en_camino to atendido and records who, when and the time to Atendido (R4)", async () => {
+  it("rejects a closed session and an unknown one, writing nothing", async () => {
     const s = await salon();
-    const a = ok(await llamar(s));
-    vi.setSystemTime(AHORA + 10_000);
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
-    vi.setSystemTime(AHORA + 70_000);
-    expect(await s.f.as("encargado").mutation(api.atendido, { llamadoId: a.id })).toBeNull();
-    const [c] = await filas(s.f);
-    expect(c).toMatchObject({ estado: "atendido", atendidoPor: s.f.users.encargado, atendidoEn: aprox(AHORA + 70_000) });
-    expect(c.msHastaVoy).toBeCloseTo(10_000, -2);
-    expect(c.msHastaAtendido).toBeCloseTo(70_000, -2);
-    expect(await s.f.as("mozo").query(api.activos, {})).toEqual([]);
+    const { sessionId } = await s.f.as("mozo").mutation(api.abrir, { mesaId: s.mesa5, comensales: 2 });
+    await s.f.as("mozo").mutation(api.cerrar, { sessionId });
+    await expectRejectedUnchanged(s.f, () => voy(s, "mozo", sessionId), "INVALID_TRANSITION", MESAS_MSG.cerrada);
+    const huerfana = await s.f.t.run(async (ctx) => {
+      const id = await ctx.db.insert("tableSessions", {
+        tableId: s.mesa5,
+        estado: "abierta",
+        comensales: 1,
+        abiertaPor: s.f.users.mozo,
+        abiertaEn: 0,
+      });
+      await ctx.db.delete(id);
+      return id;
+    });
+    await expectRejectedUnchanged(s.f, () => voy(s, "mozo", huerfana), "NOT_FOUND");
   });
 
-  it("Atendido straight from activo is rejected (S3) and changes nothing", async () => {
+  it("a member without calls.attend and an anonymous caller are rejected with nothing written", async () => {
     const s = await salon();
     const a = ok(await llamar(s));
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.atendido, { llamadoId: a.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noEnCamino);
+    await expectRejectedUnchanged(s.f, () => s.f.as("cocina").mutation(api.voyMesa, { sessionId: s.sessionId }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(s.f, () => s.f.t.mutation(api.voyMesa, { sessionId: s.sessionId }), "UNAUTHENTICATED");
+    expect((await filas(s.f)).find((x) => x._id === a.id)?.estado).toBe("activo");
   });
 
-  it("Voy/Atendido on atendido or cancelado calls are rejected and change nothing", async () => {
+  it("the diner can call again for the same motivo right after Voy (rate limit still per access)", async () => {
     const s = await salon();
     const a = ok(await llamar(s));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
-    await s.f.as("mozo").mutation(api.atendido, { llamadoId: a.id });
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.voy, { llamadoId: a.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.atendido, { llamadoId: a.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noEnCamino);
-    vi.setSystemTime(AHORA + 62_000);
+    const creada = (await filas(s.f))[0].creadoEn;
+    vi.setSystemTime(creada + 5_000);
+    await voy(s);
+    // A new call for the same motivo is not a duplicate, but the 30 s limit of the access still applies.
+    expect((await llamar(s)).ok).toBe(false);
+    vi.setSystemTime(creada + 30_000);
     const b = ok(await llamar(s));
-    await cancelarA(s, b.id);
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.voy, { llamadoId: b.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noActivo);
-    await expectRejectedUnchanged(s.f, () => s.f.as("mozo").mutation(api.atendido, { llamadoId: b.id }), "INVALID_TRANSITION", LLAMADOS_MSG.noEnCamino);
-  });
-
-  it("a member without calls.attend and an anonymous caller are rejected without writing", async () => {
-    const s = await salon();
-    const a = ok(await llamar(s));
-    await expectRejectedUnchanged(s.f, () => s.f.as("cocina").query(api.activos, {}), "FORBIDDEN", MSG.noPermission);
-    await expectRejectedUnchanged(s.f, () => s.f.as("cocina").mutation(api.voy, { llamadoId: a.id }), "FORBIDDEN", MSG.noPermission);
-    await expectRejectedUnchanged(s.f, () => s.f.as("cocina").mutation(api.atendido, { llamadoId: a.id }), "FORBIDDEN", MSG.noPermission);
-    await expectRejectedUnchanged(s.f, () => s.f.t.query(api.activos, {}), "UNAUTHENTICATED");
-    await expectRejectedUnchanged(s.f, () => s.f.t.mutation(api.voy, { llamadoId: a.id }), "UNAUTHENTICATED");
+    expect(b.existente).toBe(false);
+    expect(b.id).not.toBe(a.id);
   });
 });
 
 describe("S6 R3: closing the table cancels its active calls", () => {
-  it("activo and en_camino calls become cancelado; atendido stay; other tables are untouched", async () => {
+  it("activo calls become cancelado; atendido stay; other tables are untouched", async () => {
     const s = await salon();
     const { sessionId } = await s.f.as("mozo").mutation(api.abrir, { mesaId: s.mesa5, comensales: 2 });
     const otro = await unido(s.f, s.qr5, sessionId, DISPO_B);
@@ -417,19 +421,17 @@ describe("S6 R3: closing the table cancels its active calls", () => {
     vi.setSystemTime(AHORA + 31_000);
     const b = ok(await llamar(s, "quiero_pedir"));
     vi.setSystemTime(AHORA + 62_000);
+    await s.f.as("mozo").mutation(api.voyMesa, { sessionId: s.sessionId });
+    vi.setSystemTime(AHORA + 80_000);
     const c = ok(await llamar(s, "necesito_algo"));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: b.id });
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: c.id });
-    await s.f.as("mozo").mutation(api.atendido, { llamadoId: c.id });
     vi.setSystemTime(AHORA + 93_000);
     await s.f.as("mozo").mutation(api.cerrar, { sessionId: s.sessionId });
     const por = new Map((await filas(s.f)).map((x) => [x._id, x]));
-    expect(por.get(a.id)).toMatchObject({ estado: "cancelado", canceladoEn: aprox(AHORA + 93_000) });
-    expect(por.get(b.id)).toMatchObject({ estado: "cancelado", canceladoEn: aprox(AHORA + 93_000) });
-    expect(por.get(c.id)?.estado).toBe("atendido");
-    expect(por.get(c.id)?.canceladoEn).toBeUndefined();
+    expect(por.get(a.id)?.estado).toBe("atendido");
+    expect(por.get(b.id)?.estado).toBe("atendido");
+    expect(por.get(a.id)?.canceladoEn).toBeUndefined();
+    expect(por.get(c.id)).toMatchObject({ estado: "cancelado", canceladoEn: aprox(AHORA + 93_000) });
     expect(por.get(enOtra.id)?.estado).toBe("activo");
-    expect((await s.f.as("mozo").query(api.activos, {})).map((x) => x._id)).toEqual([enOtra.id]);
   });
 });
 
@@ -460,7 +462,7 @@ describe("S8: aviso to every member with calls.attend", () => {
       [s.f.users.dueno, s.f.users.encargado, s.f.users.gestor, s.f.users.mozo].sort(),
     );
     for (const x of del) {
-      expect(x).toMatchObject({ titulo: "Llamado de mesa", cuerpo: "Mesa 3 · Otro", url: "/mozo/llamados" });
+      expect(x).toMatchObject({ titulo: "Llamado de mesa", cuerpo: "Mesa 3 · Otro", url: "/mozo" });
     }
     expect((await avisos(s.f)).filter((x) => x.clave !== `llamado.nuevo:${a.id}`)).toEqual([]);
   });
@@ -476,16 +478,22 @@ describe("S8: aviso to every member with calls.attend", () => {
     expect((await avisos(s.f)).length).toBe(n);
   });
 
-  it("salon.mesas shows the active-call count per session (activo + en_camino) and those without Voy", async () => {
+  it("salon.mesas shows the active calls' motivos (texto only for otro) and their count, oldest first", async () => {
     const s = await salon();
     const cero = (await s.f.as("mozo").query(api.mesas, {})).find((m) => m._id === s.mesa3);
-    expect(cero?.sesion).toMatchObject({ llamados: 0, llamadosSinVoy: 0 });
-    const a = ok(await llamar(s, "pedir_cuenta"));
+    expect(cero?.sesion).toMatchObject({ llamados: 0, llamadosMotivos: [] });
+    expect(cero?.sesion).not.toHaveProperty("llamadosSinVoy");
+    ok(await llamar(s, "otro", { texto: "cuchara" }));
     vi.setSystemTime(AHORA + 31_000);
     ok(await llamar(s, "necesito_algo"));
-    await s.f.as("mozo").mutation(api.voy, { llamadoId: a.id });
     const mesas = await s.f.as("mozo").query(api.mesas, {});
-    expect(mesas.find((m) => m._id === s.mesa3)?.sesion).toMatchObject({ llamados: 2, llamadosSinVoy: 1 });
+    expect(mesas.find((m) => m._id === s.mesa3)?.sesion).toMatchObject({
+      llamados: 2,
+      llamadosMotivos: [
+        { motivo: "otro", texto: "cuchara" },
+        { motivo: "necesito_algo", texto: null },
+      ],
+    });
     expect(mesas.find((m) => m._id === s.mesa5)?.sesion).toBeNull();
   });
 });

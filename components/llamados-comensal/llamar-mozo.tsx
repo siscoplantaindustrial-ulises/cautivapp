@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -18,6 +18,23 @@ import {
   type Motivo,
 } from "@/lib/llamados-comensal/llamados";
 
+const CADA_15S = 15_000;
+
+/** Hora actual; `null` hasta montar (leer el reloj en el render rompe el prerender). */
+function useAhora(): number | null {
+  const [ahora, setAhora] = useState<number | null>(null);
+  useEffect(() => {
+    const tick = () => setAhora(Date.now());
+    const primero = setTimeout(tick, 0);
+    const id = setInterval(tick, CADA_15S);
+    return () => {
+      clearTimeout(primero);
+      clearInterval(id);
+    };
+  }, []);
+  return ahora;
+}
+
 /** llamar-mozo S2: temporary on-screen button; the physical device will replace it. */
 export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
   const crear = useMutation(api.llamados.crear);
@@ -28,7 +45,8 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const v = validarTextoOtro(texto);
-  const pendientes = llamadosVisibles(propios ?? []);
+  const ahora = useAhora();
+  const pendientes = ahora === null ? [] : llamadosVisibles(propios ?? [], ahora);
 
   async function llamar(motivo: Motivo) {
     if (enviando) return;

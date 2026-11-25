@@ -24,28 +24,23 @@ export const LLAMADOS_MSG = {
   texto: `El texto de "Otro" es obligatorio y tiene hasta ${TEXTO_MAX} caracteres; los demás motivos no llevan texto.`,
   muySeguido: "Ya llamaste hace poco. Esperá unos segundos antes de volver a llamar.",
   noActivo: "Ese llamado ya no está pendiente.",
-  noEnCamino: "Ese llamado todavía no está en camino o ya fue atendido.",
 } as const;
 
-/** S3 R1: a call is active while `activo` or `en_camino`. */
+/** S3 R1: a call is active while `activo` (a "Voy" closes it as `atendido`). */
 export async function llamadosActivosDe(db: DatabaseReader, sessionId: Id<"tableSessions">) {
-  const [activos, enCamino] = await Promise.all([
-    db
-      .query("waiterCalls")
-      .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", "activo"))
-      .collect(),
-    db
-      .query("waiterCalls")
-      .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", "en_camino"))
-      .collect(),
-  ]);
-  return { activos, enCamino };
+  return db
+    .query("waiterCalls")
+    .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", "activo"))
+    .collect();
 }
 
-/** S8: active calls of a session, and how many still wait for a "Voy". */
-export async function contarLlamados(db: DatabaseReader, sessionId: Id<"tableSessions">) {
-  const { activos, enCamino } = await llamadosActivosDe(db, sessionId);
-  return { llamados: activos.length + enCamino.length, llamadosSinVoy: activos.length };
+/** S8: active calls of a session for the Mis mesas card: count and motivos (texto only for "otro"), oldest first. */
+export async function resumenLlamados(db: DatabaseReader, sessionId: Id<"tableSessions">) {
+  const activos = (await llamadosActivosDe(db, sessionId)).sort((a, b) => a.creadoEn - b.creadoEn);
+  return {
+    llamados: activos.length,
+    llamadosMotivos: activos.map((c) => ({ motivo: c.motivo, texto: c.texto ?? null })),
+  };
 }
 
 /** S6 R3: closing a table cancels its active calls. */
@@ -54,8 +49,7 @@ export async function cancelarLlamadosDeSesion(
   sessionId: Id<"tableSessions">,
   ahora: number,
 ) {
-  const { activos, enCamino } = await llamadosActivosDe(ctx.db, sessionId);
-  for (const c of [...activos, ...enCamino]) {
+  for (const c of await llamadosActivosDe(ctx.db, sessionId)) {
     await ctx.db.patch(c._id, { estado: "cancelado", canceladoEn: ahora });
   }
 }
@@ -86,7 +80,7 @@ export async function avisarLlamado(
       clave: `llamado.nuevo:${llamado._id}`,
       titulo: "Llamado de mesa",
       cuerpo: `Mesa ${mesaNumero} · ${MOTIVO_ROTULO[llamado.motivo]}`,
-      url: "/mozo/llamados",
+      url: "/mozo",
     },
     await atiendenLlamados(ctx),
   );

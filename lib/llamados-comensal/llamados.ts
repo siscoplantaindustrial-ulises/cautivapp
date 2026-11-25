@@ -6,15 +6,17 @@ import { MOTIVOS, MOTIVO_ROTULO, TEXTO_MAX, type Motivo } from "@/convex/_lib/ll
 export { MOTIVOS, MOTIVO_ROTULO, TEXTO_MAX };
 export type { Motivo };
 
-export type EstadoLlamado = "activo" | "en_camino" | "atendido" | "cancelado";
+export type EstadoLlamado = "activo" | "atendido" | "cancelado";
+
+/** L6: tras el "Voy" el comensal sigue viendo "El mozo va para tu mesa" durante 2 minutos. */
+export const VOY_VISIBLE_MS = 120_000;
 
 export const TEXTO_ERROR_GENERICO = "No pudimos avisar al mozo. Probá de nuevo.";
 const TEXTO_EXISTENTE = "Ya avisamos al mozo por esto. Mirá el estado acá abajo.";
 
 const ESTADO: Record<EstadoLlamado, string> = {
   activo: "Avisamos al mozo",
-  en_camino: "El mozo va para tu mesa",
-  atendido: "Atendido",
+  atendido: "El mozo va para tu mesa",
   cancelado: "Cancelado",
 };
 
@@ -28,11 +30,20 @@ export function validarTextoOtro(crudo: string) {
   return { valido: texto !== "" && texto.length <= TEXTO_MAX, texto, usados: texto.length, restantes: TEXTO_MAX - texto.length };
 }
 
-/** RF2, kept simple: only pending calls (activo, en_camino) show, newest first. */
-export function llamadosVisibles<T extends { estado: string; creadoEn: number }>(llamados: readonly T[]): T[] {
-  return llamados
-    .filter((l) => l.estado === "activo" || l.estado === "en_camino")
-    .sort((a, b) => b.creadoEn - a.creadoEn);
+/**
+ * RF2 (L6): `activo` calls, plus the latest `atendido` one ("Voy") while its `atendidoEn` is at
+ * most 2 minutes old; cancelled calls never show. Newest first.
+ */
+export function llamadosVisibles<T extends { estado: string; creadoEn: number; atendidoEn: number | null }>(
+  llamados: readonly T[],
+  ahora: number,
+): T[] {
+  const activos = llamados.filter((l) => l.estado === "activo");
+  const voy = llamados
+    .filter((l) => l.estado === "atendido" && l.atendidoEn !== null && ahora - l.atendidoEn <= VOY_VISIBLE_MS)
+    .sort((a, b) => (b.atendidoEn ?? 0) - (a.atendidoEn ?? 0))
+    .slice(0, 1);
+  return [...activos, ...voy].sort((a, b) => b.creadoEn - a.creadoEn);
 }
 
 export type RespuestaCrear =

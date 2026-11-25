@@ -79,5 +79,5 @@ Todo es SVG hecho a mano en `currentColor` (usar `text-ornament`), `aria-hidden`
 ## Pantallas
 
 - Comensal: Hoy, Carta, Plato, Mi mesa, Pedir, Reservar, Promos, Mi cuenta.
-- Mozo: Mis mesas, Mesa, Llamados.
+- Mozo: Mis mesas (con el botón "Voy" en la mesa que llama), Mesa.
 - Panel: Hoy, Salón, Pedidos, Viandas, Reservas, Caja, Carta, Promos, Puntos, Clientes, Stock, Reportes, Usuarios, Configuración.
