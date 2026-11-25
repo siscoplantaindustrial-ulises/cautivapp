@@ -131,9 +131,8 @@ export const copy = {
   panel: {
     titulo: "Panel",
     nav: [
-      { label: "Hoy", href: "/panel", icono: "inicio", disponible: true, permiso: "orders.read" },
       { label: "Salón", href: "/panel/salon", icono: "salon", disponible: true, permiso: "tables.open" },
-      { label: "Pedidos", href: "/panel/pedidos", icono: "pedidos", disponible: true, permiso: "orders.read" },
+      { label: "Take away", href: "/panel/pedidos", icono: "pedidos", disponible: true, permiso: "orders.read" },
       { label: "Viandas", href: "/panel/viandas", icono: "olla", disponible: true, permiso: "orders.read" },
       { label: "Pagos", href: "/panel/pagos", icono: "pagos", disponible: true, permiso: "payments.refund" },
       { label: "Reservas", href: "/panel/reservas", icono: "reservas", disponible: false, permiso: "reservations.manage" },
@@ -151,6 +150,8 @@ export const copy = {
       { label: "Configuración", href: "/panel/configuracion", icono: "configuracion", disponible: false, permiso: "settings.manage" },
     ],
     vacio: { titulo: "Nada para mostrar todavía", texto: "Las secciones del panel se van a ir habilitando." },
+    /** panel-contadores S3: accessible label of the counter circle of a tab. */
+    paraRevisar: "{n} para revisar",
   },
   acceso: {
     ingresar: {

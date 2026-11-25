@@ -5,6 +5,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Component, useEffect, useState, type ReactNode } from "react";
 import type { BarCopy, MensajesApi, NavItem } from "@/bars";
 import { api } from "@/convex/_generated/api";
+import { ContadoresDelPanel } from "@/components/nav/contadores";
 import { MarcoStaff } from "@/components/staff-marco";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { mensajeDeError } from "@/lib/acceso/errores";
@@ -26,6 +27,10 @@ interface Props {
   /** Logotipo + título y salir para la barra lateral del panel. */
   cabecera?: ReactNode;
   salir?: ReactNode;
+  /** Controles de la cuenta que en pantallas angostas van arriba del contenido (el panel los tiene al pie de la barra lateral). */
+  cuenta?: ReactNode;
+  /** Etiqueta accesible de los contadores del panel, con `{n}`. */
+  paraRevisar?: string;
   children: ReactNode;
 }
 
@@ -134,6 +139,8 @@ function ConMe({
   requiere,
   cabecera,
   salir,
+  cuenta,
+  paraRevisar = "{n}",
   children,
   verificando,
   sinAcceso,
@@ -143,11 +150,19 @@ function ConMe({
   if (!puedeEntrar(me.permisos, { requiere, nav })) return sinAcceso;
   return (
     <AccesoProvider valor={{ nombre: me.nombre, email: me.email, rolNombre: me.rolNombre, permisos: me.permisos }}>
-      <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir}>
-        {children}
-      </MarcoStaff>
+      <ConContadores activo={lateral} plantilla={paraRevisar}>
+        <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir}>
+          {lateral && cuenta && <div className="md:hidden">{cuenta}</div>}
+          {children}
+        </MarcoStaff>
+      </ConContadores>
     </AccesoProvider>
   );
+}
+
+/** Solo el panel (lateral) lleva contadores en vivo; mozo y cocina quedan como estaban. */
+function ConContadores({ activo, plantilla, children }: { activo: boolean; plantilla: string; children: ReactNode }) {
+  return activo ? <ContadoresDelPanel plantilla={plantilla}>{children}</ContadoresDelPanel> : <>{children}</>;
 }
 
 class LimiteSinAcceso extends Component<{ fallback: ReactNode; children: ReactNode }, { fallo: boolean }> {
