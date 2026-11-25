@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   CLAVE_ACCESO,
   CLAVE_DISPOSITIVO,
+  avisoDe,
   borrarAcceso,
-  codigoValido,
   dispositivoDe,
   guardarAcceso,
   leerAcceso,
-  resolverIngreso,
-  soloDigitos,
+  resolverSolicitud,
   vistaLanding,
+  vistaMesa,
   type Almacen,
 } from "./acceso";
 
@@ -22,16 +22,6 @@ function memoria(): Almacen & { datos: Map<string, string> } {
     removeItem: (k) => void datos.delete(k),
   };
 }
-
-describe("codigo", () => {
-  it("valida 6 numeros exactos", () => {
-    expect(codigoValido("123456")).toBe(true);
-    for (const x of ["12345", "1234567", "12345a", "", " 123456"]) expect(codigoValido(x)).toBe(false);
-  });
-  it("soloDigitos limpia y corta a 6", () => {
-    expect(soloDigitos("12 34-5a678")).toBe("123456");
-  });
-});
 
 describe("dispositivo", () => {
   it("se genera una vez y se reutiliza", () => {
@@ -72,28 +62,62 @@ describe("acceso guardado", () => {
 
 describe("vistaLanding", () => {
   const acc = { qrId: "q", token: "t" };
+  const abierta = { numero: 3, abierta: true };
   it("cargando mientras hay consultas pendientes", () => {
     expect(vistaLanding(undefined, acc, undefined)).toBe("cargando");
+    expect(vistaLanding(abierta, acc, undefined)).toBe("cargando");
   });
   it("mesa inexistente", () => expect(vistaLanding(null, null, undefined)).toBe("no_encontrada"));
   it("sin sesion abierta va a la carta", () => expect(vistaLanding({ numero: 3, abierta: false }, null, undefined)).toBe("carta"));
-  it("con acceso valido va a la mesa", () => {
-    expect(vistaLanding({ numero: 3, abierta: true }, acc, { numero: 3 })).toBe("mesa");
+  it("sin acceso guardado ofrece pedir ingreso", () => expect(vistaLanding(abierta, null, undefined)).toBe("pedir"));
+  it("pendiente espera, activo va a la mesa", () => {
+    expect(vistaLanding(abierta, acc, { estado: "pendiente" })).toBe("esperando");
+    expect(vistaLanding(abierta, acc, { estado: "activo" })).toBe("mesa");
   });
-  it("acceso invalido o ausente pide codigo", () => {
-    expect(vistaLanding({ numero: 3, abierta: true }, acc, null)).toBe("codigo");
-    expect(vistaLanding({ numero: 3, abierta: true }, null, undefined)).toBe("codigo");
+  it("acceso muerto o desconocido vuelve a pedir", () => {
+    for (const e of ["rechazado", "vencido", "revocado"] as const) expect(vistaLanding(abierta, acc, { estado: e })).toBe("pedir");
+    expect(vistaLanding(abierta, acc, null)).toBe("pedir");
   });
 });
 
-describe("resolverIngreso", () => {
+describe("avisoDe", () => {
+  it("solo los estados muertos tienen aviso", () => {
+    expect(avisoDe({ estado: "rechazado" })).toBe("rechazado");
+    expect(avisoDe({ estado: "vencido" })).toBe("vencido");
+    expect(avisoDe({ estado: "revocado" })).toBe("revocado");
+    expect(avisoDe({ estado: "pendiente" })).toBeNull();
+    expect(avisoDe({ estado: "activo" })).toBeNull();
+    expect(avisoDe(null)).toBeNull();
+    expect(avisoDe(undefined)).toBeNull();
+  });
+});
+
+describe("vistaMesa", () => {
+  const acc = { qrId: "q", token: "t" };
+  const ses = { numero: 3 };
+  it("sin acceso guardado queda vacio", () => expect(vistaMesa(null, undefined, undefined)).toBe("vacio"));
+  it("con sesion muestra datos", () => expect(vistaMesa(acc, ses, { estado: "activo" })).toBe("datos"));
+  it("cargando mientras falta una consulta", () => {
+    expect(vistaMesa(acc, undefined, undefined)).toBe("cargando");
+    expect(vistaMesa(acc, null, undefined)).toBe("cargando");
+  });
+  it("sin sesion y pendiente vuelve a esperar, no dice que termino", () => {
+    expect(vistaMesa(acc, null, { estado: "pendiente" })).toBe("esperando");
+  });
+  it("sin sesion y acceso muerto o desconocido termino", () => {
+    expect(vistaMesa(acc, null, { estado: "revocado" })).toBe("termino");
+    expect(vistaMesa(acc, null, null)).toBe("termino");
+  });
+});
+
+describe("resolverSolicitud", () => {
   it("ok guarda token", () => {
-    expect(resolverIngreso({ ok: true, token: "tok" })).toEqual({ tipo: "ok", token: "tok" });
+    expect(resolverSolicitud({ ok: true, token: "tok" })).toEqual({ tipo: "ok", token: "tok" });
   });
   it("error muestra el mensaje tal cual", () => {
-    expect(resolverIngreso({ ok: false, motivo: "codigo", mensaje: "Código incorrecto, te quedan 4 intentos" })).toEqual({
+    expect(resolverSolicitud({ ok: false, motivo: "muchos", mensaje: "Hay muchos pedidos de ingreso; llamá al mozo." })).toEqual({
       tipo: "error",
-      mensaje: "Código incorrecto, te quedan 4 intentos",
+      mensaje: "Hay muchos pedidos de ingreso; llamá al mozo.",
     });
   });
 });

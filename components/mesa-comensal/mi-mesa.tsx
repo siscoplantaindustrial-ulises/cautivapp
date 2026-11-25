@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useQuery } from "convex/react";
 import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
 import { api } from "@/convex/_generated/api";
-import { RUTA_CARTA } from "@/lib/mesa-comensal/acceso";
+import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { PantallaVacia } from "@/components/pantalla-vacia";
 import { useAcceso } from "./use-acceso";
@@ -16,20 +17,21 @@ type Vacio = { titulo: string; texto: string };
 
 /** S4 S11 S13: the table of this device, read with its own access. Nothing stored keeps the empty state. */
 export function MiMesa({ titulo, vacio, foto }: { titulo: string; vacio: Vacio; foto?: string }) {
+  const router = useRouter();
   const { acceso, cargado, borrar } = useAcceso();
-  const sesion = useQuery(api.mesas.sesion, acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip");
-  const termino = acceso !== null && sesion === null;
+  const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
+  const sesion = useQuery(api.mesas.sesion, args);
+  const estado = useQuery(api.mesas.estadoAcceso, args);
+  const vista = !cargado ? "cargando" : vistaMesa(acceso, sesion, estado);
 
   useEffect(() => {
-    if (termino) borrar();
-  }, [termino, borrar]);
+    if (vista === "termino") borrar();
+    if (vista === "esperando" && acceso) router.replace(`/m/${acceso.qrId}`);
+  }, [vista, acceso, borrar, router]);
 
-  if (!cargado) return <p className="text-text-muted">{t.sesion.cargando}</p>;
-  if (acceso === null) {
-    return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
-  }
-  if (sesion === undefined) return <p className="text-text-muted">{t.sesion.cargando}</p>;
-  if (sesion === null) return <TerminoAcceso />;
+  if (vista === "cargando" || vista === "esperando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
+  if (vista === "vacio") return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
+  if (vista === "termino" || !sesion) return <TerminoAcceso />;
 
   return (
     <div className="flex flex-col gap-6">

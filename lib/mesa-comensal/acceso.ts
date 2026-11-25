@@ -9,9 +9,6 @@ export type Acceso = { qrId: string; token: string };
 
 const DISPOSITIVO = /^[A-Za-z0-9_-]{16,64}$/;
 
-export const codigoValido = (s: string): boolean => /^\d{6}$/.test(s);
-export const soloDigitos = (s: string): string => s.replace(/\D/g, "").slice(0, 6);
-
 /** The browser id sent on join: created once, kept in storage. Without storage it is per call. */
 /**
  * A random device id (S11). Uses `getRandomValues`, not `randomUUID`: browsers only expose
@@ -63,27 +60,50 @@ export function borrarAcceso(almacen: Almacen | null): void {
   }
 }
 
-export type VistaLanding = "cargando" | "no_encontrada" | "carta" | "mesa" | "codigo";
+export type EstadoAcceso = "pendiente" | "activo" | "rechazado" | "vencido" | "revocado";
+/** `mesas:estadoAcceso` result: `undefined` while loading, `null` when the token is unknown. */
+export type RespuestaEstado = { estado: EstadoAcceso } | null | undefined;
+export type Aviso = "rechazado" | "vencido" | "revocado";
+
+export type VistaLanding = "cargando" | "no_encontrada" | "carta" | "mesa" | "esperando" | "pedir";
 
 /**
- * Which screen the QR landing shows. `mesa` is the result of `mesas:sesion` for the stored access
- * (`undefined` while loading or when there is nothing to query).
+ * Which screen the QR landing shows. `estado` is `mesas:estadoAcceso` for the stored access
+ * (`undefined` while loading or when there is nothing to query). A dead access shows `pedir` again.
  */
 export function vistaLanding(
   mesa: { numero: number; abierta: boolean } | null | undefined,
   acceso: Acceso | null,
-  sesion: unknown,
+  estado: RespuestaEstado,
 ): VistaLanding {
   if (mesa === undefined) return "cargando";
   if (mesa === null) return "no_encontrada";
   if (!mesa.abierta) return "carta";
-  if (acceso === null) return "codigo";
-  if (sesion === undefined) return "cargando";
-  return sesion === null ? "codigo" : "mesa";
+  if (acceso === null) return "pedir";
+  if (estado === undefined) return "cargando";
+  if (estado === null) return "pedir";
+  if (estado.estado === "activo") return "mesa";
+  return estado.estado === "pendiente" ? "esperando" : "pedir";
 }
 
-export type ResultadoUnirse = { ok: true; token: string } | { ok: false; motivo: string; mensaje: string };
+/** Why a stored access is dead (shown above the request button); null when alive or unknown. */
+export function avisoDe(estado: RespuestaEstado): Aviso | null {
+  if (!estado) return null;
+  return estado.estado === "rechazado" || estado.estado === "vencido" || estado.estado === "revocado" ? estado.estado : null;
+}
 
-export function resolverIngreso(r: ResultadoUnirse): { tipo: "ok"; token: string } | { tipo: "error"; mensaje: string } {
+export type VistaMesa = "vacio" | "cargando" | "datos" | "esperando" | "termino";
+
+/** `/mesa`: data only with a session; a pending access goes back to the waiting screen, not "ended". */
+export function vistaMesa(acceso: Acceso | null, sesion: unknown, estado: RespuestaEstado): VistaMesa {
+  if (acceso === null) return "vacio";
+  if (sesion !== undefined && sesion !== null) return "datos";
+  if (sesion === undefined || estado === undefined) return "cargando";
+  return estado !== null && estado.estado === "pendiente" ? "esperando" : "termino";
+}
+
+export type ResultadoSolicitud = { ok: true; token: string } | { ok: false; motivo: string; mensaje: string };
+
+export function resolverSolicitud(r: ResultadoSolicitud): { tipo: "ok"; token: string } | { tipo: "error"; mensaje: string } {
   return r.ok ? { tipo: "ok", token: r.token } : { tipo: "error", mensaje: r.mensaje };
 }
