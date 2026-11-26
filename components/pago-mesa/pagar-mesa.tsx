@@ -1,0 +1,431 @@
+"use client";
+
+import { useConvex, useMutation, useQuery } from "convex/react";
+import { useEffect, useRef, useState } from "react";
+import type { MensajesApi } from "@/bars";
+import { TEXTOS_PAGO_MESA as t } from "@/bars/la-cautiva/textos-pago-mesa";
+import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { Avisos } from "@/components/acceso/use-accion";
+import { api } from "@/convex/_generated/api";
+import type { Id } from "@/convex/_generated/dataModel";
+import { mensajeDeError } from "@/lib/acceso/errores";
+import { formatearPesos, parsearPesos } from "@/lib/carta/dinero";
+import { nuevaClave } from "@/lib/comandas/comanda";
+import { usePagoEnCurso } from "./use-pago-en-curso";
+import {
+  estadoDeDivision,
+  propinaDeEleccion,
+  PROPINAS_SUGERIDAS,
+  vistaDelEstado,
+  vistaDelPago,
+  type EleccionPropina,
+  type Forma,
+  type VistaPago,
+} from "@/lib/pago-mesa/pago-mesa";
+
+type Cotizacion = { monto: number; propina: number; total: number };
+
+/**
+ * pago-en-mesa T4 (S1 S3 S4 S8 S12 S13): the diner pays the table from "Mi mesa". The server
+ * computes every amount (`cotizar`); this component only shows it and sends what the diner picked.
+ */
+export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: string; erroresApi: MensajesApi }) {
+  const convex = useConvex();
+  const estado = useQuery(api.pagosMesa.estado, { qrId, token });
+  const dividir = useMutation(api.pagosMesa.dividir);
+  const pagar = useMutation(api.pagosMesa.pagar);
+
+  const [abierto, setAbierto] = useState(false);
+  const [forma, setForma] = useState<Forma>("todo");
+  const [textoMonto, setTextoMonto] = useState("");
+  const [participantes, setParticipantes] = useState("2");
+  const [cambiandoDivision, setCambiandoDivision] = useState(false);
+  const [propina, setPropina] = useState<EleccionPropina>({ tipo: "pct", pct: 0 });
+  const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
+  const [errorCotizacion, setErrorCotizacion] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const { pagoId, guardar: guardarPago, olvidar: olvidarPago } = usePagoEnCurso(qrId);
+  const [iniciado, setIniciado] = useState(false);
+  const enCurso = useRef(false);
+  const clave = useRef<{ firma: string; valor: string } | null>(null);
+  const pedido = useRef(0);
+  const redirigido = useRef(false);
+
+  const pago = useQuery(api.pagosMesa.pago, pagoId === null ? "skip" : { qrId, token, pagoId: pagoId as Id<"payments"> });
+  const vistaPago: VistaPago | null = pagoId === null ? null : vistaDelPago(pago ?? null);
+  const vista = vistaDelEstado(estado ?? null);
+  const division = estadoDeDivision(estado?.division ?? null);
+  const sinPagoEnCurso = vistaPago === null || vistaPago.tipo === "cargando";
+
+  // A payment that is not this session's (or is gone) is forgotten.
+  const ajeno = pagoId !== null && pago === null;
+  useEffect(() => {
+    if (ajeno) olvidarPago();
+  }, [ajeno, olvidarPago]);
+
+  // Only the page that started the payment redirects on its own; coming back it shows the state instead.
+  const urlCheckout = vistaPago?.tipo === "redirigir" ? vistaPago.url : null;
+  useEffect(() => {
+    if (iniciado && urlCheckout !== null && !redirigido.current) {
+      redirigido.current = true;
+      window.location.assign(urlCheckout);
+    }
+  }, [iniciado, urlCheckout]);
+
+  const montoLibre = forma === "monto" ? parsearPesos(textoMonto) : null;
+  const disponible = estado?.disponible ?? 0;
+  const divisionClave = estado?.division ? `${estado.division.partes}/${estado.division.pagadas}/${estado.division.enCurso}` : "-";
+  const eligiendoDivision = forma === "partes" && (division.tipo === "sin" || cambiandoDivision);
+
+  // R1: the amount comes from the server; it is asked again whenever the choice or the saldo changes (S13).
+  useEffect(() => {
+    if (!abierto || !estado) return;
+    const id = ++pedido.current;
+    const listo = (c: Cotizacion | null, e: string | null) => {
+      if (id !== pedido.current) return;
+      setCotizacion(c);
+      setErrorCotizacion(e);
+    };
+    if (forma === "monto" && textoMonto.trim() === "") return listo(null, null);
+    if (forma === "monto" && montoLibre === null) return listo(null, t.monto.invalido);
+    if (eligiendoDivision) return listo(null, null);
+    convex
+      .query(api.pagosMesa.cotizar, { qrId, token, forma, ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}) })
+      .then((q) => listo(q === null ? null : { monto: q.monto, propina: q.propina, total: q.total }, null))
+      .catch((e: unknown) => listo(null, mensajeDeError(e, erroresApi)));
+    // `estado` itself is not a dependency: its parts that change the quote are (disponible, division)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto, forma, montoLibre, textoMonto, disponible, divisionClave, eligiendoDivision, convex, qrId, token, erroresApi]);
+
+  const elegida = cotizacion ? propinaDeEleccion(propina, cotizacion.monto) : null;
+  const propinaCentavos = elegida?.ok ? elegida.propina : 0;
+  const errorPropina = elegida && !elegida.ok ? (elegida.motivo === "maxima" ? t.propina.maxima : t.propina.invalida) : null;
+
+  async function fijarDivision() {
+    const n = Number(participantes);
+    if (!Number.isInteger(n) || n < 2 || n > 30) return setError(t.partes.invalida);
+    setOcupado(true);
+    setError(null);
+    try {
+      await dividir({ qrId, token, partes: n });
+      setCambiandoDivision(false);
+    } catch (e) {
+      setError(mensajeDeError(e, erroresApi));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function confirmar() {
+    if (enCurso.current || cotizacion === null || errorPropina !== null) return;
+    enCurso.current = true;
+    setOcupado(true);
+    setError(null);
+    try {
+      // One key per intent, reused by retries and double taps; a changed choice is a new intent.
+      const firma = `${forma}|${montoLibre ?? ""}|${propinaCentavos}|${cotizacion.monto}`;
+      if (clave.current?.firma !== firma) clave.current = { firma, valor: nuevaClave() };
+      const r = await pagar({
+        qrId,
+        token,
+        clave: clave.current.valor,
+        forma,
+        ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}),
+        propina: propinaCentavos,
+        montoConfirmado: cotizacion.monto,
+      });
+      if (!r.ok) {
+        // S13: nothing was charged; show the new amount and ask to confirm it again.
+        setCotizacion({ monto: r.monto, propina: 0, total: r.monto });
+        setAviso(t.saldoCambio(formatearPesos(r.monto)));
+        return;
+      }
+      clave.current = null;
+      redirigido.current = false;
+      setIniciado(true);
+      guardarPago(r.pagoId);
+      setAviso(null);
+      setAbierto(false);
+    } catch (e) {
+      setError(mensajeDeError(e, erroresApi));
+    } finally {
+      enCurso.current = false;
+      setOcupado(false);
+    }
+  }
+
+  function terminarPago() {
+    olvidarPago();
+    setIniciado(false);
+  }
+
+  function abrir() {
+    setAbierto(true);
+    setAviso(null);
+    setError(null);
+    setCambiandoDivision(false);
+  }
+
+  const faltaTexto = formatearPesos(vista.tipo === "pagable" || vista.tipo === "en_curso" ? vista.falta : 0);
+  const totalAPagar = cotizacion === null ? 0 : cotizacion.monto + propinaCentavos;
+
+  return (
+    <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-4`}>
+      <h2 className="cartel text-2xl">{t.titulo}</h2>
+      {vista.tipo === "cargando" ? (
+        <p role="status" className="text-text-muted">
+          {t.cargando}
+        </p>
+      ) : (
+        <>
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="text-text-muted">{t.falta}</span>
+            <span className="text-2xl font-semibold">{faltaTexto}</span>
+          </p>
+          {division.tipo === "fija" && <p className="text-sm text-text-muted">{t.partes.faltan(division.faltan, division.partes)}</p>}
+        </>
+      )}
+
+      {vistaPago !== null && vistaPago.tipo !== "cargando" && (
+        <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} />
+      )}
+
+      {sinPagoEnCurso && vista.tipo === "pagada" && (
+        <p role="status" className="font-semibold text-success">
+          {t.pagada}
+        </p>
+      )}
+      {sinPagoEnCurso && vista.tipo === "sin_saldo" && <p className="text-text-muted">{t.sinSaldo}</p>}
+      {sinPagoEnCurso && vista.tipo === "en_curso" && (
+        <p role="status" className="text-text-muted">
+          {t.enCurso}
+        </p>
+      )}
+
+      {sinPagoEnCurso && vista.tipo === "pagable" && !abierto && (
+        <button type="button" className={`${botonPrincipal} min-h-12 self-start`} onClick={abrir}>
+          {t.boton}
+        </button>
+      )}
+
+      {abierto && vista.tipo === "pagable" && vistaPago === null && (
+        <div className="flex flex-col gap-4">
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {(["todo", "partes", "monto"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={forma === f}
+                  disabled={ocupado}
+                  onClick={() => {
+                    setForma(f);
+                    setAviso(null);
+                    setError(null);
+                  }}
+                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                >
+                  {t.formas[f]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          {forma === "partes" && (
+            <div className="flex flex-col gap-2">
+              {division.tipo === "fija" && !cambiandoDivision ? (
+                <>
+                  <p className="font-semibold">{t.partes.dividida(division.partes)}</p>
+                  <p className="text-text-muted">{division.libres > 0 ? t.partes.unaParte : t.partes.agotadas}</p>
+                  {division.puedeCambiar ? (
+                    <button type="button" className={`${botonSecundario} min-h-12 self-start`} onClick={() => setCambiandoDivision(true)}>
+                      {t.partes.cambiar}
+                    </button>
+                  ) : (
+                    <p className="text-sm text-text-muted">{t.partes.noSeCambia}</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <label className={etiqueta}>
+                    {t.partes.cuantos}
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={2}
+                      max={30}
+                      step={1}
+                      className={campo}
+                      value={participantes}
+                      onChange={(e) => setParticipantes(e.target.value)}
+                    />
+                  </label>
+                  <p className="text-sm text-text-muted">{t.partes.ayuda}</p>
+                  <button type="button" className={`${botonPrincipal} min-h-12 self-start`} disabled={ocupado} onClick={fijarDivision}>
+                    {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {forma === "monto" && (
+            <label className={etiqueta}>
+              {t.monto.etiqueta}
+              <input type="text" inputMode="decimal" className={campo} placeholder="$" value={textoMonto} onChange={(e) => setTextoMonto(e.target.value)} />
+              <span className="font-normal">{t.monto.ayuda}</span>
+            </label>
+          )}
+
+          {errorCotizacion !== null && (
+            <p role="alert" className="font-semibold text-danger">
+              {errorCotizacion}
+            </p>
+          )}
+
+          {cotizacion !== null && (
+            <>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 font-semibold">{t.propina.titulo}</legend>
+                <div className="grid grid-cols-4 gap-2">
+                  {PROPINAS_SUGERIDAS.map((pct) => {
+                    const activa = propina.tipo === "pct" && propina.pct === pct;
+                    return (
+                      <button
+                        key={pct}
+                        type="button"
+                        aria-pressed={activa}
+                        onClick={() => setPropina({ tipo: "pct", pct })}
+                        className={`${activa ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                      >
+                        {pct === 0 ? t.propina.sin : t.propina.pct(pct)}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-pressed={propina.tipo === "libre"}
+                    onClick={() => setPropina({ tipo: "libre", texto: "" })}
+                    className={`${propina.tipo === "libre" ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                  >
+                    {t.propina.otra}
+                  </button>
+                </div>
+                {propina.tipo === "libre" && (
+                  <label className={etiqueta}>
+                    {t.propina.etiquetaLibre}
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className={campo}
+                      placeholder="$"
+                      value={propina.texto}
+                      onChange={(e) => setPropina({ tipo: "libre", texto: e.target.value })}
+                    />
+                  </label>
+                )}
+                <p className="text-sm text-text-muted">{t.propina.ayuda}</p>
+                {errorPropina !== null && (
+                  <p role="alert" className="font-semibold text-danger">
+                    {errorPropina}
+                  </p>
+                )}
+              </fieldset>
+
+              <dl className="flex flex-col gap-1 border-t border-rule pt-3">
+                <Fila nombre={t.resumen.monto} valor={formatearPesos(cotizacion.monto)} />
+                <Fila nombre={t.resumen.propina} valor={formatearPesos(propinaCentavos)} />
+                <Fila nombre={t.resumen.total} valor={formatearPesos(totalAPagar)} fuerte />
+              </dl>
+            </>
+          )}
+
+          {aviso !== null && (
+            <p role="alert" className="font-semibold text-danger">
+              {aviso}
+            </p>
+          )}
+          <Avisos error={error} hecho={null} />
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              className={`${botonPrincipal} min-h-12 flex-1`}
+              disabled={ocupado || cotizacion === null || errorPropina !== null || eligiendoDivision}
+              onClick={confirmar}
+            >
+              {ocupado ? t.iniciando : cotizacion === null ? t.calculando : (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))}
+            </button>
+            <button type="button" className={botonSecundario} disabled={ocupado} onClick={() => setAbierto(false)}>
+              {t.cancelar}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Fila({ nombre, valor, fuerte = false }: { nombre: string; valor: string; fuerte?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-3 ${fuerte ? "font-semibold" : "text-text-muted"}`}>
+      <dt>{nombre}</dt>
+      <dd>{valor}</dd>
+    </div>
+  );
+}
+
+function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPago; total: string; iniciado: boolean; alTerminar: () => void }) {
+  switch (vista.tipo) {
+    case "aprobado":
+      return (
+        <>
+          <p role="status" className="font-semibold text-success">
+            {t.pago.aprobado(total)}
+          </p>
+          <button type="button" className={`${botonSecundario} min-h-12 self-start`} onClick={alTerminar}>
+            {t.pago.listo}
+          </button>
+        </>
+      );
+    case "no_aprobado":
+    case "no_responde":
+      return (
+        <>
+          <p role="alert" className="font-semibold text-danger">
+            {vista.tipo === "no_aprobado" ? t.pago.noAprobado : t.pago.noResponde}
+          </p>
+          <button type="button" className={`${botonPrincipal} min-h-12 self-start`} onClick={alTerminar}>
+            {t.pago.reintentar}
+          </button>
+        </>
+      );
+    case "redirigir":
+      return (
+        <>
+          <p role="status" className="font-semibold">
+            {iniciado ? t.pago.redirigiendo : t.pago.procesando}
+          </p>
+          <a href={vista.url} className={`${botonPrincipal} min-h-12 self-start`}>
+            {t.pago.seguir}
+            <span aria-hidden="true">→</span>
+          </a>
+        </>
+      );
+    case "procesando":
+      return (
+        <p role="status" className="font-semibold">
+          {t.pago.procesando}
+        </p>
+      );
+    default:
+      return (
+        <p role="status" className="font-semibold">
+          {t.pago.preparando}
+        </p>
+      );
+  }
+}
