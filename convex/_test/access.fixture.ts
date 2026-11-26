@@ -115,6 +115,7 @@ export async function setup() {
       salonSectors: await ctx.db.query("salonSectors").collect(),
       tables: await ctx.db.query("tables").collect(),
       tableSessions: await ctx.db.query("tableSessions").collect(),
+      sessionPersons: await ctx.db.query("sessionPersons").collect(),
       tableAccesses: await ctx.db.query("tableAccesses").collect(),
       payments: await ctx.db.query("payments").collect(),
       waiterCalls: await ctx.db.query("waiterCalls").collect(),

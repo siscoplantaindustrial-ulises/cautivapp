@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { itemsDeSesion } from "./_lib/comandas";
 import { cuentaDeSesion } from "./_lib/cuenta";
@@ -8,6 +9,7 @@ import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { medioManualValidator } from "./_lib/pagosOrden";
 import { armarItems, itemInput } from "./_lib/pedidos";
+import { personaRef, resolverPersona } from "./_lib/personas";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -74,9 +76,16 @@ export const cuenta = authQuery({
   },
 });
 
-/** S3 S7 S8 S11: several items sent together; the same `clave` never creates a second order. */
+/** pago-por-items S2: an item of the comanda, optionally "a nombre de" a person (it wins over the comanda's). */
+const itemComanda = v.object({ ...itemInput.fields, persona: v.optional(personaRef) });
+
+/**
+ * S3 S7 S8 S11: several items sent together; the same `clave` never creates a second order.
+ * pago-por-items S2: `persona` puts the whole comanda (or, per item, just that item) "a nombre de" a
+ * person of the session: an existing id, or a name that is reused or created in the same call.
+ */
 export const enviar = authMutation({
-  args: { mesaId: v.id("tables"), clave: v.string(), items: v.array(itemInput) },
+  args: { mesaId: v.id("tables"), clave: v.string(), items: v.array(itemComanda), persona: v.optional(personaRef) },
   permission: "orders.create",
   handler: async (ctx, args) => {
     if (!CLAVE.test(args.clave)) throw accessError("INVALID_INPUT", COMANDAS_MSG.clave);
@@ -92,7 +101,13 @@ export const enviar = authMutation({
     }
     const sesion = await sesionAbierta(ctx.db, args.mesaId);
     if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
-    const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
+    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
+    const items = await rutearItems(ctx, await armarItems(ctx, entradas, Date.now()));
+    const personas: (Id<"sessionPersons"> | undefined)[] = [];
+    for (const item of args.items) {
+      const ref = item.persona ?? args.persona;
+      personas.push(ref === undefined ? undefined : await resolverPersona(ctx, sesion._id, ref));
+    }
     const id = await ctx.db.insert("orders", {
       canal: "mesa",
       estado: "pendiente",
@@ -100,7 +115,10 @@ export const enviar = authMutation({
       sessionId: sesion._id,
       claveEnvio: args.clave,
     });
-    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
+    for (const [i, item] of items.entries()) {
+      const persona = personas[i];
+      await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona] }) });
+    }
     // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order.
     await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);
     return { id };

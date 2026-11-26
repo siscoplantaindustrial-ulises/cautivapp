@@ -27,6 +27,7 @@ type Cuenta = {
   pagado: number;
   enProceso: number;
   saldo: number;
+  porPersona?: unknown;
 };
 
 const api = {
@@ -39,6 +40,8 @@ const api = {
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   cuenta: qry<Cuenta | null>("mesas:cuenta"),
   cuentaMozo: qry<Cuenta | null>("comandas:cuenta"),
+  crearPersona: mut<{ id: Id<"sessionPersons"> }>("personas:crear"),
+  asignar: mut("personas:asignar"),
 };
 
 /** Milanesa jugosa + queso = 9.000 (x2 = 18.000); Flan 3.000; Agua 1.500. */
@@ -371,6 +374,31 @@ describe("S6 R3: sin datos de quién pagó", () => {
     for (const respuesta of [await f.t.query(api.cuenta, { qrId: qr3, token }), await f.as("mozo").query(api.cuentaMozo, { mesaId: mesa3 })]) {
       const json = JSON.stringify(respuesta);
       expect(json).not.toBe("null");
+      for (const k of claves) expect(json, k).not.toContain(k);
+      for (const val of valores) expect(json, String(val)).not.toContain(String(val));
+    }
+  });
+});
+
+describe("pago-por-items S4 R3: el reparto por persona tampoco trae quién pagó", () => {
+  it("the bill grouped by person carries no payer, payment or access data", async () => {
+    const { f, c, mesa3, qr3, sessionId } = await salon();
+    const o = await enviar(f, mesa3, [flan(c), agua(c)]);
+    const ana = (await f.as("mozo").mutation(api.crearPersona, { mesaId: mesa3, nombre: "Ana" })).id;
+    await f.as("mozo").mutation(api.crearPersona, { mesaId: mesa3, nombre: "Beto" });
+    const [it] = await itemsOf(f, o);
+    await f.as("mozo").mutation(api.asignar, { mesaId: mesa3, itemId: it._id, personaIds: [ana] });
+    const p = await pago(f, o, 300000, "partially_refunded");
+    await devolucion(f, p, 100000);
+    await pago(f, o, 50000, "pending");
+    const { token } = await comensal(f, qr3, sessionId);
+    const pagoFila = await f.t.run((ctx) => ctx.db.get(p));
+    const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect())[0]);
+    const valores = [f.users.mozo, pagoFila!.idempotencyKey, acceso.tokenHash, acceso.dispositivo, token, "ext-ref-secreta", "mp-pay-secreto", "123456789", String(p), String(o), String(sessionId)];
+    const claves = ["registradoPor", "externalReference", "mpPaymentId", "mpOrderId", "mpTransaccionId", "reciboId", "medio", "creadoEn", "actualizadoEn", "dispositivo", "tokenHash", "userId", "creadoPor", "paymentId", "orderId", "sessionId", "accesoId", "efectivo"];
+    for (const respuesta of [await f.t.query(api.cuenta, { qrId: qr3, token }), await f.as("mozo").query(api.cuentaMozo, { mesaId: mesa3 })]) {
+      expect(respuesta!.porPersona, "porPersona").toBeDefined();
+      const json = JSON.stringify(respuesta);
       for (const k of claves) expect(json, k).not.toContain(k);
       for (const val of valores) expect(json, String(val)).not.toContain(String(val));
     }

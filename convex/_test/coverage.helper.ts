@@ -143,6 +143,9 @@ export const PUBLIC_MUTATIONS = [
   "pagosMesa:cancelarMiPedido",
   // pago-en-mesa T10 (S19): the diner cancels its own pending Mercado Pago payment, guarded by the access token.
   "pagosMesa:cancelarMiPagoMp",
+  // pago-por-items T1: the diner adds people to the table and assigns items, guarded by the access token.
+  "personas:crearComensal",
+  "personas:asignarComensal",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",
