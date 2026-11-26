@@ -190,6 +190,20 @@ export async function liberarReserva(ctx: { db: DatabaseWriter }, id: Id<"balanc
   await ctx.db.patch(hold._id, { estado: "liberada", resueltaEn: Date.now() });
 }
 
+/**
+ * T2: the payment of a hold failed for good (rejected, expired, cancelled): frees the hold if it is
+ * still active. The caller has already read the real state (ADR-004, R5); a hold that is not
+ * active (consumed, already freed) is left as it is.
+ */
+export async function liberarReservaDePago(
+  ctx: { db: DatabaseWriter },
+  payment: Pick<Doc<"payments">, "balanceHoldId">,
+): Promise<void> {
+  if (payment.balanceHoldId === undefined) return;
+  const hold = await ctx.db.get(payment.balanceHoldId);
+  if (hold?.estado === "activa") await liberarReserva(ctx, hold._id);
+}
+
 /** Links the payment created for a hold (the payment also carries `balanceHoldId`). */
 export async function vincularPagoAReserva(ctx: { db: DatabaseWriter }, id: Id<"balanceHolds">, paymentId: Id<"payments">) {
   await ctx.db.patch(id, { paymentId });

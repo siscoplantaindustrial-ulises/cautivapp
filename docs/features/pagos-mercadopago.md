@@ -67,3 +67,6 @@ Cambios en la API o en la firma de webhooks de Mercado Pago: revisar documentaci
 
 ## 14. Decisiones pendientes
 Cuenta y credenciales de Mercado Pago del bar. Dónde se guardan las credenciales de cada fork (variables de entorno del despliegue o una tabla cifrada en la base): antes estaban en una tabla por establecimiento y ADR-008 la descartó.
+
+## Pago de mesa (pago-en-mesa T2)
+Los pagos de mesa son filas con `sessionId` y una reserva de saldo (ADR-010). Mercado Pago cobra `monto + propina`; la aprobación consume la reserva y no toca pedidos take-away ni viandas; vencer o conciliar consulta a Mercado Pago antes de liberar la reserva; un pago tardío con excedente queda en revisión con aviso al dueño.

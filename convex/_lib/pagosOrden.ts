@@ -9,6 +9,7 @@ import { cuentaConPedidos } from "./cuenta";
 import { accessError } from "./errors";
 import { assertMonto, type CodigoRevision, type MedioPago } from "./pagos";
 import { programarReciboPago } from "./recibos";
+import { liberarReservaDePago } from "./pagosMesa";
 import { itemsDelPedido, subtotal } from "./pedidos";
 
 /**
@@ -78,7 +79,7 @@ export async function montoDelPedido(ctx: QueryCtx, o: Doc<"orders">): Promise<n
   return (await itemsDelPedido(ctx, o._id)).filter((i) => !i.anulado).reduce((a, i) => a + subtotal(i), 0);
 }
 
-const nuevaClave = () => {
+export const nuevaClave = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 };
@@ -194,6 +195,8 @@ export async function estadoPagoOnline(ctx: QueryCtx, o: Doc<"orders">) {
  * order that no longer waits for it (the owner decides, T6 refunds); null otherwise.
  */
 export async function onPagoAprobado(ctx: MutationCtx, payment: Doc<"payments">): Promise<{ motivo: string; codigo: CodigoRevision } | null> {
+  // pago-en-mesa (ADR-010): a session payment is anchored to a mesa order but is not ITS payment; it has its own approval.
+  if (payment.sessionId !== undefined) return null;
   const o = await ctx.db.get(payment.orderId);
   const p = o === null ? undefined : datosPago(o);
   if (o === null || p === undefined) return null;
@@ -235,6 +238,8 @@ export async function vencerIntento(ctx: MutationCtx, paymentId: Id<"payments">)
  * its order is cancelled only if it still waits and has no other open attempt.
  */
 export async function liberarPedidoVencido(ctx: MutationCtx, intento: Doc<"payments">): Promise<void> {
+  // pago-en-mesa: a table payment frees its balance hold (the order is not waiting for it).
+  if (intento.sessionId !== undefined) return liberarReservaDePago(ctx, intento);
   const now = Date.now();
   const o = await ctx.db.get(intento.orderId);
   if (o === null || !esperaPago(o)) return;

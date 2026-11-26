@@ -2,13 +2,14 @@ import { v } from "convex/values";
 import { accessError } from "./_lib/errors";
 import { sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
+import { iniciarPagoMesa } from "./_lib/pagosMesaPago";
 import { authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
  * pago-en-mesa T1 (ADR-010, S2-S5 S12-S14): what a diner with access sees and chooses before
  * paying the table. The session always comes from the access token (never from the client). The
  * client only picks the forma, the parts or the amount, and the tip (R1); the server computes the
- * amount. Starting the payment (hold + Mercado Pago) is T2.
+ * amount. T2: `pagar` starts the Mercado Pago payment (hold + session payment + MP order).
  */
 
 const forma = v.union(v.literal("todo"), v.literal("partes"), v.literal("monto"));
@@ -65,3 +66,47 @@ export const dividir = publicMutation({
   },
 });
 
+
+/**
+ * pago-en-mesa T2 (S1 S5 S8 S13): the diner pays the table with Mercado Pago. The server computes the
+ * amount (R1) and, in this one mutation, reserves it (R4), creates the session payment and schedules
+ * the Mercado Pago order. `clave` makes a retry return the same payment. With `montoConfirmado` a
+ * saldo that changed comes back as `saldo_cambio` with the new amount and nothing is stored.
+ * The checkout URL shows up in `pago` once Mercado Pago created the order.
+ */
+export const pagar = publicMutation({
+  args: {
+    qrId: v.string(),
+    token: v.string(),
+    clave: v.string(),
+    forma,
+    monto: v.optional(v.number()),
+    propina: v.optional(v.number()),
+    montoConfirmado: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) throw accessError("NOT_FOUND");
+    return iniciarPagoMesa(ctx, r.sesion, args);
+  },
+});
+
+/** What the diner sees of one of the table's payments: its state and, while payable, the checkout. Null without access or for another session's payment. */
+export const pago = publicQuery({
+  args: { qrId: v.string(), token: v.string(), pagoId: v.id("payments") },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) return null;
+    const p = await ctx.db.get(args.pagoId);
+    if (p === null || p.sessionId !== r.sesion._id) return null;
+    const pagable = p.estado === "pending" && (p.venceEn ?? 0) > Date.now();
+    return {
+      estado: p.estado,
+      monto: p.monto,
+      propina: p.propina ?? 0,
+      total: p.monto + (p.propina ?? 0),
+      checkoutUrl: pagable ? (p.checkoutUrl ?? null) : null,
+      falloPreferencia: p.falloPreferencia !== undefined,
+    };
+  },
+});

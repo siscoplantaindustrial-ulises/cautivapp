@@ -5,6 +5,8 @@ import { encolarAviso } from "./avisos";
 import type { MpOrden } from "./mpApi";
 import { camino, type CodigoRevision, estadoDesdeMp } from "./pagos";
 import { programarReciboPago } from "./recibos";
+import { liberarReservaDePago } from "./pagosMesa";
+import { aprobarPagoSesion } from "./pagosMesaPago";
 import { liberarPedidoVencido, onPagoAprobado, pedidoEsperaPago } from "./pagosOrden";
 
 /** L23 d: the Orders event (`type=order`; one doc page says `orders_v2`). Anything else is ignored. */
@@ -88,7 +90,8 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   // R5: amount, currency and positivity, before any state change.
   if (pago.monto <= 0) return revisar(ctx, intento, "monto inválido informado por Mercado Pago", "monto_invalido", "monto", pago.id);
   if (pago.moneda !== "ARS") return revisar(ctx, intento, "la moneda del pago no es ARS", "moneda", "moneda", pago.id);
-  if (pago.monto !== intento.monto) return revisar(ctx, intento, "el monto no coincide con el del intento", "monto_distinto", "monto", pago.id);
+  // pago-en-mesa: Mercado Pago charges monto + propina of a table payment (the tip is kept apart).
+  if (pago.monto !== intento.monto + (intento.propina ?? 0)) return revisar(ctx, intento, "el monto no coincide con el del intento", "monto_distinto", "monto", pago.id);
 
   const mismo = intento.mpPaymentId === pago.id;
 
@@ -142,10 +145,14 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   });
   // S9: Mercado Pago reports the checkout lapsed: the order is released like any other expiry.
   if (objetivo === "expired") await liberarPedidoVencido(ctx, await refrescar(ctx, intento._id));
+  // pago-en-mesa S5 S6: Mercado Pago said the payment failed for good: its balance hold is freed.
+  else if (intento.sessionId !== undefined && CERRADOS.includes(objetivo)) await liberarReservaDePago(ctx, intento);
   if (objetivo === "approved") {
+    const fila = await refrescar(ctx, intento._id);
     // recibo-pdf S6 S12: the receipt is issued apart (scheduled), so it can never undo the approval.
-    await programarReciboPago(ctx, intento._id);
-    const pedido = await onPagoAprobado(ctx, await refrescar(ctx, intento._id));
+    // A table payment has no order receipt (ADR-010) and its own approval (hold, saldo).
+    if (fila.sessionId === undefined) await programarReciboPago(ctx, intento._id);
+    const pedido = fila.sessionId !== undefined ? await aprobarPagoSesion(ctx, fila) : await onPagoAprobado(ctx, fila);
     if (pedido !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), pedido.motivo, pedido.codigo, "pedido", pago.id);
   }
   return {};
@@ -176,6 +183,7 @@ async function revisar(
  * It is flagged unless the order still waits for its payment on a closed attempt.
  */
 async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: MpOrden): Promise<Resultado> {
+  if (intento.sessionId !== undefined) return aprobadoAparteSesion(ctx, intento, pago);
   const ahora = Date.now();
   const id = await ctx.db.insert("payments", {
     orderId: intento.orderId,
@@ -205,5 +213,34 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
   const pedido = await onPagoAprobado(ctx, await refrescar(ctx, id));
   const fila = await refrescar(ctx, id);
   if (pedido !== null && fila.revision === undefined) await marcarRevision(ctx, fila, pedido.motivo, pedido.codigo, "pedido", pago.id);
+  return {};
+}
+
+/**
+ * pago-en-mesa S7 R6: a verified approval on a table payment that cannot move (closed, already
+ * approved, tied to another MP payment). A new `approved` session row records the money (the
+ * tip kept apart, same anchor and hold). It is accepted if the saldo still covers it; if the table
+ * ends over-paid it is flagged for the owner (`aprobarPagoSesion`). No order receipt, no order logic.
+ */
+async function aprobadoAparteSesion(ctx: MutationCtx, intento: Doc<"payments">, pago: MpOrden): Promise<Resultado> {
+  const ahora = Date.now();
+  const id = await ctx.db.insert("payments", {
+    orderId: intento.orderId,
+    sessionId: intento.sessionId,
+    balanceHoldId: intento.balanceHoldId,
+    monto: intento.monto,
+    ...(intento.propina !== undefined ? { propina: intento.propina } : {}),
+    moneda: "ARS",
+    medio: "mercadopago",
+    estado: "approved",
+    idempotencyKey: `mp:${pago.id}`,
+    mpPaymentId: pago.id,
+    mpOrderId: pago.id,
+    ...(pago.transaccionId !== null ? { mpTransaccionId: pago.transaccionId } : {}),
+    creadoEn: ahora,
+    actualizadoEn: ahora,
+  });
+  const revision = await aprobarPagoSesion(ctx, await refrescar(ctx, id));
+  if (revision !== null) await marcarRevision(ctx, await refrescar(ctx, id), revision.motivo, revision.codigo, "aparte", pago.id);
   return {};
 }

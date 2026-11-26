@@ -122,6 +122,8 @@ export const PUBLIC_LEVEL = [
   // pago-en-mesa: the diner's quote and payment state, read with a valid access only.
   "pagosMesa:cotizar",
   "pagosMesa:estado",
+  // pago-en-mesa T2: the diner reads one of its payments (state and checkout), with a valid access only.
+  "pagosMesa:pago",
 ];
 /**
  * Public mutations (publicMutation, marker "none"): exact list. Anyone can call them, so
@@ -134,6 +136,8 @@ export const PUBLIC_MUTATIONS = [
   "llamados:cancelar",
   // pago-en-mesa: the diner fixes the equal-parts split, guarded by the access token.
   "pagosMesa:dividir",
+  // pago-en-mesa T2: the diner starts a Mercado Pago payment of the table, guarded by the access token.
+  "pagosMesa:pagar",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",

@@ -34,3 +34,9 @@ Alternativa 2, decisión del agente (L4 de pago-en-mesa):
 - El código que consulta `payments` por `orderId` (conciliación, `pagosOrden`) verá las filas ancla: T2 y T3 deben filtrar por `sessionId` donde corresponda.
 - Una cobertura sobrante (el pedido bajó después de pagarse) queda como saldo negativo (crédito), igual que antes.
 - Alternativa descartada para esta tarea: `orderId` opcional; obliga a tocar devoluciones, recibos y Mercado Pago en esta etapa.
+
+## T2: Mercado Pago de la mesa (implementado)
+- `pagosMesa:pagar` (comensal con acceso, `clave` de cliente): en una sola mutation cotiza, reserva (`reservarPago`), inserta el pago de sesión (`created`, ancla = último pedido no cancelado de la mesa, `propina` aparte, clave `mesa:<sesión>:<clave>` indexada) y programa `pagosOnline:crearOrden`, que cobra `monto + propina`. `pagosMesa:pago` expone el estado y el checkout.
+- Aprobación (`aplicarPago`): una fila con `sessionId` consume su reserva (`consumirReserva`, que avanza "faltan N de M" si era una parte) y nunca toca take-away, viandas ni recibos. El monto de Mercado Pago se compara con `monto + propina`.
+- Vencimiento: la reserva no se libera por tiempo. `vencer` consulta a Mercado Pago, aplica lo informado y recién entonces `vencerIntento` expira y libera. Rechazado, vencido o cancelado por Mercado Pago libera la reserva. Un intento `created` (la orden de MP nunca se creó) se libera por conciliación solo pasados `2 × VENCE_MS` (la orden no puede seguir viva).
+- Pago tardío (reserva ya liberada o fila cerrada): se registra una fila aprobada de sesión; si el saldo la cubre se acepta (una parte tardía suma a la división, sin pasar de `partes`); si deja la mesa en saldo negativo queda en revisión con el código `pago_duplicado` y motivo "pago tardío con excedente en la mesa", con aviso al dueño. No se agregó un código nuevo: `textosRevision` (`bars/`) es un `Record` exhaustivo fuera de esta tarea.

@@ -568,6 +568,8 @@ export default defineSchema({
   })
     .index("by_order", ["orderId"])
     .index("by_session", ["sessionId"])
+    // pago-en-mesa S5: a diner's retry of the same start finds its payment by the client key.
+    .index("by_idempotency_key", ["idempotencyKey"])
     .index("by_external_reference", ["externalReference"])
     .index("by_mp_payment", ["mpPaymentId"])
     .index("by_mp_order", ["mpOrderId"])
