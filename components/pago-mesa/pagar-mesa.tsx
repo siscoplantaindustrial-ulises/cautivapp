@@ -11,6 +11,11 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 import { nuevaClave } from "@/lib/comandas/comanda";
+import { useSoy } from "@/components/mesa-comensal/use-soy";
+import { soyVigente } from "@/lib/mesa-comensal/soy";
+import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
+import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, type FormaDiner } from "@/lib/pago-mesa/por-items";
+import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
   estadoDeDivision,
@@ -23,13 +28,12 @@ import {
   vistaDelEstado,
   vistaDelPago,
   type EleccionPropina,
-  type Forma,
   type Medio,
   type PedidoPropio,
   type VistaPago,
 } from "@/lib/pago-mesa/pago-mesa";
 
-type Cotizacion = { monto: number; propina: number; total: number };
+type Cotizacion = { monto: number; propina: number; total: number; /** S7: the saldo cut what was picked. */ recortado: boolean };
 
 /**
  * pago-en-mesa T4 (S1 S3 S4 S8 S12 S13): the diner pays the table from "Mi mesa". The server
@@ -45,7 +49,12 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const cancelarMiPagoMp = useMutation(api.pagosMesa.cancelarMiPagoMp);
 
   const [abierto, setAbierto] = useState(false);
-  const [forma, setForma] = useState<Forma>("todo");
+  const cuenta = useQuery(api.mesas.cuenta, { qrId, token });
+  const { soy: soyGuardado } = useSoy(qrId);
+  const [forma, setForma] = useState<FormaDiner>("todo");
+  const [personaId, setPersonaId] = useState<string | null>(null);
+  const [seleccion, setSeleccion] = useState<SeleccionItems>({});
+  const [avisoItems, setAvisoItems] = useState<string | null>(null);
   const [textoMonto, setTextoMonto] = useState("");
   const [participantes, setParticipantes] = useState("2");
   const [cambiandoDivision, setCambiandoDivision] = useState(false);
@@ -117,6 +126,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
   const montoLibre = forma === "monto" ? parsearPesos(textoMonto) : null;
   const disponible = estado?.disponible ?? 0;
+  const seleccionClave = JSON.stringify(seleccion);
   const divisionClave = estado?.division ? `${estado.division.partes}/${estado.division.pagadas}/${estado.division.enCurso}` : "-";
   const eligiendoDivision = forma === "partes" && (division.tipo === "sin" || cambiandoDivision);
 
@@ -132,13 +142,29 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     if (forma === "monto" && textoMonto.trim() === "") return listo(null, null);
     if (forma === "monto" && montoLibre === null) return listo(null, t.monto.invalido);
     if (eligiendoDivision) return listo(null, null);
+    // pago-por-items: nothing to quote until a person or an item is picked.
+    if (faltaElegir(forma, { personaId, seleccion })) return listo(null, null);
     convex
-      .query(api.pagosMesa.cotizar, { qrId, token, forma, ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}) })
-      .then((q) => listo(q === null ? null : { monto: q.monto, propina: q.propina, total: q.total }, null))
-      .catch((e: unknown) => listo(null, mensajeDeError(e, erroresApi)));
-    // `estado` itself is not a dependency: its parts that change the quote are (disponible, division)
+      .query(api.pagosMesa.cotizar, {
+        qrId,
+        token,
+        ...detalleDeForma(forma, { personaId, seleccion }),
+        ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}),
+      })
+      .then((q) => listo(q === null ? null : { monto: q.monto, propina: q.propina, total: q.total, recortado: "recortado" in q && q.recortado === true }, null))
+      .catch((e: unknown) => {
+        // S6 §9: somebody took an item while choosing: warn and drop it from the selection (the quote reruns).
+        const tomados = id === pedido.current ? quitarTomadosDeError(e, seleccion, cuenta) : null;
+        if (tomados !== null && tomados.quitados.length > 0) {
+          setSeleccion(tomados.seleccion);
+          setAvisoItems(tomados.nombres.length > 0 ? t.items.quitados(tomados.nombres.join(", ")) : t.items.quitadosSinNombre);
+          return listo(null, null);
+        }
+        listo(null, mensajeDeError(e, erroresApi));
+      });
+    // `estado` itself is not a dependency: its parts that change the quote are (disponible, division); `cuenta` only names items
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abierto, forma, montoLibre, textoMonto, disponible, divisionClave, eligiendoDivision, convex, qrId, token, erroresApi]);
+  }, [abierto, forma, personaId, seleccionClave, montoLibre, textoMonto, disponible, divisionClave, eligiendoDivision, convex, qrId, token, erroresApi]);
 
   const elegida = cotizacion ? propinaDeEleccion(propina, cotizacion.monto) : null;
   const propinaCentavos = elegida?.ok ? elegida.propina : 0;
@@ -166,13 +192,13 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     setError(null);
     try {
       // One key per intent, reused by retries and double taps; a changed choice is a new intent.
-      const firma = `${medio}|${forma}|${montoLibre ?? ""}|${propinaCentavos}|${cotizacion.monto}`;
+      const firma = `${medio}|${forma}|${montoLibre ?? ""}|${personaId ?? ""}|${seleccionClave}|${propinaCentavos}|${cotizacion.monto}`;
       if (clave.current?.firma !== firma) clave.current = { firma, valor: nuevaClave() };
       const comun = {
         qrId,
         token,
         clave: clave.current.valor,
-        forma,
+        ...detalleDeForma(forma, { personaId, seleccion }),
         ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}),
         propina: propinaCentavos,
         montoConfirmado: cotizacion.monto,
@@ -181,12 +207,15 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       const r = medio === "mercadopago" ? await pagar(comun) : await pedirPago({ ...comun, medio });
       if (!r.ok) {
         // S13: nothing was charged; show the new amount and ask to confirm it again.
-        setCotizacion({ monto: r.monto, propina: 0, total: r.monto });
+        setCotizacion({ monto: r.monto, propina: 0, total: r.monto, recortado: false });
         setAviso(t.saldoCambio(formatearPesos(r.monto)));
         return;
       }
       clave.current = null;
       setAviso(null);
+      setAvisoItems(null);
+      setSeleccion({});
+      setPersonaId(null);
       setResultado(null);
       if (medio === "mercadopago") {
         redirigido.current = false;
@@ -195,7 +224,14 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       }
       setAbierto(false);
     } catch (e) {
-      setError(mensajeDeError(e, erroresApi));
+      // S6 §9: an item was taken between the quote and the payment: nothing was charged; drop it and ask to confirm again.
+      const tomados = quitarTomadosDeError(e, seleccion, cuenta);
+      if (tomados !== null && tomados.quitados.length > 0) {
+        setSeleccion(tomados.seleccion);
+        setAvisoItems(tomados.nombres.length > 0 ? t.items.quitados(tomados.nombres.join(", ")) : t.items.quitadosSinNombre);
+      } else {
+        setError(mensajeDeError(e, erroresApi));
+      }
     } finally {
       enCurso.current = false;
       setOcupado(false);
@@ -239,8 +275,21 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     setAbierto(true);
     setResultado(null);
     setAviso(null);
+    setAvisoItems(null);
     setError(null);
     setCambiandoDivision(false);
+  }
+
+  function elegirForma(f: FormaDiner) {
+    setForma(f);
+    setAviso(null);
+    setAvisoItems(null);
+    setError(null);
+    // «Soy …» preselects "lo mío" (a convenience: the person id is what is sent, never an identity).
+    if (f === "persona" && personaId === null && cuenta) {
+      const deben = personasQueDeben(cuenta);
+      setPersonaId(personaInicial(soyVigente(soyGuardado, deben), deben));
+    }
   }
 
   const faltaTexto = formatearPesos(vista.tipo === "pagable" || vista.tipo === "en_curso" ? vista.falta : 0);
@@ -358,25 +407,29 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         <div className="flex flex-col gap-5">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {(["todo", "partes", "monto"] as const).map((f) => (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {FORMAS_DINER.map((f) => (
                 <button
                   key={f}
                   type="button"
                   aria-pressed={forma === f}
                   disabled={ocupado}
-                  onClick={() => {
-                    setForma(f);
-                    setAviso(null);
-                    setError(null);
-                  }}
-                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+                  onClick={() => elegirForma(f)}
+                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-14 px-4`}
                 >
                   {t.formas[f]}
                 </button>
               ))}
             </div>
           </fieldset>
+
+          {forma === "persona" && (cuenta ? <ElegirPersona cuenta={cuenta} personaId={personaId} alElegir={setPersonaId} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
+          {forma === "items" && (cuenta ? <ElegirItems cuenta={cuenta} seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
+          {avisoItems !== null && (
+            <p role="alert" className="font-semibold text-danger">
+              {avisoItems}
+            </p>
+          )}
 
           {forma === "partes" && (
             <div className="flex flex-col gap-2">
@@ -506,6 +559,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                 <Fila nombre={t.resumen.propina} valor={formatearPesos(propinaCentavos)} />
                 <Fila nombre={t.resumen.total} valor={formatearPesos(totalAPagar)} fuerte />
               </dl>
+              {cotizacion.recortado && <p className="text-sm font-semibold">{t.recortado(formatearPesos(cotizacion.monto))}</p>}
             </>
           )}
 

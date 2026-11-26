@@ -11,9 +11,9 @@ import { api } from "@/convex/_generated/api";
 import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { PagarMesa } from "@/components/pago-mesa/pagar-mesa";
-import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { LlamarMozo } from "@/components/llamados-comensal/llamar-mozo";
 import { PantallaVacia } from "@/components/pantalla-vacia";
+import { TicketComensal } from "./ticket-comensal";
 import { useAcceso } from "./use-acceso";
 
 const t = textosMesa;
@@ -53,7 +53,7 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
       {acceso && <LlamarMozo qrId={acceso.qrId} token={acceso.token} />}
       {acceso && <PagarMesa qrId={acceso.qrId} token={acceso.token} erroresApi={erroresApi} />}
       {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
-      {cuenta ? <TicketCuenta cuenta={cuenta} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
+      {cuenta && acceso ? <TicketComensal qrId={acceso.qrId} token={acceso.token} cuenta={cuenta} erroresApi={erroresApi} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
     </div>
   );
 }

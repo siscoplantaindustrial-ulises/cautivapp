@@ -54,6 +54,14 @@ export const TEXTOS_CUENTA = {
     nombreAgregado: "Persona agregada.",
     a: (nombres: string) => `A nombre de ${nombres}`,
   },
+  /** pago-por-items T4 (S3): el comensal reclama o comparte ítems desde el teléfono. */
+  reclamar: {
+    esMio: "Es mío",
+    yaEsMio: "✓ Es mío",
+    compartir: "¿De quién es?",
+    ayuda: "Tocá un nombre para sumarlo o sacarlo. Si son varios, se reparte en partes iguales.",
+    bloqueado: "Ya tiene un pago: no se puede cambiar de quién es.",
+  },
   pestana: "Cuenta",
   cobrar: {
     boton: "Cobrar la mesa",
