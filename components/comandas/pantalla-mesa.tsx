@@ -14,6 +14,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
+import { PagosMpDeMesa } from "@/components/cuenta/pagos-mp-de-mesa";
 import { PedidosDePagoMesa } from "@/components/cuenta/pedidos-de-pago-mesa";
 import { CerrarMesaPagada, EstadoCobroMesa } from "@/components/cuenta/estado-cobro-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
@@ -159,6 +160,7 @@ function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: st
   return (
     <div className="flex flex-col gap-4">
       <PedidosDePagoMesa pedidos={pedidos} permisos={permisos} copy={copy} alCobrar={setCobrado} />
+      <PagosMpDeMesa pagos={estado?.pagosMp} permisos={permisos} copy={copy} />
       {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
       <TicketCuenta cuenta={cuenta} />
       {resumen && <EstadoCobroMesa resumen={resumen} pagado={cuenta.pagado} />}

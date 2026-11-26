@@ -6,7 +6,7 @@ import { llamarPorPago, resolverLlamadoDePago } from "./llamados";
 import { MESAS_MSG } from "./mesas";
 import { assertMonto, assertTransicion } from "./pagos";
 import { consumirReserva, type FormaPago, liberarReservaDePago, montoTexto, reservarPago, vincularPagoAReserva } from "./pagosMesa";
-import { CLAVE, PAGOS_MESA_ONLINE_MSG, pedidoAncla } from "./pagosMesaPago";
+import { CLAVE, PAGOS_MESA_ONLINE_MSG, pagoMpAbiertoDe, pedidoAncla } from "./pagosMesaPago";
 import { pagosDeSesion } from "./pagosSesion";
 
 /**
@@ -65,6 +65,8 @@ export async function pedirPagoMesa(
     (p) => esPedido(p) && p.estado === "pending" && p.accesoId === r.acceso._id,
   );
   if (abiertos.length > 0) throw accessError("CONFLICT", PEDIDO_MSG.yaTiene);
+  // T10 (S19): one open payment of any kind per diner access: an open Mercado Pago payment of its own blocks a request.
+  if ((await pagoMpAbiertoDe(ctx.db, r.sesion._id, r.acceso._id)) !== null) throw accessError("CONFLICT", PAGOS_MESA_ONLINE_MSG.tieneMp);
 
   const now = Date.now();
   // The hold never frees by time: `venceEn` is only the field the table requires, far away on purpose.

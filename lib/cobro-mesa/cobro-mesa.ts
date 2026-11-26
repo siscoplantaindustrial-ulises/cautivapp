@@ -127,6 +127,29 @@ export function pedidosDePago(pedidos: readonly PedidoDePago[] | null | undefine
   return [...porId.values()].sort((a, b) => a.creadoEn - b.creadoEn);
 }
 
+/** S19 (T10): an open Mercado Pago payment of the table (`pagosMesa:estadoDeMesa` → `pagosMp`), who / when / amount. */
+export type PagoMpDeMesa = {
+  _id: string;
+  estado: string;
+  monto: number;
+  propina: number;
+  total: number;
+  creadoEn: number;
+  cancelando: boolean;
+  rechazo: string | null;
+  comensal?: number;
+};
+
+/** S19: the open Mercado Pago payments of the table, oldest first; null or loading is an empty list. */
+export const pagosMpDeMesa = (pagos: readonly PagoMpDeMesa[] | null | undefined): PagoMpDeMesa[] => [...(pagos ?? [])].sort((a, b) => a.creadoEn - b.creadoEn);
+
+/**
+ * S19 (L16): "Cancelar" of a pending Mercado Pago payment needs `payments.register`, like the manual cobro; not while it is
+ * being processed or a cancel is already on its way. There is no "Cobrado" for Mercado Pago: it is approved only by the processor.
+ */
+export const puedeCancelarPagoMp = (p: Pick<PagoMpDeMesa, "estado" | "cancelando">, permisos: readonly string[]): boolean =>
+  permisos.includes("payments.register") && p.estado !== "processing" && !p.cancelando;
+
 /** S15 S17: "Cobrado" and "Cancelar" need `payments.register`, like the manual cobro. */
 export const puedeResolverPedido = (permisos: readonly string[]): boolean => permisos.includes("payments.register");
 

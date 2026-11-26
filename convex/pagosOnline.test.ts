@@ -242,6 +242,14 @@ describe("S3 S9: an online take-away order", () => {
     expect(JSON.stringify(s)).not.toContain(intento.idempotencyKey);
   });
 
+  it("pago-en-mesa T10 (L16): take-away and viandas keep their 30 minutes (the 15 of the tables never reach them)", async () => {
+    const { intento } = await pendiente();
+    expect(VENCE_MS).toBe(30 * 60_000);
+    expect(intento.venceEn).toBeCloseTo(AHORA + 30 * 60_000, -2);
+    const orden = llamadas.find((l) => l.method === "POST");
+    expect(orden?.body).toMatchObject({ expiration_time: "PT30M" });
+  });
+
   it("S8: Mercado Pago failing leaves the attempt created with the reason; paying again retries it", async () => {
     const { f, pedido } = await abierto();
     stubMp({ orden: 503 });

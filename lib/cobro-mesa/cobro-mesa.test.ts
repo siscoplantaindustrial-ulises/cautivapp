@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ESTADOS_PAGO } from "@/lib/pagos/devolucion";
-import { pedidosDePago, puedeResolverPedido, vistaDeCobro, textoDeLlamado, esLlamadoDePago, rutaDeCuenta, pestanaInicial, armarCobro, partesDeTexto, MOTIVO_ANULACION_MAX, motivoDeAnulacion, puedeAnularCobros, puedeAnularPago, puedeCerrarPagada, resumenDeMesa, type EstadoCobro } from "./cobro-mesa";
+import { pagosMpDeMesa, puedeCancelarPagoMp, pedidosDePago, puedeResolverPedido, vistaDeCobro, textoDeLlamado, esLlamadoDePago, rutaDeCuenta, pestanaInicial, armarCobro, partesDeTexto, MOTIVO_ANULACION_MAX, motivoDeAnulacion, puedeAnularCobros, puedeAnularPago, puedeCerrarPagada, resumenDeMesa, type EstadoCobro } from "./cobro-mesa";
 
 const estado = (e: Partial<EstadoCobro> = {}): EstadoCobro => ({ saldo: 10000, disponible: 10000, reservado: 0, enProceso: 0, pagada: false, division: null, ...e });
 const division = { partes: 3, pagadas: 1, enCurso: 0, faltan: 2 };
@@ -153,5 +153,30 @@ describe("S16: el llamado de pago en Mis mesas", () => {
     expect(pestanaInicial("?pestana=cuenta")).toBe("cuenta");
     expect(pestanaInicial("")).toBe("cargar");
     expect(pestanaInicial("?pestana=otra")).toBe("cargar");
+  });
+});
+
+describe("S19: pagos pendientes con Mercado Pago de la mesa (mozo)", () => {
+  const pago = (id: string, creadoEn: number, extra: Record<string, unknown> = {}) => ({ _id: id, estado: "pending", monto: 400000, propina: 0, total: 400000, creadoEn, cancelando: false, rechazo: null, ...extra });
+
+  it("los lista del más viejo al más nuevo y trata null o cargando como vacío", () => {
+    expect(pagosMpDeMesa(undefined)).toEqual([]);
+    expect(pagosMpDeMesa(null)).toEqual([]);
+    expect(pagosMpDeMesa([pago("b", 2), pago("a", 1)]).map((p) => p._id)).toEqual(["a", "b"]);
+  });
+
+  it("no modifica la lista que recibe", () => {
+    const entrada = [pago("b", 2), pago("a", 1)];
+    pagosMpDeMesa(entrada);
+    expect(entrada.map((p) => p._id)).toEqual(["b", "a"]);
+  });
+
+  it("Cancelar pide payments.register; no hay Cobrado: no se cancela en proceso ni con una cancelación en camino", () => {
+    expect(puedeCancelarPagoMp(pago("a", 1), ["payments.register"])).toBe(true);
+    expect(puedeCancelarPagoMp(pago("a", 1), ["tables.close"])).toBe(false);
+    expect(puedeCancelarPagoMp(pago("a", 1), [])).toBe(false);
+    expect(puedeCancelarPagoMp(pago("a", 1, { estado: "processing" }), ["payments.register"])).toBe(false);
+    expect(puedeCancelarPagoMp(pago("a", 1, { cancelando: true }), ["payments.register"])).toBe(false);
+    expect(puedeCancelarPagoMp(pago("a", 1, { estado: "created" }), ["payments.register"])).toBe(true);
   });
 });

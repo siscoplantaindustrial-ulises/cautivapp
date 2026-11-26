@@ -15,6 +15,7 @@ import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
   estadoDeDivision,
   MEDIOS,
+  pagoMpPropio,
   pedidoPropio,
   propinaDeEleccion,
   PROPINAS_SUGERIDAS,
@@ -41,6 +42,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const pagar = useMutation(api.pagosMesa.pagar);
   const pedirPago = useMutation(api.pagosMesa.pedirPago);
   const cancelarMiPedido = useMutation(api.pagosMesa.cancelarMiPedido);
+  const cancelarMiPagoMp = useMutation(api.pagosMesa.cancelarMiPagoMp);
 
   const [abierto, setAbierto] = useState(false);
   const [forma, setForma] = useState<Forma>("todo");
@@ -50,6 +52,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const [medio, setMedio] = useState<Medio>("mercadopago");
   const [resultado, setResultado] = useState<{ tipo: "cobrado"; total: string } | { tipo: "cancelado" } | null>(null);
   const [cancelando, setCancelando] = useState(false);
+  const [cancelandoMp, setCancelandoMp] = useState(false);
   const [propina, setPropina] = useState<EleccionPropina>({ tipo: "pct", pct: 0 });
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
   const [errorCotizacion, setErrorCotizacion] = useState<string | null>(null);
@@ -64,6 +67,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const redirigido = useRef(false);
 
   const pedidoMozo = pedidoPropio(estado?.pedidos);
+  // S19 (T10): the diner's own open Mercado Pago payment comes from the server, so it is there after a reload, in another browser
+  // and when coming back from Mercado Pago. While it is open, Pagar is replaced by "Seguir con el pago" / "Cancelar pago".
+  const pagoMp = pagoMpPropio(estado?.pagosMp);
   // S17: the request we last saw pending, to tell "cobrado" from "cancelado" once it disappears.
   const visto = useRef<(PedidoPropio & { saldo: number }) | null>(null);
   const canceladoPorMi = useRef(false);
@@ -90,7 +96,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const vistaPago: VistaPago | null = pagoId === null ? null : vistaDelPago(pago ?? null);
   const vista = vistaDelEstado(estado ?? null);
   const division = estadoDeDivision(estado?.division ?? null);
+  // The device's own view of the payment (redirect, final result) is not repeated while the pending panel shows it.
   const sinPagoEnCurso = vistaPago === null || vistaPago.tipo === "cargando";
+  const mostrarPagoMp = pagoMp !== null && !iniciado;
 
   // A payment that is not this session's (or is gone) is forgotten.
   const ajeno = pagoId !== null && pago === null;
@@ -194,6 +202,20 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     }
   }
 
+  async function cancelarPagoMp(pagoMpId: string) {
+    setCancelandoMp(true);
+    setError(null);
+    try {
+      // Keep the id on the device so the final state (cancelled, or charged after all) is shown once it is no longer open.
+      guardarPago(pagoMpId);
+      await cancelarMiPagoMp({ qrId, token, pagoId: pagoMpId as Id<"payments"> });
+    } catch (e) {
+      setError(mensajeDeError(e, erroresApi));
+    } finally {
+      setCancelandoMp(false);
+    }
+  }
+
   async function cancelarPedido(p: PedidoPropio) {
     setCancelando(true);
     setError(null);
@@ -241,7 +263,46 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         </>
       )}
 
-      {vistaPago !== null && vistaPago.tipo !== "cargando" && (
+      {pagoMp !== null && mostrarPagoMp && (
+        <section aria-label={t.pagoMp.titulo} className="flex flex-col gap-3 rounded-xl border border-rule bg-surface p-4">
+          <h3 role="status" className="font-semibold">
+            {t.pagoMp.titulo}
+          </h3>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="text-text-muted">{t.pagoMp.total}</span>
+            <span className="whitespace-nowrap text-2xl font-semibold tabular-nums">{formatearPesos(pagoMp.total)}</span>
+          </p>
+          <p className="text-sm text-text-muted">{t.pagoMp.detalle(formatearPesos(pagoMp.monto), formatearPesos(pagoMp.propina))}</p>
+          {pagoMp.procesando && <p role="status" className="text-text-muted">{t.pagoMp.procesando}</p>}
+          {pagoMp.sinCheckout === "preparando" && <p role="status" className="text-text-muted">{t.pagoMp.preparando}</p>}
+          {pagoMp.sinCheckout === "no_responde" && <p role="alert" className="font-semibold text-danger">{t.pagoMp.noResponde}</p>}
+          {pagoMp.sinCheckout === "vencido" && <p role="alert" className="font-semibold text-danger">{t.pagoMp.vencido}</p>}
+          {pagoMp.cancelando && <p role="status" className="text-text-muted">{t.pagoMp.cancelandoEnMp}</p>}
+          {pagoMp.rechazo !== null && (
+            <p role="alert" className="font-semibold text-danger">
+              {pagoMp.rechazo}
+            </p>
+          )}
+          {pagoMp.seguirUrl !== null && !pagoMp.cancelando && (
+            <a href={pagoMp.seguirUrl} className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`}>
+              {t.pagoMp.seguir}
+              <span aria-hidden="true">→</span>
+            </a>
+          )}
+          <button
+            type="button"
+            className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`}
+            disabled={!pagoMp.puedeCancelar || cancelandoMp}
+            onClick={() => cancelarPagoMp(pagoMp.pagoId)}
+          >
+            {cancelandoMp || pagoMp.cancelando ? t.pagoMp.cancelando : t.pagoMp.cancelar}
+          </button>
+          <p className="text-sm text-text-muted">{t.pagoMp.cambiar}</p>
+          <Avisos error={error} hecho={null} />
+        </section>
+      )}
+
+      {vistaPago !== null && vistaPago.tipo !== "cargando" && (pagoMp === null || iniciado) && (
         <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} />
       )}
 
@@ -281,19 +342,19 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         </p>
       )}
       {sinPagoEnCurso && vista.tipo === "sin_saldo" && <p className="text-text-muted">{t.sinSaldo}</p>}
-      {sinPagoEnCurso && vista.tipo === "en_curso" && (
+      {sinPagoEnCurso && pagoMp === null && vista.tipo === "en_curso" && (
         <p role="status" className="text-text-muted">
           {t.enCurso}
         </p>
       )}
 
-      {sinPagoEnCurso && pedidoMozo === null && vista.tipo === "pagable" && !abierto && (
+      {sinPagoEnCurso && pedidoMozo === null && pagoMp === null && vista.tipo === "pagable" && !abierto && (
         <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} onClick={abrir}>
           {t.boton}
         </button>
       )}
 
-      {abierto && pedidoMozo === null && vista.tipo === "pagable" && vistaPago === null && (
+      {abierto && pedidoMozo === null && pagoMp === null && vista.tipo === "pagable" && vistaPago === null && (
         <div className="flex flex-col gap-5">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>

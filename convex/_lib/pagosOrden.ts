@@ -21,6 +21,12 @@ import { itemsDelPedido, subtotal } from "./pedidos";
 /** S9: how long an attempt stays open (also the checkout's own expiration). */
 export const VENCE_MS = 30 * 60_000;
 
+/**
+ * pago-en-mesa T10 (L16): how long a Mercado Pago payment of a TABLE stays reserved and payable. Only table
+ * payments use it; take-away and viandas keep `VENCE_MS`. Expiry still asks Mercado Pago before releasing (R5).
+ */
+export const VENCE_MESA_MS = 15 * 60_000;
+
 export const MENSAJES_PAGO_ONLINE = {
   noDisponible: "El pago online no está disponible por ahora. Podés pagar al retirar.",
   noEspera: "Este pedido no espera un pago online.",

@@ -46,6 +46,8 @@ Público para iniciar el propio pago; `payments.register` para manuales; `paymen
 ## 8. Estados y transiciones
 `created` → `pending` → `processing` → `approved` | `rejected`; `pending` → `expired` | `cancelled`; `approved` → `partially_refunded` → `refunded`. Ninguna otra.
 
+Pagos de mesa (pago-en-mesa T10, ADR-010): un pago `pending` se cancela pidiéndole primero a Mercado Pago que cancele la orden y leyéndola de nuevo; si ya estaba cobrada se aprueba por el camino normal y la cancelación se rechaza. Un pago de mesa dura 15 minutos (take-away y viandas, 30).
+
 ## 9. Manejo de errores
 Mercado Pago no responde: el pago queda pendiente y la conciliación lo reintenta. Al cliente se le ofrece pagar en el local.
 

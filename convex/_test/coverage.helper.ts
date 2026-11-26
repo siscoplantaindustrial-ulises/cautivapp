@@ -141,6 +141,8 @@ export const PUBLIC_MUTATIONS = [
   // pago-en-mesa T7 (S15 S17): the diner asks to pay with efectivo / tarjeta and cancels its own request, guarded by the access token.
   "pagosMesa:pedirPago",
   "pagosMesa:cancelarMiPedido",
+  // pago-en-mesa T10 (S19): the diner cancels its own pending Mercado Pago payment, guarded by the access token.
+  "pagosMesa:cancelarMiPagoMp",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",
@@ -157,6 +159,7 @@ export const WEBHOOKS = [
   "devoluciones:fallida",
   "devoluciones:rechazada",
   "pagosOnline:aplicarVencimiento",
+  "pagosOnline:cancelacionAplicada",
   "pagosOnline:preferenciaCreada",
   "pagosOnline:preferenciaFallida",
   "pagosProceso:aplicar",
