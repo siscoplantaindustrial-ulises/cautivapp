@@ -29,7 +29,23 @@ export const datosPedido = internalRecordQuery({
     const o = ctx.record as Doc<"orders">;
     if (o.takeAway !== undefined) return { titulo: "Pedido take away", ruta: `/take-away/pedido/${o.takeAway.token}` };
     if (o.vianda !== undefined) return { titulo: `Vianda: ${o.vianda.plato}`, ruta: "/viandas" };
+    // pago-en-mesa: a table payment is anchored to a mesa order; the diner returns to "Mi mesa".
+    if (o.sessionId !== undefined) {
+      const sesion = await ctx.db.get(o.sessionId);
+      const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);
+      return { titulo: mesa === null ? "Pago de la mesa" : `Mesa ${mesa.numero}`, ruta: "/mesa" };
+    }
     return null;
+  },
+});
+
+/** pago-en-mesa: whether a table payment still has its balance hold active (a freed one must not get an MP order). */
+export const reservaVigente = internalRecordQuery({
+  table: "payments",
+  handler: async (ctx) => {
+    const p = ctx.record as Doc<"payments">;
+    const hold = p.balanceHoldId === undefined ? null : await ctx.db.get(p.balanceHoldId);
+    return hold?.estado === "activa";
   },
 });
 
@@ -42,6 +58,8 @@ export const crearOrden = internalRecordAction({
     const fallar = async (error: string): Promise<void> => {
       await ctx.runMutation(internal.pagosOnline.preferenciaFallida, { paymentId: p._id, error: error.slice(0, ERROR_MAX) });
     };
+    // pago-en-mesa: nothing to charge once the hold is freed (avoids an orphan MP order).
+    if (p.sessionId !== undefined && !(await ctx.runQuery(internal.pagosOnline.reservaVigente, { recordId: p._id }))) return;
     const token = process.env.MP_ACCESS_TOKEN ?? "";
     const sitio = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
     if (token === "") return fallar("MP_ACCESS_TOKEN no está configurado.");
@@ -55,7 +73,8 @@ export const crearOrden = internalRecordAction({
         idempotencyKey: p.idempotencyKey,
         externalReference: p.externalReference,
         titulo: datos.titulo,
-        monto: p.monto,
+        // pago-en-mesa: a table payment charges its tip too (kept apart in our books).
+        monto: p.monto + (p.propina ?? 0),
         backUrl: `${sitio}${datos.ruta}`,
         duracionMs: VENCE_MS,
       });
@@ -82,9 +101,15 @@ export const preferenciaCreada = internalWebhookMutation({
   handler: async (ctx, args): Promise<void> => {
     const p = await ctx.db.get(args.paymentId);
     if (p === null || p.estado !== "created") return;
-    const o = await ctx.db.get(p.orderId);
-    // L11 (b): an order that no longer waits keeps its attempt `created` (never payable).
-    if (o === null || !esperaPago(o)) return;
+    // pago-en-mesa: a table payment is payable while its balance hold is active (never after it was freed).
+    if (p.sessionId !== undefined) {
+      const hold = p.balanceHoldId === undefined ? null : await ctx.db.get(p.balanceHoldId);
+      if (hold?.estado !== "activa") return;
+    } else {
+      const o = await ctx.db.get(p.orderId);
+      // L11 (b): an order that no longer waits keeps its attempt `created` (never payable).
+      if (o === null || !esperaPago(o)) return;
+    }
     await ctx.db.patch(p._id, {
       estado: "pending",
       mpOrderId: args.mpOrderId,

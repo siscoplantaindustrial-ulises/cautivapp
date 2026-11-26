@@ -2,6 +2,7 @@ import { internal } from "../_generated/api";
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { reintentarRecibos } from "./recibos";
+import { liberarReservaDePago } from "./pagosMesa";
 import { cancelarPedidoImpago, esperaPago, MENSAJES_PAGO_ONLINE, VENCE_MS } from "./pagosOrden";
 
 /**
@@ -106,6 +107,22 @@ async function creados(ctx: MutationCtx, now: number): Promise<{ preferencias: n
   let preferencias = 0;
   let cancelados = 0;
   for (const p of inactivos) {
+    // pago-en-mesa: a table payment keeps its saldo in a hold, not an order that waits.
+    if (p.sessionId !== undefined) {
+      const hold = p.balanceHoldId === undefined ? null : await ctx.db.get(p.balanceHoldId);
+      if (hold?.estado === "activa") {
+        if (now - p.creadoEn < VENCE_MS) {
+          await ctx.scheduler.runAfter(0, internal.pagosOnline.crearOrden, { recordId: p._id });
+          preferencias++;
+          continue;
+        }
+        // Its MP order can only have been created up to VENCE_MS after the attempt and lives VENCE_MS: after
+        // twice that nothing can be paid or pending there, so the saldo is freed (ADR-004: nothing left to ask).
+        if (now - p.creadoEn >= 2 * VENCE_MS) await liberarReservaDePago(ctx, p);
+      }
+      await ctx.db.patch(p._id, { actualizadoEn: now });
+      continue;
+    }
     const o = await ctx.db.get(p.orderId);
     if (o !== null && esperaPago(o)) {
       if (now - p.creadoEn < VENCE_MS) {
