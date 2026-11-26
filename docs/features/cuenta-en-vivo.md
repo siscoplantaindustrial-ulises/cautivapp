@@ -11,6 +11,8 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 - Los ítems anulados se muestran tachados, sin monto ni motivo, y no cuentan en el consumo.
 - Cobro manual simple de la mesa: el mozo registra efectivo o transferencia por el saldo completo, para que cerrar la mesa (mesas-y-sesiones R10) no pida siempre un motivo.
 
+> Nota (pago-en-mesa, ADR-010): el cobro de mesa descrito abajo (un pago por pedido, saldo completo, "en proceso" siempre 0) quedó reemplazado. Hoy `comandas:cobrar` delega en el cobro de sesión de `pago-en-mesa`: un solo pago de sesión, y "en proceso" incluye reservas y pagos en curso. Ver `docs/features/pago-en-mesa.md` y ADR-010.
+
 ## 3. Fuera de alcance
 - Pago en línea, pago parcial o por persona, y cobro de la mesa desde el celular (pago-en-mesa).
 - Recibo PDF de mesa.

@@ -1,6 +1,6 @@
 # ADR-009: Pago manual de mesa, un pago por pedido
 
-Estado: aceptada, 25/11/2026.
+Estado: aceptada, 25/11/2026. Enmendada por [ADR-010](ADR-010-pagos-de-mesa-a-nivel-sesion.md) (26/11/2026): los pagos de mesa pasan a nivel sesión; el texto de abajo es el histórico.
 
 ## Contexto
 cuenta-en-vivo necesita que el mozo registre un cobro simple de la mesa para que cerrar la mesa (mesas-y-sesiones R10) no pida siempre un motivo. El pago de mesa completo (en línea, parcial, por partes) es de pago-en-mesa. El esquema de `payments` solo vincula un pago a un pedido (`orderId`); una mesa tiene un pedido por cada "Enviar".

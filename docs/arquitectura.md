@@ -66,6 +66,7 @@ Granulares. Un rol es un conjunto de permisos configurable.
 | `tables.open` / `tables.close` | sí | sí | | sí |
 | `calls.attend` | sí | sí | | sí |
 | `payments.register` | sí | sí | | sí |
+| `payments.void` (anular un cobro manual de mesa, pago-en-mesa) | | sí | | sí |
 | `payments.refund` | | sí | | sí |
 | `discounts.apply` | sí | sí | | sí |
 | `discounts.approve` | | sí | | sí |

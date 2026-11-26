@@ -18,12 +18,5 @@ export const TEXTOS_CUENTA = {
   pestana: "Cuenta",
   cobrar: {
     boton: "Cobrar la mesa",
-    titulo: "¿Cómo paga la mesa?",
-    efectivo: "Efectivo",
-    transferencia: "Transferencia",
-    confirmar: (medio: string, total: string) => `Cobrar ${total} en ${medio}`,
-    cancelar: "Cancelar",
-    cobrando: "Cobrando…",
-    hecho: (total: string) => `Cobraste ${total}. La mesa quedó al día.`,
   },
 } as const;
