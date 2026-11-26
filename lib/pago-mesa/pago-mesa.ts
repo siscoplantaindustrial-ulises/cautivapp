@@ -137,3 +137,31 @@ export function olvidarPagoEnCurso(a: AlmacenPago, qrId: string): void {
     /* nothing to forget */
   }
 }
+
+/** S15 (L13): the diner picks how to pay; "tarjeta" is a single option (no credit/debit split). */
+export const MEDIOS = ["mercadopago", "efectivo", "tarjeta"] as const;
+export type Medio = (typeof MEDIOS)[number];
+export type MedioPedido = Exclude<Medio, "mercadopago">;
+
+/** Shape of `pagosMesa:estado.pedidos` (only the diner's own requests, `propio: true`). */
+export type PedidoDeEstado = { _id: string; medio: MedioPedido; monto: number; propina: number; total: number; propio?: true };
+export type PedidoPropio = { pagoId: string; medio: MedioPedido; monto: number; propina: number; total: number };
+
+/** S17: the diner's own request waiting for the waiter (it stays until someone cancels or the waiter confirms it). */
+export function pedidoPropio(pedidos: readonly PedidoDeEstado[] | null | undefined): PedidoPropio | null {
+  const p = (pedidos ?? []).find((x) => x.propio === true);
+  return p ? { pagoId: p._id, medio: p.medio, monto: p.monto, propina: p.propina, total: p.total } : null;
+}
+
+/**
+ * S17: what happened to a request we were showing once it is no longer pending. The saldo dropping means the
+ * waiter confirmed ("cobrado"); otherwise it was cancelled (by the diner or the waiter). Nothing is released by time.
+ */
+export function resultadoDelPedido(
+  visto: { pagoId: string; saldo: number },
+  pedidos: readonly { pagoId: string }[],
+  saldoAhora: number,
+): "cobrado" | "cancelado" | null {
+  if (pedidos.some((p) => p.pagoId === visto.pagoId)) return null;
+  return saldoAhora < visto.saldo ? "cobrado" : "cancelado";
+}

@@ -8,6 +8,9 @@ import {
   propinaDeEleccion,
   propinaSugerida,
   PROPINAS_SUGERIDAS,
+  MEDIOS,
+  pedidoPropio,
+  resultadoDelPedido,
   vistaDelEstado,
   vistaDelPago,
   type AlmacenPago,
@@ -91,6 +94,35 @@ describe("vistaDelPago (retorno de Mercado Pago)", () => {
   it("approved: aprobado", () => expect(vistaDelPago(p({ estado: "approved" }))).toEqual({ tipo: "aprobado" }));
   it("rejected, expired, cancelled: no aprobado", () => {
     for (const estado of ["rejected", "expired", "cancelled"]) expect(vistaDelPago(p({ estado }))).toEqual({ tipo: "no_aprobado" });
+  });
+});
+
+describe("medio de pago (S15)", () => {
+  it("ofrece Mercado Pago, Efectivo y Tarjeta (una sola opción de tarjeta)", () => {
+    expect(MEDIOS).toEqual(["mercadopago", "efectivo", "tarjeta"]);
+  });
+});
+
+describe("pedido de pago al mozo (S17)", () => {
+  const ped = (o: object = {}) => ({ _id: "p1", medio: "efectivo" as const, monto: 1_000_000, propina: 50_000, total: 1_050_000, creadoEn: 1, propio: true as const, ...o });
+  it("sin pedidos: no hay espera", () => {
+    expect(pedidoPropio(null)).toBeNull();
+    expect(pedidoPropio([])).toBeNull();
+  });
+  it("toma el primer pedido propio, con monto + propina", () => {
+    expect(pedidoPropio([ped()])).toEqual({ pagoId: "p1", medio: "efectivo", monto: 1_000_000, propina: 50_000, total: 1_050_000 });
+  });
+  it("ignora pedidos que no son propios", () => {
+    expect(pedidoPropio([ped({ propio: undefined })])).toBeNull();
+  });
+  it("el pedido desaparece y el saldo bajó: cobrado", () => {
+    expect(resultadoDelPedido({ pagoId: "p1", saldo: 2_000_000 }, [], 1_000_000)).toBe("cobrado");
+  });
+  it("el pedido desaparece y el saldo no bajó: cancelado", () => {
+    expect(resultadoDelPedido({ pagoId: "p1", saldo: 2_000_000 }, [], 2_000_000)).toBe("cancelado");
+  });
+  it("el pedido sigue pendiente: sin resultado", () => {
+    expect(resultadoDelPedido({ pagoId: "p1", saldo: 2_000_000 }, [{ pagoId: "p1" }], 2_000_000)).toBeNull();
   });
 });
 
