@@ -19,7 +19,7 @@ export const PAGOS_MESA_ONLINE_MSG = {
 } as const;
 
 /** Same shape as the other client keys (comandas, descuentos). */
-const CLAVE = /^[A-Za-z0-9_-]{16,64}$/;
+export const CLAVE = /^[A-Za-z0-9_-]{16,64}$/;
 
 export type InicioPago =
   | { ok: true; pagoId: Id<"payments">; monto: number; propina: number; total: number }
@@ -34,7 +34,7 @@ const resultado = (p: Doc<"payments">): InicioPago => ({
 });
 
 /** The anchor of a session payment: the latest order of the session that is not cancelled. */
-async function pedidoAncla(ctx: MutationCtx, sessionId: Id<"tableSessions">): Promise<Id<"orders">> {
+export async function pedidoAncla(ctx: MutationCtx, sessionId: Id<"tableSessions">): Promise<Id<"orders">> {
   const ordenes = await ctx.db.query("orders").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).collect();
   const ancla = [...ordenes].reverse().find((o) => o.estado !== "cancelado") ?? ordenes[ordenes.length - 1];
   if (ancla === undefined) throw accessError("CONFLICT", "La mesa no tiene saldo disponible para pagar.");

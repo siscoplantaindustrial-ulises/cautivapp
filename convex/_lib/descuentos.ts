@@ -141,7 +141,7 @@ export async function usuariosConPermiso(ctx: { db: DatabaseReader }, permiso: P
 }
 
 /** S8: active members with the `dueno` role. */
-async function duenos(ctx: { db: DatabaseReader }) {
+export async function duenos(ctx: { db: DatabaseReader }) {
   const users: Id<"users">[] = [];
   for (const m of await ctx.db.query("memberships").collect()) {
     if (m.estado !== "activa" || m.userId === undefined) continue;

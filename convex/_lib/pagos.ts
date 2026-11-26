@@ -16,6 +16,7 @@ export const PAYMENT_ESTADOS = [
   "cancelled",
   "partially_refunded",
   "refunded",
+  "annulled",
 ] as const;
 export type PaymentEstado = (typeof PAYMENT_ESTADOS)[number];
 
@@ -29,6 +30,7 @@ export const paymentEstadoValidator = v.union(
   v.literal("cancelled"),
   v.literal("partially_refunded"),
   v.literal("refunded"),
+  v.literal("annulled"),
 );
 
 /**
@@ -80,12 +82,14 @@ const TRANSICIONES: Record<PaymentEstado, readonly PaymentEstado[]> = {
   created: ["pending"],
   pending: ["processing", "expired", "cancelled"],
   processing: ["approved", "rejected"],
-  approved: ["partially_refunded", "refunded"],
+  // pago-en-mesa T3 (S11): a manual table payment loaded by mistake is annulled (never deleted; refunds are for money that moved through us).
+  approved: ["partially_refunded", "refunded", "annulled"],
   partially_refunded: ["refunded"],
   rejected: [],
   expired: [],
   cancelled: [],
   refunded: [],
+  annulled: [],
 };
 
 export function puedeTransicionar(from: PaymentEstado, to: PaymentEstado): boolean {

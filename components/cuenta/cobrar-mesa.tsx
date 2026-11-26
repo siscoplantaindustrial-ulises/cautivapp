@@ -8,6 +8,7 @@ import { botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import { mensajeDeError } from "@/lib/acceso/errores";
+import { nuevaClave } from "@/lib/comandas/comanda";
 import { formatearPesos } from "@/lib/carta/dinero";
 
 type Medio = "efectivo" | "transferencia";
@@ -20,6 +21,8 @@ export function CobrarMesa({ mesaId, saldo, copy, alCobrar }: { mesaId: string; 
   const [pendiente, setPendiente] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enCurso = useRef(false);
+  // pago-en-mesa R8: one key per collection, reused by every retry, so a double tap charges once.
+  const clave = useRef<string | null>(null);
 
   async function confirmar() {
     if (enCurso.current || medio === null) return;
@@ -27,7 +30,9 @@ export function CobrarMesa({ mesaId, saldo, copy, alCobrar }: { mesaId: string; 
     setPendiente(true);
     setError(null);
     try {
-      const r = await cobrar({ mesaId, medio });
+      clave.current ??= nuevaClave();
+      const r = await cobrar({ mesaId, medio, clave: clave.current });
+      clave.current = null;
       alCobrar(r.total); // the parent keeps the notice: this component unmounts once saldo hits 0
       setAbierto(false);
       setMedio(null);

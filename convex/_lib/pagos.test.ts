@@ -31,6 +31,7 @@ describe("payment state machine (S12)", () => {
     ["approved", "partially_refunded"],
     ["partially_refunded", "refunded"],
     ["approved", "refunded"],
+    ["approved", "annulled"], // pago-en-mesa S11: a manual table payment annulled by mistake
   ];
 
   it("allows exactly the listed transitions and no other", () => {

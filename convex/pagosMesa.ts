@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { accessError } from "./_lib/errors";
-import { sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
+import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
+import { medioManualValidator } from "./_lib/pagosOrden";
+import { anularCobroManual, cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { iniciarPagoMesa } from "./_lib/pagosMesaPago";
-import { authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
+import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
  * pago-en-mesa T1 (ADR-010, S2-S5 S12-S14): what a diner with access sees and chooses before
@@ -89,6 +91,42 @@ export const pagar = publicMutation({
     if (r === null) throw accessError("NOT_FOUND");
     return iniciarPagoMesa(ctx, r.sesion, args);
   },
+});
+
+/**
+ * pago-en-mesa T3 (S10, R8 R9): the waiter registers efectivo or transferencia for the table's open
+ * session: the whole saldo (`todo`), an equal part (`partes`) or an amount (`monto`), with an optional
+ * tip kept apart (S8). The server computes the amount and never exceeds the saldo disponible. `clave`
+ * makes a double tap return the first payment. The id comes from the URL, like `comandas:cuenta`.
+ */
+export const cobrarManual = authMutation({
+  args: {
+    mesaId: v.string(),
+    medio: medioManualValidator,
+    clave: v.string(),
+    forma,
+    monto: v.optional(v.number()),
+    propina: v.optional(v.number()),
+  },
+  permission: "payments.register",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const mesa = mesaId === null ? null : await ctx.db.get(mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    const s = await sesionAbierta(ctx.db, mesa._id);
+    if (s === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    return cobrarManualMesa(ctx, s._id, args);
+  },
+});
+
+/**
+ * pago-en-mesa T3 (S11, L2): an encargado or dueño annuls a manual table payment with a mandatory
+ * motivo; it is audited and the mozo (without `payments.void`) cannot. Idempotent.
+ */
+export const anular = authMutation({
+  args: { pagoId: v.id("payments"), motivo: v.string() },
+  permission: "payments.void",
+  handler: (ctx, args) => anularCobroManual(ctx, args.pagoId, args.motivo),
 });
 
 /** What the diner sees of one of the table's payments: its state and, while payable, the checkout. Null without access or for another session's payment. */
