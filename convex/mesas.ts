@@ -25,6 +25,7 @@ import {
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { cancelarLlamadosDeSesion } from "./_lib/llamados";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
@@ -71,6 +72,8 @@ export const cerrar = authMutation({
     const antes = await ctx.db.get(args.sessionId);
     if (antes === null) throw accessError("NOT_FOUND");
     if (antes.estado !== "abierta") throw accessError("INVALID_TRANSITION", MESAS_MSG.cerrada);
+    // pago-en-mesa (L4): never close with an active hold or a payment in progress.
+    await asegurarSinPagoEnCurso(ctx.db, antes._id, PAGOS_MESA_MSG.cierre);
     const motivo = args.motivo?.trim() ?? "";
     if (motivo === "" && (await tieneSaldoPendiente(ctx.db, antes._id))) {
       throw accessError("INVALID_INPUT", MESAS_MSG.saldo);

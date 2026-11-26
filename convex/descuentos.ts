@@ -17,6 +17,7 @@ import {
 } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
+import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { subtotal } from "./_lib/pedidos";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -155,6 +156,8 @@ export const aplicar = authMutation({
 
     const sesion = await sesionAbierta(ctx.db, mesa._id);
     if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    // pago-en-mesa (L4): the bill must not move under a hold or a payment in progress.
+    await asegurarSinPagoEnCurso(ctx.db, sesion._id, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, sesion._id);
     const cobrados = await pedidosCobrados(ctx.db, filas);
 
@@ -229,6 +232,7 @@ export const anular = authMutation({
     if (d === null) throw accessError("NOT_FOUND");
     if (d.estado !== "aplicado") throw accessError("INVALID_TRANSITION");
     const motivo = args.motivo === undefined || args.motivo.trim() === "" ? undefined : motivoValido(args.motivo);
+    await asegurarSinPagoEnCurso(ctx.db, d.sessionId, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, d.sessionId);
     const cobrados = await pedidosCobrados(ctx.db, filas);
     if (filas.some((f) => !f.anulado && cobrados.has(f.order._id) && d.itemsAfectados.includes(f.item._id))) {
@@ -309,6 +313,8 @@ export const aprobar = authMutation({
     if (d.estado !== "pendiente_aprobacion") throw accessError("INVALID_TRANSITION");
     const sesion = await ctx.db.get(d.sessionId);
     if (sesion?.estado !== "abierta") throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    // Approving applies it to the bill: same guard as `aplicar`.
+    await asegurarSinPagoEnCurso(ctx.db, d.sessionId, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, d.sessionId);
     const { conflicto } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
     if (conflicto !== null) throw accessError("CONFLICT", conflicto);
