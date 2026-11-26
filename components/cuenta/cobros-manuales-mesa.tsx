@@ -4,12 +4,12 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_COBRO_MESA as t } from "@/bars/la-cautiva/textos-cobro-mesa";
-import { botonPeligro, botonSecundario, campo, etiqueta, insignia, tarjeta } from "@/components/acceso/estilos";
+import { botonPeligro, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { motivoDeAnulacion, MOTIVO_ANULACION_MAX, puedeAnularPago } from "@/lib/cobro-mesa/cobro-mesa";
+import { motivoDeAnulacion, MOTIVO_ANULACION_MAX, puedeAnularPago, vistaDeCobro } from "@/lib/cobro-mesa/cobro-mesa";
 import { MEDIOS_PAGO } from "@/lib/pagos/devolucion";
 
 /** What the list needs of each manual session payment (`pagosMesa:cobrosDeMesa`). */
@@ -42,15 +42,17 @@ export function CobrosManualesMesa({ cobros, permisos, copy }: { cobros: readonl
       ) : (
         <ul className="flex flex-col gap-3">
           {cobros.map((c) => {
-            const anulado = c.estado === "annulled";
+            const vista = vistaDeCobro(c.estado);
+            const anulado = vista === "anulado";
+            const pendiente = vista === "pendiente";
             return (
-              <li key={c._id} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-0">
+              <li key={c._id} className={`flex flex-col gap-2 border-b border-rule pb-3 last:border-0 ${pendiente ? "rounded-xl border-2 border-dashed border-accent bg-accent/10 p-3" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <span className={`cifras font-semibold ${anulado ? "line-through text-text-muted" : ""}`}>{formatearPesos(c.monto)}</span>
-                  <span className={insignia}>{anulado ? t.cobros.anulado : (MEDIOS_PAGO[c.medio] ?? c.medio)}</span>
+                  <span className={pendiente ? insigniaAcento : insignia}>{anulado ? t.cobros.anulado : pendiente ? t.cobros.pendiente : (MEDIOS_PAGO[c.medio] ?? c.medio)}</span>
                 </div>
                 <p className="text-sm text-text-muted">
-                  {anulado && `${MEDIOS_PAGO[c.medio] ?? c.medio} · `}
+                  {(anulado || pendiente) && `${MEDIOS_PAGO[c.medio] ?? c.medio} · `}
                   {t.cobros.registradoPor(c.registradoPor)} · {new Date(c.creadoEn).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
                   {c.propina > 0 && ` · ${t.cobros.propina(formatearPesos(c.propina))}`}
                 </p>
@@ -60,7 +62,7 @@ export function CobrosManualesMesa({ cobros, permisos, copy }: { cobros: readonl
                 {puedeAnularPago(c, permisos) && anulando !== c._id && (
                   <button
                     type="button"
-                    className={`${botonPeligro} self-start`}
+                    className={`${botonPeligro} w-full`}
                     disabled={accion.pendiente}
                     onClick={() => {
                       setAnulando(c._id);
@@ -85,11 +87,11 @@ export function CobrosManualesMesa({ cobros, permisos, copy }: { cobros: readonl
                       <input className={campo} maxLength={MOTIVO_ANULACION_MAX} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                       <span className="font-normal">{t.cobros.motivoAyuda}</span>
                     </label>
-                    <div className="flex gap-3">
-                      <button type="submit" className={botonPeligro} disabled={valido === null || accion.pendiente}>
+                    <div className="flex flex-col gap-3">
+                      <button type="submit" className={`${botonPeligro} w-full`} disabled={valido === null || accion.pendiente}>
                         {t.cobros.confirmarAnular}
                       </button>
-                      <button type="button" className={botonSecundario} onClick={() => setAnulando(null)}>
+                      <button type="button" className={`${botonSecundario} min-h-12 w-full`} onClick={() => setAnulando(null)}>
                         {t.cobros.cancelar}
                       </button>
                     </div>

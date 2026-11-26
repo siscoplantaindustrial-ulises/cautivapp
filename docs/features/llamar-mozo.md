@@ -62,10 +62,11 @@ Resueltas (25/11/2026):
   - Un duplicado (R1) mira solo los `activo`: devuelve el llamado existente (`existente: true`) y no cuenta para el límite. Después de un "Voy" el comensal puede volver a llamar por el mismo motivo.
   - El límite de 1 llamado cada 30 segundos por acceso devuelve `{ok: false, motivo: "muy_seguido", mensaje, esperarMs}`. Cuenta desde el último llamado que el acceso creó, aunque se haya cancelado o atendido.
   - El push es "Llamado de mesa" / "Mesa N · <Motivo>" y abre Mis mesas (`/mozo`). Nunca incluye el texto libre.
-  - `salon:mesas` suma `sesion.llamados` (cantidad) y `sesion.llamadosMotivos` (`{motivo, texto}` de los `activo`, el más viejo primero; `texto` solo en "otro").
+  - `salon:mesas` suma `sesion.llamados` (cantidad) y `sesion.llamadosMotivos` (`{motivo, texto}` de los `activo`, el más viejo primero; `texto` solo en "otro"; `pagoId` solo en los llamados de pedido de pago, ver abajo).
 - Comensal tras el "Voy" (L6): sigue viendo "El mozo va para tu mesa" hasta 2 minutos después de `atendidoEn` (solo el último llamado atendido) y después se oculta. Los cancelados no se muestran.
 
 - Llamado de pedido de pago (pago-en-mesa T7, S16): cuando un comensal pide pagar con efectivo o tarjeta se crea un llamado `otro` con `pagoId` y texto "Quiere pagar con efectivo: $ X" (o "tarjeta"), con "Voy" como cualquier otro. No lleva `accesoId` (no cuenta para el límite de 30 s), no cuenta para R1 del comensal y se cierra solo al cobrar (`atendido`) o cancelar el pedido (`cancelado`). El push dice "Mesa N · Quiere pagar con efectivo", sin el monto (R5 de avisos).
+  - En Mis mesas se lo reconoce por `pagoId` (nunca por el texto): la tarjeta de la mesa lo muestra tal cual, "Quiere pagar con efectivo: $ X", sin el rótulo "Otro:" que llevan los demás llamados "otro", con el mismo botón "Voy" y, para quien atiende, un atajo "Ir a la cuenta" que abre la pestaña Cuenta de esa mesa (`/mozo/mesa/<id>?pestana=cuenta`), donde está el botón "Cobrado" (ver pago-en-mesa).
 
 ## 15. Estado de implementación (25/11/2026)
 Ver `odd/tasks/llamar-mozo.md`.

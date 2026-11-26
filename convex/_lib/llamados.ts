@@ -39,7 +39,8 @@ export async function resumenLlamados(db: DatabaseReader, sessionId: Id<"tableSe
   const activos = (await llamadosActivosDe(db, sessionId)).sort((a, b) => a.creadoEn - b.creadoEn);
   return {
     llamados: activos.length,
-    llamadosMotivos: activos.map((c) => ({ motivo: c.motivo, texto: c.texto ?? null })),
+    // pago-en-mesa S16: `pagoId` (additive, only on payment-request llamados) lets the screen tell them apart without reading the texto.
+    llamadosMotivos: activos.map((c) => ({ motivo: c.motivo, texto: c.texto ?? null, ...(c.pagoId !== undefined ? { pagoId: c.pagoId } : {}) })),
   };
 }
 

@@ -1,3 +1,5 @@
+import type { Motivo } from "@/convex/_lib/llamados";
+import { motivoTexto } from "@/lib/llamados/llamados";
 import { parsearPesos } from "@/lib/carta/dinero";
 import { estadoDeDivision, propinaDeEleccion, type EleccionPropina, type EstadoMesa, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
@@ -103,3 +105,46 @@ export function partesDeTexto(texto: string): number | null {
   const n = Number(t);
   return n >= 2 && n <= 30 ? n : null;
 }
+
+/** S15 S17: a diner's payment request (`pagosMesa:estadoDeMesa` → `pedidos`). */
+export type PedidoDePago = { _id: string; medio: string; monto: number; propina: number; total: number; creadoEn: number };
+
+type FilaCobro = { _id: string; medio: string; estado: string; monto: number; propina: number; creadoEn: number };
+
+const MEDIOS_DE_PEDIDO = ["efectivo", "tarjeta"];
+
+/**
+ * S15 S17: the requests waiting for the waiter, oldest first. They come from `estadoDeMesa.pedidos` and
+ * from the `pending` rows of `cobrosDeMesa` (either may arrive first); the same id shows once.
+ */
+export function pedidosDePago(pedidos: readonly PedidoDePago[] | null | undefined, cobros: readonly FilaCobro[] | null | undefined): PedidoDePago[] {
+  const porId = new Map<string, PedidoDePago>();
+  for (const c of cobros ?? []) {
+    if (c.estado !== "pending" || !MEDIOS_DE_PEDIDO.includes(c.medio)) continue;
+    porId.set(c._id, { _id: c._id, medio: c.medio, monto: c.monto, propina: c.propina, total: c.monto + c.propina, creadoEn: c.creadoEn });
+  }
+  for (const p of pedidos ?? []) porId.set(p._id, { _id: p._id, medio: p.medio, monto: p.monto, propina: p.propina, total: p.total, creadoEn: p.creadoEn });
+  return [...porId.values()].sort((a, b) => a.creadoEn - b.creadoEn);
+}
+
+/** S15 S17: "Cobrado" and "Cancelar" need `payments.register`, like the manual cobro. */
+export const puedeResolverPedido = (permisos: readonly string[]): boolean => permisos.includes("payments.register");
+
+/** S17: how a row of the manual payments list looks; a pending request is not an approved cobro. */
+export function vistaDeCobro(estado: string): "pendiente" | "cobrado" | "anulado" {
+  return estado === "pending" ? "pendiente" : estado === "annulled" ? "anulado" : "cobrado";
+}
+
+/** S16: a llamado of a payment request carries the `pagoId` of the request (`salon:mesas` → `llamadosMotivos`). */
+export const esLlamadoDePago = (l: { pagoId?: string }): boolean => l.pagoId !== undefined;
+
+/** S16: the llamado line in Mis mesas; a payment llamado shows its own texto, not "Otro: …". */
+export function textoDeLlamado(l: { motivo: Motivo; texto: string | null; pagoId?: string }): string {
+  return esLlamadoDePago(l) && l.texto ? l.texto : motivoTexto(l.motivo, l.texto);
+}
+
+/** S16: shortcut from a llamado to the table's Cuenta tab. */
+export const rutaDeCuenta = (mesaId: string): string => `/mozo/mesa/${mesaId}?pestana=cuenta`;
+
+/** S16: the tab the table screen opens on (`?pestana=cuenta`); anything else opens "cargar". */
+export const pestanaInicial = (search: string): "cargar" | "cuenta" => (new URLSearchParams(search).get("pestana") === "cuenta" ? "cuenta" : "cargar");

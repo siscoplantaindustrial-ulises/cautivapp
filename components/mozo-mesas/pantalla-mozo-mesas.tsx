@@ -14,7 +14,9 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAlmacenado } from "@/lib/cocina/almacen";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
-import { clavesLlamados, llamadosNuevos, motivoTexto } from "@/lib/llamados/llamados";
+import { clavesLlamados, llamadosNuevos } from "@/lib/llamados/llamados";
+import { TEXTOS_COBRO_MESA as tc } from "@/bars/la-cautiva/textos-cobro-mesa";
+import { esLlamadoDePago, rutaDeCuenta, textoDeLlamado } from "@/lib/cobro-mesa/cobro-mesa";
 import { agruparPorSector, esSaldoPendiente, hace, mesasConPedidos, tiempoAbierta } from "@/lib/mozo-mesas/mesas";
 
 type Mesa = FunctionReturnType<typeof api.salon.mesas>[number];
@@ -187,10 +189,15 @@ function TarjetaMesa({ mesa, copy, ahora, atiende, alElegir }: { mesa: Mesa; cop
         <div className={`${tarjeta} flex flex-col gap-2 border-2 border-accent`}>
           <ul className="flex flex-col gap-1 text-sm font-semibold">
             {llamados.map((l, i) => (
-              <li key={i}>{motivoTexto(l.motivo, l.texto)}</li>
+              <li key={i}>{textoDeLlamado(l)}</li>
             ))}
           </ul>
           {atiende && <BotonVoy sessionId={s._id} copy={copy} />}
+          {atiende && llamados.some(esLlamadoDePago) && (
+            <Link href={rutaDeCuenta(mesa._id)} className={`${botonSecundario} min-h-11 self-start px-6 text-base`}>
+              {tc.cuentaAtajo}
+            </Link>
+          )}
         </div>
       )}
     </div>
