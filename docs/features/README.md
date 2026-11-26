@@ -23,7 +23,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 4 | comandas-mozo | medio | Hecho |
 | 4 | cuenta-en-vivo | alto | Hecho |
 | 4 | llamar-mozo | bajo | Hecho |
-| 4 | pago-en-mesa | alto | Pendiente |
+| 4 | pago-en-mesa | alto | Hecho |
 | 4 | pago-por-items | alto | Pendiente |
 | 4 | descuentos-puntuales | alto | Hecho |
 | 5 | reservas | medio | Pendiente |
@@ -31,7 +31,8 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 5 | puntos | alto | Pendiente (en pausa) |
 | 5 | stock | alto | Pendiente (en pausa) |
 | 5 | reportes | medio | Pendiente (en pausa) |
-**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): pago-en-mesa, pago-por-items, reservas y promos; además `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
+
+**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): pago-por-items, reservas y promos; además `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
 
 Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
 
@@ -70,7 +71,7 @@ flowchart TB
     comandas_mozo["comandas-mozo"]:::hecho
     cuenta_en_vivo["cuenta-en-vivo"]:::hecho
     llamar_mozo["llamar-mozo"]:::hecho
-    pago_en_mesa["pago-en-mesa"]:::pendiente
+    pago_en_mesa["pago-en-mesa"]:::hecho
     pago_por_items["pago-por-items"]:::pendiente
     descuentos_puntuales["descuentos-puntuales"]:::hecho
   end
