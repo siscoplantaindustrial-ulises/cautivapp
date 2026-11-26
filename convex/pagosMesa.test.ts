@@ -498,7 +498,7 @@ describe("S12: the live bill with holds and session payments", () => {
     const a = await enviar(s.f, s.mesa3, [flan(s.c)]);
     await enviar(s.f, s.mesa3, [agua(s.c)]);
     await pagoSesion(s.f, s.sessionId, a, 100000, "approved");
-    expect(await s.f.as("mozo").mutation(api.cobrar, { mesaId: s.mesa3, medio: "efectivo" })).toEqual({ pagos: 2, total: 350000 });
+    expect(await s.f.as("mozo").mutation(api.cobrar, { mesaId: s.mesa3, medio: "efectivo" })).toEqual({ pagos: 1, total: 350000 });
     const b = await cuentaDe(s);
     expect(b).toMatchObject({ saldo: 0, pagado: 450000 });
     identidad(b);

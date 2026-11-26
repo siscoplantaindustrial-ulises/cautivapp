@@ -38,7 +38,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 Email válido, rol existente, permisos dentro del catálogo.
 
 ## 7. Permisos
-`users.manage` para personal; el cliente sobre sus propios datos.
+`users.manage` para personal; el cliente sobre sus propios datos. `payments.void` (pago-en-mesa) anula un cobro manual de mesa: lo tienen el encargado por defecto y el dueño (rol de sistema); el mozo no. Un rol `encargado` ya guardado no lo recibe solo: el dueño lo agrega editando el rol (R4b: solo `dueno` se sincroniza).
 
 ## 8. Estados y transiciones
 Membresía: `invitada` → `activa` ↔ `desactivada`.

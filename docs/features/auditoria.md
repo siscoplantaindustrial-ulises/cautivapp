@@ -8,6 +8,7 @@ Que toda operación sensible quede registrada y no pueda alterarse.
 ## 2. Alcance
 - Tabla `auditLog` de solo inserción.
 - Los descuentos registran `discounts.apply`, `discounts.void`, `discounts.approve` y `discounts.reject`, y los límites por rol `configuracion.discountLimits` (descuentos-puntuales).
+- Los cobros de mesa registran `payments.register` y su anulación `payments.void`, siempre con motivo (pago-en-mesa).
 - Helper `audit(ctx, {accion, entidad, id, antes, despues, motivo, autorizadoPor})`.
 - Pantalla de auditoría en el panel con filtros por fecha, usuario, acción y entidad.
 

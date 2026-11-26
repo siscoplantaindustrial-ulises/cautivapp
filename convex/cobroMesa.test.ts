@@ -5,7 +5,11 @@ import type { Id } from "./_generated/dataModel";
 import { expectRejectedUnchanged, MSG, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, type Carta } from "./_test/orders.helper";
 
-/** cuenta-en-vivo T2 (S7 S10 S11): manual collection of a table's whole saldo, and R10 by saldo. */
+/**
+ * cuenta-en-vivo T2 (S7 S10 S11): manual collection of a table's whole saldo, and R10 by saldo.
+ * pago-en-mesa T3 (ADR-010) changed it: the whole saldo is now ONE session payment (anchored to an order)
+ * instead of one payment per order. Partial amounts, parts, annulment: `pagosMesaManual.test.ts`.
+ */
 
 type Args = Record<string, unknown>;
 const mut = <R = unknown>(name: string) => makeFunctionReference<"mutation", Args, R>(name);
@@ -60,23 +64,19 @@ const insertarPago = (f: Fixture, orderId: Id<"orders">, monto: number, estado: 
     }),
   );
 
-describe("S10: collect the whole saldo, one payment per order", () => {
-  it("creates one approved payment per order with its own saldo, audited, and the bill ends at 0", async () => {
-    const { f, c, mesa3 } = await salon();
-    const a = await enviar(f, mesa3, [flan(c)]);
+describe("S10: collect the whole saldo, as one session payment", () => {
+  it("creates ONE approved session payment for the whole saldo (anchored to the last order), audited, and the bill ends at 0", async () => {
+    const { f, c, mesa3, sessionId } = await salon();
+    await enviar(f, mesa3, [flan(c)]);
     const b = await enviar(f, mesa3, [agua(c), flan(c, 2)]);
-    expect(await f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" })).toEqual({ pagos: 2, total: 1050000 });
+    expect(await f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" })).toEqual({ pagos: 1, total: 1050000 });
 
     const pagos = await pagosDe(f);
-    expect(pagos).toHaveLength(2);
-    const de = (id: Id<"orders">) => pagos.find((p) => p.orderId === id)!;
-    expect(de(a)).toMatchObject({ monto: 300000, medio: "efectivo", estado: "approved", registradoPor: f.users.mozo });
-    expect(de(b)).toMatchObject({ monto: 750000, medio: "efectivo", estado: "approved", registradoPor: f.users.mozo });
+    expect(pagos).toHaveLength(1);
+    expect(pagos[0]).toMatchObject({ orderId: b, sessionId, monto: 1050000, medio: "efectivo", estado: "approved", registradoPor: f.users.mozo });
     const filas = await auditDe(f, "payments.register");
-    expect(filas).toHaveLength(2);
-    const despues = filas.map((r) => r.despues as { orderId: Id<"orders">; monto: number });
-    expect(despues.find((d) => d.orderId === a)).toEqual({ orderId: a, medio: "efectivo", monto: 300000, estado: "approved" });
-    expect(despues.find((d) => d.orderId === b)).toEqual({ orderId: b, medio: "efectivo", monto: 750000, estado: "approved" });
+    expect(filas).toHaveLength(1);
+    expect(filas[0].despues).toEqual({ orderId: b, sessionId, medio: "efectivo", monto: 1050000, estado: "approved" });
     const bill = await cuenta(f, mesa3);
     expect(bill).toMatchObject({ consumo: 1050000, pagado: 1050000, enProceso: 0, saldo: 0 });
     expect(bill.items.every((i) => i.pagado === true)).toBe(true);
@@ -98,7 +98,7 @@ describe("S10: collect the whole saldo, one payment per order", () => {
     expect(await pagosDe(f)).toEqual(before);
   });
 
-  it("charges only what is left of a partially paid order and skips paid and cancelled orders", async () => {
+  it("charges only what is left of the session (partially paid order, paid and cancelled orders) in one payment", async () => {
     const { f, c, mesa3 } = await salon();
     const parcial = await enviar(f, mesa3, [flan(c, 2)]); // 600000
     const pagada = await enviar(f, mesa3, [agua(c)]); // 150000
@@ -109,7 +109,9 @@ describe("S10: collect the whole saldo, one payment per order", () => {
     await f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" });
     const nuevos = (await pagosDe(f)).filter((p) => p.registradoPor !== undefined);
     expect(nuevos).toHaveLength(1);
-    expect(nuevos[0]).toMatchObject({ orderId: parcial, monto: 500000, estado: "approved" });
+    // The anchor is the last order that is not cancelled; the amount is exactly the session saldo.
+    expect(nuevos[0]).toMatchObject({ orderId: pagada, monto: 500000, estado: "approved" });
+    expect(nuevos[0].sessionId).toBeDefined();
     const bill = await cuenta(f, mesa3);
     expect(bill.saldo).toBe(0);
     identidad(bill);
@@ -185,7 +187,7 @@ describe("S10: rejections leave payments and audit unchanged", () => {
 });
 
 describe("S10: never charges more than the session saldo", () => {
-  it("an order in credit rejects the whole collection, even if another order owes money", async () => {
+  it("an order in credit no longer blocks the collection: it takes exactly the session saldo, never more (ADR-010)", async () => {
     const { f, c, mesa3 } = await salon();
     const pagada = await enviar(f, mesa3, [agua(c)]); // 150000, paid, then voided: credit
     await enviar(f, mesa3, [flan(c)]); // 300000 owed
@@ -197,14 +199,12 @@ describe("S10: never charges more than the session saldo", () => {
     const bill = await cuenta(f, mesa3);
     expect(bill.saldo).toBe(150000);
     identidad(bill);
-    await expectRejectedUnchanged(
-      f,
-      () => f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" }),
-      "CONFLICT",
-      "La mesa tiene saldo a favor: resolvelo con una devolución antes de cobrar.",
-    );
-    expect(await pagosDe(f)).toHaveLength(1);
-    expect(await auditDe(f, "payments.register")).toEqual([]);
+    expect(await f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" })).toEqual({ pagos: 1, total: 150000 });
+    expect(await pagosDe(f)).toHaveLength(2);
+    expect(await auditDe(f, "payments.register")).toHaveLength(1);
+    const despues = await cuenta(f, mesa3);
+    expect(despues).toMatchObject({ pagado: 300000, saldo: 0 });
+    identidad(despues);
   });
 });
 

@@ -551,6 +551,10 @@ export default defineSchema({
     revision: v.optional(v.object({ motivo: v.string(), en: v.number(), codigo: v.optional(codigoRevisionValidator) })),
     /** R8: who loaded a manual payment. */
     registradoPor: v.optional(v.id("users")),
+    /** pago-en-mesa S11: who annulled a manual table payment, when and why (`estado` is `annulled`). */
+    anuladoPor: v.optional(v.id("users")),
+    anuladoEn: v.optional(v.number()),
+    motivoAnulacion: v.optional(v.string()),
     /**
      * pago-en-mesa (ADR-010): a payment of the whole table session. `orderId` stays the anchor
      * (an order of the session) so refunds and Mercado Pago code keep working by order; the rows

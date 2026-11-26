@@ -5,7 +5,8 @@ import { cuentaDeSesion } from "./_lib/cuenta";
 import { pedidosCobrados } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
-import { cobrarSesion, medioManualValidator } from "./_lib/pagosOrden";
+import { cobrarManualMesa } from "./_lib/pagosMesaManual";
+import { medioManualValidator } from "./_lib/pagosOrden";
 import { armarItems, itemInput } from "./_lib/pedidos";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
@@ -107,12 +108,14 @@ export const enviar = authMutation({
 });
 
 /**
- * cuenta-en-vivo S10: collects the whole saldo of the table's open session by hand, one payment
- * per order (see `cobrarSesion`). The id comes from the URL, like `cuenta`, so a malformed id is
+ * cuenta-en-vivo S10: collects the whole saldo of the table's open session by hand. pago-en-mesa
+ * T3 (ADR-010): it is now ONE session payment (`cobrarManualMesa`, forma `todo`; partial amounts and
+ * parts are `pagosMesa:cobrarManual`). The optional `clave` makes a double tap return the first
+ * payment. The id comes from the URL, like `cuenta`, so a malformed id is
  * not found; a table without an open session is a CONFLICT, as in `enviar`.
  */
 export const cobrar = authMutation({
-  args: { mesaId: v.string(), medio: medioManualValidator },
+  args: { mesaId: v.string(), medio: medioManualValidator, clave: v.optional(v.string()) },
   permission: "payments.register",
   handler: async (ctx, args) => {
     const mesaId = ctx.db.normalizeId("tables", args.mesaId);
@@ -120,6 +123,7 @@ export const cobrar = authMutation({
     if (mesa === null) throw accessError("NOT_FOUND");
     const s = await sesionAbierta(ctx.db, mesa._id);
     if (s === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
-    return cobrarSesion(ctx, s._id, args.medio);
+    const r = await cobrarManualMesa(ctx, s._id, { forma: "todo", medio: args.medio, clave: args.clave });
+    return { pagos: 1, total: r.monto };
   },
 });
