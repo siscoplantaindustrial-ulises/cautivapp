@@ -1,17 +1,31 @@
 "use client";
 
-import { useMutation } from "convex/react";
-import { useRef, useState } from "react";
+import { useConvex, useMutation } from "convex/react";
+import type { FunctionArgs } from "convex/server";
+import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COBRO_MESA as t } from "@/bars/la-cautiva/textos-cobro-mesa";
 import { botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
+import { ElegirItemsCobro, ElegirPersonaCobro } from "@/components/cuenta/cobrar-detalle";
 import { api } from "@/convex/_generated/api";
+import type { Cuenta } from "@/convex/_lib/cuenta";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { nuevaClave } from "@/lib/comandas/comanda";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { armarCobro, partesDeTexto, type EstadoCobro } from "@/lib/cobro-mesa/cobro-mesa";
+import {
+  armarCobro,
+  armarCobroDetalle,
+  itemElegible,
+  itemIdsDeConflicto,
+  partesDeTexto,
+  quitarTomados,
+  seleccionAArgs,
+  type EstadoCobro,
+  type FormaDetalle,
+  type SeleccionItems,
+} from "@/lib/cobro-mesa/cobro-mesa";
 import { PROPINAS_SUGERIDAS, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
 type Medio = "efectivo" | "transferencia" | "tarjeta";
@@ -21,14 +35,34 @@ type OpcionPropina = (typeof PROPINAS_SUGERIDAS)[number] | "libre";
  * cuenta-en-vivo S10 / pago-en-mesa S10: cobra a mano todo lo que falta, una parte o un monto, con
  * propina aparte. El servidor calcula el monto exacto; acá se confirma lo que se va a cobrar.
  */
-export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string; estado: EstadoCobro; copy: BarCopy; alCobrar: (total: number) => void }) {
+export function CobrarMesa({
+  mesaId,
+  estado,
+  copy,
+  alCobrar,
+  cuenta,
+}: {
+  mesaId: string;
+  estado: EstadoCobro;
+  copy: BarCopy;
+  alCobrar: (total: number) => void;
+  /** pago-por-items: with it the waiter can also charge what one person owes, or items and fractions. */
+  cuenta?: Cuenta;
+}) {
+  const convex = useConvex();
   const cobrar = useMutation(api.pagosMesa.cobrarManual);
   const dividir = useMutation(api.pagosMesa.dividirMesa);
   const [textoPartes, setTextoPartes] = useState("");
   const [cambiandoDivision, setCambiandoDivision] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [medio, setMedio] = useState<Medio | null>(null);
-  const [forma, setForma] = useState<Forma>("todo");
+  const [forma, setForma] = useState<Forma | FormaDetalle>("todo");
+  const [personaId, setPersonaId] = useState<string | null>(null);
+  const [seleccion, setSeleccion] = useState<SeleccionItems>({});
+  // The server's quote of a person / items form, with the key of what it was asked for (a stale one is ignored).
+  const [cotizado, setCotizado] = useState<{ clave: string; monto: number; recortado: boolean } | null>(null);
+  const [falloCotizar, setFalloCotizar] = useState<{ clave: string; texto: string } | null>(null);
+  const [tomados, setTomados] = useState<string[]>([]);
   const [textoMonto, setTextoMonto] = useState("");
   const [opcionPropina, setOpcionPropina] = useState<OpcionPropina>(0);
   const [textoPropina, setTextoPropina] = useState("");
@@ -43,7 +77,51 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
   };
 
   const propina: EleccionPropina = opcionPropina === "libre" ? { tipo: "libre", texto: textoPropina } : { tipo: "pct", pct: opcionPropina };
-  const armado = armarCobro({ forma, textoMonto, propina, disponible: estado.disponible, division: estado.division });
+  const esDetalle = forma === "persona" || forma === "items";
+  const hayPersonas = (cuenta?.porPersona?.personas ?? []).length > 0;
+  const hayItems = (cuenta?.items ?? []).some((i) => !i.anulado && itemElegible(i));
+  const formasDisponibles: (Forma | FormaDetalle)[] = ["todo", "partes", "monto", ...(hayPersonas ? ["persona" as const] : []), ...(hayItems ? ["items" as const] : [])];
+
+  // S5: what the quote is asked for; its key also carries the saldo, so a payment that lands meanwhile asks again.
+  const pedido =
+    forma === "persona" && personaId !== null
+      ? { forma, personaId }
+      : forma === "items" && Object.keys(seleccion).length > 0
+        ? { forma, seleccion: seleccionAArgs(seleccion) }
+        : null;
+  const claveCotizacion = pedido === null ? null : JSON.stringify({ pedido, disponible: estado.disponible });
+
+  useEffect(() => {
+    if (claveCotizacion === null) return;
+    let vivo = true;
+    const { pedido: p } = JSON.parse(claveCotizacion) as { pedido: Record<string, unknown> };
+    convex
+      .query(api.pagosMesa.cotizarMesa, { mesaId, ...p } as FunctionArgs<typeof api.pagosMesa.cotizarMesa>)
+      .then((q) => {
+        if (!vivo) return;
+        if (q === null) setFalloCotizar({ clave: claveCotizacion, texto: copy.erroresApi.otro });
+        else setCotizado({ clave: claveCotizacion, monto: q.monto, recortado: (q as { recortado?: boolean }).recortado === true });
+      })
+      .catch((e: unknown) => {
+        if (!vivo) return;
+        const ids = itemIdsDeConflicto(e);
+        // §9: somebody else took some of the items: warn and drop them from the selection.
+        if (ids.length > 0) {
+          setTomados(ids);
+          setSeleccion((s) => quitarTomados(s, ids).seleccion);
+        } else setFalloCotizar({ clave: claveCotizacion, texto: mensajeDeError(e, copy.erroresApi) });
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [convex, mesaId, claveCotizacion, copy.erroresApi]);
+
+  const cot = cotizado !== null && cotizado.clave === claveCotizacion ? cotizado : null;
+  const falloCot = falloCotizar !== null && falloCotizar.clave === claveCotizacion ? falloCotizar.texto : null;
+  const cotizando = claveCotizacion !== null && cot === null && falloCot === null;
+  const armado = esDetalle
+    ? armarCobroDetalle({ forma, personaId, seleccion, propina, monto: cot?.monto ?? null })
+    : armarCobro({ forma, textoMonto, propina, disponible: estado.disponible, division: estado.division });
   const sinDivision = forma === "partes" && estado.division === null;
 
   const partes = partesDeTexto(textoPartes);
@@ -73,17 +151,36 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
     setPendiente(true);
     setError(null);
     try {
+      if (esDetalle && pedido !== null && claveCotizacion !== null) {
+        // S5: the amount on screen is what is charged: ask again right before, and stop if it moved.
+        const fresco = await convex.query(api.pagosMesa.cotizarMesa, { mesaId, ...pedido } as FunctionArgs<typeof api.pagosMesa.cotizarMesa>);
+        if (fresco === null || fresco.monto !== armado.monto) {
+          if (fresco !== null) setCotizado({ clave: claveCotizacion, monto: fresco.monto, recortado: (fresco as { recortado?: boolean }).recortado === true });
+          setError(fresco === null ? copy.erroresApi.otro : t.cobrar.cotizacion.cambio(formatearPesos(fresco.monto)));
+          return;
+        }
+      }
       clave.current ??= nuevaClave();
-      const r = await cobrar({ mesaId, medio, clave: clave.current, ...armado.args });
+      const r = await cobrar({ mesaId, medio, clave: clave.current, ...(armado.args as Omit<FunctionArgs<typeof api.pagosMesa.cobrarManual>, "mesaId" | "medio" | "clave">) });
       clave.current = null;
       alCobrar(r.total); // the parent keeps the notice: this component may unmount once the table is paid
       setAbierto(false);
       setMedio(null);
       setForma("todo");
+      setPersonaId(null);
+      setSeleccion({});
+      setTomados([]);
       setTextoMonto("");
       setOpcionPropina(0);
       setTextoPropina("");
     } catch (e) {
+      const ids = itemIdsDeConflicto(e);
+      if (ids.length > 0) {
+        // §9: another payment took some of the items between the quote and the charge. Nothing was charged.
+        setTomados(ids);
+        setSeleccion((s) => quitarTomados(s, ids).seleccion);
+        clave.current = null;
+      }
       setError(mensajeDeError(e, copy.erroresApi));
     } finally {
       enCurso.current = false;
@@ -109,7 +206,14 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
     );
   }
 
-  const errorDeCobro = !armado.ok && !(forma === "monto" && textoMonto.trim() === "") ? t.cobrar.errores[armado.motivo] : null;
+  const errorDeCobro =
+    armado.ok || (forma === "monto" && textoMonto.trim() === "")
+      ? null
+      : armado.motivo === "sin_persona" || armado.motivo === "sin_items" || armado.motivo === "sin_cotizacion"
+        ? null // the picker and the quote line already say what is missing
+        : t.cobrar.errores[armado.motivo];
+  const nombresTomados = (cuenta?.items ?? []).flatMap((i) => (!i.anulado && i.itemId !== undefined && tomados.includes(i.itemId) ? [i.nombre] : []));
+  const nombrePersona = (cuenta?.porPersona?.personas ?? []).find((p) => p.id === personaId)?.nombre ?? null;
   return (
     <div role="group" aria-label={t.cobrar.titulo} className="flex flex-col gap-5">
       <p className="font-semibold">{t.cobrar.titulo}</p>
@@ -133,7 +237,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
       </div>
 
       <div role="group" aria-label={t.cobrar.forma} className="grid grid-cols-1 gap-3">
-        {(["todo", "partes", "monto"] as const).map((f) => (
+        {formasDisponibles.map((f) => (
           <button
             key={f}
             type="button"
@@ -142,6 +246,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
             onClick={() => {
               cambia();
               setForma(f);
+              setTomados([]);
             }}
             className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 w-full px-4`}
           >
@@ -149,6 +254,48 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
           </button>
         ))}
       </div>
+
+      {forma === "persona" && cuenta && (
+        <ElegirPersonaCobro
+          cuenta={cuenta}
+          personaId={personaId}
+          deshabilitado={pendiente}
+          alElegir={(id) => {
+            cambia();
+            setPersonaId(id);
+          }}
+        />
+      )}
+      {forma === "items" && cuenta && (
+        <ElegirItemsCobro
+          cuenta={cuenta}
+          seleccion={seleccion}
+          deshabilitado={pendiente}
+          alCambiar={(s) => {
+            cambia();
+            setTomados([]);
+            setSeleccion(s);
+          }}
+        />
+      )}
+      {tomados.length > 0 && (
+        <p role="alert" className="font-semibold text-danger">
+          {nombresTomados.length > 0 ? t.cobrar.items.quitados(nombresTomados.join(", ")) : t.cobrar.items.quitadosSinNombre}
+        </p>
+      )}
+      {esDetalle && (
+        <div aria-live="polite" className="flex flex-col gap-1">
+          {cotizando && <p className="text-sm text-text-muted">{t.cobrar.cotizacion.calculando}</p>}
+          {falloCot && <p role="alert" className="font-semibold text-danger">{falloCot}</p>}
+          {cot && (
+            <>
+              {forma === "persona" && nombrePersona && <p className="text-sm text-text-muted">{t.cobrar.persona.cobrando(nombrePersona)}</p>}
+              <p className="cifras text-lg font-semibold">{t.cobrar.cotizacion.exacto(formatearPesos(cot.monto))}</p>
+              {cot.recortado && <p role="status" className="font-semibold text-danger">{t.cobrar.cotizacion.recortado(formatearPesos(cot.monto))}</p>}
+            </>
+          )}
+        </div>
+      )}
 
       {forma === "monto" && (
         <label className={etiqueta}>

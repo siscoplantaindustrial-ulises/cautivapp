@@ -8,6 +8,13 @@ export const serializarComanda = (c: Comanda): string => JSON.stringify(c);
 
 const esTexto = (x: unknown): x is string => typeof x === "string";
 
+function esPersona(x: unknown): boolean {
+  if (x === undefined) return true;
+  if (typeof x !== "object" || x === null) return false;
+  const p = x as Record<string, unknown>;
+  return esTexto(p.nombre) && (p.id === undefined || esTexto(p.id));
+}
+
 function esItem(x: unknown): x is ItemComanda {
   if (typeof x !== "object" || x === null) return false;
   const i = x as Record<string, unknown>;
@@ -16,6 +23,7 @@ function esItem(x: unknown): x is ItemComanda {
     esTexto(i.productId) &&
     esTexto(i.nombre) &&
     esTexto(i.notas) &&
+    esPersona(i.persona) &&
     typeof i.cantidad === "number" &&
     Array.isArray(i.opciones) &&
     i.opciones.every(esTexto) &&

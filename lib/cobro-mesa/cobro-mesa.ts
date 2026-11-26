@@ -171,3 +171,86 @@ export const rutaDeCuenta = (mesaId: string): string => `/mozo/mesa/${mesaId}?pe
 
 /** S16: the tab the table screen opens on (`?pestana=cuenta`); anything else opens "cargar". */
 export const pestanaInicial = (search: string): "cargar" | "cuenta" => (new URLSearchParams(search).get("pestana") === "cuenta" ? "cuenta" : "cargar");
+
+/**
+ * pago-por-items T3 (S5 S6 S9): the waiter charges what one person owes, or items and fractions. The amount is always the
+ * server's (`pagosMesa:cotizarMesa`); the client only picks the person or the selection, never computes cents.
+ */
+
+export type FormaDetalle = "persona" | "items";
+
+/** The fraction of an item still free to select, as the bill reports it (`libre`). */
+export type LibreItem = { numerador: number; denominador: number };
+
+/** Denominators the waiter can pick: 1 (the whole item) and 1/2 to 1/10 (the server accepts only those). */
+export const DENOMINADORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+/** The denominators whose unit fraction (1/d) fits in what is still free of the item. */
+export function fraccionesLibres(libre: LibreItem): number[] {
+  return DENOMINADORES.filter((d) => libre.numerador * d >= libre.denominador && libre.numerador > 0);
+}
+
+type ItemParaElegir = { itemId?: string; pagado: boolean; enProceso?: boolean; subtotal: number; descuento: number; libre?: LibreItem };
+
+const libreDe = (i: ItemParaElegir): LibreItem => i.libre ?? { numerador: i.pagado || i.enProceso ? 0 : 1, denominador: 1 };
+
+/** S6 S8: can it be picked? Not paid, not bonificado (net 0), not fully reserved, and it must have an id. */
+export const itemElegible = (i: ItemParaElegir): boolean => i.itemId !== undefined && !i.pagado && i.subtotal - i.descuento > 0 && libreDe(i).numerador > 0;
+
+/** itemId → denominator d of a 1/d fraction (1 = the whole item). Insertion order is the order sent. */
+export type SeleccionItems = Record<string, number>;
+
+/** Tap on an item: it joins with the biggest fraction that is free (whole if possible); tapping it again removes it. */
+export function alternarItem(sel: SeleccionItems, i: ItemParaElegir): SeleccionItems {
+  const id = i.itemId;
+  if (id === undefined) return sel;
+  if (Object.hasOwn(sel, id)) return Object.fromEntries(Object.entries(sel).filter(([k]) => k !== id));
+  const [d] = fraccionesLibres(libreDe(i));
+  return d === undefined ? sel : { ...sel, [id]: d };
+}
+
+/** Changes the fraction of an item already selected (1 to 10 only). */
+export function fijarFraccion(sel: SeleccionItems, itemId: string, d: number): SeleccionItems {
+  if (!Object.hasOwn(sel, itemId) || !(DENOMINADORES as readonly number[]).includes(d)) return sel;
+  return { ...sel, [itemId]: d };
+}
+
+export const seleccionAArgs = (sel: SeleccionItems) => Object.entries(sel).map(([itemId, d]) => ({ itemId, numerador: 1, denominador: d }));
+
+/** §9: removes from the selection the items somebody else took, and says which were removed. */
+export function quitarTomados(sel: SeleccionItems, tomados: readonly string[]): { seleccion: SeleccionItems; quitados: string[] } {
+  const quitados = Object.keys(sel).filter((k) => tomados.includes(k));
+  return { seleccion: Object.fromEntries(Object.entries(sel).filter(([k]) => !quitados.includes(k))), quitados };
+}
+
+/** The `itemIds` that a CONFLICT of the server lists (the items taken); empty for any other error. */
+export function itemIdsDeConflicto(e: unknown): string[] {
+  const data = typeof e === "object" && e !== null ? (e as { data?: unknown }).data : undefined;
+  const ids = typeof data === "object" && data !== null ? (data as { itemIds?: unknown }).itemIds : undefined;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+}
+
+export type CobroDetalleArmado =
+  | {
+      ok: true;
+      args: { forma: FormaDetalle; personaId?: string; seleccion?: ReturnType<typeof seleccionAArgs>; propina: number };
+      monto: number;
+    }
+  | { ok: false; motivo: "sin_persona" | "sin_items" | "sin_cotizacion" | "propina_invalida" | "propina_maxima" };
+
+/** S5 S9: the arguments of `pagosMesa:cobrarManual` for a person or for items; `monto` is the server's quote (null while it loads). */
+export function armarCobroDetalle(i: {
+  forma: FormaDetalle;
+  personaId: string | null;
+  seleccion: SeleccionItems;
+  propina: EleccionPropina;
+  monto: number | null;
+}): CobroDetalleArmado {
+  if (i.forma === "persona" && i.personaId === null) return { ok: false, motivo: "sin_persona" };
+  if (i.forma === "items" && Object.keys(i.seleccion).length === 0) return { ok: false, motivo: "sin_items" };
+  if (i.monto === null || i.monto <= 0) return { ok: false, motivo: "sin_cotizacion" };
+  const p = propinaDeEleccion(i.propina, i.monto);
+  if (!p.ok) return { ok: false, motivo: p.motivo === "invalida" ? "propina_invalida" : "propina_maxima" };
+  const args = i.forma === "persona" ? { forma: i.forma, personaId: i.personaId!, propina: p.propina } : { forma: i.forma, seleccion: seleccionAArgs(i.seleccion), propina: p.propina };
+  return { ok: true, args, monto: i.monto };
+}

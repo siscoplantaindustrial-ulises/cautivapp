@@ -847,3 +847,47 @@ describe("regression: discounts and voids after item coverage, random fractions,
     expect(total).toBe(1350000);
   });
 });
+
+describe("pagosMesa:cotizarMesa: the waiter's quote (payments.register, by table)", () => {
+  const cotizarMesa = (s: S, a: Args, quien: "mozo" | "cocina" = "mozo", mesaId: string = s.mesa3) =>
+    s.f.as(quien).query(qry<Cotizado | null>("pagosMesa:cotizarMesa"), { mesaId, forma: "items", ...a });
+
+  it("a staff user without payments.register is rejected", async () => {
+    const s = await mesa();
+    await rechazado(s.f, () => cotizarMesa(s, { seleccion: [entero(s.pizza)] }, "cocina"), "FORBIDDEN");
+  });
+
+  it("persona and items: the quote is exactly what cobrarManual then charges, and it writes nothing", async () => {
+    const s = await mesa();
+    const ana = await persona(s, "Ana");
+    const beto = await persona(s, "Beto");
+    await asignar(s, s.pizza, [ana, beto]);
+    const antes = await persistido(s.f);
+    const qp = (await cotizarMesa(s, { forma: "persona", personaId: ana, propina: 1000 }))!;
+    expect(await persistido(s.f)).toEqual(antes);
+    expect(qp).toMatchObject({ monto: 450000 + 75000 + 150000, propina: 1000, recortado: false });
+    expect(qp.items.map((l) => l.itemId)).toEqual([s.pizza, s.agua, s.flan]);
+    const a = await s.f.as("mozo").mutation(api.cobrarManual, { mesaId: s.mesa3, medio: "efectivo", clave: clave(), forma: "persona", personaId: ana, propina: 1000 });
+    expect([a.monto, a.propina, a.total]).toEqual([qp.monto, qp.propina, qp.total]);
+    // Ana's half of the agua is covered: the other half is still free and quotes the same as it charges.
+    const qi = (await cotizarMesa(s, { seleccion: [frac(s.agua, 1, 2)] }))!;
+    expect(qi).toMatchObject({ monto: 75000, recortado: false });
+    const b = await manual(s, { seleccion: [frac(s.agua, 1, 2)] });
+    expect(b.monto).toBe(qi.monto);
+  });
+
+  it("recortado when the saldo cuts the selection, with the lines that fit", async () => {
+    const s = await mesa();
+    await s.f.as("mozo").mutation(api.cobrarManual, { mesaId: s.mesa3, medio: "efectivo", clave: clave(), forma: "monto", monto: 600000 });
+    const q = (await cotizarMesa(s, { seleccion: [entero(s.pizza), entero(s.agua)] }))!;
+    expect(q).toMatchObject({ monto: 750000, disponible: 750000, recortado: true });
+    expect(q.items).toEqual([{ itemId: s.agua, numerador: 1, denominador: 1, monto: 150000 }]);
+  });
+
+  it("the old forms keep the cotizar shape; no open session, a foreign or malformed id read null", async () => {
+    const s = await mesa();
+    expect(await cotizarMesa(s, { forma: "todo" })).toEqual({ monto: 1350000, propina: 0, total: 1350000, disponible: 1350000, division: null });
+    expect(await cotizarMesa(s, { forma: "todo" }, "mozo", s.mesa5)).toBeNull();
+    expect(await cotizarMesa(s, { forma: "todo" }, "mozo", "nope")).toBeNull();
+  });
+});

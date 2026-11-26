@@ -2,7 +2,8 @@ import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
 import { tarjeta } from "@/components/acceso/estilos";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { vistaCuenta } from "@/lib/cuenta/cuenta";
+import { vistaCuenta, vistaPorPersona } from "@/lib/cuenta/cuenta";
+import { CuentaPorPersona, type AccionesCuentaPorPersona } from "@/components/cuenta/cuenta-por-persona";
 
 function Linea({ etiqueta, monto, fuerte }: { etiqueta: string; monto: number; fuerte?: boolean }) {
   return (
@@ -14,8 +15,10 @@ function Linea({ etiqueta, monto, fuerte }: { etiqueta: string; monto: number; f
 }
 
 /** cuenta-en-vivo S1 S2 S12: la cuenta de la mesa como ticket. Sin datos de quién pagó (R3). */
-export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
+export function TicketCuenta({ cuenta, acciones }: { cuenta: Cuenta; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
   const v = vistaCuenta(cuenta);
+  // pago-por-items S4: with people on the table the items are grouped by name; without them the ticket is as it was.
+  const porPersona = vistaPorPersona(cuenta);
   return (
     <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-4`}>
       <h2 className="cartel text-2xl">{t.titulo}</h2>
@@ -23,6 +26,9 @@ export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
         <p className="font-serif text-lg text-text-muted italic">{t.vacia}</p>
       ) : (
         <>
+          {porPersona ? (
+            <CuentaPorPersona vista={porPersona} acciones={acciones} />
+          ) : (
           <ul className="flex flex-col gap-3">
             {cuenta.items.map((i, n) => (
               <li key={n} className="flex items-start justify-between gap-3 border-b border-dashed border-rule pb-3 last:border-0">
@@ -38,6 +44,7 @@ export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
                     <span className="text-sm font-semibold text-success">{t.conDescuento(formatearPesos(v.items[n].descuento))}</span>
                   )}
                   {!i.anulado && i.pagado && <span className="text-sm font-semibold text-success">✓ {t.pagado}</span>}
+                  {!i.anulado && !i.pagado && i.enProceso && <span className="text-sm font-semibold text-text-muted">{t.enProceso}</span>}
                 </div>
                 {!i.anulado && (
                   <span className="cifras flex flex-col items-end">
@@ -48,6 +55,7 @@ export function TicketCuenta({ cuenta }: { cuenta: Cuenta }) {
               </li>
             ))}
           </ul>
+          )}
           <dl className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3">
             <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />
             {v.mostrarDescuentos && <Linea etiqueta={t.lineas.descuentos} monto={-cuenta.descuentos} />}
