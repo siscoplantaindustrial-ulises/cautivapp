@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
@@ -68,6 +69,55 @@ export const dividir = publicMutation({
   },
 });
 
+
+/**
+ * pago-en-mesa T5 (S11 S12): the waiter fixes or changes the equal split of the table's open
+ * session, with the same rules as the diner's `dividir` (participants 2-30, only while no part is
+ * paid or in progress). Like it, not audited. The id comes from the URL, like `comandas:cuenta`.
+ */
+export const dividirMesa = authMutation({
+  args: { mesaId: v.string(), partes: v.number() },
+  permission: "payments.register",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const mesa = mesaId === null ? null : await ctx.db.get(mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    const s = await sesionAbierta(ctx.db, mesa._id);
+    if (s === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    return dividirSesion(ctx.db, s, args.partes);
+  },
+});
+
+/**
+ * pago-en-mesa T5 (S10 S11): the manual (efectivo / transferencia) payments of the table's open
+ * session, oldest first, annulled ones included, with who registered each (and who annulled it and
+ * why). Mercado Pago payments are not listed. Null for a malformed id or a table without a session.
+ */
+export const cobrosDeMesa = authQuery({
+  args: { mesaId: v.string() },
+  permission: "payments.register",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    if (mesaId === null) return null;
+    const s = await sesionAbierta(ctx.db, mesaId);
+    if (s === null) return null;
+    const pagos = await ctx.db.query("payments").withIndex("by_session", (q) => q.eq("sessionId", s._id)).collect();
+    const nombre = async (id: Id<"users"> | undefined) => (id === undefined ? "" : ((await ctx.db.get(id))?.nombre ?? ""));
+    const manuales = pagos.filter((p) => p.medio === "efectivo" || p.medio === "transferencia").sort((a, b) => a.creadoEn - b.creadoEn);
+    return Promise.all(
+      manuales.map(async (p) => ({
+        _id: p._id,
+        medio: p.medio,
+        estado: p.estado,
+        monto: p.monto,
+        propina: p.propina ?? 0,
+        creadoEn: p.creadoEn,
+        registradoPor: await nombre(p.registradoPor),
+        ...(p.estado === "annulled" ? { anuladoPor: await nombre(p.anuladoPor), motivoAnulacion: p.motivoAnulacion ?? "" } : {}),
+      })),
+    );
+  },
+});
 
 /**
  * pago-en-mesa T2 (S1 S5 S8 S13): the diner pays the table with Mercado Pago. The server computes the

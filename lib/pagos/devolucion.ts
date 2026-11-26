@@ -30,6 +30,7 @@ export const ESTADOS_PAGO: Record<string, string> = {
   rejected: "Rechazado",
   expired: "Vencido",
   cancelled: "Cancelado",
+  annulled: "Anulado",
 };
 
 export const MEDIOS_PAGO: Record<string, string> = {

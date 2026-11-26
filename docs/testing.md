@@ -40,6 +40,7 @@ Conjunto fijo con resultados esperados escritos a mano:
 - Devolución parcial: saldos, caja y reportes cuadran.
 - Cuenta con saldo pendiente después de un cobro parcial.
 - Webhook repetido y webhook tardío.
+- Escenarios de pago-en-mesa (spec §11: partes iguales, pagos simultáneos, reserva vencida, pago tardío con excedente, cobro manual con doble toque, anulación): cubiertos por `convex/pagosMesa*.test.ts`.
 
 Invariante en todos: consumo − descuentos = cobrado − devuelto + en proceso + saldo pendiente (el saldo puede ser negativo: crédito de la mesa). La propina queda fuera de la ecuación de venta.
 

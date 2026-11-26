@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useQuery } from "convex/react";
+import type { MensajesApi } from "@/bars";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
 import { api } from "@/convex/_generated/api";
 import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
+import { PagarMesa } from "@/components/pago-mesa/pagar-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { LlamarMozo } from "@/components/llamados-comensal/llamar-mozo";
 import { PantallaVacia } from "@/components/pantalla-vacia";
@@ -19,7 +21,7 @@ const t = textosMesa;
 type Vacio = { titulo: string; texto: string };
 
 /** S4 S11 S13: the table of this device, read with its own access. Nothing stored keeps the empty state. */
-export function MiMesa({ titulo, vacio, foto }: { titulo: string; vacio: Vacio; foto?: string }) {
+export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi }) {
   const router = useRouter();
   const { acceso, cargado, borrar } = useAcceso();
   const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
@@ -49,6 +51,7 @@ export function MiMesa({ titulo, vacio, foto }: { titulo: string; vacio: Vacio; 
         </Link>
       </div>
       {acceso && <LlamarMozo qrId={acceso.qrId} token={acceso.token} />}
+      {acceso && <PagarMesa qrId={acceso.qrId} token={acceso.token} erroresApi={erroresApi} />}
       {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
       {cuenta ? <TicketCuenta cuenta={cuenta} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
     </div>
