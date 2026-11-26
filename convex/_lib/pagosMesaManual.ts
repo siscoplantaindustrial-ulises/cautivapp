@@ -5,6 +5,7 @@ import { encolarAviso } from "./avisos";
 import { duenos } from "./descuentos";
 import { accessError } from "./errors";
 import { MESAS_MSG } from "./mesas";
+import { v } from "convex/values";
 import { assertMonto, assertTransicion, type MedioPago } from "./pagos";
 import { estadoDePago, type FormaPago, reservarPago, consumirReserva, vincularPagoAReserva } from "./pagosMesa";
 import { CLAVE, PAGOS_MESA_ONLINE_MSG, pedidoAncla } from "./pagosMesaPago";
@@ -17,6 +18,12 @@ import { nuevaClave } from "./pagosOrden";
  * `approved` `payments` row with `sessionId` and an anchor order, and consumes the hold in the same
  * mutation (an equal part advances the split). The caller checks the permission.
  */
+
+/**
+ * pago-en-mesa S15 (L13): the means the waiter can register for a TABLE. Take-away, viandas and `comandas:cobrar`
+ * keep `medioManualValidator` (efectivo / transferencia): `tarjeta` is only for table payments.
+ */
+export const medioMesaValidator = v.union(v.literal("efectivo"), v.literal("transferencia"), v.literal("tarjeta"));
 
 export const MENSAJES_COBRO_MESA = {
   sinSaldo: "La mesa no tiene saldo para cobrar.",

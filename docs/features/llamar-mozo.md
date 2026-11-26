@@ -65,6 +65,8 @@ Resueltas (25/11/2026):
   - `salon:mesas` suma `sesion.llamados` (cantidad) y `sesion.llamadosMotivos` (`{motivo, texto}` de los `activo`, el más viejo primero; `texto` solo en "otro").
 - Comensal tras el "Voy" (L6): sigue viendo "El mozo va para tu mesa" hasta 2 minutos después de `atendidoEn` (solo el último llamado atendido) y después se oculta. Los cancelados no se muestran.
 
+- Llamado de pedido de pago (pago-en-mesa T7, S16): cuando un comensal pide pagar con efectivo o tarjeta se crea un llamado `otro` con `pagoId` y texto "Quiere pagar con efectivo: $ X" (o "tarjeta"), con "Voy" como cualquier otro. No lleva `accesoId` (no cuenta para el límite de 30 s), no cuenta para R1 del comensal y se cierra solo al cobrar (`atendido`) o cancelar el pedido (`cancelado`). El push dice "Mesa N · Quiere pagar con efectivo", sin el monto (R5 de avisos).
+
 ## 15. Estado de implementación (25/11/2026)
 Ver `odd/tasks/llamar-mozo.md`.
 - Backend: hecho (T1), ver §14.

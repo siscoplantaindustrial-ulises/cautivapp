@@ -232,6 +232,11 @@ export default defineSchema({
       v.literal("cancelado"),
     ),
     accesoId: v.optional(v.id("tableAccesses")),
+    /**
+     * pago-en-mesa S16: this call announces a diner's efectivo / tarjeta payment request (motivo
+     * `otro`, texto "Quiere pagar con ..."); it is resolved when the request is confirmed or cancelled.
+     */
+    pagoId: v.optional(v.id("payments")),
     creadoEn: v.number(),
     msHastaVoy: v.optional(v.number()),
     atendidoPor: v.optional(v.id("users")),
@@ -239,7 +244,8 @@ export default defineSchema({
     canceladoEn: v.optional(v.number()),
   })
     .index("by_session_estado", ["sessionId", "estado"])
-    .index("by_acceso", ["accesoId", "creadoEn"]),
+    .index("by_acceso", ["accesoId", "creadoEn"])
+    .index("by_pago", ["pagoId"]),
 
   /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
@@ -563,6 +569,11 @@ export default defineSchema({
     sessionId: v.optional(v.id("tableSessions")),
     /** The balance hold this payment consumes (session payments). */
     balanceHoldId: v.optional(v.id("balanceHolds")),
+    /**
+     * pago-en-mesa S15 S17: the diner access that asked to pay with efectivo / tarjeta. Its presence
+     * marks the row as a diner payment request (pending until the waiter confirms or anyone cancels).
+     */
+    accesoId: v.optional(v.id("tableAccesses")),
     /** R7: the tip, in cents, kept apart from `monto` (never part of the sale nor of the saldo). */
     propina: v.optional(v.number()),
     /** recibo-pdf: the receipt issued for this payment once settled. */

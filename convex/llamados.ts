@@ -51,7 +51,9 @@ export const crear = publicMutation({
     } else if (args.texto !== undefined) {
       throw accessError("INVALID_INPUT", LLAMADOS_MSG.texto);
     }
-    const existente = (await llamadosActivosDe(ctx.db, r.sesion._id)).find((c) => c.motivo === args.motivo);
+    // A payment-request call (pago-en-mesa S16) is also `otro` but is not the diner's own call: R1 ignores it.
+    // A payment-request call (pago-en-mesa S16) is also `otro` but is not this diner's call: R1 ignores it.
+    const existente = (await llamadosActivosDe(ctx.db, r.sesion._id)).find((c) => c.motivo === args.motivo && c.pagoId === undefined);
     if (existente !== undefined) return { ok: true, id: existente._id, existente: true };
     const ahora = Date.now();
     const ultimo = await ctx.db

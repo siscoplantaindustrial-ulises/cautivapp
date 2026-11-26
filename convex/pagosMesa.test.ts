@@ -395,7 +395,7 @@ describe("S12: the live bill with holds and session payments", () => {
     identidad(b);
     const mozo = (await s.f.as("mozo").query(api.cuentaMozo, { mesaId: s.mesa3 }))!;
     expect(mozo).toMatchObject({ enProceso: 400000, saldo: 600000 });
-    expect(await estado(s)).toEqual({ saldo: 600000, disponible: 600000, reservado: 400000, enProceso: 400000, pagada: false, division: null });
+    expect(await estado(s)).toEqual({ saldo: 600000, disponible: 600000, reservado: 400000, enProceso: 400000, pagada: false, division: null, pedidos: [] });
   });
 
   it("'pagada' is derived: saldo 0 and nothing in progress; a hold keeps it false", async () => {
@@ -404,7 +404,7 @@ describe("S12: the live bill with holds and session payments", () => {
     expect(await estado(s)).toMatchObject({ saldo: 0, enProceso: 1000000, pagada: false });
     await pagoSesion(s.f, s.sessionId, s.orden, 1000000, "approved", { balanceHoldId: r.holdId });
     await consumir(s.f, r.holdId);
-    expect(await estado(s)).toEqual({ saldo: 0, disponible: 0, reservado: 0, enProceso: 0, pagada: true, division: null });
+    expect(await estado(s)).toEqual({ saldo: 0, disponible: 0, reservado: 0, enProceso: 0, pagada: true, division: null, pedidos: [] });
     const b = await cuentaDe(s);
     expect(b).toMatchObject({ pagado: 1000000, enProceso: 0, saldo: 0 });
     identidad(b);

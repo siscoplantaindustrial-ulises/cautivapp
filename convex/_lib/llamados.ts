@@ -85,3 +85,55 @@ export async function avisarLlamado(
     await atiendenLlamados(ctx),
   );
 }
+
+/**
+ * pago-en-mesa S16 (L13): the waiter notice of a diner's efectivo / tarjeta payment request. It is a
+ * call like any other (motivo `otro`, answerable with "Voy") that carries `pagoId` and the texto
+ * "Quiere pagar con efectivo: $ X". No `accesoId`: it does not count for the diner's 30 s call limit.
+ * R5 of avisos: the push names the place and the medio, never the amount.
+ */
+export async function llamarPorPago(
+  ctx: MutationCtx,
+  a: { sessionId: Id<"tableSessions">; tableId: Id<"tables">; mesaNumero: number; pagoId: Id<"payments">; medioTexto: string; totalTexto: string },
+): Promise<Id<"waiterCalls">> {
+  const id = await ctx.db.insert("waiterCalls", {
+    sessionId: a.sessionId,
+    tableId: a.tableId,
+    motivo: "otro",
+    texto: `Quiere pagar con ${a.medioTexto}: ${a.totalTexto}`,
+    origen: "pantalla",
+    estado: "activo",
+    pagoId: a.pagoId,
+    creadoEn: Date.now(),
+  });
+  await encolarAviso(
+    ctx,
+    {
+      clave: `llamado.pago:${a.pagoId}`,
+      titulo: "Llamado de mesa",
+      cuerpo: `Mesa ${a.mesaNumero} · Quiere pagar con ${a.medioTexto}`,
+      url: "/mozo",
+    },
+    await atiendenLlamados(ctx),
+  );
+  return id;
+}
+
+/**
+ * S17: the request was confirmed (`atendido`, by the waiter who collected) or cancelled (`cancelado`):
+ * its call stops asking for the waiter. A call a waiter already answered with "Voy" stays as it is.
+ */
+export async function resolverLlamadoDePago(
+  ctx: Pick<MutationCtx, "db">,
+  pagoId: Id<"payments">,
+  como: { estado: "atendido"; userId: Id<"users"> } | { estado: "cancelado" },
+): Promise<void> {
+  const ahora = Date.now();
+  for (const c of await ctx.db.query("waiterCalls").withIndex("by_pago", (q) => q.eq("pagoId", pagoId)).collect()) {
+    if (c.estado !== "activo") continue;
+    await ctx.db.patch(
+      c._id,
+      como.estado === "atendido" ? { estado: "atendido", atendidoPor: como.userId, atendidoEn: ahora } : { estado: "cancelado", canceladoEn: ahora },
+    );
+  }
+}

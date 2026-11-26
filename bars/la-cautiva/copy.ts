@@ -246,7 +246,7 @@ export const copy = {
     medio: "Medio",
     estado: "Estado",
     operacion: "Operación N°",
-    medios: { mercadopago: "Mercado Pago", efectivo: "Efectivo", transferencia: "Transferencia" },
+    medios: { mercadopago: "Mercado Pago", efectivo: "Efectivo", transferencia: "Transferencia", tarjeta: "Tarjeta" },
     estados: {
       approved: "Aprobado",
       partially_refunded: "Devuelto en parte",

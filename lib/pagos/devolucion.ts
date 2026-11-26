@@ -37,4 +37,5 @@ export const MEDIOS_PAGO: Record<string, string> = {
   mercadopago: "Mercado Pago",
   efectivo: "Efectivo",
   transferencia: "Transferencia",
+  tarjeta: "Tarjeta",
 };
