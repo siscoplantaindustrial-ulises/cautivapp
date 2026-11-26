@@ -6,12 +6,15 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
+import { TEXTOS_COBRO_MESA } from "@/bars/la-cautiva/textos-cobro-mesa";
 import { TEXTOS_COMANDAS as t } from "@/bars/la-cautiva/textos-comandas";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
+import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
+import { CerrarMesaPagada, EstadoCobroMesa } from "@/components/cuenta/estado-cobro-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { AccionDescuento, ListaDescuentos } from "@/components/comandas/descuentos-mesa";
 import { Vacio } from "@/components/vacio";
@@ -20,7 +23,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { buscarProductos } from "@/lib/carta/buscar";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { puedeCobrar } from "@/lib/cuenta/cuenta";
+import { resumenDeMesa } from "@/lib/cobro-mesa/cobro-mesa";
 import { puedeDescontarItem } from "@/lib/descuentos/descuentos";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
@@ -135,26 +138,29 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
       ) : pestana === "items" ? (
         <ItemsMesa mesaId={datos.mesa._id} items={datos.items} copy={copy} />
       ) : (
-        <CuentaMesa mesaId={datos.mesa._id} copy={copy} />
+        <CuentaMesa mesaId={datos.mesa._id} sessionId={sessionId} copy={copy} />
       )}
     </div>
   );
 }
 
-/** cuenta-en-vivo S1 S10: la cuenta de la mesa y, con `payments.register`, el cobro. */
-function CuentaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
+/** cuenta-en-vivo S1 S10 / pago-en-mesa S10 S12: la cuenta, cómo viene el pago y, con `payments.register`, el cobro. */
+function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: string; copy: BarCopy }) {
   const cuenta = useQuery(api.comandas.cuenta, { mesaId });
   const permisos = useAcceso()?.permisos ?? [];
+  const estado = useQuery(api.pagosMesa.estadoDeMesa, permisos.includes("payments.register") ? { mesaId } : "skip");
+  const cobros = useQuery(api.pagosMesa.cobrosDeMesa, permisos.includes("payments.register") ? { mesaId } : "skip");
   const [cobrado, setCobrado] = useState<number | null>(null);
   if (!cuenta) return <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>;
+  const resumen = resumenDeMesa(estado ?? null);
   return (
     <div className="flex flex-col gap-4">
       <TicketCuenta cuenta={cuenta} />
-      {puedeCobrar(cuenta, permisos) ? (
-        <CobrarMesa mesaId={mesaId} saldo={cuenta.saldo} copy={copy} alCobrar={setCobrado} />
-      ) : (
-        cobrado !== null && <Avisos error={null} hecho={TEXTOS_CUENTA.cobrar.hecho(formatearPesos(cobrado))} />
-      )}
+      {resumen && <EstadoCobroMesa resumen={resumen} pagado={cuenta.pagado} />}
+      {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
+      {resumen?.puedeCobrar && estado && <CobrarMesa mesaId={mesaId} estado={estado} copy={copy} alCobrar={setCobrado} />}
+      {cobros && <CobrosManualesMesa cobros={cobros} permisos={permisos} copy={copy} />}
+      {resumen && <CerrarMesaPagada sessionId={sessionId} resumen={resumen} permisos={permisos} copy={copy} />}
       <AccionDescuento mesaId={mesaId} copy={copy} />
       <ListaDescuentos mesaId={mesaId} copy={copy} />
     </div>

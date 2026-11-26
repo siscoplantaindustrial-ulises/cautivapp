@@ -368,3 +368,63 @@ describe("S11: annulment of a manual payment", () => {
     identidad(await cuenta(s));
   });
 });
+
+type CobroLista = { _id: Id<"payments">; medio: string; estado: string; monto: number; propina: number; creadoEn: number; registradoPor: string; anuladoPor?: string; motivoAnulacion?: string };
+const cobrosDeMesa = qry<CobroLista[] | null>("pagosMesa:cobrosDeMesa");
+const dividirMesa = mut<Division>("pagosMesa:dividirMesa");
+const lista = (s: S, quien: "mozo" | "encargado" | "dueno" | "cocina" = "mozo") => s.f.as(quien).query(cobrosDeMesa, { mesaId: s.mesa3 });
+const dividirDelMozo = (s: S, partes: number, quien: "mozo" | "cocina" = "mozo") => s.f.as(quien).mutation(dividirMesa, { mesaId: s.mesa3, partes });
+
+describe("T5: the waiter sees the table's manual payments", () => {
+  it("lists manual session payments with who registered them, including annulled ones; skips Mercado Pago", async () => {
+    const s = await mesaDe10000();
+    expect(await lista(s)).toEqual([]);
+    const a = await cobrar(s, { forma: "monto", monto: 100000, medio: "transferencia", propina: 5000 });
+    const b = await cobrar(s, { forma: "monto", monto: 200000 });
+    await pagoMp(s, 1000);
+    await anular(s, b.pagoId, "Error de carga", "encargado");
+    const r = (await lista(s))!;
+    expect(r.map((c) => c._id)).toEqual([a.pagoId, b.pagoId]);
+    expect(r[0]).toMatchObject({ medio: "transferencia", estado: "approved", monto: 100000, propina: 5000, registradoPor: "mozo" });
+    expect(typeof r[0].creadoEn).toBe("number");
+    expect(r[1]).toMatchObject({ medio: "efectivo", estado: "annulled", monto: 200000, propina: 0, anuladoPor: "encargado", motivoAnulacion: "Error de carga" });
+  });
+
+  it("needs payments.register (cocina is FORBIDDEN); a table without a session reads null", async () => {
+    const s = await mesaDe10000();
+    await expectError(lista(s, "cocina"), "FORBIDDEN", ACCESS_MSG.noPermission);
+    expect(await s.f.as("mozo").query(cobrosDeMesa, { mesaId: s.mesa5 })).toBeNull();
+    expect(await s.f.as("mozo").query(cobrosDeMesa, { mesaId: "nope" })).toBeNull();
+  });
+});
+
+describe("T5: the waiter fixes the equal split", () => {
+  it("fixes and changes the split while nothing is paid; stored like the diner's", async () => {
+    const s = await mesaDe10000();
+    expect(await dividirDelMozo(s, 3)).toEqual({ partes: 3, pagadas: 0, enCurso: 0, faltan: 3 });
+    expect(await dividirDelMozo(s, 4)).toMatchObject({ partes: 4 });
+    expect((await estado(s)).division).toEqual({ partes: 4, pagadas: 0, enCurso: 0, faltan: 4 });
+    expect(await auditDe(s.f, "payments.register")).toEqual([]);
+  });
+
+  it("rejects fewer than 2 or more than 30 participants and leaves the split unchanged", async () => {
+    const s = await mesaDe10000();
+    await dividirDelMozo(s, 3);
+    for (const partes of [1, 31, 2.5]) await rechazado(s.f, () => dividirDelMozo(s, partes), "INVALID_INPUT", "Los participantes tienen que ser entre 2 y 30.");
+    expect((await estado(s)).division?.partes).toBe(3);
+  });
+
+  it("cannot change once a part is paid", async () => {
+    const s = await mesaDe10000();
+    await dividirDelMozo(s, 3);
+    await cobrar(s, { forma: "partes" });
+    await rechazado(s.f, () => dividirDelMozo(s, 5), "CONFLICT", "La mesa ya empezó a pagarse por partes: no se puede cambiar la división.");
+    expect((await estado(s)).division).toMatchObject({ partes: 3, pagadas: 1 });
+  });
+
+  it("needs payments.register; a table without an open session is a CONFLICT", async () => {
+    const s = await mesaDe10000();
+    await rechazado(s.f, () => dividirDelMozo(s, 3, "cocina"), "FORBIDDEN", ACCESS_MSG.noPermission);
+    await rechazado(s.f, () => s.f.as("mozo").mutation(dividirMesa, { mesaId: s.mesa5, partes: 3 }), "CONFLICT", MSG.sinSesion);
+  });
+});
