@@ -169,6 +169,9 @@ describe("S4 R1: solo con acceso válido de la sesión", () => {
   });
 });
 
+/** pago-por-items T2: the item-level fields of an item nobody has paid or reserved (the whole item is free). */
+const nuevos = (falta: number) => ({ itemId: expect.any(String), enProceso: false, falta, libre: { numerador: 1, denominador: 1 } });
+
 describe("S5 R2: totales del servidor sobre los pedidos de la sesión", () => {
   it("sums several orders with name, options, quantity, unit price and subtotal, in send order", async () => {
     const { f, c, mesa3, qr3, sessionId } = await salon();
@@ -177,9 +180,9 @@ describe("S5 R2: totales del servidor sobre los pedidos de la sesión", () => {
     const { token } = await comensal(f, qr3, sessionId);
     const b = (await f.t.query(api.cuenta, { qrId: qr3, token }))!;
     expect(b.items).toEqual([
-      { anulado: false, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 2, precioUnitario: 900000, subtotal: 1800000, descuento: 0, pagado: false },
-      { anulado: false, nombre: "Flan", opciones: [], cantidad: 1, precioUnitario: 300000, subtotal: 300000, descuento: 0, pagado: false },
-      { anulado: false, nombre: "Agua", opciones: [], cantidad: 1, precioUnitario: 150000, subtotal: 150000, descuento: 0, pagado: false },
+      { ...nuevos(1800000), anulado: false, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 2, precioUnitario: 900000, subtotal: 1800000, descuento: 0, pagado: false },
+      { ...nuevos(300000), anulado: false, nombre: "Flan", opciones: [], cantidad: 1, precioUnitario: 300000, subtotal: 300000, descuento: 0, pagado: false },
+      { ...nuevos(150000), anulado: false, nombre: "Agua", opciones: [], cantidad: 1, precioUnitario: 150000, subtotal: 150000, descuento: 0, pagado: false },
     ]);
     expect(b).toMatchObject({ consumo: 2250000, descuentos: 0, pagado: 0, enProceso: 0, saldo: 2250000 });
   });

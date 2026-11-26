@@ -3,7 +3,7 @@ import type { DatabaseReader } from "../_generated/server";
 import { cobrosDelPedido, enProcesoDelPedido, pedidoCobradoDirecto } from "./cobros";
 import { itemsDeSesion } from "./comandas";
 import { descuentoPorItem, descuentosAplicados } from "./descuentos";
-import { cubrirEnOrden, movimientosDeSesion } from "./pagosSesion";
+import { coberturasActivas, cubrirEnOrden, fraccionDeUnidades, movimientosDeSesion, UNIDAD } from "./pagosSesion";
 import { personasDeSesion, repartoPorPersona, type Reparto } from "./personas";
 import { subtotal } from "./pedidos";
 import { calcularTotales } from "./totales";
@@ -26,6 +26,12 @@ import { calcularTotales } from "./totales";
  * oldest order first (`cubrirEnOrden`), so an order is paid when its own payments plus that share
  * reach its total. A session credit nobody owes (over-coverage) shows as a negative saldo.
  *
+ * pago-por-items (ADR-011): a payment by person or by items also records what it covers of each item
+ * (`itemCoverage`: reserved → paid). An item is `pagado` when its item-level coverage is complete or its order is covered;
+ * `enProceso` while a payment in course reserves part of it. The general payments (todo, partes, monto) cover what is NOT
+ * item-covered: per order, the pool is what the session received minus what the items already got, poured oldest first
+ * over what each order still owes after its own item-level coverage. The identity above never depends on this split.
+ *
  * descuentos-puntuales S4 S5 S9: the `aplicado` discounts of the session reduce each item
  * (`descuento`, whole cents, computed on read with `allocate`) and so each order's `saldo`;
  * `descuentos` is their sum and `consumo` stays the undiscounted total.
@@ -41,7 +47,20 @@ export type ItemCuenta =
       subtotal: number;
       /** S9: what the discounts take off this item (0 when it has none). */
       descuento: number;
+      /** Fully paid: by item-level coverage, or because its order is covered by the table payments. */
       pagado: boolean;
+      /**
+       * pago-por-items (T2): the next four fields are always set by the server; they are optional in the type only so the
+       * UI helpers and tests that build a bill by hand (before T3/T4 use them) keep compiling.
+       * Part of it is reserved by a payment in course (no payer data).
+       */
+      enProceso?: boolean;
+      /** The id to pick it in a payment by items. */
+      itemId?: Id<"orderItems">;
+      /** What is left to pay of it by items (net minus item-level coverage); 0 when paid or bonificado. */
+      falta?: number;
+      /** The fraction of the item still free to select (0/1 when none, paid or bonificado). */
+      libre?: { numerador: number; denominador: number };
     };
 
 export type Cuenta = {
@@ -58,29 +77,56 @@ export type Cuenta = {
   porPersona?: Reparto<Id<"sessionPersons">, Id<"orderItems">>;
 };
 
+/** pago-por-items: the item-level state of a live item (the quote and the reassignment guard read it). */
+export type EstadoItem = {
+  itemId: Id<"orderItems">;
+  orderId: Id<"orders">;
+  neto: number;
+  /** Fully paid (item-level coverage complete, or its order covered). */
+  pagado: boolean;
+  /** Units paid / reserved at item level, and their exact amounts. */
+  pagadoU: number;
+  reservadoU: number;
+  pagadoM: number;
+  reservadoM: number;
+  /** People whose own share of the item has a payment (reserved or paid). */
+  personas: Id<"sessionPersons">[];
+};
+
 /** What one order of the session still owes (same terms as the session `saldo`). */
 export type SaldoPedido = { orderId: Id<"orders">; cancelado: boolean; enProceso: number; saldo: number };
 
 export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<Cuenta> {
-  const { cuenta, filas, descuentoDe, pagados } = await cuentaConPedidos(db, sessionId);
+  return (await cuentaDetallada(db, sessionId)).cuenta;
+}
+
+/** The bill and the item-level state behind it (`porItem`: the live items of the session). */
+export async function cuentaDetallada(
+  db: DatabaseReader,
+  sessionId: Id<"tableSessions">,
+): Promise<{ cuenta: Cuenta; porItem: Map<Id<"orderItems">, EstadoItem> }> {
+  const { cuenta, filas, descuentoDe, porItem } = await cuentaConPedidos(db, sessionId);
   const personas = await personasDeSesion(db, sessionId);
-  if (personas.length === 0) return cuenta;
-  const vivos = filas.flatMap((f, i) =>
-    f.anulado
-      ? []
-      : [
-          {
-            itemId: f.item._id,
-            nombre: f.item.nombre,
-            opciones: f.item.variantes.map((x) => x.opcion),
-            cantidad: f.item.cantidad,
-            neto: subtotal(f.item) - descuentoDe[i],
-            personaIds: f.item.personaIds ?? [],
-            pagado: pagados.has(f.order._id),
-          },
-        ],
-  );
-  return { ...cuenta, porPersona: repartoPorPersona(personas.map((p) => ({ id: p._id, nombre: p.nombre })), vivos) };
+  if (personas.length === 0) return { cuenta, porItem };
+  const vivos = filas.flatMap((f, i) => {
+    if (f.anulado) return [];
+    const e = porItem.get(f.item._id)!;
+    return [
+      {
+        itemId: f.item._id,
+        nombre: f.item.nombre,
+        opciones: f.item.variantes.map((x) => x.opcion),
+        cantidad: f.item.cantidad,
+        neto: subtotal(f.item) - descuentoDe[i],
+        personaIds: f.item.personaIds ?? [],
+        pagado: e.pagado,
+        enProceso: e.reservadoU > 0,
+        restante: Math.max(0, e.neto - e.pagadoM - e.reservadoM),
+        cubiertas: e.personas,
+      },
+    ];
+  });
+  return { cuenta: { ...cuenta, porPersona: repartoPorPersona(personas.map((p) => ({ id: p._id, nombre: p.nombre })), vivos) }, porItem };
 }
 
 /**
@@ -97,6 +143,8 @@ export async function cuentaConPedidos(
   filas: Awaited<ReturnType<typeof itemsDeSesion>>;
   /** The discount taken off each row of `filas`. */
   descuentoDe: number[];
+  /** pago-por-items: the item-level state of every live item (`pagado` includes its order being covered). */
+  porItem: Map<Id<"orderItems">, EstadoItem>;
 }> {
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
@@ -105,7 +153,6 @@ export async function cuentaConPedidos(
 
   // Money per order (each order is paid on its own). `pagado` of an item: its order is fully
   // cobrado, net of refunds; a fully refunded order is not paid any more.
-  const ordenes = new Map<Id<"orders">, { pagado: boolean }>();
   const propios: {
     order: (typeof filas)[number]["order"];
     c: { cobrado: number; devuelto: number };
@@ -129,14 +176,48 @@ export async function cuentaConPedidos(
     propios.push({ order, c, enProcesoOrden, total });
   }
 
+  // pago-por-items: the item-level coverage of the live items (a voided item's money joins the general pool).
+  const porItem = new Map<Id<"orderItems">, EstadoItem>();
+  filas.forEach((f, i) => {
+    if (f.anulado) return;
+    porItem.set(f.item._id, {
+      itemId: f.item._id,
+      orderId: f.order._id,
+      neto: subtotal(f.item) - descuentoDe[i],
+      pagado: false,
+      pagadoU: 0,
+      reservadoU: 0,
+      pagadoM: 0,
+      reservadoM: 0,
+      personas: [],
+    });
+  });
+  for (const c of await coberturasActivas(db, sessionId)) {
+    const e = porItem.get(c.itemId);
+    if (e === undefined) continue;
+    if (c.estado === "pagada") {
+      e.pagadoU += c.unidades;
+      e.pagadoM += c.monto;
+    } else {
+      e.reservadoU += c.unidades;
+      e.reservadoM += c.monto;
+    }
+    if (c.personaId !== undefined) e.personas.push(c.personaId);
+  }
+  for (const e of porItem.values()) e.pagado = e.pagadoU >= UNIDAD;
+  const itemPagadoDe = (orderId: Id<"orders">) => [...porItem.values()].reduce((a, e) => (e.orderId === orderId ? a + e.pagadoM : a), 0);
+
   // pago-en-mesa: session payments and holds, and the share of the received ones each order gets.
   const mesa = await movimientosDeSesion(db, sessionId);
   cobrado += mesa.cobrado;
   devuelto += mesa.devuelto;
   enProceso += mesa.enProceso;
+  // What the items already got is not poured again; a refund that leaves less than the items hold shows as a larger saldo on the last order.
+  const itemPagado = propios.map((p) => itemPagadoDe(p.order._id));
+  const pool = mesa.cobrado - mesa.devuelto - itemPagado.reduce((a, b) => a + b, 0);
   const { cubierto, sobrante } = cubrirEnOrden(
-    mesa.cobrado - mesa.devuelto,
-    propios.map((p) => p.total - (p.c.cobrado - p.c.devuelto)),
+    pool,
+    propios.map((p, k) => p.total - (p.c.cobrado - p.c.devuelto) - itemPagado[k]),
   );
 
   const pedidos: SaldoPedido[] = [];
@@ -144,17 +225,18 @@ export async function cuentaConPedidos(
   for (const [k, { order, c, enProcesoOrden, total }] of propios.entries()) {
     const completo = c.cobrado === 0 /* legacy `cobradoEn` carries no amount */ || c.cobrado - c.devuelto >= total;
     const directo = completo && (await pedidoCobradoDirecto(ctx, order));
-    const porSesion = cubierto[k] > 0 && c.cobrado - c.devuelto + cubierto[k] >= total;
+    const porSesion = cubierto[k] + itemPagado[k] > 0 && c.cobrado - c.devuelto + itemPagado[k] + cubierto[k] >= total;
     pedidos.push({
       orderId: order._id,
       cancelado: order.estado === "cancelado",
       enProceso: enProcesoOrden,
       // The session credit nobody owes (sobrante) lands on the last order, so the per-order saldos add up to the session's.
-      saldo: total - (c.cobrado - c.devuelto) - cubierto[k] - enProcesoOrden - (k === propios.length - 1 ? sobrante : 0),
+      saldo: total - (c.cobrado - c.devuelto) - itemPagado[k] - cubierto[k] - enProcesoOrden - (k === propios.length - 1 ? sobrante + Math.min(0, pool) : 0),
     });
-    ordenes.set(order._id, { pagado: directo || porSesion });
     if (directo || porSesion) pagados.add(order._id);
   }
+  // An item of a covered order is paid too (the order is the unit of the general payments).
+  for (const e of porItem.values()) if (pagados.has(e.orderId)) e.pagado = true;
 
   // The split is already capped per item, so the sum is one exact discount (never above consumo).
   const descuentoTotal = descuentoDe.reduce((a, b) => a + b, 0);
@@ -174,7 +256,10 @@ export async function cuentaConPedidos(
       precioUnitario: item.precioUnitario,
       subtotal: subtotal(item),
       descuento: descuentoDe[i],
-      pagado: ordenes.get(order._id)!.pagado,
+      pagado: porItem.get(item._id)!.pagado,
+      enProceso: porItem.get(item._id)!.reservadoU > 0,
+      itemId: item._id,
+      ...libreDe(porItem.get(item._id)!),
     };
   });
 
@@ -191,5 +276,15 @@ export async function cuentaConPedidos(
     pagados,
     filas,
     descuentoDe,
+    porItem,
+  };
+}
+
+/** What is left to pay of an item by items, and the fraction of it still free (nothing when paid or bonificado). */
+function libreDe(e: EstadoItem): { falta: number; libre: { numerador: number; denominador: number } } {
+  if (e.pagado || e.neto <= 0) return { falta: 0, libre: { numerador: 0, denominador: 1 } };
+  return {
+    falta: Math.max(0, e.neto - e.pagadoM - e.reservadoM),
+    libre: fraccionDeUnidades(UNIDAD - e.pagadoU - e.reservadoU),
   };
 }

@@ -9,9 +9,9 @@ type Args = Record<string, unknown>;
 const mut = <R = unknown>(name: string) => makeFunctionReference<"mutation", Args, R>(name);
 const qry = <R = unknown>(name: string) => makeFunctionReference<"query", Args, R>(name);
 
-type ItemPersona = { itemId: Id<"orderItems">; nombre: string; cantidad: number; monto: number; compartido: boolean; bonificado: boolean; pagado: boolean };
+type ItemPersona = { itemId: Id<"orderItems">; nombre: string; cantidad: number; monto: number; compartido: boolean; bonificado: boolean; pagado: boolean; enProceso: boolean; falta: number };
 type PorPersona = {
-  personas: { id: Id<"sessionPersons">; nombre: string; items: ItemPersona[]; subtotal: number }[];
+  personas: { id: Id<"sessionPersons">; nombre: string; items: ItemPersona[]; subtotal: number; falta: number }[];
   sinAsignar: { itemId: Id<"orderItems">; nombre: string; neto: number; bonificado: boolean; pagado: boolean }[];
 };
 type Cuenta = { items: unknown[]; consumo: number; descuentos: number; pagado: number; enProceso: number; saldo: number; porPersona?: PorPersona };
@@ -22,6 +22,7 @@ const api = {
   crearComensal: mut<{ id: Id<"sessionPersons"> }>("personas:crearComensal"),
   asignar: mut("personas:asignar"),
   asignarComensal: mut("personas:asignarComensal"),
+  pedirPago: mut("pagosMesa:pedirPago"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
   aceptar: mut("mesas:aceptar"),
   cuentaMozo: qry<Cuenta | null>("comandas:cuenta"),
@@ -34,8 +35,8 @@ const MSG = {
   repetido: "Ya hay alguien con ese nombre en la mesa.",
   sinSesion: "La mesa no está abierta.",
   anulado: "Ese ítem está anulado: no se le puede asignar a nadie.",
-  pagado: "Ese ítem ya está pagado: no se puede cambiar a quién se le asigna.",
-  enPago: "Hay un pago en curso en la mesa: no se puede cambiar a quién se le asigna un ítem.",
+  pagado: "Ese ítem ya está pagado, total o parcialmente: no se puede cambiar a quién se le asigna.",
+  enPago: "Ese ítem tiene un pago en curso: no se puede cambiar a quién se le asigna.",
   persona: "Esa persona no es de esta mesa.",
   permiso: "No tenés permiso para esto",
   tope: "La mesa ya tiene el máximo de 30 personas.",
@@ -71,7 +72,7 @@ describe("S2: personas de la sesión", () => {
   it("the waiter creates a trimmed name and the bill lists it", async () => {
     const { f, mesa3 } = await mesa();
     const { id } = await f.as("mozo").mutation(api.crear, { mesaId: mesa3, nombre: "  María " });
-    expect((await cuentaDe(f, mesa3)).porPersona).toEqual({ personas: [{ id, nombre: "María", items: [], subtotal: 0 }], sinAsignar: [] });
+    expect((await cuentaDe(f, mesa3)).porPersona).toEqual({ personas: [{ id, nombre: "María", items: [], subtotal: 0, falta: 0 }], sinAsignar: [] });
   });
 
   it("accepts 1 and 30 chars and rejects empty, blank and 31 chars, leaving the people unchanged", async () => {
@@ -109,7 +110,7 @@ describe("S2: personas de la sesión", () => {
     const { f, mesa3, qr3 } = await mesa();
     const token = await comensal(f, qr3);
     const { id } = await f.t.mutation(api.crearComensal, { qrId: qr3, token, nombre: "Lauti" });
-    expect((await f.t.query(api.cuentaComensal, { qrId: qr3, token }))!.porPersona!.personas).toEqual([{ id, nombre: "Lauti", items: [], subtotal: 0 }]);
+    expect((await f.t.query(api.cuentaComensal, { qrId: qr3, token }))!.porPersona!.personas).toEqual([{ id, nombre: "Lauti", items: [], subtotal: 0, falta: 0 }]);
     await expectRejectedUnchanged(f, () => f.t.mutation(api.crearComensal, { qrId: qr3, token: "x".repeat(40), nombre: "Intruso" }), "NOT_FOUND");
     await expectRejectedUnchanged(f, () => f.t.mutation(api.crearComensal, { qrId: qr3, token, nombre: " lauti" }), "CONFLICT", MSG.repetido);
     await expectRejectedUnchanged(f, () => f.t.mutation(api.crearComensal, { qrId: qr3, token, nombre: "  " }), "INVALID_INPUT", MSG.vacio);
@@ -221,7 +222,7 @@ describe("S3 S4: asignar y cuenta por persona", () => {
     await asignar(f, mesa3, it, ps.slice(0, 2));
     let b = (await cuentaDe(f, mesa3)).porPersona!;
     expect(subtotales(b)).toEqual([450000, 450000, 0, 0]);
-    expect(b.personas[0].items).toEqual([{ itemId: it, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 1, monto: 450000, compartido: true, bonificado: false, pagado: false }]);
+    expect(b.personas[0].items).toEqual([{ itemId: it, nombre: "Milanesa", opciones: ["Jugosa", "Queso"], cantidad: 1, monto: 450000, compartido: true, bonificado: false, pagado: false, enProceso: false, falta: 450000 }]);
     await asignar(f, mesa3, it, ps);
     b = (await cuentaDe(f, mesa3)).porPersona!;
     expect(subtotales(b)).toEqual([225000, 225000, 225000, 225000]);
@@ -355,7 +356,7 @@ describe("S3 S4: asignar y cuenta por persona", () => {
     const token = await comensal(f, qr3);
     for (const cu of [await cuentaDe(f, mesa3), (await f.t.query(api.cuentaComensal, { qrId: qr3, token }))!]) {
       expect(Object.keys(cu).sort()).toEqual(["consumo", "descuentos", "enProceso", "items", "pagado", "saldo"]);
-      expect(Object.keys(cu.items[0] as object).sort()).toEqual(["anulado", "cantidad", "descuento", "nombre", "opciones", "pagado", "precioUnitario", "subtotal"]);
+      expect(Object.keys(cu.items[0] as object).sort()).toEqual(["anulado", "cantidad", "descuento", "enProceso", "falta", "itemId", "libre", "nombre", "opciones", "pagado", "precioUnitario", "subtotal"]);
     }
   });
 });
@@ -411,18 +412,19 @@ describe("S3: rechazos de la asignación", () => {
     await expectRejectedUnchanged(f, op(i1, "quitar"), "CONFLICT", MSG.pagado);
   });
 
-  it("the diner add is rejected while a payment is in process", async () => {
+  it("the diner add is rejected while a payment in process reserves that item (pago-por-items T2)", async () => {
     const { f, c, mesa3, qr3 } = await mesa();
     const o = await enviar(f, mesa3, [flan(c)]);
     const a = await persona(f, mesa3, "A");
     const token = await comensal(f, qr3);
-    await f.t.run((ctx) => ctx.db.insert("payments", { orderId: o, monto: 100000, moneda: "ARS", medio: "efectivo", estado: "pending", idempotencyKey: "k-x", creadoEn: 1, actualizadoEn: 1 }));
     const it = await itemId(f, o);
+    await f.t.mutation(api.pedirPago, { qrId: qr3, token, clave: "reserva-item-0000001", medio: "efectivo", forma: "items", seleccion: [{ itemId: it, numerador: 1, denominador: 1 }] });
     await expectRejectedUnchanged(f, () => f.t.mutation(api.asignarComensal, { qrId: qr3, token, itemId: it, personaId: a, accion: "sumar" }), "CONFLICT", MSG.enPago);
   });
 
-  it("rejects a paid item and, while a payment is in progress, any item", async () => {
-    const { f, c, mesa3 } = await mesa();
+  it("rejects a paid item and an item reserved by a payment in progress, but not the others", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const token = await comensal(f, qr3);
     const o1 = await enviar(f, mesa3, [flan(c)]);
     const o2 = await enviar(f, mesa3, [flan(c)]);
     const a = await persona(f, mesa3, "A");
@@ -435,7 +437,10 @@ describe("S3: rechazos de la asignación", () => {
     await pago(o1, 300000, "approved");
     await expectRejectedUnchanged(f, () => asignar(f, mesa3, pagado, [a]), "CONFLICT", MSG.pagado);
     await asignar(f, mesa3, libre, [a]);
+    // A payment in process on the other order (no coverage of this item) does not block it any more.
     await pago(o2, 100000, "pending");
+    await asignar(f, mesa3, libre, []);
+    await f.t.mutation(api.pedirPago, { qrId: qr3, token, clave: "reserva-item-0000002", medio: "efectivo", forma: "items", seleccion: [{ itemId: libre, numerador: 1, denominador: 2 }] });
     await expectRejectedUnchanged(f, () => asignar(f, mesa3, libre, []), "CONFLICT", MSG.enPago);
   });
 

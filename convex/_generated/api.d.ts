@@ -34,6 +34,7 @@ import type * as _lib_mpApi from "../_lib/mpApi.js";
 import type * as _lib_mpFirma from "../_lib/mpFirma.js";
 import type * as _lib_pagos from "../_lib/pagos.js";
 import type * as _lib_pagosMesa from "../_lib/pagosMesa.js";
+import type * as _lib_pagosMesaItems from "../_lib/pagosMesaItems.js";
 import type * as _lib_pagosMesaManual from "../_lib/pagosMesaManual.js";
 import type * as _lib_pagosMesaPago from "../_lib/pagosMesaPago.js";
 import type * as _lib_pagosMesaPedido from "../_lib/pagosMesaPedido.js";
@@ -134,6 +135,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/mpFirma": typeof _lib_mpFirma;
   "_lib/pagos": typeof _lib_pagos;
   "_lib/pagosMesa": typeof _lib_pagosMesa;
+  "_lib/pagosMesaItems": typeof _lib_pagosMesaItems;
   "_lib/pagosMesaManual": typeof _lib_pagosMesaManual;
   "_lib/pagosMesaPago": typeof _lib_pagosMesaPago;
   "_lib/pagosMesaPedido": typeof _lib_pagosMesaPedido;

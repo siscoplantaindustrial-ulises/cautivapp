@@ -4,6 +4,7 @@ import { allocate } from "./allocate";
 import { cuentaDeSesion } from "./cuenta";
 import { accessError } from "./errors";
 import { MESAS_MSG } from "./mesas";
+import { enlazarCobertura, liberarCobertura, type LineaCobertura, lineasDeForma, pagarCobertura, recortarLineas, registrarCobertura, type DetalleForma } from "./pagosMesaItems";
 import { movimientosDeSesion, reservasActivas } from "./pagosSesion";
 
 /**
@@ -44,9 +45,17 @@ export const PAGOS_MESA_MSG = {
     `El saldo cambió mientras elegías: ahora el monto es ${montoTexto(monto)}. Confirmalo para pagar.`,
 } as const;
 
-export type FormaPago = { forma: "todo" | "partes" | "monto"; monto?: number; propina?: number };
+/** pago-por-items: `persona` ({personaId}) and `items` ({seleccion}) next to todo, partes and monto. */
+export type FormaPago = DetalleForma & { forma: "todo" | "partes" | "monto" | "persona" | "items"; monto?: number; propina?: number };
 export type Division = { partes: number; pagadas: number; enCurso: number; faltan: number };
 export type Cotizacion = { monto: number; propina: number; total: number };
+/** What a quote of any form says: the amount and, for persona / items, what it covers of each item. */
+export type CotizacionForma = Cotizacion & {
+  /** The coverage of the payment (empty for todo, partes, monto). */
+  lineas: LineaCobertura[];
+  /** The saldo disponible was lower than the selection: the payment charges the saldo and covers the lines that fit. */
+  recortado: boolean;
+};
 
 const entero = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
 
@@ -66,6 +75,7 @@ export function validarPropina(propina: number | undefined, monto: number): numb
  * by the parts that are left. Nothing is written.
  */
 export function cotizarPago(i: FormaPago & { disponible: number; division: Division | null }): Cotizacion {
+  if (i.forma === "persona" || i.forma === "items") throw accessError("INTERNAL");
   let monto: number;
   if (i.forma === "monto") {
     if (!entero(i.monto) || i.monto <= 0) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.monto);
@@ -84,6 +94,25 @@ export function cotizarPago(i: FormaPago & { disponible: number; division: Divis
   }
   const propina = validarPropina(i.propina, monto);
   return { monto, propina, total: monto + propina };
+}
+
+/**
+ * Any form, with the database: todo, partes and monto go through `cotizarPago`. By person or by items the selection is
+ * validated and priced (`lineasDeForma`) and S7 "el saldo manda" applies: the amount is min(selection, saldo disponible);
+ * when the saldo cuts it, the payment covers the lines that fit and the rest of the money is a plain amount payment.
+ * Nothing is written.
+ */
+export async function cotizarForma(db: DatabaseReader, sesion: Doc<"tableSessions">, estado: EstadoPago, a: FormaPago): Promise<CotizacionForma> {
+  if (a.forma !== "persona" && a.forma !== "items") {
+    return { ...cotizarPago({ ...a, disponible: estado.disponible, division: estado.division }), lineas: [], recortado: false };
+  }
+  const todas = await lineasDeForma(db, sesion._id, { forma: a.forma, personaId: a.personaId, seleccion: a.seleccion });
+  const seleccion = todas.reduce((x, l) => x + l.monto, 0);
+  if (estado.disponible <= 0) throw accessError("CONFLICT", PAGOS_MESA_MSG.sinSaldo);
+  const monto = Math.min(seleccion, estado.disponible);
+  if (monto <= 0) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.monto);
+  const propina = validarPropina(a.propina, monto);
+  return { monto, propina, total: monto + propina, lineas: recortarLineas(todas, monto), recortado: monto < seleccion };
 }
 
 /** The equal-parts state of a session (`null` = not split): paid parts and parts in progress (active part holds). */
@@ -147,7 +176,7 @@ export async function reservarPago(
   const sesion = await ctx.db.get(a.sessionId);
   if (sesion === null || sesion.estado !== "abierta") throw accessError("CONFLICT", MESAS_MSG.sinSesion);
   const estado = await estadoDePago(ctx.db, sesion);
-  const q = cotizarPago({ ...a, disponible: estado.disponible, division: estado.division });
+  const q = await cotizarForma(ctx.db, sesion, estado, a);
   if (a.montoConfirmado !== undefined && a.montoConfirmado !== q.monto) {
     return { ok: false, motivo: "saldo_cambio", monto: q.monto, mensaje: PAGOS_MESA_MSG.saldoCambio(q.monto) };
   }
@@ -159,6 +188,7 @@ export async function reservarPago(
     creadoEn: Date.now(),
     venceEn: a.venceEn,
   });
+  await registrarCobertura(ctx, a.sessionId, holdId, q.lineas);
   return { ok: true, holdId, monto: q.monto, propina: q.propina };
 }
 
@@ -173,6 +203,7 @@ async function reservaActiva(db: DatabaseWriter, id: Id<"balanceHolds">) {
 export async function consumirReserva(ctx: { db: DatabaseWriter }, id: Id<"balanceHolds">): Promise<void> {
   const hold = await reservaActiva(ctx.db, id);
   await ctx.db.patch(hold._id, { estado: "consumida", resueltaEn: Date.now() });
+  await pagarCobertura(ctx, hold._id);
   if (hold.parte === true) {
     const sesion = await ctx.db.get(hold.sessionId);
     if (sesion?.division !== undefined) {
@@ -188,6 +219,7 @@ export async function consumirReserva(ctx: { db: DatabaseWriter }, id: Id<"balan
 export async function liberarReserva(ctx: { db: DatabaseWriter }, id: Id<"balanceHolds">): Promise<void> {
   const hold = await reservaActiva(ctx.db, id);
   await ctx.db.patch(hold._id, { estado: "liberada", resueltaEn: Date.now() });
+  await liberarCobertura(ctx, hold._id);
 }
 
 /**
@@ -207,6 +239,7 @@ export async function liberarReservaDePago(
 /** Links the payment created for a hold (the payment also carries `balanceHoldId`). */
 export async function vincularPagoAReserva(ctx: { db: DatabaseWriter }, id: Id<"balanceHolds">, paymentId: Id<"payments">) {
   await ctx.db.patch(id, { paymentId });
+  await enlazarCobertura(ctx, id, paymentId);
 }
 
 /** L4: discounts and closing are rejected while a hold is active or a payment is in progress (any kind). */

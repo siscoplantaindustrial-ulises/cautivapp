@@ -643,6 +643,32 @@ export default defineSchema({
     .index("by_payment", ["paymentId"]),
 
   /**
+   * pago-por-items T2 (ADR-011, S5 S6): what a table payment covers of ONE item, kept next to its balance hold.
+   * `reservada` (the hold is active) → `pagada` (the payment was approved) | `liberada` (it failed, was cancelled or
+   * expired, or the approved payment was annulled). Only `reservada` and `pagada` count: R1, the active units of an
+   * item never exceed `UNIDAD` (lcm 1..30, so any 1/2..1/10 fraction and any 1/m share is a whole number of units).
+   * `monto` is the exact amount in cents this payment pays for the item (R2); the shares of an item add up to its net.
+   * `numerador`/`denominador`: what the payer picked (a person's share is 1/m). `personaId`: set when it was bought
+   * as a person's share. A payment with no rows is an amount payment (todo, partes, monto).
+   */
+  itemCoverage: defineTable({
+    sessionId: v.id("tableSessions"),
+    itemId: v.id("orderItems"),
+    holdId: v.id("balanceHolds"),
+    paymentId: v.optional(v.id("payments")),
+    personaId: v.optional(v.id("sessionPersons")),
+    numerador: v.number(),
+    denominador: v.number(),
+    unidades: v.number(),
+    monto: v.number(),
+    estado: v.union(v.literal("reservada"), v.literal("pagada"), v.literal("liberada")),
+    creadoEn: v.number(),
+    resueltaEn: v.optional(v.number()),
+  })
+    .index("by_session_estado", ["sessionId", "estado"])
+    .index("by_hold", ["holdId"]),
+
+  /**
    * S7 R7: a refund is a new movement that references its payment and never deletes it.
    * `pending` refunds reserve their amount until Mercado Pago answers.
    */

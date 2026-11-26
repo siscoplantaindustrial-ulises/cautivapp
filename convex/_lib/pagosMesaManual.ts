@@ -8,6 +8,7 @@ import { MESAS_MSG } from "./mesas";
 import { v } from "convex/values";
 import { assertMonto, assertTransicion, type MedioPago } from "./pagos";
 import { estadoDePago, type FormaPago, reservarPago, consumirReserva, vincularPagoAReserva } from "./pagosMesa";
+import { liberarCobertura } from "./pagosMesaItems";
 import { CLAVE, PAGOS_MESA_ONLINE_MSG, pedidoAncla } from "./pagosMesaPago";
 import { nuevaClave } from "./pagosOrden";
 
@@ -77,7 +78,7 @@ export async function cobrarManualMesa(
   if (estado.disponible <= 0) throw accessError("CONFLICT", MENSAJES_COBRO_MESA.sinSaldo);
 
   const now = Date.now();
-  const r = await reservarPago(ctx, { sessionId, forma: a.forma, monto: a.monto, propina: a.propina, venceEn: now });
+  const r = await reservarPago(ctx, { sessionId, forma: a.forma, monto: a.monto, personaId: a.personaId, seleccion: a.seleccion, propina: a.propina, venceEn: now });
   // Without `montoConfirmado` the reservation never asks for a new confirmation.
   if (!r.ok) throw accessError("INTERNAL");
   assertMonto(r.monto);
@@ -146,6 +147,8 @@ export async function anularCobroManual(
   await ctx.db.patch(pago._id, { estado: "annulled", anuladoPor: ctx.user._id, anuladoEn: now, motivoAnulacion: motivo, actualizadoEn: now });
   // A paid equal part goes back to the split ("faltan N de M" grows again).
   const hold = pago.balanceHoldId === undefined ? null : await ctx.db.get(pago.balanceHoldId);
+  // pago-por-items: what the payment covered of each item is free again (the items can be paid again).
+  if (hold !== null) await liberarCobertura(ctx, hold._id, ["pagada"]);
   if (hold?.parte === true && sesion.division !== undefined && sesion.division.pagadas > 0) {
     await ctx.db.patch(sesion._id, { division: { partes: sesion.division.partes, pagadas: sesion.division.pagadas - 1 } });
   }

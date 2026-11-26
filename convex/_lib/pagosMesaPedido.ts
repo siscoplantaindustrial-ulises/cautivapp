@@ -74,6 +74,8 @@ export async function pedirPagoMesa(
     sessionId: r.sesion._id,
     forma: a.forma,
     monto: a.monto,
+    personaId: a.personaId,
+    seleccion: a.seleccion,
     propina: a.propina,
     montoConfirmado: a.montoConfirmado,
     venceEn: Number.MAX_SAFE_INTEGER,

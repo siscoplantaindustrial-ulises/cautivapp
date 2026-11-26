@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
-import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
+import { cotizarForma, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
+import { detalleFormaArgs, formaValidator } from "./_lib/pagosMesaItems";
 import { anularCobroManual, cobrarManualMesa, medioMesaValidator } from "./_lib/pagosMesaManual";
 import { cancelarPedido as cancelarPedidoDeMesa, confirmarPedido as confirmarPedidoDeMesa, pedidosPendientes, pedirPagoMesa } from "./_lib/pagosMesaPedido";
 import { cancelarPagoMp as cancelarPagoMpDeMesa, iniciarPagoMesa, pagosMpAbiertos } from "./_lib/pagosMesaPago";
@@ -15,23 +16,26 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
  * amount. T2: `pagar` starts the Mercado Pago payment (hold + session payment + MP order).
  */
 
-const forma = v.union(v.literal("todo"), v.literal("partes"), v.literal("monto"));
+const forma = formaValidator;
 
 /** R1 S8 S13: the amount for a forma, with the tip kept apart; recalculated on every read. Null without access. */
 export const cotizar = publicQuery({
-  args: { qrId: v.string(), token: v.string(), forma, monto: v.optional(v.number()), propina: v.optional(v.number()) },
+  args: { qrId: v.string(), token: v.string(), forma, monto: v.optional(v.number()), propina: v.optional(v.number()), ...detalleFormaArgs },
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
     const estado = await estadoDePago(ctx.db, r.sesion);
-    const q = cotizarPago({
+    const { lineas, recortado, ...q } = await cotizarForma(ctx.db, r.sesion, estado, {
       forma: args.forma,
       monto: args.monto,
+      personaId: args.personaId,
+      seleccion: args.seleccion,
       propina: args.propina,
-      disponible: estado.disponible,
-      division: estado.division,
     });
-    return { ...q, disponible: estado.disponible, division: estado.division };
+    const base = { ...q, disponible: estado.disponible, division: estado.division };
+    if (args.forma !== "persona" && args.forma !== "items") return base;
+    // pago-por-items: `items` is what the payment covers of each item; `recortado`: the saldo cut the selection (S7).
+    return { ...base, items: lineas.map((l) => ({ itemId: l.itemId, numerador: l.numerador, denominador: l.denominador, monto: l.monto })), recortado };
   },
 });
 
@@ -146,6 +150,7 @@ export const pagar = publicMutation({
     forma,
     monto: v.optional(v.number()),
     propina: v.optional(v.number()),
+    ...detalleFormaArgs,
     montoConfirmado: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
@@ -169,6 +174,7 @@ export const cobrarManual = authMutation({
     forma,
     monto: v.optional(v.number()),
     propina: v.optional(v.number()),
+    ...detalleFormaArgs,
   },
   permission: "payments.register",
   handler: async (ctx, args) => {
@@ -197,6 +203,7 @@ export const pedirPago = publicMutation({
     forma,
     monto: v.optional(v.number()),
     propina: v.optional(v.number()),
+    ...detalleFormaArgs,
     montoConfirmado: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
