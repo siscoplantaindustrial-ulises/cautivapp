@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COMANDAS } from "@/bars/la-cautiva/textos-comandas";
@@ -13,7 +13,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { elegirNombreNuevo } from "@/lib/comandas/comanda";
-import { alternarPersona, itemsAsignables } from "@/lib/cuenta/cuenta";
+import { alternarPersona, esCambioAjeno, itemsAsignables } from "@/lib/cuenta/cuenta";
 
 /**
  * pago-por-items S3 S11: the waiter changes who each item goes to (several names = shared; none = "de la mesa"). A covered
@@ -27,6 +27,10 @@ export function AsignarMesa({ mesaId, cuenta, copy }: { mesaId: string; cuenta: 
   const [abierto, setAbierto] = useState(false);
   const [editando, setEditando] = useState<string | null>(null);
   const [elegidas, setElegidas] = useState<string[]>([]);
+  // the list the item had when the editor opened: the server rejects the save if it changed meanwhile
+  const [inicial, setInicial] = useState<string[]>([]);
+  const [recargar, setRecargar] = useState<string | null>(null);
+  const cambioAjeno = useRef(false);
   const [agregando, setAgregando] = useState(false);
   const [nombre, setNombre] = useState("");
   const [errorNombre, setErrorNombre] = useState<string | null>(null);
@@ -34,6 +38,16 @@ export function AsignarMesa({ mesaId, cuenta, copy }: { mesaId: string; cuenta: 
   const personas = cuenta.porPersona?.personas ?? [];
   const items = itemsAsignables(cuenta);
   const nombreDe = (id: string) => personas.find((p) => p.id === id)?.nombre ?? "";
+
+  // After a CONFLICT of the server: the editor starts again from what the live bill says now.
+  if (recargar !== null) {
+    const vivo = items.find((x) => x.itemId === recargar);
+    setRecargar(null);
+    if (vivo !== undefined) {
+      setElegidas(vivo.personaIds);
+      setInicial(vivo.personaIds);
+    }
+  }
 
   if (items.length === 0) return null;
   if (!abierto) {
@@ -132,10 +146,24 @@ export function AsignarMesa({ mesaId, cuenta, copy }: { mesaId: string; cuenta: 
                       disabled={accion.pendiente}
                       onClick={async () => {
                         const ok = await accion.correr(
-                          () => asignar({ mesaId: mesaId as Id<"tables">, itemId: i.itemId as Id<"orderItems">, personaIds: elegidas as Id<"sessionPersons">[] }),
+                          () =>
+                            asignar({
+                              mesaId: mesaId as Id<"tables">,
+                              itemId: i.itemId as Id<"orderItems">,
+                              personaIds: elegidas as Id<"sessionPersons">[],
+                              esperado: inicial as Id<"sessionPersons">[],
+                            }).catch((e: unknown) => {
+                              cambioAjeno.current = esCambioAjeno(e);
+                              throw e;
+                            }),
                           t.asignar.guardado,
                         );
                         if (ok) setEditando(null);
+                        else if (cambioAjeno.current) {
+                          // somebody else changed the item: reload the editor from the live bill (the message asks to review)
+                          cambioAjeno.current = false;
+                          setRecargar(i.itemId);
+                        }
                       }}
                     >
                       {accion.pendiente ? t.asignar.guardando : t.asignar.guardar}
@@ -152,6 +180,7 @@ export function AsignarMesa({ mesaId, cuenta, copy }: { mesaId: string; cuenta: 
                   onClick={() => {
                     setEditando(i.itemId);
                     setElegidas(i.personaIds);
+                    setInicial(i.personaIds);
                   }}
                 >
                   {t.asignar.cambiar}

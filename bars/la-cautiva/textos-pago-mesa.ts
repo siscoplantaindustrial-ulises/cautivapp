@@ -23,6 +23,7 @@ export const TEXTOS_PAGO_MESA = {
     nadie: "Nadie tiene nada pendiente de pago.",
     pagoLoDe: (nombre: string) => `Pago lo de ${nombre}`,
     ayuda: "Incluye su parte de lo que se comparte.",
+    yaPago: (nombre: string | null) => `${nombre ?? "Esa persona"} ya no tiene nada pendiente de pago. Elegí de nuevo.`,
   },
   /** pago-por-items S5 S6 S8: ítems sueltos y fracciones. */
   items: {
@@ -82,6 +83,7 @@ export const TEXTOS_PAGO_MESA = {
     ayudaMozo: "Con efectivo o tarjeta avisamos al mozo: viene a la mesa a cobrarte.",
   },
   calculando: "Calculando…",
+  sinMonto: "No se pudo calcular el monto",
   confirmar: (total: string) => `Pagar ${total} con Mercado Pago`,
   pedirMozo: (total: string, medio: "efectivo" | "tarjeta") => `Pedir al mozo cobrar ${total} en ${medio === "efectivo" ? "efectivo" : "tarjeta"}`,
   pedirNuevo: (total: string) => `Confirmar y pedir al mozo cobrar ${total}`,

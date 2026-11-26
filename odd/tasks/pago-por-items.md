@@ -21,11 +21,11 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S2, S3, S4, S8 | Backend for people and assignment: session people, item assignment (waiter and diner access), and the bill grouped by person with subtotals. gentle-ai-worker. Risk: item 2 (diner token writes) | — |
-| T2 | S5, S6, S7, S8, S9, S10 | Backend for paying by person or by items/fractions: quote, item reservations, all medios, saldo manda, mixing with partes/monto. Includes ADR-011. gentle-ai-worker. Risk: item 4 (concurrent reservations) | — |
-| T3 | S2, S3, S4, S5, S9, S11 | Waiter UI: "a nombre de" chip that stays selected in the comanda form, Cuenta tab grouped by person, reassigning items, and charging by person or items. gentle-ai-worker | — |
-| T4 | S3, S4, S5, S6, S11 | Diner UI: Mi mesa grouped by person, claim or share items, and pay by person or by items and fractions. gentle-ai-worker | — |
-| T5 | S1-S11 | Docs close: feature spec §5/§14 updated to what was built, the cuenta-en-vivo note, and the features README status with its SVG. gentle-ai-worker | — |
+| T1 | S2, S3, S4, S8 | Backend for people and assignment: session people, item assignment (waiter and diner access), and the bill grouped by person with subtotals. gentle-ai-worker. Risk: item 2 (diner token writes) | 817ab5b (verified, L5) |
+| T2 | S5, S6, S7, S8, S9, S10 | Backend for paying by person or by items/fractions: quote, item reservations, all medios, saldo manda, mixing with partes/monto. Includes ADR-011. gentle-ai-worker. Risk: item 4 (concurrent reservations) | 0b72c2e (verified, L6) |
+| T3 | S2, S3, S4, S5, S9, S11 | Waiter UI: "a nombre de" chip that stays selected in the comanda form, Cuenta tab grouped by person, reassigning items, and charging by person or items. gentle-ai-worker | 88e4b8e (L7) |
+| T4 | S3, S4, S5, S6, S11 | Diner UI: Mi mesa grouped by person, claim or share items, and pay by person or by items and fractions. gentle-ai-worker | cc3c527 (L8) |
+| T5 | S1-S11 | Docs close: feature spec §5/§14 updated to what was built, the cuenta-en-vivo note, and the features README status with its SVG. gentle-ai-worker | 05d6bcd (spec + cuenta-en-vivo note). README and SVG wait for the owner test and merge. |
 
 ## Log
 
@@ -73,3 +73,66 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
     - Other forms (todo, partes, monto) keep covering what remains.
   - Payment methods, tip, one open payment per access, closing and the discount locks behave exactly as in pago-en-mesa.
   - No receipt for now (S10).
+- L5 (T1 evidence, 26/11/2026):
+  - Writer added the `sessionPersons` table and `orderItems.personaIds`.
+  - New functions in `convex/personas.ts`:
+    - `crear` and `asignar` for the waiter, needing `orders.create`. `asignar` replaces the item's whole list of people.
+    - `crearComensal` and `asignarComensal` for diners, checked with `sesionDelAcceso`. `asignarComensal` adds or removes one person at a time and is idempotent.
+  - At most 30 people per session.
+  - `comandas:enviar` takes an optional `persona`, either an id or a name.
+  - `cuentaDeSesion` returns `porPersona` only when the session has people.
+  - The guard `itemAsignable` blocks reassignment while any payment is in process on the session. T2 must narrow it to item-level reservations.
+  - Checks:
+    - Independent verify passed S2, S3, S4 and S8, with no blockers.
+    - Full suite: 123 files, 1867 tests. tsc clean.
+    - Parent spot check: 55/55.
+  - Commit slice: 951 lines, past the ~400-line guide. Choose the delivery shape (chained PRs) when publishing.
+- L6 (T2 evidence, 26/11/2026):
+  - Writer added the forms `persona` {personaId} and `items` {seleccion:[{itemId,numerador,denominador}]}. They work in `cotizar`, MP `pagar`, `pedirPago` and `cobrarManual`. `confirmarPedido` takes no form: it confirms what the request already reserved.
+  - New table `itemCoverage`, one row per item and hold, with states `reservada` → `pagada` | `liberada`. Only the hold lifecycle and `anular` move it.
+  - Fractions are exact integers: `UNIDAD` = lcm(1..30).
+  - A second payment on a taken item gets CONFLICT with `itemIds`.
+  - Saldo manda: when saldo disponible cuts a selection, only the lines that fit are covered. The rest of the money is an amount payment.
+  - General payments cover what item-level payments did not, oldest first.
+  - A late approval after release is an amount payment.
+  - `itemAsignable` now blocks only covered items.
+  - Bill fields:
+    - Each item has `itemId`, `enProceso`, `falta` and `libre`, and `pagado` is item-level.
+    - `porPersona` has `falta` per person and per item.
+  - Accepted minors:
+    - A discount on an item after it was paid by item can leave other items shown as paid with saldo 0. There is no overpay and the identity holds.
+    - A remainder that can't be formed from 1/2..1/10 fractions is paid via todo, monto or persona.
+  - Checks:
+    - Independent verify passed S5-S10, with no blockers or majors.
+    - The verifier's 4 probe scenarios were added as tests (58 in pagosMesaItems.test.ts).
+    - Full suite: 124 files, 1926 tests. tsc clean.
+  - Slice total: 2363 lines.
+- L7 (T3 evidence, 26/11/2026):
+  - New backend query `pagosMesa:cotizarMesa`: the waiter's quote, needing `payments.register`. It shares the helper `cotizarDeSesion` with `cotizar`, whose behavior is unchanged. Risk: item 3 (shared quote code), so an independent verify is pending.
+  - Comanda form: "A nombre de" chips that stay selected (`components/comandas/a-nombre-de.tsx`).
+  - Shared grouped view `components/cuenta/cuenta-por-persona.tsx`, with an `acciones` slot for T4.
+  - Waiter `AsignarMesa`.
+  - `CobrarMesa` gained the persona and items forms. It re-quotes before charging, and on CONFLICT it removes the taken items.
+  - Checks:
+    - Full suite: 126 files, 1957 tests. tsc clean. eslint shows 0 errors.
+    - Parent spot check: 136/136.
+  - No visual or phone check was done (nothing was rendered).
+- L8 (T4 evidence, 26/11/2026):
+  - Mi mesa shows the grouped ticket. The diner can add a name, pick "Soy …" (kept in localStorage per access and never sent as identity), use "Es mío", and open "¿De quién es?" to add or remove people with `asignarComensal`.
+  - The pay flow adds "Lo de una persona" and "Ítems y fracciones", quoted with `cotizar` and shows a note when `recortado`. On CONFLICT it says "Alguien ya eligió o pagó: …" and drops those items.
+  - Checks:
+    - Full suite: 128 files, 1976 tests. tsc and eslint clean.
+    - Parent spot check: 77/77.
+  - Not rendered. A shared item repeats its claim controls in each sharer's group.
+  - Slice total: 4571 lines in 4 commits.
+- L9 (T3+T4 verification, 26/11/2026):
+  - Independent verify (risk item 3, the `cotizar` refactor): no blockers or majors. S2, S3, S4, S5, S6 and S9 are met. S11 is met by code reading only.
+  - The verifier reported 5 minors:
+    - Accepted: the "en proceso" tag in the ticket without people.
+    - Fixed:
+      - The waiter's idempotency key is reset when taken items are dropped.
+      - A selected item that became ineligible can be unticked again (waiter and diner).
+      - A person who already paid in full is reset with a message, and a quote CONFLICT outside the selection now shows a quote failure instead of a stuck "Calculando…".
+      - `personas:asignar` takes an optional `esperado` and answers CONFLICT when the item's list changed since the waiter started editing.
+  - After the fixes, a parent full run gave 128 files, 1987 tests, tsc clean.
+  - Pending: the owner's phone test with 2+ phones. Nothing was rendered.

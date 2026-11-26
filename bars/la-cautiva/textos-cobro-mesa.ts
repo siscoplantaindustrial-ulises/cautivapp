@@ -31,6 +31,7 @@ export const TEXTOS_COBRO_MESA = {
       elegir: "¿Lo de quién?",
       opcion: (nombre: string, monto: string) => `${nombre} · ${monto}`,
       nadie: "Nadie tiene nada pendiente de pago.",
+      yaNoDebe: "Esa persona ya no tiene nada pendiente de pago. Elegí a otra.",
       cobrando: (nombre: string) => `Cobrando lo de ${nombre}`,
     },
     /** pago-por-items S5 S6: cobrar ítems sueltos y fracciones. */

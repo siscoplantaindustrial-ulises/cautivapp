@@ -14,7 +14,7 @@ import { nuevaClave } from "@/lib/comandas/comanda";
 import { useSoy } from "@/components/mesa-comensal/use-soy";
 import { soyVigente } from "@/lib/mesa-comensal/soy";
 import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
-import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, type FormaDiner } from "@/lib/pago-mesa/por-items";
+import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
 import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
@@ -52,7 +52,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const cuenta = useQuery(api.mesas.cuenta, { qrId, token });
   const { soy: soyGuardado } = useSoy(qrId);
   const [forma, setForma] = useState<FormaDiner>("todo");
-  const [personaId, setPersonaId] = useState<string | null>(null);
+  const [personaElegida, setPersonaId] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<SeleccionItems>({});
   const [avisoItems, setAvisoItems] = useState<string | null>(null);
   const [textoMonto, setTextoMonto] = useState("");
@@ -123,6 +123,12 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       window.location.assign(urlCheckout);
     }
   }, [iniciado, urlCheckout]);
+
+  // S5: the person picked finished paying while choosing: back to «Soy» (if they still owe) or none, and say so (derived, so
+  // there is never a stuck $0 quote for someone who owes nothing).
+  const resuelta = forma === "persona" && cuenta ? resolverPersona(personaElegida, cuenta, soyVigente(soyGuardado, personasQueDeben(cuenta))) : null;
+  const personaId = resuelta ? resuelta.personaId : personaElegida;
+  const avisoPersona = resuelta?.reiniciada ? t.persona.yaPago(resuelta.nombre) : null;
 
   const montoLibre = forma === "monto" ? parsearPesos(textoMonto) : null;
   const disponible = estado?.disponible ?? 0;
@@ -425,9 +431,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
           {forma === "persona" && (cuenta ? <ElegirPersona cuenta={cuenta} personaId={personaId} alElegir={setPersonaId} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
           {forma === "items" && (cuenta ? <ElegirItems cuenta={cuenta} seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
-          {avisoItems !== null && (
+          {(avisoItems ?? avisoPersona) !== null && (
             <p role="alert" className="font-semibold text-danger">
-              {avisoItems}
+              {avisoItems ?? avisoPersona}
             </p>
           )}
 
@@ -582,7 +588,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                   ? t.iniciando
                   : t.pidiendo
                 : cotizacion === null
-                  ? t.calculando
+                  ? errorCotizacion !== null
+                    ? t.sinMonto
+                    : t.calculando
                   : medio === "mercadopago"
                     ? (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))
                     : aviso !== null

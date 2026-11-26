@@ -450,3 +450,49 @@ describe("S3: rechazos de la asignación", () => {
     await expectRejectedUnchanged(f, () => f.as("cocina").mutation(api.asignar, { mesaId: mesa3, itemId: it, personaIds: [] }), "FORBIDDEN", MSG.permiso);
   });
 });
+
+describe("S3: esperado (sin pisar un cambio de otro)", () => {
+  const conEsperado = (f: Fixture, mesaId: Id<"tables">, id: Id<"orderItems">, personaIds: Id<"sessionPersons">[], esperado: Id<"sessionPersons">[]) =>
+    f.as("mozo").mutation(api.asignar, { mesaId, itemId: id, personaIds, esperado });
+  const CAMBIO = "Alguien cambió de quién es este ítem; revisalo.";
+
+  it("with esperado equal to the current list (as a set, any order) it replaces it as always", async () => {
+    const { f, c, mesa3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const [a, b] = [await persona(f, mesa3, "A"), await persona(f, mesa3, "B")];
+    await asignar(f, mesa3, it, [a, b]);
+    await conEsperado(f, mesa3, it, [b], [b, a]);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([0, 300000]);
+    await conEsperado(f, mesa3, it, [], [b]);
+    expect((await cuentaDe(f, mesa3)).porPersona!.sinAsignar).toHaveLength(1);
+  });
+
+  it("an empty esperado matches an unassigned item", async () => {
+    const { f, c, mesa3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const a = await persona(f, mesa3, "A");
+    await persona(f, mesa3, "B");
+    await conEsperado(f, mesa3, it, [a], []);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([300000, 0]);
+  });
+
+  it("when somebody changed the item meanwhile it is a CONFLICT and nothing is written", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const [a, b] = [await persona(f, mesa3, "A"), await persona(f, mesa3, "B")];
+    const token = await comensal(f, qr3);
+    await f.t.mutation(api.asignarComensal, { qrId: qr3, token, itemId: it, personaId: b, accion: "sumar" });
+    await expectRejectedUnchanged(f, () => conEsperado(f, mesa3, it, [a], []), "CONFLICT", CAMBIO);
+    await expectRejectedUnchanged(f, () => conEsperado(f, mesa3, it, [], [a]), "CONFLICT", CAMBIO);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([0, 300000]);
+  });
+
+  it("PRESERVE: without esperado the list is replaced whatever it was", async () => {
+    const { f, c, mesa3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const [a, b] = [await persona(f, mesa3, "A"), await persona(f, mesa3, "B")];
+    await asignar(f, mesa3, it, [b]);
+    await asignar(f, mesa3, it, [a]);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([300000, 0]);
+  });
+});

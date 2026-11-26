@@ -7,6 +7,7 @@ import {
   fraccionesLibres,
   itemElegible,
   itemIdsDeConflicto,
+  personaVigente,
   quitarTomados,
   seleccionAArgs,
 } from "./cobro-mesa";
@@ -63,6 +64,19 @@ describe("S5 S6: la selección", () => {
     expect(itemIdsDeConflicto({ data: { code: "CONFLICT", message: "m" } })).toEqual([]);
     expect(itemIdsDeConflicto(new Error("x"))).toEqual([]);
     expect(itemIdsDeConflicto(null)).toEqual([]);
+  });
+});
+
+describe("S5: la persona elegida sigue debiendo", () => {
+  const personas = [{ id: "a", falta: 500 }, { id: "b", falta: 0 }];
+  it("una persona que todavía debe sigue vigente", () => {
+    expect(personaVigente("a", personas)).toBe("a");
+  });
+  it("una que ya pagó todo, una que no existe o ninguna se descartan", () => {
+    expect(personaVigente("b", personas)).toBeNull();
+    expect(personaVigente("z", personas)).toBeNull();
+    expect(personaVigente(null, personas)).toBeNull();
+    expect(personaVigente("a", undefined)).toBeNull();
   });
 });
 

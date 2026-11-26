@@ -69,7 +69,7 @@ export function ElegirItems({
               <button
                 type="button"
                 aria-pressed={elegido}
-                disabled={deshabilitado || !elegible}
+                disabled={deshabilitado || (!elegible && !elegido)}
                 onClick={() => alCambiar(alternarItem(seleccion, i))}
                 className="flex min-h-14 w-full items-center justify-between gap-3 text-left disabled:opacity-60"
               >

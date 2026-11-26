@@ -254,3 +254,7 @@ export function armarCobroDetalle(i: {
   const args = i.forma === "persona" ? { forma: i.forma, personaId: i.personaId!, propina: p.propina } : { forma: i.forma, seleccion: seleccionAArgs(i.seleccion), propina: p.propina };
   return { ok: true, args, monto: i.monto };
 }
+
+/** S5: the chosen person only counts while they still owe something; otherwise the choice is dropped (null). */
+export const personaVigente = (id: string | null, personas: readonly { id: string; falta: number }[] | undefined): string | null =>
+  id !== null && (personas ?? []).some((p) => p.id === id && p.falta > 0) ? id : null;
