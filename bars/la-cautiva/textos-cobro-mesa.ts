@@ -69,6 +69,25 @@ export const TEXTOS_COBRO_MESA = {
     hechoCobrado: (total: string) => `Cobraste ${total}.`,
     hechoCancelado: "Pedido cancelado.",
   },
+  /** T10 (S19, L16): pending Mercado Pago payments of the table. The waiter can cancel them; there is no "Cobrado" (only Mercado Pago approves). */
+  pagosMp: {
+    titulo: "Pagos con Mercado Pago pendientes",
+    ayuda: "Los comensales los están pagando en Mercado Pago. Si se arrepienten o se trabó, Cancelar libera el monto; si Mercado Pago ya cobró, no se cancela.",
+    comensal: (n: number) => `Comensal ${n}`,
+    hora: (h: string) => `Iniciado a las ${h}`,
+    monto: "Monto",
+    propina: "Propina",
+    total: "Total",
+    estados: {
+      created: "Preparando el pago",
+      pending: "Esperando el pago en Mercado Pago",
+      processing: "Mercado Pago lo está procesando",
+    } as const,
+    cancelar: "Cancelar pago",
+    cancelando: "Cancelando…",
+    cancelandoEnMp: "Cancelando en Mercado Pago…",
+    hecho: "Cancelación pedida: se confirma con Mercado Pago antes de liberar el monto.",
+  },
   cuentaAtajo: "Ir a la cuenta",
   cobros: {
     titulo: "Cobros registrados",

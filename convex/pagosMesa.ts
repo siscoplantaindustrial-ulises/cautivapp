@@ -5,7 +5,7 @@ import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
 import { anularCobroManual, cobrarManualMesa, medioMesaValidator } from "./_lib/pagosMesaManual";
 import { cancelarPedido as cancelarPedidoDeMesa, confirmarPedido as confirmarPedidoDeMesa, pedidosPendientes, pedirPagoMesa } from "./_lib/pagosMesaPedido";
-import { iniciarPagoMesa } from "./_lib/pagosMesaPago";
+import { cancelarPagoMp as cancelarPagoMpDeMesa, iniciarPagoMesa, pagosMpAbiertos } from "./_lib/pagosMesaPago";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
@@ -35,14 +35,22 @@ export const cotizar = publicQuery({
   },
 });
 
-/** S12: "falta" at once (saldo with holds taken off), the split ("faltan 2 de 3") and the derived "pagada"; `pedidos`: the diner's own pending requests (S15 S17). */
+/**
+ * S12: "falta" at once (saldo with holds taken off), the split ("faltan 2 de 3") and the derived "pagada"; `pedidos`: the
+ * diner's own pending requests (S15 S17); `pagosMp` (T10, S19): the diner's own open Mercado Pago payment, with the checkout
+ * to continue while it can be paid (at most one: one open payment per diner access).
+ */
 export const estado = publicQuery({
   args: { qrId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
     // S15 S17: the diner's own pending efectivo / tarjeta request(s), to show "esperando al mozo" + Cancelar.
-    return { ...(await estadoDePago(ctx.db, r.sesion)), pedidos: await pedidosPendientes(ctx.db, r.sesion._id, r.acceso._id) };
+    return {
+      ...(await estadoDePago(ctx.db, r.sesion)),
+      pedidos: await pedidosPendientes(ctx.db, r.sesion._id, r.acceso._id),
+      pagosMp: await pagosMpAbiertos(ctx.db, r.sesion._id, r.acceso._id),
+    };
   },
 });
 
@@ -55,7 +63,8 @@ export const estadoDeMesa = authQuery({
     if (mesaId === null) return null;
     const s = await sesionAbierta(ctx.db, mesaId);
     // S15 S17: every pending efectivo / tarjeta request of the table (the waiter confirms or cancels them).
-    return s === null ? null : { ...(await estadoDePago(ctx.db, s)), pedidos: await pedidosPendientes(ctx.db, s._id) };
+    // T10 (S19): every open Mercado Pago payment of the table (who / when / amount) for the waiter's "Cancelar".
+    return s === null ? null : { ...(await estadoDePago(ctx.db, s)), pedidos: await pedidosPendientes(ctx.db, s._id), pagosMp: await pagosMpAbiertos(ctx.db, s._id) };
   },
 });
 
@@ -142,7 +151,7 @@ export const pagar = publicMutation({
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) throw accessError("NOT_FOUND");
-    return iniciarPagoMesa(ctx, r.sesion, args);
+    return iniciarPagoMesa(ctx, r, args);
   },
 });
 
@@ -226,6 +235,27 @@ export const cancelarMiPedido = publicMutation({
     if (r === null) throw accessError("NOT_FOUND");
     return cancelarPedidoDeMesa(ctx, args.pagoId, { sesionId: r.sesion._id, accesoId: r.acceso._id });
   },
+});
+
+/**
+ * pago-en-mesa T10 (S19): the diner who started a Mercado Pago payment cancels it (same access only; another diner of the
+ * table is FORBIDDEN, another table NOT_FOUND). The order is cancelled at Mercado Pago first, so a payment already charged
+ * is never lost: see `cancelarPagoMp` in `_lib/pagosMesaPago.ts`. `solicitada`: the result shows in `estado.pagosMp`.
+ */
+export const cancelarMiPagoMp = publicMutation({
+  args: { qrId: v.string(), token: v.string(), pagoId: v.id("payments") },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) throw accessError("NOT_FOUND");
+    return cancelarPagoMpDeMesa(ctx, args.pagoId, { sesionId: r.sesion._id, accesoId: r.acceso._id });
+  },
+});
+
+/** pago-en-mesa T10 (S19, L16): a waiter with `payments.register` cancels a pending Mercado Pago payment of the table, with the same rules. */
+export const cancelarPagoMp = authMutation({
+  args: { pagoId: v.id("payments") },
+  permission: "payments.register",
+  handler: (ctx, args) => cancelarPagoMpDeMesa(ctx, args.pagoId, null),
 });
 
 /**

@@ -570,10 +570,16 @@ export default defineSchema({
     /** The balance hold this payment consumes (session payments). */
     balanceHoldId: v.optional(v.id("balanceHolds")),
     /**
-     * pago-en-mesa S15 S17: the diner access that asked to pay with efectivo / tarjeta. Its presence
-     * marks the row as a diner payment request (pending until the waiter confirms or anyone cancels).
+     * pago-en-mesa S15 S17: the diner access that asked to pay with efectivo / tarjeta (a payment request,
+     * pending until the waiter confirms or anyone cancels), or (T10, S19) that started a Mercado Pago payment
+     * of the table (one open per access). A request is told apart by its `medio`.
      */
     accesoId: v.optional(v.id("tableAccesses")),
+    /**
+     * pago-en-mesa T10 (S19): a cancel of this pending Mercado Pago payment was asked at `en`; the order is
+     * cancelled at Mercado Pago first. `rechazo` is why it did not end cancelled (already charged, no answer).
+     */
+    cancelacion: v.optional(v.object({ en: v.number(), rechazo: v.optional(v.string()) })),
     /** R7: the tip, in cents, kept apart from `monto` (never part of the sale nor of the saldo). */
     propina: v.optional(v.number()),
     /** recibo-pdf: the receipt issued for this payment once settled. */

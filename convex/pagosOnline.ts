@@ -1,9 +1,10 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
-import { consultarOrden, crearOrden as crearOrdenMp, MpApiError, type MpOrden } from "./_lib/mpApi";
+import { cancelarOrden as cancelarOrdenMp, consultarOrden, crearOrden as crearOrdenMp, MpApiError, type MpOrden } from "./_lib/mpApi";
 import { aplicarPago } from "./_lib/pagosProceso";
-import { esperaPago, pagoOnlineDisponible, VENCE_MS, vencerIntento } from "./_lib/pagosOrden";
+import { PAGOS_MESA_ONLINE_MSG } from "./_lib/pagosMesaPago";
+import { esperaPago, pagoOnlineDisponible, VENCE_MESA_MS, VENCE_MS, vencerIntento } from "./_lib/pagosOrden";
 import { internalRecordAction, internalRecordQuery, internalWebhookMutation, publicQuery } from "./_lib/wrappers";
 import { ordenValidator } from "./pagosProceso";
 
@@ -66,7 +67,9 @@ export const crearOrden = internalRecordAction({
     if (sitio === "") return fallar("SITE_URL no está configurado.");
     const datos: { titulo: string; ruta: string } | null = await ctx.runQuery(internal.pagosOnline.datosPedido, { recordId: p.orderId });
     if (datos === null) return fallar("El pedido no admite pago online.");
-    const venceEn = Date.now() + VENCE_MS;
+    // pago-en-mesa T10 (L16): a table payment lives 15 minutes; take-away and viandas keep 30.
+    const duracionMs = p.sessionId !== undefined ? VENCE_MESA_MS : VENCE_MS;
+    const venceEn = Date.now() + duracionMs;
     try {
       const orden = await crearOrdenMp({
         token,
@@ -76,7 +79,7 @@ export const crearOrden = internalRecordAction({
         // pago-en-mesa: a table payment charges its tip too (kept apart in our books).
         monto: p.monto + (p.propina ?? 0),
         backUrl: `${sitio}${datos.ruta}`,
-        duracionMs: VENCE_MS,
+        duracionMs,
       });
       await ctx.runMutation(internal.pagosOnline.preferenciaCreada, {
         paymentId: p._id,
@@ -160,5 +163,54 @@ export const aplicarVencimiento = internalWebhookMutation({
   handler: async (ctx, { paymentId, orden }): Promise<void> => {
     await aplicarPago(ctx, orden);
     await vencerIntento(ctx, paymentId);
+  },
+});
+
+/**
+ * pago-en-mesa T10 (S19): cancels the Mercado Pago order of a pending table payment. Never assumes: it asks
+ * Mercado Pago to cancel, then READS the order back (a failed cancel means it may already be charged) and hands
+ * the real state to `cancelacionAplicada`, which applies it like any notification (cancelled, or approved through
+ * the normal path). If the order cannot be read nothing changes and the diner is told to try again (ADR-004).
+ */
+export const cancelarOrden = internalRecordAction({
+  table: "payments",
+  handler: async (ctx): Promise<void> => {
+    const p = ctx.record as Doc<"payments">;
+    if (p.estado !== "pending" || p.mpOrderId === undefined) return;
+    const resolver = async (orden: MpOrden | null, error?: string): Promise<void> => {
+      await ctx.runMutation(internal.pagosOnline.cancelacionAplicada, { paymentId: p._id, orden: orden ?? undefined, error });
+    };
+    const token = process.env.MP_ACCESS_TOKEN ?? "";
+    if (token === "") return resolver(null, PAGOS_MESA_ONLINE_MSG.noConfirmado);
+    let fallo: string | undefined;
+    try {
+      await cancelarOrdenMp({ token, orderId: p.mpOrderId, idempotencyKey: `cancelar:${p._id}` });
+    } catch {
+      fallo = PAGOS_MESA_ONLINE_MSG.noConfirmado; // maybe already charged: the real state decides below
+    }
+    let orden: MpOrden;
+    try {
+      orden = await consultarOrden({ token, orderId: p.mpOrderId });
+    } catch {
+      return resolver(null, PAGOS_MESA_ONLINE_MSG.noConfirmado);
+    }
+    await resolver(orden, fallo);
+  },
+});
+
+/**
+ * Applies what Mercado Pago reported after a cancel (as if notified: R1 R3 R5; a charged order is approved,
+ * a cancelled one is released), then records why it did not end cancelled, if so.
+ */
+export const cancelacionAplicada = internalWebhookMutation({
+  args: { paymentId: v.id("payments"), orden: v.optional(ordenValidator), error: v.optional(v.string()) },
+  handler: async (ctx, { paymentId, orden, error }): Promise<void> => {
+    if (orden !== undefined) await aplicarPago(ctx, orden);
+    const p = await ctx.db.get(paymentId);
+    if (p === null || p.cancelacion === undefined) return;
+    if (p.estado === "cancelled" || p.estado === "expired" || p.estado === "rejected") return;
+    const cobrado = p.estado === "approved" || p.estado === "partially_refunded" || p.estado === "refunded";
+    const rechazo = cobrado ? PAGOS_MESA_ONLINE_MSG.cobrado : p.estado === "processing" ? PAGOS_MESA_ONLINE_MSG.procesando : (error ?? PAGOS_MESA_ONLINE_MSG.noConfirmado);
+    await ctx.db.patch(p._id, { cancelacion: { en: p.cancelacion.en, rechazo }, actualizadoEn: Date.now() });
   },
 });

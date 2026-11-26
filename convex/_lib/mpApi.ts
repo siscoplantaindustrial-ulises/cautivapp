@@ -130,6 +130,16 @@ export async function consultarOrden(x: { token: string; orderId: string }): Pro
 }
 
 /**
+ * pago-en-mesa T10 (S19): cancels an order that was not paid yet (`POST /v1/orders/{id}/cancel`, no body,
+ * idempotent by key). Mercado Pago answers an error when the order is no longer cancellable (already
+ * processed): the caller must then read the real state with `consultarOrden`, never assume it was cancelled.
+ * The body of a success is not trusted either: the caller reads the order again.
+ */
+export async function cancelarOrden(x: { token: string; orderId: string; idempotencyKey: string }): Promise<void> {
+  await llamar(x.token, `/v1/orders/${idDeOrden(x.orderId)}/cancel`, { method: "POST", idempotencyKey: x.idempotencyKey });
+}
+
+/**
  * S7: refunds an order. Without `transaccion` the whole order is refunded (empty body); with
  * it, `monto` cents of that transaction. Returns the refund id when the API names one.
  */

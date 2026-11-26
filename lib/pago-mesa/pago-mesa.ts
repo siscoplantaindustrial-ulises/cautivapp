@@ -165,3 +165,58 @@ export function resultadoDelPedido(
   if (pedidos.some((p) => p.pagoId === visto.pagoId)) return null;
   return saldoAhora < visto.saldo ? "cobrado" : "cancelado";
 }
+
+/** Shape of `pagosMesa:estado.pagosMp`: the diner's own open Mercado Pago payment (T10, S19). */
+export type PagoMpAbierto = {
+  _id: string;
+  estado: "created" | "pending" | "processing" | string;
+  monto: number;
+  propina: number;
+  total: number;
+  checkoutUrl: string | null;
+  falloPreferencia: boolean;
+  /** A cancel was asked and Mercado Pago has not answered yet. */
+  cancelando: boolean;
+  /** Why the last cancel did not end cancelled (already charged, no answer). */
+  rechazo: string | null;
+};
+
+export type VistaPagoMpPropio = {
+  pagoId: string;
+  total: number;
+  monto: number;
+  propina: number;
+  /** "Seguir con el pago": the same checkout link, only while Mercado Pago can still take it. */
+  seguirUrl: string | null;
+  /** "Cancelar pago": not while it is being processed or a cancel is already on its way. */
+  puedeCancelar: boolean;
+  cancelando: boolean;
+  procesando: boolean;
+  /** The checkout is not ready (created) or no longer alive (expired by time, waiting for the release). */
+  sinCheckout: "preparando" | "no_responde" | "vencido" | null;
+  rechazo: string | null;
+};
+
+/**
+ * S19: the diner's own open Mercado Pago payment, read from the server (not only from the device, so it survives a reload,
+ * another browser and the return from Mercado Pago). While it is open Pagar is replaced by "Tenés un pago pendiente".
+ * One open per access: the first one is the one. Null when there is none.
+ */
+export function pagoMpPropio(pagos: readonly PagoMpAbierto[] | null | undefined): VistaPagoMpPropio | null {
+  const p = (pagos ?? [])[0];
+  if (p === undefined) return null;
+  const procesando = p.estado === "processing";
+  return {
+    pagoId: p._id,
+    total: p.total,
+    monto: p.monto,
+    propina: p.propina,
+    seguirUrl: p.estado === "pending" ? p.checkoutUrl : null,
+    puedeCancelar: !procesando && !p.cancelando,
+    cancelando: p.cancelando,
+    procesando,
+    sinCheckout:
+      p.estado === "created" ? (p.falloPreferencia ? "no_responde" : "preparando") : p.estado === "pending" && p.checkoutUrl === null ? "vencido" : null,
+    rechazo: p.rechazo,
+  };
+}

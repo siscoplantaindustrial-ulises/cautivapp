@@ -28,13 +28,14 @@ Existía (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo complet
 - R2. Partes iguales: saldo dividido por participantes con `allocate`; cada parte pagada se descuenta del saldo. La mesa guarda solo cuántas partes son y cuántas se pagaron; cada parte es `allocate(saldo disponible, partes que faltan)`, así las comandas nuevas las absorben las partes restantes. La fija el primero que elige partes iguales ("dividida en 3", "faltan 2 de 3") y se puede cambiar mientras no haya una parte pagada ni en curso.
 - R3. Un monto libre debe ser > 0 y ≤ saldo disponible (saldo − reservas activas).
 - R4. Iniciar un pago crea una reserva de saldo; dos pagos simultáneos nunca reservan más que el saldo.
-- R5. Una reserva no se libera por tiempo sin consultar antes el estado real del pago (ADR-004).
+- R5. Una reserva no se libera por tiempo sin consultar antes el estado real del pago (ADR-004). En una mesa, un pago de Mercado Pago sin terminar dura 15 minutos (take-away y viandas siguen con 30).
 - R6. Un pago aprobado después de liberada su reserva se acepta si hay saldo; si genera excedente, queda en revisión con aviso al dueño.
 - R7. La propina va aparte (`payments.propina`): no reduce saldo ni suma puntos. Mercado Pago cobra monto + propina.
 - R8. Cobro manual: idempotente, registra quién lo cargó. "Requiere caja abierta" queda diferido mientras caja-diaria está en pausa y vuelve con ella.
 - R9. La suma de pagos aprobados nunca supera el total exigible.
 - R10. Corregir un cobro manual: lo anula el encargado o el dueño (`payments.void`) con un motivo obligatorio (hasta 500 caracteres); queda auditado. El mozo no anula. Solo se anulan cobros manuales aprobados de una sesión abierta.
 - R12. Pedido de pago en efectivo o tarjeta: el comensal elige forma, monto y propina como con Mercado Pago, pero en vez de pagar online crea un pedido que espera al mozo. El monto queda reservado (R4) y no se libera por tiempo, así no se cobra doble. El pedido sigue hasta que el mozo toca "Cobrado" (queda un cobro aprobado y se consume la reserva) o alguien lo cancela (el comensal o el mozo; se libera la reserva). Cada comensal tiene un solo pedido abierto a la vez. Un pedido pendiente no se puede anular (R10): se cancela.
+- R13. Pago pendiente de Mercado Pago (S19): lo puede cancelar el comensal que lo inició o el mozo (`payments.register`). Primero se cancela la orden en Mercado Pago y se lee su estado real; si Mercado Pago ya cobró, la cancelación se rechaza con un mensaje claro y el pago se aprueba por el camino normal (nunca se pierde un cobro real). Recién con la orden cancelada el pago pasa a `cancelled`, se libera la reserva y se devuelve la parte si lo era. Cancelar no mueve plata. Cada comensal tiene un solo pago abierto de cualquier tipo: tocar Pagar de nuevo con un pago de Mercado Pago propio abierto devuelve ese mismo pago (mismo checkout), sin importar la clave ni el monto; para cambiar el monto se cancela primero. Un pedido de efectivo o tarjeta propio pendiente bloquea Pagar con Mercado Pago y al revés.
 - R11. Mesa "pagada": saldo 0, nada en proceso y algo pagado. Sigue abierta por si piden algo más y el mozo la cierra con un toque. Con una reserva activa o un pago en proceso no se puede cerrar la mesa ni aplicar, anular o aprobar un descuento.
 
 ## 6. Validaciones
@@ -53,6 +54,9 @@ Saldo cambió mientras elegía: se recalcula y se pide confirmar el nuevo monto.
 Reglas con test; pruebas financieras de `docs/testing.md` en verde.
 
 ## 11. Escenarios de prueba
+- Tocar Pagar por accidente, volver de Mercado Pago y cancelar → se cancela en Mercado Pago, se libera el monto.
+- Cancelar un pago que Mercado Pago ya cobró → se rechaza y el pago queda aprobado.
+- Tocar Pagar otra vez con un pago abierto → es el mismo pago, no una segunda orden.
 - $10.000 entre 3 → 3.333,34 + 3.333,33 + 3.333,33.
 - Dos personas pagan el saldo completo a la vez → una reserva, la otra recibe el saldo restante.
 - Reserva vencida con pago todavía en proceso → se consulta antes de liberar.
@@ -89,5 +93,11 @@ Pantallas (L12-L14, 26/11/2026):
 - Atajo `?pestana=cuenta`: la pantalla de la mesa del mozo (`/mozo/mesa/<id>`) abre directo en la pestaña Cuenta.
 
 API (T7): `pagosMesa:pedirPago` y `pagosMesa:cancelarMiPedido` (comensal); `pagosMesa:confirmarPedido` y `pagosMesa:cancelarPedido` (`payments.register`); `pagosMesa:cobrarManual` acepta `tarjeta`.
+
+Pago pendiente de Mercado Pago (T10, S19, L15-L16, 26/11/2026):
+- Decididas por el dueño: lo puede cancelar el comensal o el mozo ("El mozo también"; cancelar no mueve plata y, si Mercado Pago ya cobró, se rechaza); un pago de mesa sin terminar queda reservado 15 minutos y se consulta a Mercado Pago antes de liberar.
+- Comensal: al volver o recargar, si tiene un pago abierto (el servidor lo informa en `pagosMesa:estado.pagosMp`, no solo el dispositivo) ve "Tenés un pago pendiente con Mercado Pago" con "Seguir con el pago" (el mismo link) y "Cancelar pago"; mientras está abierto Pagar queda reemplazado por eso. Procesándose no se puede cancelar.
+- Mozo, Cuenta: sección "Pagos con Mercado Pago pendientes" (comensal, hora, monto) con "Cancelar pago", separada de "Quieren pagar"; no hay "Cobrado" para Mercado Pago.
+- API: `pagosMesa:cancelarMiPagoMp` (comensal) y `pagosMesa:cancelarPagoMp` (`payments.register`) devuelven `{ pagoId, estado, yaCancelado, solicitada }`; `solicitada` es que la orden se está cancelando en Mercado Pago y el resultado se ve en el estado del pago.
 
 Pendiente: probar en el celular (comensal, vuelta de Mercado Pago) y en la pantalla del mozo.

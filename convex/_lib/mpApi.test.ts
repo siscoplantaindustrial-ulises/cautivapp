@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MpApiError, centavosADecimal, consultarOrden, crearOrden, decimalACentavos, devolverOrden } from "./mpApi";
+import { MpApiError, cancelarOrden, centavosADecimal, consultarOrden, crearOrden, decimalACentavos, devolverOrden } from "./mpApi";
 
 type Call = { url: string; init: RequestInit };
 let calls: Call[] = [];
@@ -176,6 +176,23 @@ describe("Mercado Pago Orders client", () => {
       await devolverOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "r-2", transaccion: { id: "PAYTST01", monto: 25000 } }),
     ).toEqual({ id: "ORDTST01", status: "processed" });
     expect(json(calls[0])).toEqual({ transactions: [{ id: "PAYTST01", amount: "250.00" }] });
+  });
+
+  it("pago-en-mesa T10: cancelling an order is a POST to /cancel with an idempotency key and no body; a refusal throws with the status", async () => {
+    stubFetch(200, { id: "ORDTST01", status: "canceled" });
+    await cancelarOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "c-1" });
+    expect(calls[0].url).toBe("https://api.mercadopago.com/v1/orders/ORDTST01/cancel");
+    expect(calls[0].init.method).toBe("POST");
+    expect(headers(calls[0])).toMatchObject({ "X-Idempotency-Key": "c-1", Authorization: "Bearer t" });
+    expect(calls[0].init.body).toBeUndefined();
+    stubFetch(409, {});
+    const error = await cancelarOrden({ token: "t", orderId: "ORDTST01", idempotencyKey: "c-2" }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(MpApiError);
+    expect((error as MpApiError).status).toBe(409);
+    expect((error as MpApiError).message).not.toContain("Bearer");
+    calls = [];
+    await expect(cancelarOrden({ token: "t", orderId: "../x", idempotencyKey: "c-3" })).rejects.toBeInstanceOf(MpApiError);
+    expect(calls).toHaveLength(0);
   });
 
   it("S7: a refund answer without id or status throws; a bad order id never reaches the network", async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   clavePagoEnCurso,
+  pagoMpPropio,
   estadoDeDivision,
   guardarPagoEnCurso,
   leerPagoEnCurso,
@@ -146,5 +147,46 @@ describe("pago en curso guardado en el dispositivo", () => {
     expect(leerPagoEnCurso(roto, "q")).toBeNull();
     expect(() => guardarPagoEnCurso(roto, "q", "p")).not.toThrow();
     expect(() => olvidarPagoEnCurso(roto, "q")).not.toThrow();
+  });
+});
+
+describe("S19: el pago pendiente propio con Mercado Pago (viene del servidor)", () => {
+  const base = { _id: "p1", estado: "pending", monto: 400000, propina: 40000, total: 440000, checkoutUrl: "https://mp.test/checkout/ORD1", falloPreferencia: false, cancelando: false, rechazo: null };
+
+  it("sin pago abierto no hay nada que mostrar (se puede pagar)", () => {
+    expect(pagoMpPropio(undefined)).toBeNull();
+    expect(pagoMpPropio(null)).toBeNull();
+    expect(pagoMpPropio([])).toBeNull();
+  });
+
+  it("pendiente con checkout: 'Seguir con el pago' al mismo link y 'Cancelar pago'", () => {
+    expect(pagoMpPropio([base])).toEqual({
+      pagoId: "p1", total: 440000, monto: 400000, propina: 40000,
+      seguirUrl: "https://mp.test/checkout/ORD1", puedeCancelar: true, cancelando: false, procesando: false, sinCheckout: null, rechazo: null,
+    });
+  });
+
+  it("el checkout vencido por tiempo no se ofrece: solo cancelar", () => {
+    expect(pagoMpPropio([{ ...base, checkoutUrl: null }])).toMatchObject({ seguirUrl: null, sinCheckout: "vencido", puedeCancelar: true });
+  });
+
+  it("recién creado: preparando; si Mercado Pago falló, no responde; igual se puede cancelar", () => {
+    expect(pagoMpPropio([{ ...base, estado: "created", checkoutUrl: null }])).toMatchObject({ seguirUrl: null, sinCheckout: "preparando", puedeCancelar: true });
+    expect(pagoMpPropio([{ ...base, estado: "created", checkoutUrl: null, falloPreferencia: true }])).toMatchObject({ sinCheckout: "no_responde", puedeCancelar: true });
+  });
+
+  it("procesándose en Mercado Pago no se puede cancelar", () => {
+    expect(pagoMpPropio([{ ...base, estado: "processing" }])).toMatchObject({ procesando: true, puedeCancelar: false, seguirUrl: null });
+  });
+
+  it("con una cancelación en camino no se pide otra; si Mercado Pago la rechazó se muestra el motivo y se puede reintentar", () => {
+    expect(pagoMpPropio([{ ...base, cancelando: true }])).toMatchObject({ cancelando: true, puedeCancelar: false });
+    expect(pagoMpPropio([{ ...base, rechazo: "No pudimos cancelar el pago en Mercado Pago. Probá de nuevo en unos minutos." }])).toMatchObject({
+      puedeCancelar: true, cancelando: false, rechazo: "No pudimos cancelar el pago en Mercado Pago. Probá de nuevo en unos minutos.",
+    });
+  });
+
+  it("es un pago por comensal: se toma el primero", () => {
+    expect(pagoMpPropio([base, { ...base, _id: "p2" }])?.pagoId).toBe("p1");
   });
 });

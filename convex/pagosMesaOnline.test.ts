@@ -120,6 +120,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo));
+  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
+  return { qrId, token };
+}
+
 async function salon() {
   const f = await setup();
   const c = await cartaDePrueba(f);
@@ -264,11 +271,18 @@ describe("S1 S5: the diner starts a payment (hold + session payment + MP intent)
 
   it("two people pay the whole saldo at once → one hold; the other gets what is left (never more than the saldo)", async () => {
     const s = await mesaDe10000();
+    // T10 (S19): one open payment per diner access, so the second payer is another diner of the table.
+    const beto = await unirse(s.f, s.qr3, s.sessionId, "dispositivo-b-0002");
     const a = await pagar(s, { forma: "monto", monto: 400000 });
-    const b = await pagar(s, { forma: "todo" });
-    expect([a.monto, b.monto]).toEqual([400000, 600000]);
-    const c = await pagarRaw(s, { forma: "todo" }).catch((e: { data: unknown }) => e.data);
-    expect(c).toEqual({ code: "CONFLICT", message: MSG.sinSaldo });
+    const b = await s.f.t.mutation(api.pagar, { ...beto, clave: clave(), forma: "todo" });
+    expect(b.ok).toBe(true);
+    expect([a.monto, b.ok ? b.monto : 0]).toEqual([400000, 600000]);
+    const c = await s.f.t.mutation(api.pagar, { ...beto, clave: clave(), forma: "todo" }).catch((e: { data: unknown }) => e.data);
+    // Beto already has his payment open: he gets it back; a third diner is the one who finds nothing left.
+    expect(c).toMatchObject({ ok: true, pagoId: b.ok ? b.pagoId : undefined });
+    const carla = await unirse(s.f, s.qr3, s.sessionId, "dispositivo-c-0003");
+    const d = await s.f.t.mutation(api.pagar, { ...carla, clave: clave(), forma: "todo" }).catch((e: { data: unknown }) => e.data);
+    expect(d).toEqual({ code: "CONFLICT", message: MSG.sinSaldo });
     expect((await holdsDe(s.f)).reduce((x, h) => x + h.monto, 0)).toBe(1000000);
     expect(await holdsDe(s.f)).toHaveLength(2);
     expect(await pagosDe(s.f)).toHaveLength(2);
