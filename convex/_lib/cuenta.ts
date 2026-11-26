@@ -1,8 +1,9 @@
 import type { Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
-import { cobrosDelPedido, enProcesoDelPedido, pedidoCobrado } from "./cobros";
+import { cobrosDelPedido, enProcesoDelPedido, pedidoCobradoDirecto } from "./cobros";
 import { itemsDeSesion } from "./comandas";
 import { descuentoPorItem, descuentosAplicados } from "./descuentos";
+import { cubrirEnOrden, movimientosDeSesion } from "./pagosSesion";
 import { subtotal } from "./pedidos";
 import { calcularTotales } from "./totales";
 
@@ -18,6 +19,11 @@ import { calcularTotales } from "./totales";
  * is what is left: it is derived, never clamped. A negative saldo means the table paid more
  * than it consumes (e.g. an item was voided after being paid): it stays visible as a credit
  * instead of being hidden at 0, so the identity never breaks.
+ *
+ * pago-en-mesa (ADR-010): `enProceso` also holds the active balance holds and the session payments in
+ * process, `pagado` the session payments received. Their coverage of each order is derived here,
+ * oldest order first (`cubrirEnOrden`), so an order is paid when its own payments plus that share
+ * reach its total. A session credit nobody owes (over-coverage) shows as a negative saldo.
  *
  * descuentos-puntuales S4 S5 S9: the `aplicado` discounts of the session reduce each item
  * (`descuento`, whole cents, computed on read with `allocate`) and so each order's `saldo`;
@@ -60,7 +66,7 @@ export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSes
 export async function cuentaConPedidos(
   db: DatabaseReader,
   sessionId: Id<"tableSessions">,
-): Promise<{ cuenta: Cuenta; pedidos: SaldoPedido[] }> {
+): Promise<{ cuenta: Cuenta; pedidos: SaldoPedido[]; pagados: Set<Id<"orders">> }> {
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
   // S5: the discount of each row; an order's total is its items net of them.
@@ -69,12 +75,17 @@ export async function cuentaConPedidos(
   // Money per order (each order is paid on its own). `pagado` of an item: its order is fully
   // cobrado, net of refunds; a fully refunded order is not paid any more.
   const ordenes = new Map<Id<"orders">, { pagado: boolean }>();
-  const pedidos: SaldoPedido[] = [];
+  const propios: {
+    order: (typeof filas)[number]["order"];
+    c: { cobrado: number; devuelto: number };
+    enProcesoOrden: number;
+    total: number;
+  }[] = [];
   let cobrado = 0;
   let devuelto = 0;
   let enProceso = 0;
   for (const { order } of filas) {
-    if (ordenes.has(order._id)) continue;
+    if (propios.some((p) => p.order._id === order._id)) continue;
     const c = await cobrosDelPedido(ctx, order._id);
     cobrado += c.cobrado;
     devuelto += c.devuelto;
@@ -84,14 +95,34 @@ export async function cuentaConPedidos(
       (a, f, i) => (f.order._id === order._id && !f.anulado ? a + subtotal(f.item) - descuentoDe[i] : a),
       0,
     );
+    propios.push({ order, c, enProcesoOrden, total });
+  }
+
+  // pago-en-mesa: session payments and holds, and the share of the received ones each order gets.
+  const mesa = await movimientosDeSesion(db, sessionId);
+  cobrado += mesa.cobrado;
+  devuelto += mesa.devuelto;
+  enProceso += mesa.enProceso;
+  const { cubierto, sobrante } = cubrirEnOrden(
+    mesa.cobrado - mesa.devuelto,
+    propios.map((p) => p.total - (p.c.cobrado - p.c.devuelto)),
+  );
+
+  const pedidos: SaldoPedido[] = [];
+  const pagados = new Set<Id<"orders">>();
+  for (const [k, { order, c, enProcesoOrden, total }] of propios.entries()) {
     const completo = c.cobrado === 0 /* legacy `cobradoEn` carries no amount */ || c.cobrado - c.devuelto >= total;
+    const directo = completo && (await pedidoCobradoDirecto(ctx, order));
+    const porSesion = cubierto[k] > 0 && c.cobrado - c.devuelto + cubierto[k] >= total;
     pedidos.push({
       orderId: order._id,
       cancelado: order.estado === "cancelado",
       enProceso: enProcesoOrden,
-      saldo: total - (c.cobrado - c.devuelto) - enProcesoOrden,
+      // The session credit nobody owes (sobrante) lands on the last order, so the per-order saldos add up to the session's.
+      saldo: total - (c.cobrado - c.devuelto) - cubierto[k] - enProcesoOrden - (k === propios.length - 1 ? sobrante : 0),
     });
-    ordenes.set(order._id, { pagado: completo && (await pedidoCobrado(ctx, order)) });
+    ordenes.set(order._id, { pagado: directo || porSesion });
+    if (directo || porSesion) pagados.add(order._id);
   }
 
   // The split is already capped per item, so the sum is one exact discount (never above consumo).
@@ -126,5 +157,6 @@ export async function cuentaConPedidos(
       saldo: t.saldo - enProceso,
     },
     pedidos,
+    pagados,
   };
 }

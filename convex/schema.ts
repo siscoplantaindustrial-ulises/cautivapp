@@ -172,6 +172,11 @@ export default defineSchema({
     cerradaPor: v.optional(v.id("users")),
     cerradaEn: v.optional(v.number()),
     motivoCierre: v.optional(v.string()),
+    /**
+     * pago-en-mesa S3 (ADR-010): equal-parts split of the table. Only the number of parts and how
+     * many were paid; each part = allocate(saldo restante, partes restantes). Absent = not split.
+     */
+    division: v.optional(v.object({ partes: v.number(), pagadas: v.number() })),
   })
     .index("by_table_estado", ["tableId", "estado"])
     .index("by_estado", ["estado"]),
@@ -546,12 +551,23 @@ export default defineSchema({
     revision: v.optional(v.object({ motivo: v.string(), en: v.number(), codigo: v.optional(codigoRevisionValidator) })),
     /** R8: who loaded a manual payment. */
     registradoPor: v.optional(v.id("users")),
+    /**
+     * pago-en-mesa (ADR-010): a payment of the whole table session. `orderId` stays the anchor
+     * (an order of the session) so refunds and Mercado Pago code keep working by order; the rows
+     * with `sessionId` are NOT per-order payments: their coverage of each order is derived.
+     */
+    sessionId: v.optional(v.id("tableSessions")),
+    /** The balance hold this payment consumes (session payments). */
+    balanceHoldId: v.optional(v.id("balanceHolds")),
+    /** R7: the tip, in cents, kept apart from `monto` (never part of the sale nor of the saldo). */
+    propina: v.optional(v.number()),
     /** recibo-pdf: the receipt issued for this payment once settled. */
     reciboId: v.optional(v.id("recibos")),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
   })
     .index("by_order", ["orderId"])
+    .index("by_session", ["sessionId"])
     .index("by_external_reference", ["externalReference"])
     .index("by_mp_payment", ["mpPaymentId"])
     .index("by_mp_order", ["mpOrderId"])
@@ -561,6 +577,29 @@ export default defineSchema({
     .index("by_estado_actualizado", ["estado", "actualizadoEn"])
     // recibo-pdf S12: settled payments still without a receipt (retried by the reconciliation).
     .index("by_estado_recibo", ["estado", "reciboId", "actualizadoEn"]),
+
+  /**
+   * pago-en-mesa S5 (R4, ADR-010): a reservation of table saldo while a payment is in course.
+   * `activa` → `consumida` (the payment was approved) | `liberada` (it failed or expired, after
+   * checking the real payment state, R5). `monto` in cents, never above the saldo disponible when
+   * created. `parte`: it is one equal part of the split. `venceEn`: when it may be looked at for
+   * release; it never frees by time alone.
+   */
+  balanceHolds: defineTable({
+    sessionId: v.id("tableSessions"),
+    monto: v.number(),
+    estado: v.union(v.literal("activa"), v.literal("consumida"), v.literal("liberada")),
+    parte: v.optional(v.boolean()),
+    paymentId: v.optional(v.id("payments")),
+    creadoEn: v.number(),
+    venceEn: v.number(),
+    resueltaEn: v.optional(v.number()),
+  })
+    // Concurrency check: the active holds of one session.
+    .index("by_session_estado", ["sessionId", "estado"])
+    // Expiry sweep: active holds past `venceEn`.
+    .index("by_estado_vence", ["estado", "venceEn"])
+    .index("by_payment", ["paymentId"]),
 
   /**
    * S7 R7: a refund is a new movement that references its payment and never deletes it.
