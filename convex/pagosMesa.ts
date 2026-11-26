@@ -3,8 +3,8 @@ import type { Id } from "./_generated/dataModel";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarPago, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
-import { medioManualValidator } from "./_lib/pagosOrden";
-import { anularCobroManual, cobrarManualMesa } from "./_lib/pagosMesaManual";
+import { anularCobroManual, cobrarManualMesa, medioMesaValidator } from "./_lib/pagosMesaManual";
+import { cancelarPedido as cancelarPedidoDeMesa, confirmarPedido as confirmarPedidoDeMesa, pedidosPendientes, pedirPagoMesa } from "./_lib/pagosMesaPedido";
 import { iniciarPagoMesa } from "./_lib/pagosMesaPago";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
 
@@ -35,16 +35,18 @@ export const cotizar = publicQuery({
   },
 });
 
-/** S12: "falta" at once (saldo with holds taken off), the split ("faltan 2 de 3") and the derived "pagada". */
+/** S12: "falta" at once (saldo with holds taken off), the split ("faltan 2 de 3") and the derived "pagada"; `pedidos`: the diner's own pending requests (S15 S17). */
 export const estado = publicQuery({
   args: { qrId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
-    return r === null ? null : estadoDePago(ctx.db, r.sesion);
+    if (r === null) return null;
+    // S15 S17: the diner's own pending efectivo / tarjeta request(s), to show "esperando al mozo" + Cancelar.
+    return { ...(await estadoDePago(ctx.db, r.sesion)), pedidos: await pedidosPendientes(ctx.db, r.sesion._id, r.acceso._id) };
   },
 });
 
-/** The same state for the waiter, by table (the id comes from the URL, like `comandas:cuenta`). */
+/** The same state for the waiter, by table, with every pending request (the id comes from the URL, like `comandas:cuenta`). */
 export const estadoDeMesa = authQuery({
   args: { mesaId: v.string() },
   permission: "payments.register",
@@ -52,7 +54,8 @@ export const estadoDeMesa = authQuery({
     const mesaId = ctx.db.normalizeId("tables", args.mesaId);
     if (mesaId === null) return null;
     const s = await sesionAbierta(ctx.db, mesaId);
-    return s === null ? null : estadoDePago(ctx.db, s);
+    // S15 S17: every pending efectivo / tarjeta request of the table (the waiter confirms or cancels them).
+    return s === null ? null : { ...(await estadoDePago(ctx.db, s)), pedidos: await pedidosPendientes(ctx.db, s._id) };
   },
 });
 
@@ -89,8 +92,8 @@ export const dividirMesa = authMutation({
 });
 
 /**
- * pago-en-mesa T5 (S10 S11): the manual (efectivo / transferencia) payments of the table's open
- * session, oldest first, annulled ones included, with who registered each (and who annulled it and
+ * pago-en-mesa T5 (S10 S11): the manual (efectivo / transferencia / tarjeta) payments of the table's open
+ * session, oldest first, annulled ones and pending diner requests (S15) included, with who registered each (and who annulled it and
  * why). Mercado Pago payments are not listed. Null for a malformed id or a table without a session.
  */
 export const cobrosDeMesa = authQuery({
@@ -103,7 +106,7 @@ export const cobrosDeMesa = authQuery({
     if (s === null) return null;
     const pagos = await ctx.db.query("payments").withIndex("by_session", (q) => q.eq("sessionId", s._id)).collect();
     const nombre = async (id: Id<"users"> | undefined) => (id === undefined ? "" : ((await ctx.db.get(id))?.nombre ?? ""));
-    const manuales = pagos.filter((p) => p.medio === "efectivo" || p.medio === "transferencia").sort((a, b) => a.creadoEn - b.creadoEn);
+    const manuales = pagos.filter((p) => p.medio === "efectivo" || p.medio === "transferencia" || p.medio === "tarjeta").sort((a, b) => a.creadoEn - b.creadoEn);
     return Promise.all(
       manuales.map(async (p) => ({
         _id: p._id,
@@ -144,7 +147,7 @@ export const pagar = publicMutation({
 });
 
 /**
- * pago-en-mesa T3 (S10, R8 R9): the waiter registers efectivo or transferencia for the table's open
+ * pago-en-mesa T3 (S10, R8 R9; T7 S15: tarjeta too): the waiter registers efectivo, transferencia or tarjeta for the table's open
  * session: the whole saldo (`todo`), an equal part (`partes`) or an amount (`monto`), with an optional
  * tip kept apart (S8). The server computes the amount and never exceeds the saldo disponible. `clave`
  * makes a double tap return the first payment. The id comes from the URL, like `comandas:cuenta`.
@@ -152,7 +155,7 @@ export const pagar = publicMutation({
 export const cobrarManual = authMutation({
   args: {
     mesaId: v.string(),
-    medio: medioManualValidator,
+    medio: medioMesaValidator,
     clave: v.string(),
     forma,
     monto: v.optional(v.number()),
@@ -166,6 +169,62 @@ export const cobrarManual = authMutation({
     const s = await sesionAbierta(ctx.db, mesa._id);
     if (s === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
     return cobrarManualMesa(ctx, s._id, args);
+  },
+});
+
+/**
+ * pago-en-mesa T7 (S15 S16 S17): the diner asks to pay with efectivo or tarjeta. The server computes the
+ * amount (R1) and, in one mutation, reserves it (R4), creates a `pending` payment linked to the hold and
+ * calls the waiter ("Quiere pagar con efectivo: $ X", answerable with "Voy"). The hold is not freed by time;
+ * the waiter's `confirmarPedido` ("Cobrado") or a cancel resolves it. `clave` makes a retry return the same
+ * payment; one open request per diner. With `montoConfirmado` a changed saldo comes back as `saldo_cambio`.
+ */
+export const pedirPago = publicMutation({
+  args: {
+    qrId: v.string(),
+    token: v.string(),
+    clave: v.string(),
+    medio: v.union(v.literal("efectivo"), v.literal("tarjeta")),
+    forma,
+    monto: v.optional(v.number()),
+    propina: v.optional(v.number()),
+    montoConfirmado: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) throw accessError("NOT_FOUND");
+    return pedirPagoMesa(ctx, r, args);
+  },
+});
+
+/**
+ * pago-en-mesa T7 (S15): the waiter's "Cobrado". Confirms a pending request: approved with `registradoPor`,
+ * hold consumed (an equal part advances the split), llamado closed, `payments.register` audited. A double
+ * tap returns the first result (`yaCobrado`); a cancelled request is rejected.
+ */
+export const confirmarPedido = authMutation({
+  args: { pagoId: v.id("payments") },
+  permission: "payments.register",
+  handler: (ctx, args) => confirmarPedidoDeMesa(ctx, args.pagoId),
+});
+
+/**
+ * pago-en-mesa T7 (S17): a waiter with `payments.register` cancels a pending request: payment cancelled,
+ * hold released, llamado closed. Idempotent (`yaCancelado`); a confirmed request is rejected.
+ */
+export const cancelarPedido = authMutation({
+  args: { pagoId: v.id("payments") },
+  permission: "payments.register",
+  handler: (ctx, args) => cancelarPedidoDeMesa(ctx, args.pagoId, null),
+});
+
+/** pago-en-mesa T7 (S17): the diner who made the request (same access) cancels it, with the same effects. */
+export const cancelarMiPedido = publicMutation({
+  args: { qrId: v.string(), token: v.string(), pagoId: v.id("payments") },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) throw accessError("NOT_FOUND");
+    return cancelarPedidoDeMesa(ctx, args.pagoId, { sesionId: r.sesion._id, accesoId: r.acceso._id });
   },
 });
 

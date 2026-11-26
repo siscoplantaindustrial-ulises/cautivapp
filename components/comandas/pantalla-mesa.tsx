@@ -14,6 +14,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
+import { PedidosDePagoMesa } from "@/components/cuenta/pedidos-de-pago-mesa";
 import { CerrarMesaPagada, EstadoCobroMesa } from "@/components/cuenta/estado-cobro-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { AccionDescuento, ListaDescuentos } from "@/components/comandas/descuentos-mesa";
@@ -23,7 +24,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { buscarProductos } from "@/lib/carta/buscar";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { resumenDeMesa } from "@/lib/cobro-mesa/cobro-mesa";
+import { pedidosDePago, pestanaInicial, resumenDeMesa } from "@/lib/cobro-mesa/cobro-mesa";
 import { puedeDescontarItem } from "@/lib/descuentos/descuentos";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
@@ -90,7 +91,8 @@ export function PantallaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }
 }
 
 function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; sessionId: string; comensales: number; copy: BarCopy }) {
-  const [pestana, setPestana] = useState<Pestana>("cargar");
+  // S16: the llamado shortcut opens on Cuenta (`?pestana=cuenta`); mounted only on the client, so reading the URL is safe.
+  const [pestana, setPestana] = useState<Pestana>(() => (typeof window === "undefined" ? "cargar" : pestanaInicial(window.location.search)));
   const [aviso, setAviso] = useState<string | null>(null);
   // Only mounted once the query has answered on the client, so reading storage here is safe.
   const [comanda, setComanda] = useState<Comanda>(() =>
@@ -153,11 +155,13 @@ function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: st
   const [cobrado, setCobrado] = useState<number | null>(null);
   if (!cuenta) return <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>;
   const resumen = resumenDeMesa(estado ?? null);
+  const pedidos = pedidosDePago(estado?.pedidos, cobros);
   return (
     <div className="flex flex-col gap-4">
+      <PedidosDePagoMesa pedidos={pedidos} permisos={permisos} copy={copy} alCobrar={setCobrado} />
+      {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
       <TicketCuenta cuenta={cuenta} />
       {resumen && <EstadoCobroMesa resumen={resumen} pagado={cuenta.pagado} />}
-      {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
       {resumen?.puedeCobrar && estado && <CobrarMesa mesaId={mesaId} estado={estado} copy={copy} alCobrar={setCobrado} />}
       {cobros && <CobrosManualesMesa cobros={cobros} permisos={permisos} copy={copy} />}
       {resumen && <CerrarMesaPagada sessionId={sessionId} resumen={resumen} permisos={permisos} copy={copy} />}

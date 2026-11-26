@@ -65,12 +65,14 @@ export const codigoRevisionValidator = v.union(
   v.literal("pedido_al_retirar"),
 );
 
-export const MEDIOS = ["mercadopago", "efectivo", "transferencia"] as const;
+export const MEDIOS = ["mercadopago", "efectivo", "transferencia", "tarjeta"] as const;
 export type MedioPago = (typeof MEDIOS)[number];
 export const medioValidator = v.union(
   v.literal("mercadopago"),
   v.literal("efectivo"),
   v.literal("transferencia"),
+  // pago-en-mesa S15 (L13): one "Tarjeta" option, credit and debit are not told apart. Only table payments use it.
+  v.literal("tarjeta"),
 );
 
 /**

@@ -14,12 +14,17 @@ import { nuevaClave } from "@/lib/comandas/comanda";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
   estadoDeDivision,
+  MEDIOS,
+  pedidoPropio,
   propinaDeEleccion,
   PROPINAS_SUGERIDAS,
+  resultadoDelPedido,
   vistaDelEstado,
   vistaDelPago,
   type EleccionPropina,
   type Forma,
+  type Medio,
+  type PedidoPropio,
   type VistaPago,
 } from "@/lib/pago-mesa/pago-mesa";
 
@@ -34,12 +39,17 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const estado = useQuery(api.pagosMesa.estado, { qrId, token });
   const dividir = useMutation(api.pagosMesa.dividir);
   const pagar = useMutation(api.pagosMesa.pagar);
+  const pedirPago = useMutation(api.pagosMesa.pedirPago);
+  const cancelarMiPedido = useMutation(api.pagosMesa.cancelarMiPedido);
 
   const [abierto, setAbierto] = useState(false);
   const [forma, setForma] = useState<Forma>("todo");
   const [textoMonto, setTextoMonto] = useState("");
   const [participantes, setParticipantes] = useState("2");
   const [cambiandoDivision, setCambiandoDivision] = useState(false);
+  const [medio, setMedio] = useState<Medio>("mercadopago");
+  const [resultado, setResultado] = useState<{ tipo: "cobrado"; total: string } | { tipo: "cancelado" } | null>(null);
+  const [cancelando, setCancelando] = useState(false);
   const [propina, setPropina] = useState<EleccionPropina>({ tipo: "pct", pct: 0 });
   const [cotizacion, setCotizacion] = useState<Cotizacion | null>(null);
   const [errorCotizacion, setErrorCotizacion] = useState<string | null>(null);
@@ -52,6 +62,29 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const clave = useRef<{ firma: string; valor: string } | null>(null);
   const pedido = useRef(0);
   const redirigido = useRef(false);
+
+  const pedidoMozo = pedidoPropio(estado?.pedidos);
+  // S17: the request we last saw pending, to tell "cobrado" from "cancelado" once it disappears.
+  const visto = useRef<(PedidoPropio & { saldo: number }) | null>(null);
+  const canceladoPorMi = useRef(false);
+  const saldoActual = estado?.saldo ?? null;
+  const pedidoPagoId = pedidoMozo?.pagoId ?? null;
+  useEffect(() => {
+    if (saldoActual === null) return;
+    if (pedidoMozo !== null) {
+      visto.current = { ...pedidoMozo, saldo: saldoActual };
+      return;
+    }
+    const v = visto.current;
+    if (v === null) return;
+    visto.current = null;
+    const r = resultadoDelPedido({ pagoId: v.pagoId, saldo: v.saldo }, [], saldoActual);
+    if (r === "cobrado") setResultado({ tipo: "cobrado", total: formatearPesos(v.total) });
+    else if (!canceladoPorMi.current) setResultado({ tipo: "cancelado" });
+    canceladoPorMi.current = false;
+    // `pedidoMozo` is read through its id; its other fields do not change while it is pending
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoPagoId, saldoActual]);
 
   const pago = useQuery(api.pagosMesa.pago, pagoId === null ? "skip" : { qrId, token, pagoId: pagoId as Id<"payments"> });
   const vistaPago: VistaPago | null = pagoId === null ? null : vistaDelPago(pago ?? null);
@@ -125,9 +158,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     setError(null);
     try {
       // One key per intent, reused by retries and double taps; a changed choice is a new intent.
-      const firma = `${forma}|${montoLibre ?? ""}|${propinaCentavos}|${cotizacion.monto}`;
+      const firma = `${medio}|${forma}|${montoLibre ?? ""}|${propinaCentavos}|${cotizacion.monto}`;
       if (clave.current?.firma !== firma) clave.current = { firma, valor: nuevaClave() };
-      const r = await pagar({
+      const comun = {
         qrId,
         token,
         clave: clave.current.valor,
@@ -135,7 +168,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         ...(forma === "monto" && montoLibre !== null ? { monto: montoLibre } : {}),
         propina: propinaCentavos,
         montoConfirmado: cotizacion.monto,
-      });
+      };
+      // Mercado Pago keeps its flow; efectivo / tarjeta ask the waiter to collect (S15), same key reuse and S13 handling.
+      const r = medio === "mercadopago" ? await pagar(comun) : await pedirPago({ ...comun, medio });
       if (!r.ok) {
         // S13: nothing was charged; show the new amount and ask to confirm it again.
         setCotizacion({ monto: r.monto, propina: 0, total: r.monto });
@@ -143,16 +178,33 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         return;
       }
       clave.current = null;
-      redirigido.current = false;
-      setIniciado(true);
-      guardarPago(r.pagoId);
       setAviso(null);
+      setResultado(null);
+      if (medio === "mercadopago") {
+        redirigido.current = false;
+        setIniciado(true);
+        guardarPago(r.pagoId);
+      }
       setAbierto(false);
     } catch (e) {
       setError(mensajeDeError(e, erroresApi));
     } finally {
       enCurso.current = false;
       setOcupado(false);
+    }
+  }
+
+  async function cancelarPedido(p: PedidoPropio) {
+    setCancelando(true);
+    setError(null);
+    try {
+      canceladoPorMi.current = true;
+      await cancelarMiPedido({ qrId, token, pagoId: p.pagoId as Id<"payments"> });
+    } catch (e) {
+      canceladoPorMi.current = false;
+      setError(mensajeDeError(e, erroresApi));
+    } finally {
+      setCancelando(false);
     }
   }
 
@@ -163,6 +215,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
   function abrir() {
     setAbierto(true);
+    setResultado(null);
     setAviso(null);
     setError(null);
     setCambiandoDivision(false);
@@ -172,7 +225,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const totalAPagar = cotizacion === null ? 0 : cotizacion.monto + propinaCentavos;
 
   return (
-    <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-4`}>
+    <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-5`}>
       <h2 className="cartel text-2xl">{t.titulo}</h2>
       {vista.tipo === "cargando" ? (
         <p role="status" className="text-text-muted">
@@ -180,9 +233,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         </p>
       ) : (
         <>
-          <p className="flex items-baseline justify-between gap-3">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="text-text-muted">{t.falta}</span>
-            <span className="text-2xl font-semibold">{faltaTexto}</span>
+            <span className="whitespace-nowrap text-2xl font-semibold tabular-nums">{faltaTexto}</span>
           </p>
           {division.tipo === "fija" && <p className="text-sm text-text-muted">{t.partes.faltan(division.faltan, division.partes)}</p>}
         </>
@@ -190,6 +243,36 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
       {vistaPago !== null && vistaPago.tipo !== "cargando" && (
         <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} />
+      )}
+
+      {pedidoMozo !== null && (
+        <section aria-label={t.pedido.titulo} className="flex flex-col gap-3 rounded-xl border border-rule bg-surface p-4">
+          <h3 role="status" className="font-semibold">
+            {t.pedido.titulo}
+          </h3>
+          <p>{t.pedido.medio(pedidoMozo.medio)}</p>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="text-text-muted">{t.pedido.total}</span>
+            <span className="whitespace-nowrap text-2xl font-semibold tabular-nums">{formatearPesos(pedidoMozo.total)}</span>
+          </p>
+          <p className="text-sm text-text-muted">{t.pedido.detalle(formatearPesos(pedidoMozo.monto), formatearPesos(pedidoMozo.propina))}</p>
+          <p className="text-sm text-text-muted">{t.pedido.espera}</p>
+          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={cancelando} onClick={() => cancelarPedido(pedidoMozo)}>
+            {cancelando ? t.pedido.cancelando : t.pedido.cancelar}
+          </button>
+          <Avisos error={error} hecho={null} />
+        </section>
+      )}
+
+      {pedidoMozo === null && resultado !== null && (
+        <>
+          <p role="status" className={`font-semibold ${resultado.tipo === "cobrado" ? "text-success" : "text-text-muted"}`}>
+            {resultado.tipo === "cobrado" ? t.pedido.cobrado(resultado.total) : t.pedido.cancelado}
+          </p>
+          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={() => setResultado(null)}>
+            {t.pedido.listo}
+          </button>
+        </>
       )}
 
       {sinPagoEnCurso && vista.tipo === "pagada" && (
@@ -204,17 +287,17 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         </p>
       )}
 
-      {sinPagoEnCurso && vista.tipo === "pagable" && !abierto && (
-        <button type="button" className={`${botonPrincipal} min-h-12 self-start`} onClick={abrir}>
+      {sinPagoEnCurso && pedidoMozo === null && vista.tipo === "pagable" && !abierto && (
+        <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} onClick={abrir}>
           {t.boton}
         </button>
       )}
 
-      {abierto && vista.tipo === "pagable" && vistaPago === null && (
-        <div className="flex flex-col gap-4">
+      {abierto && pedidoMozo === null && vista.tipo === "pagable" && vistaPago === null && (
+        <div className="flex flex-col gap-5">
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {(["todo", "partes", "monto"] as const).map((f) => (
                 <button
                   key={f}
@@ -226,7 +309,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                     setAviso(null);
                     setError(null);
                   }}
-                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 px-3`}
                 >
                   {t.formas[f]}
                 </button>
@@ -241,7 +324,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                   <p className="font-semibold">{t.partes.dividida(division.partes)}</p>
                   <p className="text-text-muted">{division.libres > 0 ? t.partes.unaParte : t.partes.agotadas}</p>
                   {division.puedeCambiar ? (
-                    <button type="button" className={`${botonSecundario} min-h-12 self-start`} onClick={() => setCambiandoDivision(true)}>
+                    <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={() => setCambiandoDivision(true)}>
                       {t.partes.cambiar}
                     </button>
                   ) : (
@@ -264,7 +347,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                     />
                   </label>
                   <p className="text-sm text-text-muted">{t.partes.ayuda}</p>
-                  <button type="button" className={`${botonPrincipal} min-h-12 self-start`} disabled={ocupado} onClick={fijarDivision}>
+                  <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={fijarDivision}>
                     {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
                   </button>
                 </>
@@ -290,7 +373,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
             <>
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 font-semibold">{t.propina.titulo}</legend>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {PROPINAS_SUGERIDAS.map((pct) => {
                     const activa = propina.tipo === "pct" && propina.pct === pct;
                     return (
@@ -299,7 +382,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                         type="button"
                         aria-pressed={activa}
                         onClick={() => setPropina({ tipo: "pct", pct })}
-                        className={`${activa ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                        className={`${activa ? botonPrincipal : botonSecundario} min-h-12 px-3`}
                       >
                         {pct === 0 ? t.propina.sin : t.propina.pct(pct)}
                       </button>
@@ -309,7 +392,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                     type="button"
                     aria-pressed={propina.tipo === "libre"}
                     onClick={() => setPropina({ tipo: "libre", texto: "" })}
-                    className={`${propina.tipo === "libre" ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+                    className={`${propina.tipo === "libre" ? botonPrincipal : botonSecundario} min-h-12 px-3`}
                   >
                     {t.propina.otra}
                   </button>
@@ -335,7 +418,29 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                 )}
               </fieldset>
 
-              <dl className="flex flex-col gap-1 border-t border-rule pt-3">
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 font-semibold">{t.medios.titulo}</legend>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {MEDIOS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={medio === m}
+                      disabled={ocupado}
+                      onClick={() => {
+                        setMedio(m);
+                        setError(null);
+                      }}
+                      className={`${medio === m ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+                    >
+                      {t.medios[m]}
+                    </button>
+                  ))}
+                </div>
+                {medio !== "mercadopago" && <p className="text-sm text-text-muted">{t.medios.ayudaMozo}</p>}
+              </fieldset>
+
+              <dl className="flex flex-col gap-1.5 border-t border-rule pt-4">
                 <Fila nombre={t.resumen.monto} valor={formatearPesos(cotizacion.monto)} />
                 <Fila nombre={t.resumen.propina} valor={formatearPesos(propinaCentavos)} />
                 <Fila nombre={t.resumen.total} valor={formatearPesos(totalAPagar)} fuerte />
@@ -350,16 +455,26 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
           )}
           <Avisos error={error} hecho={null} />
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
-              className={`${botonPrincipal} min-h-12 flex-1`}
+              className={`${botonPrincipal} min-h-12 w-full sm:flex-1`}
               disabled={ocupado || cotizacion === null || errorPropina !== null || eligiendoDivision}
               onClick={confirmar}
             >
-              {ocupado ? t.iniciando : cotizacion === null ? t.calculando : (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))}
+              {ocupado
+                ? medio === "mercadopago"
+                  ? t.iniciando
+                  : t.pidiendo
+                : cotizacion === null
+                  ? t.calculando
+                  : medio === "mercadopago"
+                    ? (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))
+                    : aviso !== null
+                      ? t.pedirNuevo(formatearPesos(totalAPagar))
+                      : t.pedirMozo(formatearPesos(totalAPagar), medio)}
             </button>
-            <button type="button" className={botonSecundario} disabled={ocupado} onClick={() => setAbierto(false)}>
+            <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto`} disabled={ocupado} onClick={() => setAbierto(false)}>
               {t.cancelar}
             </button>
           </div>
@@ -371,9 +486,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
 function Fila({ nombre, valor, fuerte = false }: { nombre: string; valor: string; fuerte?: boolean }) {
   return (
-    <div className={`flex justify-between gap-3 ${fuerte ? "font-semibold" : "text-text-muted"}`}>
+    <div className={`flex justify-between gap-3 ${fuerte ? "text-lg " : ""}${fuerte ? "font-semibold" : "text-text-muted"}`}>
       <dt>{nombre}</dt>
-      <dd>{valor}</dd>
+      <dd className="whitespace-nowrap tabular-nums">{valor}</dd>
     </div>
   );
 }
@@ -386,7 +501,7 @@ function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPag
           <p role="status" className="font-semibold text-success">
             {t.pago.aprobado(total)}
           </p>
-          <button type="button" className={`${botonSecundario} min-h-12 self-start`} onClick={alTerminar}>
+          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={alTerminar}>
             {t.pago.listo}
           </button>
         </>
@@ -398,7 +513,7 @@ function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPag
           <p role="alert" className="font-semibold text-danger">
             {vista.tipo === "no_aprobado" ? t.pago.noAprobado : t.pago.noResponde}
           </p>
-          <button type="button" className={`${botonPrincipal} min-h-12 self-start`} onClick={alTerminar}>
+          <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} onClick={alTerminar}>
             {t.pago.reintentar}
           </button>
         </>
@@ -409,7 +524,7 @@ function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPag
           <p role="status" className="font-semibold">
             {iniciado ? t.pago.redirigiendo : t.pago.procesando}
           </p>
-          <a href={vista.url} className={`${botonPrincipal} min-h-12 self-start`}>
+          <a href={vista.url} className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`}>
             {t.pago.seguir}
             <span aria-hidden="true">→</span>
           </a>

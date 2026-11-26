@@ -9,7 +9,8 @@ Que la mesa se pague desde el celular, completa, en partes iguales o por monto, 
 - Pagar todo, partes iguales o un monto, con Mercado Pago.
 - Propina opcional: porcentajes sugeridos o monto libre.
 - Reservas de saldo durante el pago en curso (`balanceHolds`).
-- Cobro en efectivo o transferencia registrado por el mozo.
+- El comensal elige cómo paga: Mercado Pago, Efectivo o Tarjeta (una sola opción, sin distinguir crédito de débito).
+- Cobro en efectivo, tarjeta o transferencia registrado por el mozo.
 - Cierre de la mesa cuando el saldo llega a cero.
 
 ## 3. Fuera de alcance
@@ -33,6 +34,7 @@ Existía (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo complet
 - R8. Cobro manual: idempotente, registra quién lo cargó. "Requiere caja abierta" queda diferido mientras caja-diaria está en pausa y vuelve con ella.
 - R9. La suma de pagos aprobados nunca supera el total exigible.
 - R10. Corregir un cobro manual: lo anula el encargado o el dueño (`payments.void`) con un motivo obligatorio (hasta 500 caracteres); queda auditado. El mozo no anula. Solo se anulan cobros manuales aprobados de una sesión abierta.
+- R12. Pedido de pago en efectivo o tarjeta: el comensal elige forma, monto y propina como con Mercado Pago, pero en vez de pagar online crea un pedido que espera al mozo. El monto queda reservado (R4) y no se libera por tiempo, así no se cobra doble. El pedido sigue hasta que el mozo toca "Cobrado" (queda un cobro aprobado y se consume la reserva) o alguien lo cancela (el comensal o el mozo; se libera la reserva). Cada comensal tiene un solo pedido abierto a la vez. Un pedido pendiente no se puede anular (R10): se cancela.
 - R11. Mesa "pagada": saldo 0, nada en proceso y algo pagado. Sigue abierta por si piden algo más y el mozo la cierra con un toque. Con una reserva activa o un pago en proceso no se puede cerrar la mesa ni aplicar, anular o aprobar un descuento.
 
 ## 6. Validaciones
@@ -77,5 +79,15 @@ Decididas por el equipo:
 - El mozo también puede fijar o cambiar la división (`pagosMesa:dividirMesa`, `payments.register`), con las mismas reglas que el comensal.
 - La propina de los cobros manuales sigue la misma regla que la de Mercado Pago.
 - La anulación es un estado propio (`annulled`), no una devolución.
+
+Pantallas (L12-L14, 26/11/2026):
+- Comensal: al pagar elige Mercado Pago, Efectivo o Tarjeta. Con Efectivo o Tarjeta ve "esperando al mozo" con el monto y un botón Cancelar.
+- Mozo, aviso: llega como un llamado de la mesa, "Quiere pagar con efectivo: $ X", con "Voy" (ver llamar-mozo) y un atajo "Ir a la cuenta".
+- Mozo, Cuenta: arriba de todo, la sección "Quieren pagar" lista cada pedido con medio, monto, propina, total y hora, un botón grande "Cobrado" (idempotente; el doble toque cobra una sola vez) y "Cancelar". En "Cobros registrados" un pedido pendiente se ve distinto ("Esperando cobro", borde punteado) y no ofrece "Anular".
+- Cobro manual del mozo: medios Efectivo, Tarjeta y Transferencia.
+- Pantalla en el celular (~360 px): como mucho 2 botones de opción por fila (medio y forma apilados a ancho completo, propina de a 2), zonas táctiles de al menos 44 px de alto, separación cómoda y la acción principal a ancho completo.
+- Atajo `?pestana=cuenta`: la pantalla de la mesa del mozo (`/mozo/mesa/<id>`) abre directo en la pestaña Cuenta.
+
+API (T7): `pagosMesa:pedirPago` y `pagosMesa:cancelarMiPedido` (comensal); `pagosMesa:confirmarPedido` y `pagosMesa:cancelarPedido` (`payments.register`); `pagosMesa:cobrarManual` acepta `tarjeta`.
 
 Pendiente: probar en el celular (comensal, vuelta de Mercado Pago) y en la pantalla del mozo.

@@ -26,7 +26,7 @@ type Propio = {
 };
 type MesaListada = {
   _id: Id<"tables">;
-  sesion: { llamados: number; llamadosMotivos: { motivo: Motivo; texto: string | null }[] } | null;
+  sesion: { llamados: number; llamadosMotivos: { motivo: Motivo; texto: string | null; pagoId?: Id<"payments"> }[] } | null;
 };
 
 const api = {
@@ -495,5 +495,27 @@ describe("S8: aviso to every member with calls.attend", () => {
       ],
     });
     expect(mesas.find((m) => m._id === s.mesa5)?.sesion).toBeNull();
+  });
+
+  it("pago-en-mesa S16: salon.mesas marks the payment llamado with its pagoId and leaves a normal 'otro' unmarked", async () => {
+    const s = await salon();
+    ok(await llamar(s, "otro", { texto: "Quiere pagar con efectivo: $ 1,00" })); // same text, but not a payment request
+    const pagoId = await s.f.t.run(async (ctx) => {
+      const orderId = await ctx.db.insert("orders", { canal: "mesa", estado: "aceptado", sessionId: s.sessionId });
+      const id = await ctx.db.insert("payments", {
+        orderId, sessionId: s.sessionId, monto: 1000, propina: 0, moneda: "ARS", medio: "efectivo", estado: "pending",
+        idempotencyKey: "pedido-1", creadoEn: 1, actualizadoEn: 1,
+      } as never);
+      await ctx.db.insert("waiterCalls", {
+        sessionId: s.sessionId, tableId: s.mesa3, motivo: "otro", texto: "Quiere pagar con efectivo: $ 10,00", origen: "pantalla",
+        estado: "activo", pagoId: id, creadoEn: AHORA + 5000,
+      });
+      return id;
+    });
+    const l = (await s.f.as("mozo").query(api.mesas, {})).find((m) => m._id === s.mesa3)?.sesion?.llamadosMotivos;
+    expect(l).toHaveLength(2);
+    expect(l?.[0]).toEqual({ motivo: "otro", texto: "Quiere pagar con efectivo: $ 1,00" });
+    expect(l?.[0]).not.toHaveProperty("pagoId");
+    expect(l?.[1]).toEqual({ motivo: "otro", texto: "Quiere pagar con efectivo: $ 10,00", pagoId });
   });
 });

@@ -138,6 +138,9 @@ export const PUBLIC_MUTATIONS = [
   "pagosMesa:dividir",
   // pago-en-mesa T2: the diner starts a Mercado Pago payment of the table, guarded by the access token.
   "pagosMesa:pagar",
+  // pago-en-mesa T7 (S15 S17): the diner asks to pay with efectivo / tarjeta and cancels its own request, guarded by the access token.
+  "pagosMesa:pedirPago",
+  "pagosMesa:cancelarMiPedido",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",

@@ -1,4 +1,4 @@
-/** pago-en-mesa T4 (S1 S3 S4 S8 S12 S13): diner copy for paying the table from "Mi mesa". */
+/** pago-en-mesa T4/T8 (S1 S3 S4 S8 S12 S13 S15 S17): diner copy for paying the table from "Mi mesa". */
 export const TEXTOS_PAGO_MESA = {
   titulo: "Pagar la mesa",
   cargando: "Cargando el estado de pago…",
@@ -47,8 +47,31 @@ export const TEXTOS_PAGO_MESA = {
     propina: "Propina",
     total: "Total a pagar",
   },
+  medios: {
+    titulo: "¿Con qué pagás?",
+    mercadopago: "Mercado Pago",
+    efectivo: "Efectivo",
+    tarjeta: "Tarjeta",
+    ayudaMozo: "Con efectivo o tarjeta avisamos al mozo: viene a la mesa a cobrarte.",
+  },
   calculando: "Calculando…",
   confirmar: (total: string) => `Pagar ${total} con Mercado Pago`,
+  pedirMozo: (total: string, medio: "efectivo" | "tarjeta") => `Pedir al mozo cobrar ${total} en ${medio === "efectivo" ? "efectivo" : "tarjeta"}`,
+  pedirNuevo: (total: string) => `Confirmar y pedir al mozo cobrar ${total}`,
+  pidiendo: "Avisando al mozo…",
+  /** S17: the request waits for the waiter until someone cancels it; nothing is released by time. */
+  pedido: {
+    titulo: "El mozo ya viene a cobrarte",
+    medio: (medio: "efectivo" | "tarjeta") => (medio === "efectivo" ? "Pagás en efectivo" : "Pagás con tarjeta"),
+    total: "Total a cobrar",
+    detalle: (monto: string, propina: string) => `Monto ${monto} + propina ${propina}`,
+    espera: "Queda esperando hasta que el mozo confirme el cobro o lo canceles vos.",
+    cancelar: "Cancelar",
+    cancelando: "Cancelando…",
+    cobrado: (total: string) => `El mozo confirmó tu pago de ${total}. ¡Gracias!`,
+    cancelado: "El pedido de pago se canceló. No se cobró nada: podés elegir de nuevo.",
+    listo: "Listo",
+  },
   confirmarNuevo: (total: string) => `Confirmar y pagar ${total}`,
   iniciando: "Iniciando el pago…",
   cancelar: "Cancelar",

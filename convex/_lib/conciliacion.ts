@@ -58,11 +58,16 @@ async function eventos(ctx: MutationCtx, now: number): Promise<number> {
   return n;
 }
 
-/** S8 (b): `pending` attempts past `venceEn` (a missed or failed expiry; `vencer` asks MP first). */
+/**
+ * S8 (b): `pending` attempts past `venceEn` (a missed or failed expiry; `vencer` asks MP first).
+ * pago-en-mesa S17: a diner's efectivo / tarjeta request is `pending` with NO `venceEn` and must wait for
+ * the waiter or a cancel, never expire; `gt("venceEn", 0)` keeps those rows (no field) out of the range,
+ * so they cannot even use up the batch.
+ */
 async function vencimientos(ctx: MutationCtx, now: number): Promise<number> {
   const vencidos = await ctx.db
     .query("payments")
-    .withIndex("by_estado_vence", (q) => q.eq("estado", "pending").lt("venceEn", now - CONCILIACION.graciaVencimientoMs))
+    .withIndex("by_estado_vence", (q) => q.eq("estado", "pending").gt("venceEn", 0).lt("venceEn", now - CONCILIACION.graciaVencimientoMs))
     .take(CONCILIACION.lote);
   for (const p of vencidos) await ctx.scheduler.runAfter(0, internal.pagosOnline.vencer, { recordId: p._id });
   return vencidos.length;

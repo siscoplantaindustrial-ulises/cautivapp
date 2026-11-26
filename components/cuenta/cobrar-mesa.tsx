@@ -14,7 +14,7 @@ import { formatearPesos } from "@/lib/carta/dinero";
 import { armarCobro, partesDeTexto, type EstadoCobro } from "@/lib/cobro-mesa/cobro-mesa";
 import { PROPINAS_SUGERIDAS, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
-type Medio = "efectivo" | "transferencia";
+type Medio = "efectivo" | "transferencia" | "tarjeta";
 type OpcionPropina = (typeof PROPINAS_SUGERIDAS)[number] | "libre";
 
 /**
@@ -111,11 +111,11 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
 
   const errorDeCobro = !armado.ok && !(forma === "monto" && textoMonto.trim() === "") ? t.cobrar.errores[armado.motivo] : null;
   return (
-    <div role="group" aria-label={t.cobrar.titulo} className="flex flex-col gap-4">
+    <div role="group" aria-label={t.cobrar.titulo} className="flex flex-col gap-5">
       <p className="font-semibold">{t.cobrar.titulo}</p>
 
-      <div role="group" aria-label={t.cobrar.medio} className="grid grid-cols-2 gap-2">
-        {(["efectivo", "transferencia"] as const).map((m) => (
+      <div role="group" aria-label={t.cobrar.medio} className="grid grid-cols-1 gap-3">
+        {(["efectivo", "tarjeta", "transferencia"] as const).map((m) => (
           <button
             key={m}
             type="button"
@@ -132,7 +132,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
         ))}
       </div>
 
-      <div role="group" aria-label={t.cobrar.forma} className="grid grid-cols-3 gap-2">
+      <div role="group" aria-label={t.cobrar.forma} className="grid grid-cols-1 gap-3">
         {(["todo", "partes", "monto"] as const).map((f) => (
           <button
             key={f}
@@ -143,7 +143,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
               cambia();
               setForma(f);
             }}
-            className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+            className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 w-full px-4`}
           >
             {t.cobrar.formas[f]}
           </button>
@@ -187,7 +187,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
         </div>
       )}
       {forma === "partes" && estado.division !== null && puedeFijar && !cambiandoDivision && (
-        <button type="button" className={`${botonSecundario} self-start`} disabled={pendiente} onClick={() => setCambiandoDivision(true)}>
+        <button type="button" className={`${botonSecundario} min-h-12 w-full`} disabled={pendiente} onClick={() => setCambiandoDivision(true)}>
           {t.cobrar.cambiarDivision}
         </button>
       )}
@@ -195,7 +195,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
 
       <div role="group" aria-label={t.cobrar.propina} className="flex flex-col gap-2">
         <span className={etiqueta}>{t.cobrar.propina}</span>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {([...PROPINAS_SUGERIDAS, "libre"] as const).map((o) => (
             <button
               key={o}
@@ -206,7 +206,7 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
                 cambia();
                 setOpcionPropina(o);
               }}
-              className={`${opcionPropina === o ? botonPrincipal : botonSecundario} min-h-12 px-2 text-sm`}
+              className={`${opcionPropina === o ? botonPrincipal : botonSecundario} min-h-12 px-3`}
             >
               {t.cobrar.propinas[o]}
             </button>
@@ -231,15 +231,15 @@ export function CobrarMesa({ mesaId, estado, copy, alCobrar }: { mesaId: string;
 
       {errorDeCobro && !sinDivision && <p role="alert" className="font-semibold text-danger">{errorDeCobro}</p>}
       <Avisos error={error} hecho={null} />
-      <div className="flex gap-3">
-        <button type="button" className={`${botonPrincipal} min-h-12 flex-1`} disabled={medio === null || !armado.ok || pendiente} onClick={confirmar}>
+      <div className="flex flex-col gap-3">
+        <button type="button" className={`${botonPrincipal} min-h-14 w-full text-base`} disabled={medio === null || !armado.ok || pendiente} onClick={confirmar}>
           {pendiente
             ? t.cobrar.cobrando
             : medio === null || !armado.ok
               ? t.cobrar.boton
               : t.cobrar.confirmar(t.cobrar[medio].toLowerCase(), formatearPesos(armado.monto), armado.args.propina > 0 ? formatearPesos(armado.args.propina) : null)}
         </button>
-        <button type="button" className={botonSecundario} disabled={pendiente} onClick={() => setAbierto(false)}>
+        <button type="button" className={`${botonSecundario} min-h-12 w-full`} disabled={pendiente} onClick={() => setAbierto(false)}>
           {t.cobrar.cancelar}
         </button>
       </div>

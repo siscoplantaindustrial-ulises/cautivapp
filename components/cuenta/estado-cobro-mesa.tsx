@@ -56,7 +56,7 @@ export function CerrarMesaPagada({ sessionId, resumen, permisos, copy }: { sessi
       <Avisos error={accion.error} hecho={null} />
       <button
         type="button"
-        className={`${botonPrincipal} min-h-12`}
+        className={`${botonPrincipal} min-h-12 w-full`}
         disabled={accion.pendiente}
         onClick={() => accion.correr(() => cerrar({ sessionId: sessionId as Id<"tableSessions"> }), t.pagada.hecho)}
       >

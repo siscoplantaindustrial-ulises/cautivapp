@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ESTADOS_PAGO } from "@/lib/pagos/devolucion";
-import { armarCobro, partesDeTexto, MOTIVO_ANULACION_MAX, motivoDeAnulacion, puedeAnularCobros, puedeAnularPago, puedeCerrarPagada, resumenDeMesa, type EstadoCobro } from "./cobro-mesa";
+import { pedidosDePago, puedeResolverPedido, vistaDeCobro, textoDeLlamado, esLlamadoDePago, rutaDeCuenta, pestanaInicial, armarCobro, partesDeTexto, MOTIVO_ANULACION_MAX, motivoDeAnulacion, puedeAnularCobros, puedeAnularPago, puedeCerrarPagada, resumenDeMesa, type EstadoCobro } from "./cobro-mesa";
 
 const estado = (e: Partial<EstadoCobro> = {}): EstadoCobro => ({ saldo: 10000, disponible: 10000, reservado: 0, enProceso: 0, pagada: false, division: null, ...e });
 const division = { partes: 3, pagadas: 1, enCurso: 0, faltan: 2 };
@@ -94,5 +94,64 @@ describe("S3: partes que fija el mozo", () => {
     expect(partesDeTexto("2")).toBe(2);
     expect(partesDeTexto("30")).toBe(30);
     for (const t of ["", "1", "31", "2,5", "abc", "-3", "0"]) expect(partesDeTexto(t), t).toBeNull();
+  });
+});
+
+describe("S15 S17: pedidos de pago de los comensales", () => {
+  const p = (id: string, medio: string, creadoEn: number, monto = 1000, propina = 100) => ({ _id: id, medio, monto, propina, total: monto + propina, creadoEn });
+  const fila = (id: string, medio: string, estado: string, creadoEn: number, monto = 1000, propina = 100) => ({ _id: id, medio, estado, monto, propina, creadoEn });
+
+  it("une pedidos de estadoDeMesa y cobros pendientes sin duplicar, del más viejo al más nuevo", () => {
+    const r = pedidosDePago([p("b", "tarjeta", 20), p("a", "efectivo", 10)], [fila("a", "efectivo", "pending", 10), fila("c", "efectivo", "pending", 15, 500, 0)]);
+    expect(r.map((x: { _id: string }) => x._id)).toEqual(["a", "c", "b"]);
+    expect(r[1]).toEqual({ _id: "c", medio: "efectivo", monto: 500, propina: 0, total: 500, creadoEn: 15 });
+  });
+
+  it("ignora cobros aprobados, anulados y medios que no son pedidos", () => {
+    const r = pedidosDePago(null, [fila("a", "efectivo", "approved", 1), fila("b", "tarjeta", "annulled", 2), fila("c", "transferencia", "pending", 3)]);
+    expect(r).toEqual([]);
+  });
+
+  it("sin datos no hay pedidos", () => {
+    expect(pedidosDePago(null, null)).toEqual([]);
+    expect(pedidosDePago(undefined, undefined)).toEqual([]);
+  });
+
+  it("confirmar y cancelar piden payments.register", () => {
+    expect(puedeResolverPedido(["payments.register"])).toBe(true);
+    expect(puedeResolverPedido(["tables.close"])).toBe(false);
+  });
+
+  it("un cobro pendiente se ve distinto y nunca ofrece Anular, ni con payments.void", () => {
+    expect(vistaDeCobro("pending")).toBe("pendiente");
+    expect(vistaDeCobro("approved")).toBe("cobrado");
+    expect(vistaDeCobro("annulled")).toBe("anulado");
+    expect(puedeAnularPago({ estado: "pending" }, ["payments.register", "payments.void"])).toBe(false);
+  });
+});
+
+describe("S16: el llamado de pago en Mis mesas", () => {
+  it("muestra el texto del llamado de pago tal cual, sin rótulo 'Otro:'", () => {
+    const l = { motivo: "otro" as const, texto: "Quiere pagar con efectivo: $ 10.500,00", pagoId: "p1" };
+    expect(textoDeLlamado(l)).toBe("Quiere pagar con efectivo: $ 10.500,00");
+    expect(esLlamadoDePago(l)).toBe(true);
+  });
+
+  it("se distingue por el pagoId, no por el texto: un 'otro' común con el mismo texto sigue igual", () => {
+    expect(textoDeLlamado({ motivo: "otro", texto: "Quiere pagar con efectivo: $ 1,00" })).toBe("Otro: Quiere pagar con efectivo: $ 1,00");
+    expect(esLlamadoDePago({ motivo: "otro", texto: "Quiere pagar con efectivo: $ 1,00" } as { pagoId?: string })).toBe(false);
+  });
+
+  it("los demás llamados conservan su texto de siempre", () => {
+    expect(textoDeLlamado({ motivo: "otro", texto: "una servilleta" })).toBe("Otro: una servilleta");
+    expect(textoDeLlamado({ motivo: "otro", texto: null })).toBe("Otro");
+    expect(textoDeLlamado({ motivo: "pedir_cuenta", texto: null })).toBe("Pedir la cuenta");
+  });
+
+  it("el atajo abre la pestaña Cuenta de la mesa", () => {
+    expect(rutaDeCuenta("mesa1")).toBe("/mozo/mesa/mesa1?pestana=cuenta");
+    expect(pestanaInicial("?pestana=cuenta")).toBe("cuenta");
+    expect(pestanaInicial("")).toBe("cargar");
+    expect(pestanaInicial("?pestana=otra")).toBe("cargar");
   });
 });
