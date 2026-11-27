@@ -136,3 +136,4 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
       - `personas:asignar` takes an optional `esperado` and answers CONFLICT when the item's list changed since the waiter started editing.
   - After the fixes, a parent full run gave 128 files, 1987 tests, tsc clean.
   - Pending: the owner's phone test with 2+ phones. Nothing was rendered.
+- L10 (27/11/2026, user): "Del lado de cliente hay cambios de ui que quiero hacer, cambia lo de "Sin asignar / De la mesa" por algo mas corto pero claro, porque el texto al ser tan largo no entra ya que tiene el precio del plato al lado y eso queda feo". Fix f972311: the label is now "De la mesa" (shared by the diner and waiter grouped view), and names truncate while amounts never wrap. Focused tests 17/17, tsc and eslint clean. Not checked on a phone.
