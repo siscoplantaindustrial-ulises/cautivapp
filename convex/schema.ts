@@ -209,6 +209,19 @@ export default defineSchema({
     .index("by_session_estado", ["sessionId", "estado"]),
 
   /**
+   * pago-por-items S2 (L4): a person of a table session, a label and not a user account. `nombre` is
+   * trimmed, 1-30 chars; `nombreClave` (lowercase) is unique per session. Never deleted.
+   */
+  sessionPersons: defineTable({
+    sessionId: v.id("tableSessions"),
+    nombre: v.string(),
+    nombreClave: v.string(),
+    creadoEn: v.number(),
+  })
+    .index("by_session", ["sessionId"])
+    .index("by_session_nombre", ["sessionId", "nombreClave"]),
+
+  /**
    * llamar-mozo S1 S3 S7 S9: a diner's call to the waiter. `estado`: `activo` -> `atendido`
    * (staff "Voy" on the table closes it), or `activo` -> `cancelado` (diner, or the table closing). `texto`
    * only for motivo "otro" (<= 80). `origen` "dispositivo" is reserved for the future
@@ -420,6 +433,11 @@ export default defineSchema({
     /** cocina-y-barra RF3: added to an open order after it was created (`orders:agregarItems`). */
     agregado: v.optional(v.boolean()),
     motivoAnulacion: v.optional(v.string()),
+    /**
+     * pago-por-items S2 S3: the people of the session this item is assigned to (stable order is the
+     * person's creation order, not this list's). Absent or empty = "sin asignar" / "de la mesa".
+     */
+    personaIds: v.optional(v.array(v.id("sessionPersons"))),
   })
     .index("by_order", ["orderId"])
     .index("by_product", ["productId"]),

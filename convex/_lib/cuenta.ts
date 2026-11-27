@@ -4,6 +4,7 @@ import { cobrosDelPedido, enProcesoDelPedido, pedidoCobradoDirecto } from "./cob
 import { itemsDeSesion } from "./comandas";
 import { descuentoPorItem, descuentosAplicados } from "./descuentos";
 import { cubrirEnOrden, movimientosDeSesion } from "./pagosSesion";
+import { personasDeSesion, repartoPorPersona, type Reparto } from "./personas";
 import { subtotal } from "./pedidos";
 import { calcularTotales } from "./totales";
 
@@ -50,13 +51,36 @@ export type Cuenta = {
   pagado: number;
   enProceso: number;
   saldo: number;
+  /**
+   * pago-por-items S4: the bill grouped by person. Only present when the session has people, so
+   * a table without them keeps the shape above. Like the rest, it never carries payer data (R3).
+   */
+  porPersona?: Reparto<Id<"sessionPersons">, Id<"orderItems">>;
 };
 
 /** What one order of the session still owes (same terms as the session `saldo`). */
 export type SaldoPedido = { orderId: Id<"orders">; cancelado: boolean; enProceso: number; saldo: number };
 
 export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<Cuenta> {
-  return (await cuentaConPedidos(db, sessionId)).cuenta;
+  const { cuenta, filas, descuentoDe, pagados } = await cuentaConPedidos(db, sessionId);
+  const personas = await personasDeSesion(db, sessionId);
+  if (personas.length === 0) return cuenta;
+  const vivos = filas.flatMap((f, i) =>
+    f.anulado
+      ? []
+      : [
+          {
+            itemId: f.item._id,
+            nombre: f.item.nombre,
+            opciones: f.item.variantes.map((x) => x.opcion),
+            cantidad: f.item.cantidad,
+            neto: subtotal(f.item) - descuentoDe[i],
+            personaIds: f.item.personaIds ?? [],
+            pagado: pagados.has(f.order._id),
+          },
+        ],
+  );
+  return { ...cuenta, porPersona: repartoPorPersona(personas.map((p) => ({ id: p._id, nombre: p.nombre })), vivos) };
 }
 
 /**
@@ -66,7 +90,14 @@ export async function cuentaDeSesion(db: DatabaseReader, sessionId: Id<"tableSes
 export async function cuentaConPedidos(
   db: DatabaseReader,
   sessionId: Id<"tableSessions">,
-): Promise<{ cuenta: Cuenta; pedidos: SaldoPedido[]; pagados: Set<Id<"orders">> }> {
+): Promise<{
+  cuenta: Cuenta;
+  pedidos: SaldoPedido[];
+  pagados: Set<Id<"orders">>;
+  filas: Awaited<ReturnType<typeof itemsDeSesion>>;
+  /** The discount taken off each row of `filas`. */
+  descuentoDe: number[];
+}> {
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
   // S5: the discount of each row; an order's total is its items net of them.
@@ -158,5 +189,7 @@ export async function cuentaConPedidos(
     },
     pedidos,
     pagados,
+    filas,
+    descuentoDe,
   };
 }
