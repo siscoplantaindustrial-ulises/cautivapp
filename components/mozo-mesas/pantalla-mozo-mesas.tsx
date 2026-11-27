@@ -9,6 +9,7 @@ import { TEXTOS_MOZO_MESAS as t } from "@/bars/la-cautiva/textos-mozo-mesas";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { ReservaDeMesa, SelectorReserva } from "@/components/mozo-mesas/reserva-mesa";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -269,6 +270,7 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
   const abrir = useMutation(api.mesas.abrir);
   const accion = useAccion(copy.erroresApi);
   const [texto, setTexto] = useState("");
+  const [reservaId, setReservaId] = useState("");
   const n = Number(texto);
   const valido = texto !== "" && Number.isInteger(n) && n >= 1 && n <= 50;
 
@@ -276,7 +278,7 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
     e.preventDefault();
     if (!valido) return;
     await accion.correr(async () => {
-      await abrir({ mesaId, comensales: n });
+      await abrir({ mesaId, comensales: n, ...(reservaId !== "" ? { reservaId: reservaId as Id<"reservations"> } : {}) });
       alAbrir(t.hechos.abierta(numero));
     }, "");
   }
@@ -288,6 +290,7 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
         <input className={campo} type="number" inputMode="numeric" min={1} max={50} value={texto} onChange={(e) => setTexto(e.target.value)} />
         <span className="font-normal">{t.abrir.ayuda}</span>
       </label>
+      <SelectorReserva copy={copy} valor={reservaId} alElegir={setReservaId} />
       {texto !== "" && !valido && <p role="alert" className="font-semibold text-danger">{t.abrir.invalido}</p>}
       <Avisos error={accion.error} hecho={null} />
       <button type="submit" className={botonPrincipal} disabled={!valido || accion.pendiente}>
@@ -332,6 +335,7 @@ function MesaOcupada({ mesaId, sesion, confirmacion, copy, ahora, puedeCerrar, a
         {ahora !== null && ` · ${t.abiertaHace(tiempoAbierta(sesion.abiertaEn, ahora))}`}
       </p>
       {confirmacion && <p role="status" className="font-semibold text-success">{confirmacion}</p>}
+      <ReservaDeMesa sessionId={sessionId} reserva={sesion.reserva} copy={copy} />
 
       <section aria-label={t.pedidos.titulo} className={`${tarjeta} flex flex-col gap-3 ${sesion.pendientes > 0 ? "border-2 border-accent" : ""}`}>
         <h3 className="font-semibold">{t.pedidos.titulo}</h3>

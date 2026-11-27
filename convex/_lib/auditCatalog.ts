@@ -87,6 +87,11 @@ export const AUDIT_CATALOG = {
   "reservations.arrive": { entidad: "reservations", motivoObligatorio: false },
   "reservations.cancel": { entidad: "reservations", motivoObligatorio: false },
   "reservations.noShow": { entidad: "reservations", motivoObligatorio: false },
+  // reservas S6 (T5): a reservation linked to (or taken off) a table session; the reservation itself moves with `reservations.arrive`.
+  "tables.linkReservation": { entidad: "tableSessions", motivoObligatorio: false },
+  "tables.unlinkReservation": { entidad: "tableSessions", motivoObligatorio: false },
+  // reservas S10 (descuentos R6): the host's items at 100 %, one audit row per discount, with a fixed motivo.
+  "discounts.host": { entidad: "discounts", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

@@ -22,6 +22,7 @@ import { PedidosDePagoMesa } from "@/components/cuenta/pedidos-de-pago-mesa";
 import { CerrarMesaPagada, EstadoCobroMesa } from "@/components/cuenta/estado-cobro-mesa";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { AccionDescuento, ListaDescuentos } from "@/components/comandas/descuentos-mesa";
+import { AnfitrionMesa } from "@/components/comandas/anfitrion-mesa";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -181,6 +182,7 @@ function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: st
       {cobros && <CobrosManualesMesa cobros={cobros} permisos={permisos} copy={copy} />}
       {resumen && <CerrarMesaPagada sessionId={sessionId} resumen={resumen} permisos={permisos} copy={copy} />}
       <AccionDescuento mesaId={mesaId} copy={copy} />
+      <AnfitrionMesa mesaId={mesaId} copy={copy} />
       <ListaDescuentos mesaId={mesaId} copy={copy} />
     </div>
   );

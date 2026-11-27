@@ -12,6 +12,7 @@ import {
   franjasDeFecha,
   getReservas,
   parseFecha,
+  resumenReserva,
   validarConfigReservas,
   type ConfigReservas,
 } from "./_lib/reservas";
@@ -38,7 +39,7 @@ const vista = (r: Doc<"reservations">) => ({
   noPresentadaEn: r.noPresentadaEn ?? null,
 });
 
-const resumen = (r: Doc<"reservations">) => ({ estado: r.estado, personas: r.personas, fecha: r.fecha, hora: r.hora });
+const resumen = resumenReserva;
 
 /** The agenda of a date: its franjas with cupo and places taken, and every reservation by hour. */
 export const agenda = authQuery({

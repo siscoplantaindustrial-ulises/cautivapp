@@ -138,6 +138,9 @@ export const OCUPAN: readonly Estado[] = ["pendiente", "confirmada", "finalizada
 /** Estados of an active reservation (still to come): they count for the phone limit. */
 export const ACTIVAS: readonly Estado[] = ["pendiente", "confirmada"];
 
+/** What audit rows keep of a reservation. */
+export const resumenReserva = (r: Doc<"reservations">) => ({ estado: r.estado, personas: r.personas, fecha: r.fecha, hora: r.hora });
+
 /** S8: legal moves. */
 export const TRANSICIONES: Record<Estado, readonly Estado[]> = {
   pendiente: ["confirmada", "rechazada", "cancelada"],

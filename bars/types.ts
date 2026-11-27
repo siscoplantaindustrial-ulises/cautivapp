@@ -530,6 +530,39 @@ export interface TextosReservas {
   noEncontrada: { titulo: string; texto: string; accion: string };
 }
 
+/** Mozo: reserva de la mesa y beneficio del anfitrión (reservas S6 S10). Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosReservasMesa {
+  /** Selector al abrir la mesa o con la mesa abierta. */
+  elegir: {
+    titulo: string;
+    ayuda: string;
+    sinReserva: string;
+    opcion: string;
+    asociar: string;
+    asociando: string;
+    hecho: string;
+  };
+  /** Reserva ya asociada. */
+  asociada: { vinculo: string; quitar: string; quitando: string; hecho: string; quitada: string };
+  anfitrion: {
+    titulo: string;
+    ayuda: string;
+    anfitrionEs: string;
+    presentes: string;
+    presentesAyuda: string;
+    presentesInvalido: string;
+    items: string;
+    item: string;
+    sinItems: string;
+    sinElegir: string;
+    aplicar: string;
+    aplicando: string;
+    aplicado: string;
+    yaAplicado: string;
+    cargando: string;
+  };
+}
+
 /** `/panel/reservas` (reservas S2 S6 S7): agenda, reserva telefónica y configuración. */
 export interface TextosReservasPanel {
   titulo: string;
@@ -621,6 +654,7 @@ export interface BarCopy {
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
   reservasPanel: TextosReservasPanel;
+  reservasMesa: TextosReservasMesa;
   reservas: TextosReservas;
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };

@@ -99,6 +99,7 @@ export function sesionAuditable(s: Doc<"tableSessions">) {
     abiertaEn: s.abiertaEn,
     cerradaPor: s.cerradaPor ?? null,
     cerradaEn: s.cerradaEn ?? null,
+    ...(s.reservaId !== undefined ? { reservaId: s.reservaId } : {}),
   };
 }
 

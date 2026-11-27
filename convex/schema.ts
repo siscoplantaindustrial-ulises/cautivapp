@@ -223,9 +223,12 @@ export default defineSchema({
      * many were paid; each part = allocate(saldo restante, partes restantes). Absent = not split.
      */
     division: v.optional(v.object({ partes: v.number(), pagadas: v.number() })),
+    /** reservas S6 (T5): the reservation of the party that sits here; one reservation links at most one session. */
+    reservaId: v.optional(v.id("reservations")),
   })
     .index("by_table_estado", ["tableId", "estado"])
-    .index("by_estado", ["estado"]),
+    .index("by_estado", ["estado"])
+    .index("by_reserva", ["reservaId"]),
 
   /**
    * mesas-y-sesiones S11 (R5, L11): a diner device's entry request and access to one session.
