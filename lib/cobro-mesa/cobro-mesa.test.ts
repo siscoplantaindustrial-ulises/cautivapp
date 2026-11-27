@@ -94,6 +94,10 @@ describe("S3: partes que fija el mozo", () => {
     expect(partesDeTexto("2")).toBe(2);
     expect(partesDeTexto("30")).toBe(30);
     for (const t of ["", "1", "31", "2,5", "abc", "-3", "0"]) expect(partesDeTexto(t), t).toBeNull();
+    expect(partesDeTexto("3", 2)).toBeNull();
+    expect(partesDeTexto("2", 2)).toBe(2);
+    expect(partesDeTexto("30", 50)).toBe(30);
+    expect(partesDeTexto("31", 50)).toBeNull();
   });
 });
 

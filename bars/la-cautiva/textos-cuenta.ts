@@ -24,7 +24,7 @@ export const TEXTOS_CUENTA = {
     falta: (monto: string) => `Falta ${monto}`,
     alDia: "Al día",
     sinItems: "Todavía no tiene ítems.",
-    sinAsignar: "Sin asignar / de la mesa",
+    sinAsignar: "De la mesa",
     sinAsignarAyuda: "Se reparte en partes iguales entre todos los nombres de la mesa.",
     compartido: "Compartido",
     suParte: (monto: string) => `Su parte ${monto}`,

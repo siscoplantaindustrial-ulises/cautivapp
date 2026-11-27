@@ -17,6 +17,9 @@ export const PERSONAS_MSG = {
   vacio: "El nombre no puede estar vacío.",
   largo: `El nombre tiene hasta ${NOMBRE_MAX} caracteres.`,
   tope: `La mesa ya tiene el máximo de ${PERSONAS_MAX} personas.`,
+  /** pago-por-items S12: no more names than comensales; whoever is adding asks for the comensales to be raised. */
+  topeComensales: (comensales: number) =>
+    `Ya hay tantos nombres como comensales (${comensales}): pedí que se suba la cantidad de comensales de la mesa.`,
   repetido: "Ya hay alguien con ese nombre en la mesa.",
   persona: "Esa persona no es de esta mesa.",
   anulado: "Ese ítem está anulado: no se le puede asignar a nadie.",
@@ -50,11 +53,15 @@ const porNombre = (db: DatabaseReader, sessionId: Id<"tableSessions">, nombre: s
     .withIndex("by_session_nombre", (q) => q.eq("sessionId", sessionId).eq("nombreClave", nombre.toLowerCase()))
     .first();
 
-/** Creates a person; a name already taken in the session (ignoring case) is a CONFLICT. */
+/** Creates a person; a name already taken in the session (ignoring case) is a CONFLICT, and so are more names than comensales (S12). */
 export async function crearPersona(ctx: { db: DatabaseWriter }, sessionId: Id<"tableSessions">, raw: string): Promise<Id<"sessionPersons">> {
   const nombre = nombreValido(raw);
   if ((await porNombre(ctx.db, sessionId, nombre)) !== null) throw accessError("CONFLICT", PERSONAS_MSG.repetido);
-  if ((await personasDeSesion(ctx.db, sessionId)).length >= PERSONAS_MAX) throw accessError("CONFLICT", PERSONAS_MSG.tope);
+  const sesion = await ctx.db.get(sessionId);
+  if (sesion === null) throw accessError("NOT_FOUND");
+  const cuantas = (await personasDeSesion(ctx.db, sessionId)).length;
+  if (cuantas >= PERSONAS_MAX) throw accessError("CONFLICT", PERSONAS_MSG.tope);
+  if (cuantas >= sesion.comensales) throw accessError("CONFLICT", PERSONAS_MSG.topeComensales(sesion.comensales));
   return ctx.db.insert("sessionPersons", { sessionId, nombre, nombreClave: nombre.toLowerCase(), creadoEn: Date.now() });
 }
 

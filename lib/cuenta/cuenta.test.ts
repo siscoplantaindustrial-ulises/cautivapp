@@ -64,7 +64,7 @@ describe("puedeCobrar", () => {
   });
 });
 
-import { alternarPersona, asignadasDe, estadoDeItem, itemsAsignables, vistaPorPersona } from "./cuenta";
+import { MSG_CAMBIO_ASIGNACION, esCambioAjeno, alternarPersona, asignadasDe, estadoDeItem, itemsAsignables, vistaPorPersona } from "./cuenta";
 
 const vivo = (o: object = {}) => ({ ...item(), itemId: "i1", enProceso: false, falta: 100, libre: { numerador: 1, denominador: 1 }, ...o });
 const porPersona = {
@@ -139,5 +139,14 @@ describe("S3: el multi-select de nombres", () => {
     expect(alternarPersona(["a"], "b")).toEqual(["a", "b"]);
     expect(alternarPersona(["a", "b"], "a")).toEqual(["b"]);
     expect(alternarPersona(["a"], "a")).toEqual([]);
+  });
+});
+
+describe("S3: el ítem lo cambió otro mientras se editaba", () => {
+  it("reconoce el CONFLICT de esperado y ningún otro error", () => {
+    expect(esCambioAjeno({ data: { code: "CONFLICT", message: MSG_CAMBIO_ASIGNACION } })).toBe(true);
+    expect(esCambioAjeno({ data: { code: "CONFLICT", message: "Ese ítem ya está pagado." } })).toBe(false);
+    expect(esCambioAjeno(new Error(MSG_CAMBIO_ASIGNACION))).toBe(false);
+    expect(esCambioAjeno(null)).toBe(false);
   });
 });

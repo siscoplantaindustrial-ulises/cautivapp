@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import type { Cuenta } from "@/convex/_lib/cuenta";
-import { detalleDeForma, faltaElegir, nombresDeItems, personaInicial, personasQueDeben, quitarTomadosDeError } from "./por-items";
+import { detalleDeForma, faltaElegir, nombresDeItems, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona } from "./por-items";
 
 const item = (itemId: string, nombre: string, o: object = {}) => ({ anulado: false as const, nombre, opciones: [], cantidad: 1, precioUnitario: 100, subtotal: 100, descuento: 0, pagado: false, itemId, ...o });
 const cuenta = {
@@ -80,3 +80,19 @@ describe("S6: alguien ya eligió esos ítems", () => {
   });
 });
 
+
+describe("S5: la persona elegida terminó de pagar mientras se elegía", () => {
+  it("si sigue debiendo no cambia nada", () => {
+    expect(resolverPersona("p1", cuenta, null)).toEqual({ personaId: "p1", reiniciada: false, nombre: null });
+  });
+  it("sin persona elegida no hay nada que reiniciar", () => {
+    expect(resolverPersona(null, cuenta, "p1")).toEqual({ personaId: null, reiniciada: false, nombre: null });
+  });
+  it("si ya pagó todo pasa a «Soy» si esa persona todavía debe, y dice quién era", () => {
+    expect(resolverPersona("p2", cuenta, "p1")).toEqual({ personaId: "p1", reiniciada: true, nombre: "Beto" });
+  });
+  it("si «Soy» tampoco debe (o no hay) queda sin elegir", () => {
+    expect(resolverPersona("p2", cuenta, "p3")).toEqual({ personaId: null, reiniciada: true, nombre: "Beto" });
+    expect(resolverPersona("p2", cuenta, null)).toEqual({ personaId: null, reiniciada: true, nombre: "Beto" });
+  });
+});

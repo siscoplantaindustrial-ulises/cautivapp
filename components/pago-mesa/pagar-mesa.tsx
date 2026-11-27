@@ -14,11 +14,14 @@ import { nuevaClave } from "@/lib/comandas/comanda";
 import { useSoy } from "@/components/mesa-comensal/use-soy";
 import { soyVigente } from "@/lib/mesa-comensal/soy";
 import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
-import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, type FormaDiner } from "@/lib/pago-mesa/por-items";
+import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
 import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
   estadoDeDivision,
+  partesMaximas,
+  partesValidas,
+  puedeDividirEnPartes,
   MEDIOS,
   pagoMpPropio,
   pedidoPropio,
@@ -52,7 +55,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const cuenta = useQuery(api.mesas.cuenta, { qrId, token });
   const { soy: soyGuardado } = useSoy(qrId);
   const [forma, setForma] = useState<FormaDiner>("todo");
-  const [personaId, setPersonaId] = useState<string | null>(null);
+  const [personaElegida, setPersonaId] = useState<string | null>(null);
   const [seleccion, setSeleccion] = useState<SeleccionItems>({});
   const [avisoItems, setAvisoItems] = useState<string | null>(null);
   const [textoMonto, setTextoMonto] = useState("");
@@ -124,6 +127,12 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     }
   }, [iniciado, urlCheckout]);
 
+  // S5: the person picked finished paying while choosing: back to «Soy» (if they still owe) or none, and say so (derived, so
+  // there is never a stuck $0 quote for someone who owes nothing).
+  const resuelta = forma === "persona" && cuenta ? resolverPersona(personaElegida, cuenta, soyVigente(soyGuardado, personasQueDeben(cuenta))) : null;
+  const personaId = resuelta ? resuelta.personaId : personaElegida;
+  const avisoPersona = resuelta?.reiniciada ? t.persona.yaPago(resuelta.nombre) : null;
+
   const montoLibre = forma === "monto" ? parsearPesos(textoMonto) : null;
   const disponible = estado?.disponible ?? 0;
   const seleccionClave = JSON.stringify(seleccion);
@@ -172,7 +181,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
   async function fijarDivision() {
     const n = Number(participantes);
-    if (!Number.isInteger(n) || n < 2 || n > 30) return setError(t.partes.invalida);
+    if (!partesValidas(n, estado?.comensales)) return setError(t.partes.invalida(partesMaximas(estado?.comensales)));
     setOcupado(true);
     setError(null);
     try {
@@ -408,7 +417,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {FORMAS_DINER.map((f) => (
+              {FORMAS_DINER.filter((f) => f !== "partes" || puedeDividirEnPartes(estado ?? null)).map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -425,9 +434,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
           {forma === "persona" && (cuenta ? <ElegirPersona cuenta={cuenta} personaId={personaId} alElegir={setPersonaId} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
           {forma === "items" && (cuenta ? <ElegirItems cuenta={cuenta} seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
-          {avisoItems !== null && (
+          {(avisoItems ?? avisoPersona) !== null && (
             <p role="alert" className="font-semibold text-danger">
-              {avisoItems}
+              {avisoItems ?? avisoPersona}
             </p>
           )}
 
@@ -453,14 +462,14 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                       type="number"
                       inputMode="numeric"
                       min={2}
-                      max={30}
+                      max={partesMaximas(estado?.comensales)}
                       step={1}
                       className={campo}
                       value={participantes}
                       onChange={(e) => setParticipantes(e.target.value)}
                     />
                   </label>
-                  <p className="text-sm text-text-muted">{t.partes.ayuda}</p>
+                  <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales))}</p>
                   <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={fijarDivision}>
                     {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
                   </button>
@@ -582,7 +591,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                   ? t.iniciando
                   : t.pidiendo
                 : cotizacion === null
-                  ? t.calculando
+                  ? errorCotizacion !== null
+                    ? t.sinMonto
+                    : t.calculando
                   : medio === "mercadopago"
                     ? (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))
                     : aviso !== null

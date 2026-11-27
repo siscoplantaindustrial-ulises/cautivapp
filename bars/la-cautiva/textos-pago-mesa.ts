@@ -23,6 +23,7 @@ export const TEXTOS_PAGO_MESA = {
     nadie: "Nadie tiene nada pendiente de pago.",
     pagoLoDe: (nombre: string) => `Pago lo de ${nombre}`,
     ayuda: "Incluye su parte de lo que se comparte.",
+    yaPago: (nombre: string | null) => `${nombre ?? "Esa persona"} ya no tiene nada pendiente de pago. Elegí de nuevo.`,
   },
   /** pago-por-items S5 S6 S8: ítems sueltos y fracciones. */
   items: {
@@ -43,7 +44,7 @@ export const TEXTOS_PAGO_MESA = {
   recortado: (monto: string) => `La mesa tiene menos saldo que lo que elegiste: pagás ${monto}, que es lo que falta. Solo se marcan pagados los ítems que entran enteros.`,
   partes: {
     cuantos: "¿Entre cuántos pagan?",
-    ayuda: "De 2 a 30 personas. Queda así para toda la mesa.",
+    ayuda: (max: number) => `De 2 a ${max} personas: no puede haber más que comensales en la mesa. Queda así para toda la mesa.`,
     dividir: (n: number) => `Dividir entre ${n}`,
     dividiendo: "Dividiendo…",
     dividida: (n: number) => `La mesa está dividida en ${n}.`,
@@ -52,7 +53,7 @@ export const TEXTOS_PAGO_MESA = {
     cambiar: "Cambiar la división",
     noSeCambia: "Ya se empezó a pagar por partes: la división no se puede cambiar.",
     agotadas: "Ya se pagaron, o están en curso, todas las partes.",
-    invalida: "Elegí entre 2 y 30 personas.",
+    invalida: (max: number) => `Elegí entre 2 y ${max} personas.`,
   },
   monto: {
     etiqueta: "Monto a pagar",
@@ -82,6 +83,7 @@ export const TEXTOS_PAGO_MESA = {
     ayudaMozo: "Con efectivo o tarjeta avisamos al mozo: viene a la mesa a cobrarte.",
   },
   calculando: "Calculando…",
+  sinMonto: "No se pudo calcular el monto",
   confirmar: (total: string) => `Pagar ${total} con Mercado Pago`,
   pedirMozo: (total: string, medio: "efectivo" | "tarjeta") => `Pedir al mozo cobrar ${total} en ${medio === "efectivo" ? "efectivo" : "tarjeta"}`,
   pedirNuevo: (total: string) => `Confirmar y pedir al mozo cobrar ${total}`,

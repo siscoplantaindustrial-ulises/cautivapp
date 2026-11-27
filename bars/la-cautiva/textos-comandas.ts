@@ -6,6 +6,17 @@ export const TEXTOS_COMANDAS = {
   sinSesion: { titulo: "La mesa no está abierta", texto: "Abrila desde Mis mesas para cargarle pedidos." },
   mesa: (n: number) => `Mesa ${n}`,
   comensales: (n: number) => (n === 1 ? "1 comensal" : `${n} comensales`),
+  /** pago-por-items S12: el mozo cambia los comensales de la mesa abierta. */
+  cambiarComensales: {
+    cambiar: "Cambiar",
+    titulo: "Cantidad de comensales",
+    ayuda: "Con la mesa abierta podés subir o bajar la cantidad. Los nombres y las partes iguales no pueden superarla.",
+    menos: "Uno menos",
+    mas: "Uno más",
+    guardar: "Guardar",
+    cancelar: "Cancelar",
+    hecho: (n: number) => (n === 1 ? "Ahora la mesa tiene 1 comensal." : `Ahora la mesa tiene ${n} comensales.`),
+  },
   pestanas: { cargar: "Cargar pedido", items: "Ítems de la mesa" },
   items: {
     vacio: "Todavía no hay ítems en esta mesa.",

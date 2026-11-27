@@ -190,3 +190,31 @@ describe("S19: el pago pendiente propio con Mercado Pago (viene del servidor)", 
     expect(pagoMpPropio([base, { ...base, _id: "p2" }])?.pagoId).toBe("p1");
   });
 });
+
+import { partesMaximas, partesValidas, puedeDividirEnPartes } from "./pago-mesa";
+
+describe("pago-por-items S12: las partes iguales llegan hasta los comensales", () => {
+  it("el máximo es min(30, comensales); sin dato queda el viejo 30", () => {
+    expect(partesMaximas(2)).toBe(2);
+    expect(partesMaximas(30)).toBe(30);
+    expect(partesMaximas(50)).toBe(30);
+    expect(partesMaximas(undefined)).toBe(30);
+  });
+
+  it("valida enteros de 2 al máximo", () => {
+    expect(partesValidas(2, 2)).toBe(true);
+    expect(partesValidas(3, 2)).toBe(false);
+    expect(partesValidas(30, 50)).toBe(true);
+    expect(partesValidas(31, 50)).toBe(false);
+    for (const n of [0, 1, 2.5]) expect(partesValidas(n, 50)).toBe(false);
+  });
+
+  it("con 1 comensal no se ofrece dividir, salvo que la mesa ya esté dividida", () => {
+    const division = { partes: 3, pagadas: 0, enCurso: 0, faltan: 3 };
+    expect(puedeDividirEnPartes({ comensales: 1, division: null })).toBe(false);
+    expect(puedeDividirEnPartes({ comensales: 2, division: null })).toBe(true);
+    expect(puedeDividirEnPartes({ comensales: 1, division })).toBe(true);
+    expect(puedeDividirEnPartes({ division: null })).toBe(true);
+    expect(puedeDividirEnPartes(null)).toBe(true);
+  });
+});

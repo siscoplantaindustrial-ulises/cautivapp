@@ -14,6 +14,9 @@ export const COMENSALES_MAX = 50;
 
 export const MESAS_MSG = {
   comensales: `La cantidad de comensales tiene que ser un entero entre 1 y ${COMENSALES_MAX}.`,
+  bajarPartes: (partes: number) => `La mesa ya está dividida en ${partes} partes: no se puede bajar de ${partes} comensales.`,
+  bajarNombres: (nombres: number) =>
+    `La mesa tiene ${nombres === 1 ? "1 nombre cargado" : `${nombres} nombres cargados`}: no se puede bajar de ${nombres} comensales.`,
   inactiva: "La mesa no está activa.",
   yaAbierta: "La mesa ya está abierta.",
   abierta: "La mesa está abierta.",

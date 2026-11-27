@@ -19,6 +19,7 @@ import {
   armarCobroDetalle,
   itemElegible,
   itemIdsDeConflicto,
+  personaVigente,
   partesDeTexto,
   quitarTomados,
   seleccionAArgs,
@@ -26,7 +27,7 @@ import {
   type FormaDetalle,
   type SeleccionItems,
 } from "@/lib/cobro-mesa/cobro-mesa";
-import { PROPINAS_SUGERIDAS, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
+import { PROPINAS_SUGERIDAS, partesMaximas, puedeDividirEnPartes, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
 type Medio = "efectivo" | "transferencia" | "tarjeta";
 type OpcionPropina = (typeof PROPINAS_SUGERIDAS)[number] | "libre";
@@ -80,12 +81,15 @@ export function CobrarMesa({
   const esDetalle = forma === "persona" || forma === "items";
   const hayPersonas = (cuenta?.porPersona?.personas ?? []).length > 0;
   const hayItems = (cuenta?.items ?? []).some((i) => !i.anulado && itemElegible(i));
-  const formasDisponibles: (Forma | FormaDetalle)[] = ["todo", "partes", "monto", ...(hayPersonas ? ["persona" as const] : []), ...(hayItems ? ["items" as const] : [])];
+  const formasDisponibles: (Forma | FormaDetalle)[] = ["todo", ...(puedeDividirEnPartes(estado) ? ["partes" as const] : []), "monto", ...(hayPersonas ? ["persona" as const] : []), ...(hayItems ? ["items" as const] : [])];
 
+  // S5: the chosen person only counts while they still owe something (they may have paid since).
+  const personaActual = personaVigente(personaId, cuenta?.porPersona?.personas);
+  const personaSePago = forma === "persona" && personaId !== null && personaActual === null;
   // S5: what the quote is asked for; its key also carries the saldo, so a payment that lands meanwhile asks again.
   const pedido =
-    forma === "persona" && personaId !== null
-      ? { forma, personaId }
+    forma === "persona" && personaActual !== null
+      ? { forma, personaId: personaActual }
       : forma === "items" && Object.keys(seleccion).length > 0
         ? { forma, seleccion: seleccionAArgs(seleccion) }
         : null;
@@ -105,10 +109,14 @@ export function CobrarMesa({
       .catch((e: unknown) => {
         if (!vivo) return;
         const ids = itemIdsDeConflicto(e);
-        // §9: somebody else took some of the items: warn and drop them from the selection.
-        if (ids.length > 0) {
+        const pedidos = ((p.seleccion ?? []) as { itemId: string }[]).map((x) => x.itemId);
+        // §9: somebody else took some of the items of the selection: warn and drop them. A CONFLICT about anything else
+        // (a person with nothing left, ids that are not selected) is a failure with its message, never an endless "calculando".
+        if (ids.some((id) => pedidos.includes(id))) {
           setTomados(ids);
           setSeleccion((s) => quitarTomados(s, ids).seleccion);
+          // the key of a charge was made for the previous selection: a retry must not reuse it
+          if (!enCurso.current) clave.current = null;
         } else setFalloCotizar({ clave: claveCotizacion, texto: mensajeDeError(e, copy.erroresApi) });
       });
     return () => {
@@ -120,11 +128,12 @@ export function CobrarMesa({
   const falloCot = falloCotizar !== null && falloCotizar.clave === claveCotizacion ? falloCotizar.texto : null;
   const cotizando = claveCotizacion !== null && cot === null && falloCot === null;
   const armado = esDetalle
-    ? armarCobroDetalle({ forma, personaId, seleccion, propina, monto: cot?.monto ?? null })
+    ? armarCobroDetalle({ forma, personaId: personaActual, seleccion, propina, monto: cot?.monto ?? null })
     : armarCobro({ forma, textoMonto, propina, disponible: estado.disponible, division: estado.division });
   const sinDivision = forma === "partes" && estado.division === null;
 
-  const partes = partesDeTexto(textoPartes);
+  const partesMax = partesMaximas(estado.comensales);
+  const partes = partesDeTexto(textoPartes, estado.comensales);
   const puedeFijar = forma === "partes" && (estado.division === null || (estado.division.pagadas === 0 && estado.division.enCurso === 0));
   const fijando = puedeFijar && (estado.division === null || cambiandoDivision);
 
@@ -213,7 +222,7 @@ export function CobrarMesa({
         ? null // the picker and the quote line already say what is missing
         : t.cobrar.errores[armado.motivo];
   const nombresTomados = (cuenta?.items ?? []).flatMap((i) => (!i.anulado && i.itemId !== undefined && tomados.includes(i.itemId) ? [i.nombre] : []));
-  const nombrePersona = (cuenta?.porPersona?.personas ?? []).find((p) => p.id === personaId)?.nombre ?? null;
+  const nombrePersona = (cuenta?.porPersona?.personas ?? []).find((p) => p.id === personaActual)?.nombre ?? null;
   return (
     <div role="group" aria-label={t.cobrar.titulo} className="flex flex-col gap-5">
       <p className="font-semibold">{t.cobrar.titulo}</p>
@@ -258,7 +267,7 @@ export function CobrarMesa({
       {forma === "persona" && cuenta && (
         <ElegirPersonaCobro
           cuenta={cuenta}
-          personaId={personaId}
+          personaId={personaActual}
           deshabilitado={pendiente}
           alElegir={(id) => {
             cambia();
@@ -278,6 +287,7 @@ export function CobrarMesa({
           }}
         />
       )}
+      {personaSePago && <p role="alert" className="font-semibold text-danger">{t.cobrar.persona.yaNoDebe}</p>}
       {tomados.length > 0 && (
         <p role="alert" className="font-semibold text-danger">
           {nombresTomados.length > 0 ? t.cobrar.items.quitados(nombresTomados.join(", ")) : t.cobrar.items.quitadosSinNombre}
@@ -321,15 +331,15 @@ export function CobrarMesa({
               className={campo}
               inputMode="numeric"
               placeholder={t.cobrar.dividirEjemplo}
-              aria-label={t.cobrar.dividirPartes}
+              aria-label={t.cobrar.dividirPartes(partesMax)}
               value={textoPartes}
               disabled={pendiente}
               onChange={(e) => setTextoPartes(e.target.value)}
             />
           </label>
-          {textoPartes.trim() !== "" && partes === null && <p role="alert" className="font-semibold text-danger">{t.cobrar.dividirInvalida}</p>}
+          {textoPartes.trim() !== "" && partes === null && <p role="alert" className="font-semibold text-danger">{t.cobrar.dividirInvalida(partesMax)}</p>}
           <button type="button" className={`${botonSecundario} min-h-12`} disabled={partes === null || pendiente} onClick={fijarDivision}>
-            {pendiente ? t.cobrar.dividiendo : partes === null ? t.cobrar.dividirPartes : t.cobrar.dividirConfirmar(partes)}
+            {pendiente ? t.cobrar.dividiendo : partes === null ? t.cobrar.dividirPartes(partesMax) : t.cobrar.dividirConfirmar(partes)}
           </button>
         </div>
       )}

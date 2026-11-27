@@ -57,3 +57,15 @@ export function quitarTomadosDeError(e: unknown, sel: SeleccionItems, c: Cuenta 
   const { seleccion, quitados } = quitarTomados(sel, ids);
   return { seleccion, quitados, nombres: c ? nombresDeItems(c, quitados) : [] };
 }
+
+/**
+ * The chosen person finished paying (they no longer owe) while the diner was choosing: back to «Soy» if that person still
+ * owes, or to none. `nombre` is who it was, to say so; `reiniciada` is false when nothing changed.
+ */
+export function resolverPersona(personaId: string | null, c: Cuenta, soy: string | null): { personaId: string | null; reiniciada: boolean; nombre: string | null } {
+  if (personaId === null) return { personaId: null, reiniciada: false, nombre: null };
+  const deben = personasQueDeben(c);
+  if (deben.some((p) => p.id === personaId)) return { personaId, reiniciada: false, nombre: null };
+  const nombre = c.porPersona?.personas.find((p) => p.id === personaId)?.nombre ?? null;
+  return { personaId: personaInicial(soy, deben), reiniciada: true, nombre };
+}

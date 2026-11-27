@@ -34,9 +34,20 @@ async function itemAsignable(ctx: Ctx, sessionId: Id<"tableSessions">, itemId: I
   return item;
 }
 
-/** Replaces the people of an item (none = sin asignar); duplicates collapse. */
-async function asignarItem(ctx: Ctx, sessionId: Id<"tableSessions">, itemId: Id<"orderItems">, personaIds: Id<"sessionPersons">[]) {
+const MSG_CAMBIO = "Alguien cambió de quién es este ítem; revisalo.";
+
+/**
+ * Replaces the people of an item (none = sin asignar); duplicates collapse. `esperado`: the list the caller started from; when
+ * it is given and the item's current list differs (as sets) nothing is written (CONFLICT), so a replacement made from a stale
+ * snapshot never overwrites a change somebody else made meanwhile.
+ */
+async function asignarItem(ctx: Ctx, sessionId: Id<"tableSessions">, itemId: Id<"orderItems">, personaIds: Id<"sessionPersons">[], esperado?: Id<"sessionPersons">[]) {
   const item = await itemAsignable(ctx, sessionId, itemId);
+  if (esperado !== undefined) {
+    const actuales = new Set<string>(item.personaIds ?? []);
+    const previstas = new Set<string>(esperado);
+    if (actuales.size !== previstas.size || [...actuales].some((id) => !previstas.has(id))) throw accessError("CONFLICT", MSG_CAMBIO);
+  }
   const unicos = [...new Set(personaIds)];
   for (const id of unicos) await personaDeSesion(ctx.db, sessionId, id);
   await ctx.db.patch(item._id, { personaIds: unicos.length === 0 ? undefined : unicos });
@@ -81,12 +92,12 @@ export const crearComensal = publicMutation({
 
 /** The waiter assigns an item of the table's open session to zero or more of its people. */
 export const asignar = authMutation({
-  args: { mesaId: v.id("tables"), itemId: v.id("orderItems"), personaIds: v.array(v.id("sessionPersons")) },
+  args: { mesaId: v.id("tables"), itemId: v.id("orderItems"), personaIds: v.array(v.id("sessionPersons")), esperado: v.optional(v.array(v.id("sessionPersons"))) },
   permission: "orders.create",
   handler: async (ctx, args) => {
     const sesion = await sesionAbierta(ctx.db, args.mesaId);
     if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
-    return asignarItem(ctx, sesion._id, args.itemId, args.personaIds);
+    return asignarItem(ctx, sesion._id, args.itemId, args.personaIds, args.esperado);
   },
 });
 

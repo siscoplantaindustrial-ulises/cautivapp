@@ -36,6 +36,9 @@ export const PAGOS_MESA_MSG = {
   propinaInvalida: "La propina tiene que ser un monto válido.",
   propinaMax: "La propina no puede superar el 100 % del monto.",
   partes: `Los participantes tienen que ser entre ${PARTES_MIN} y ${PARTES_MAX}.`,
+  /** pago-por-items S12: never more parts than the table's comensales. */
+  partesComensales: (comensales: number) => `La mesa tiene ${comensales} comensales: se puede dividir en ${comensales} como máximo.`,
+  sinDividir: "La mesa tiene 1 comensal: no se puede dividir.",
   divisionFija: "La mesa ya empezó a pagarse por partes: no se puede cambiar la división.",
   sinDivision: "La mesa no está dividida en partes.",
   partesAgotadas: "Ya se pagaron, o están en curso, todas las partes de la mesa.",
@@ -133,6 +136,8 @@ export type EstadoPago = {
   /** Derived: saldo 0, nothing in process, and something was paid. The table stays open. */
   pagada: boolean;
   division: Division | null;
+  /** pago-por-items S12: the people of the table; equal parts go up to this number. */
+  comensales: number;
 };
 
 export async function estadoDePago(db: DatabaseReader, sesion: Doc<"tableSessions">): Promise<EstadoPago> {
@@ -145,12 +150,20 @@ export async function estadoDePago(db: DatabaseReader, sesion: Doc<"tableSession
     enProceso: cuenta.enProceso,
     pagada: cuenta.saldo === 0 && cuenta.enProceso === 0 && cuenta.pagado > 0,
     division: await divisionDeSesion(db, sesion),
+    comensales: sesion.comensales,
   };
 }
 
-/** S3: fixes or changes the split, only while no part is paid or in progress. Participants 2-30. */
+/**
+ * S3: fixes or changes the split, only while no part is paid or in progress. Participants 2-30 and
+ * never more than the table's comensales (pago-por-items S12); with 1 comensal there is no split.
+ * Divisions stored before that rule are left as they are.
+ */
 export async function dividirSesion(db: DatabaseWriter, sesion: Doc<"tableSessions">, partes: number): Promise<Division> {
-  if (!entero(partes) || partes < PARTES_MIN || partes > PARTES_MAX) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partes);
+  if (!entero(partes)) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partes);
+  if (sesion.comensales < PARTES_MIN) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.sinDividir);
+  if (partes < PARTES_MIN || partes > PARTES_MAX) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partes);
+  if (partes > sesion.comensales) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partesComensales(sesion.comensales));
   const actual = await divisionDeSesion(db, sesion);
   if (actual !== null && (actual.pagadas > 0 || actual.enCurso > 0)) throw accessError("CONFLICT", PAGOS_MESA_MSG.divisionFija);
   await db.patch(sesion._id, { division: { partes, pagadas: 0 } });

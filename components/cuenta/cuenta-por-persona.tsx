@@ -41,13 +41,13 @@ function Fila({
     <li className="flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-semibold">
+          <span className="truncate font-semibold">
             {cantidad} × {nombre}
           </span>
           {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
           {detalle && <span className="text-sm text-text-muted">{detalle}</span>}
         </div>
-        <span className="cifras shrink-0">{formatearPesos(monto)}</span>
+        <span className="cifras shrink-0 whitespace-nowrap">{formatearPesos(monto)}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <EstadoItem estado={estado} />
@@ -65,7 +65,7 @@ function Grupo({ nombre, resumen, abierto, children }: { nombre: string; resumen
           <span aria-hidden className="text-text-muted transition group-open:rotate-90">▸</span>
           <span className="truncate font-semibold">{nombre}</span>
         </span>
-        <span className="flex shrink-0 flex-col items-end text-right">{resumen}</span>
+        <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-right">{resumen}</span>
       </summary>
       <div className="px-4 pb-2">{children}</div>
     </details>

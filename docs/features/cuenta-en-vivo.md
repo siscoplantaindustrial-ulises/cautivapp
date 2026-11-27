@@ -13,6 +13,8 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 
 > Nota (pago-en-mesa, ADR-010): el cobro de mesa descrito abajo (un pago por pedido, saldo completo, "en proceso" siempre 0) quedó reemplazado. Hoy `comandas:cobrar` delega en el cobro de sesión de `pago-en-mesa`: un solo pago de sesión, y "en proceso" incluye reservas y pagos en curso. Ver `docs/features/pago-en-mesa.md` y ADR-010.
 
+> Nota (pago-por-items, ADR-011): la cuenta también se agrupa por persona, con subtotal, cuando la sesión tiene personas, y cada ítem suma `enProceso`, `falta` y `libre`. No expone quién pagó (R3 sigue valiendo) y no cambia ninguna regla de esta feature. Ver `docs/features/pago-por-items.md`.
+
 ## 3. Fuera de alcance
 - Pago en línea, pago parcial o por persona, y cobro de la mesa desde el celular (pago-en-mesa).
 - Recibo PDF de mesa.

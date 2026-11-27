@@ -31,6 +31,7 @@ export const TEXTOS_COBRO_MESA = {
       elegir: "¿Lo de quién?",
       opcion: (nombre: string, monto: string) => `${nombre} · ${monto}`,
       nadie: "Nadie tiene nada pendiente de pago.",
+      yaNoDebe: "Esa persona ya no tiene nada pendiente de pago. Elegí a otra.",
       cobrando: (nombre: string) => `Cobrando lo de ${nombre}`,
     },
     /** pago-por-items S5 S6: cobrar ítems sueltos y fracciones. */
@@ -68,10 +69,10 @@ export const TEXTOS_COBRO_MESA = {
     cobrando: "Cobrando…",
     hecho: (total: string) => `Cobraste ${total}.`,
     dividir: "¿Entre cuántos se divide la mesa?",
-    dividirPartes: "Cantidad de partes (2 a 30)",
+    dividirPartes: (max: number) => `Cantidad de partes (2 a ${max})`,
     dividirEjemplo: "Ej.: 3",
     dividirConfirmar: (n: number) => `Dividir entre ${n}`,
-    dividirInvalida: "Poné un número entero entre 2 y 30.",
+    dividirInvalida: (max: number) => `Poné un número entero entre 2 y ${max}: no puede haber más partes que comensales.`,
     dividiendo: "Dividiendo…",
     cambiarDivision: "Cambiar la división",
     errores: {

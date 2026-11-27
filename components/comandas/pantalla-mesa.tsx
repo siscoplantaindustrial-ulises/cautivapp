@@ -13,6 +13,7 @@ import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insigni
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { ANombreDe } from "@/components/comandas/a-nombre-de";
+import { CambiarComensales } from "@/components/comandas/cambiar-comensales";
 import { AsignarMesa } from "@/components/cuenta/asignar-mesa";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
@@ -95,6 +96,7 @@ export function PantallaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }
 }
 
 function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; sessionId: string; comensales: number; copy: BarCopy }) {
+  const puedeCambiarComensales = (useAcceso()?.permisos ?? []).includes("tables.open");
   // S16: the llamado shortcut opens on Cuenta (`?pestana=cuenta`); mounted only on the client, so reading the URL is safe.
   const [pestana, setPestana] = useState<Pestana>(() => (typeof window === "undefined" ? "cargar" : pestanaInicial(window.location.search)));
   const [aviso, setAviso] = useState<string | null>(null);
@@ -117,7 +119,7 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-text-muted">{t.comensales(comensales)}</p>
+      <CambiarComensales mesaId={datos.mesa._id} comensales={comensales} puedeCambiar={puedeCambiarComensales} copy={copy} />
       <div role="tablist" className="grid grid-cols-3 gap-2">
         {(["cargar", "items", "cuenta"] as const).map((p) => (
           <button

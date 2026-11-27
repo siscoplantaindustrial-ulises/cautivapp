@@ -103,7 +103,7 @@ export const estadoDeMesa = authQuery({
 
 /**
  * S3: the first diner who picks equal parts fixes how many people share the table; any diner can
- * change it while no part is paid or in progress. Participants 2-30.
+ * change it while no part is paid or in progress. Participants 2 to min(30, comensales).
  */
 export const dividir = publicMutation({
   args: { qrId: v.string(), token: v.string(), partes: v.number() },
@@ -117,7 +117,7 @@ export const dividir = publicMutation({
 
 /**
  * pago-en-mesa T5 (S11 S12): the waiter fixes or changes the equal split of the table's open
- * session, with the same rules as the diner's `dividir` (participants 2-30, only while no part is
+ * session, with the same rules as the diner's `dividir` (participants 2 to min(30, comensales), only while no part is
  * paid or in progress). Like it, not audited. The id comes from the URL, like `comandas:cuenta`.
  */
 export const dividirMesa = authMutation({

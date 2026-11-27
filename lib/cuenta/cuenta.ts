@@ -109,3 +109,12 @@ export function itemsAsignables(c: Cuenta): ItemAsignable[] {
 
 /** S3: toggles a person in the multi-select of an item. */
 export const alternarPersona = (ids: readonly string[], id: string): string[] => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+
+/** The CONFLICT of `personas:asignar` when `esperado` no longer matches (the server's own message). */
+export const MSG_CAMBIO_ASIGNACION = "Alguien cambió de quién es este ítem; revisalo.";
+
+/** S3: did the save fail because somebody else changed the item's people meanwhile? */
+export function esCambioAjeno(e: unknown): boolean {
+  const data = typeof e === "object" && e !== null ? (e as { data?: unknown }).data : undefined;
+  return typeof data === "object" && data !== null && (data as { code?: unknown }).code === "CONFLICT" && (data as { message?: unknown }).message === MSG_CAMBIO_ASIGNACION;
+}
