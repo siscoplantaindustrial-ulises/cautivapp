@@ -461,6 +461,66 @@ export interface TextosRecibos {
   };
 }
 
+/** `/panel/reservas` (reservas S2 S6 S7): agenda, reserva telefónica y configuración. */
+export interface TextosReservasPanel {
+  titulo: string;
+  cargando: string;
+  sinAcceso: string;
+  pestanas: { etiqueta: string; agenda: string; nueva: string; configuracion: string };
+  agenda: {
+    dia: string;
+    anterior: string;
+    siguiente: string;
+    hoy: string;
+    vacio: string;
+    sinFranjas: string;
+    /** `{ocupadas}`, `{cupo}`. */
+    ocupacion: string;
+    /** `{n}`. */
+    libres: string;
+    sinFranja: string;
+    personas: { uno: string; otros: string };
+    observaciones: string;
+    telefono: string;
+    estados: Record<"pendiente" | "confirmada" | "rechazada" | "cancelada" | "finalizada" | "no_presentada", string>;
+    acciones: { llegada: string; noPresentada: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
+    hecho: { llegada: string; noPresentada: string; cancelada: string };
+  };
+  nueva: {
+    titulo: string;
+    fecha: string;
+    franja: string;
+    elegirFranja: string;
+    /** `{hora}`, `{libre}`. */
+    opcionFranja: string;
+    sinFranjas: string;
+    personas: string;
+    nombre: string;
+    telefono: string;
+    observaciones: string;
+    guardar: string;
+    guardada: string;
+    alternativas: string;
+    /** `{fecha}`, `{hora}`, `{libre}`. */
+    alternativa: string;
+    usarAlternativa: string;
+  };
+  config: {
+    titulo: string;
+    intro: string;
+    dias: string[];
+    sinFranjas: string;
+    hora: string;
+    horaEjemplo: string;
+    cupo: string;
+    agregar: string;
+    quitar: string;
+    ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
+    guardar: string;
+    guardada: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -491,6 +551,7 @@ export interface BarCopy {
     /** panel-mobile-y-pagos S1: the "Más" button and sheet of the phone bottom bar. */
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
+  reservasPanel: TextosReservasPanel;
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };
     cerrarSesion: string;

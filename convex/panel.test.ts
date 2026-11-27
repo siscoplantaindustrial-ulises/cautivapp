@@ -84,12 +84,27 @@ function mundo(f: Fixture) {
   return { takeaway, vianda, pago, estado };
 }
 
+const reserva = (f: Fixture, estado: Doc<"reservations">["estado"], x: { fecha?: string; hora?: string } = {}) =>
+  f.t.run((ctx) =>
+    ctx.db.insert("reservations", {
+      fecha: x.fecha ?? HOY,
+      hora: x.hora ?? "21:00",
+      inicioMs: ar(`${x.fecha ?? HOY}T${x.hora ?? "21:00"}`),
+      personas: 4,
+      nombre: "Ana",
+      telefono: "+541155551234",
+      estado,
+      token: `t${Math.random()}`,
+      origen: "publico",
+    }),
+  );
+
 const ver = (f: Fixture, quien: "dueno" | "encargado" | "mozo" | "cocina" = "encargado") => f.as(quien).query(contadores, {});
 
 describe("panel:contadores", () => {
   it("is zero everywhere when nothing is waiting", async () => {
     const f = await setup();
-    expect(await ver(f)).toEqual({ "/panel/pedidos": 0, "/panel/viandas": 0, "/panel/pagos": 0 });
+    expect(await ver(f)).toEqual({ "/panel/pedidos": 0, "/panel/viandas": 0, "/panel/pagos": 0, "/panel/reservas": 0 });
   });
 
   it("take away: pending orders plus the ones under review, each once", async () => {
@@ -194,8 +209,8 @@ describe("panel:contadores", () => {
     await w.takeaway("pendiente");
     await w.vianda("pendiente");
     await w.pago(await w.takeaway("aceptado"), true);
-    expect(await ver(f, "dueno")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1, "/panel/pagos": 1 });
-    expect(await ver(f, "encargado")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1, "/panel/pagos": 1 });
+    expect(await ver(f, "dueno")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1, "/panel/pagos": 1, "/panel/reservas": 0 });
+    expect(await ver(f, "encargado")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1, "/panel/pagos": 1, "/panel/reservas": 0 });
     // mozo and cocina read orders but cannot refund: no Pagos key at all.
     expect(await ver(f, "mozo")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1 });
     expect(await ver(f, "cocina")).toEqual({ "/panel/pedidos": 1, "/panel/viandas": 1 });
@@ -208,6 +223,38 @@ describe("panel:contadores", () => {
       await ctx.db.patch(role!._id, { permisos: ["products.read"] });
     });
     expect(await ver(f, "cocina")).toEqual({});
+  });
+
+  it("reservas: today's confirmed reservations not yet arrived", async () => {
+    const f = await setup();
+    await reserva(f, "confirmada");
+    await reserva(f, "confirmada", { hora: "23:00" });
+    await reserva(f, "confirmada", { fecha: "2026-11-20" });
+    await reserva(f, "confirmada", { fecha: "2026-11-18" });
+    for (const e of ["pendiente", "cancelada", "finalizada", "no_presentada", "rechazada"] as const) await reserva(f, e);
+    expect((await ver(f))["/panel/reservas"]).toBe(2);
+    expect((await ver(f, "dueno"))["/panel/reservas"]).toBe(2);
+  });
+
+  it("reservas: arriving or cancelling drops the count; the day is the bar's, not UTC", async () => {
+    const f = await setup();
+    const a = await reserva(f, "confirmada");
+    const b = await reserva(f, "confirmada");
+    await f.t.run((ctx) => ctx.db.patch(a, { estado: "finalizada" }));
+    expect((await ver(f))["/panel/reservas"]).toBe(1);
+    await f.t.run((ctx) => ctx.db.patch(b, { estado: "cancelada" }));
+    expect((await ver(f))["/panel/reservas"]).toBe(0);
+    // 23:30 in Buenos Aires is already the next day in UTC: still the bar's today.
+    vi.setSystemTime(ar(`${HOY}T23:30`));
+    await reserva(f, "confirmada", { hora: "23:45" });
+    expect((await ver(f))["/panel/reservas"]).toBe(1);
+  });
+
+  it("reservas: no key without reservations.manage", async () => {
+    const f = await setup();
+    await reserva(f, "confirmada");
+    expect("/panel/reservas" in (await ver(f, "mozo"))).toBe(false);
+    expect("/panel/reservas" in (await ver(f, "cocina"))).toBe(false);
   });
 
   it("rejects a user without an active membership", async () => {

@@ -12,14 +12,17 @@ describe("primeraPestana", () => {
     expect(primeraPestana(nav, ["payments.refund"])?.href).toBe("/panel/pagos");
   });
   it("skips tabs that are not built yet", () => {
-    expect(primeraPestana(nav, ["reservations.manage", "products.read"])?.href).toBe("/panel/carta");
+    expect(primeraPestana(nav, ["cash.open", "products.read"])?.href).toBe("/panel/carta");
+  });
+  it("lands on Reservas for who only manages reservations", () => {
+    expect(primeraPestana(nav, ["reservations.manage"])?.href).toBe("/panel/reservas");
   });
   it("does not filter when the permissions are unknown", () => {
     expect(primeraPestana(nav, null)?.href).toBe(nav.find((i) => i.disponible)!.href);
   });
   it("is null when nothing is left", () => {
     expect(primeraPestana(nav, [])).toBeNull();
-    expect(primeraPestana(nav, ["reservations.manage"])).toBeNull();
+    expect(primeraPestana(nav, ["cash.open"])).toBeNull();
   });
   it("the panel nav no longer has Hoy and calls the tab Take away", () => {
     expect(nav.map((i) => i.label)).not.toContain("Hoy");
