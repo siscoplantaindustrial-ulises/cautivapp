@@ -128,7 +128,53 @@ export default defineSchema({
         roles: v.array(v.object({ rol: v.string(), porcentajeMax: v.optional(v.number()), montoMax: v.optional(v.number()) })),
       }),
     ),
+    /**
+     * reservas S2 (L3): franjas per day of the week (`dia` 0 = domingo) as `{ hora "HH:MM", cupo }`
+     * with the cupo in people, plus tolerance, window and per-phone limit. Read through
+     * `getReservas` (`_lib/reservas.ts`); absent = no franjas (no reservations), 15 min, 30 days, 2.
+     */
+    reservas: v.optional(
+      v.object({
+        franjas: v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() })),
+        toleranciaMin: v.number(),
+        ventanaDias: v.number(),
+        limitePorTelefono: v.number(),
+      }),
+    ),
   }),
+
+  /**
+   * reservas S1-S5 S7 S8 (ADR-012): a table booking. `fecha` "YYYY-MM-DD" and `hora` "HH:MM" are in the
+   * bar's zone; `inicioMs` is the franja start (UTC). `telefono` is normalized like take away. `token` is the
+   * unguessable key of the diner's own link (the only way to read or cancel without an account).
+   */
+  reservations: defineTable({
+    fecha: v.string(),
+    hora: v.string(),
+    inicioMs: v.number(),
+    personas: v.number(),
+    nombre: v.string(),
+    telefono: v.string(),
+    observaciones: v.optional(v.string()),
+    estado: v.union(
+      v.literal("pendiente"),
+      v.literal("confirmada"),
+      v.literal("rechazada"),
+      v.literal("cancelada"),
+      v.literal("finalizada"),
+      v.literal("no_presentada"),
+    ),
+    token: v.string(),
+    origen: v.union(v.literal("publico"), v.literal("staff")),
+    /** Staff member who loaded a phone booking. */
+    creadaPor: v.optional(v.id("users")),
+    llegadaEn: v.optional(v.number()),
+    canceladaEn: v.optional(v.number()),
+    noPresentadaEn: v.optional(v.number()),
+  })
+    .index("by_fecha_hora", ["fecha", "hora"])
+    .index("by_telefono", ["telefono"])
+    .index("by_token", ["token"]),
 
   /** Production sectors (cocina, parrilla, barra by default, L2). Seeded idempotently. */
   productionSectors: defineTable({ nombre: v.string() }).index("by_nombre", ["nombre"]),
