@@ -12,8 +12,8 @@ type Variante = "inferior" | "pestanas" | "lateral";
 const estilos: Record<Variante, { lista: string; item: string; activo: string }> = {
   // Diner bottom bar: big targets, icon over label; the active icon sits in a wine pill.
   inferior: {
-    lista: "grid grid-cols-5",
-    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-1 text-[0.78rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
+    lista: "grid grid-flow-col auto-cols-fr",
+    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.72rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
     activo: "text-primary [&>svg]:bg-primary/12",
   },
   // Staff pill tabs under the header.

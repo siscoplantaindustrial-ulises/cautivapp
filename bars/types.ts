@@ -461,6 +461,62 @@ export interface TextosRecibos {
   };
 }
 
+/** Reservas del comensal (reservas S1 S3 S4 S5): `/reservar` y `/reserva/<token>`. Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosReservas {
+  titulo: string;
+  subtitulo: string;
+  cargando: string;
+  /** Mensaje genérico cuando el error no trae uno del servidor. */
+  errorGenerico: string;
+  form: {
+    fecha: string;
+    franja: string;
+    franjas: string;
+    libres: string;
+    sinFranjas: string;
+    elegirFecha: string;
+    personas: string;
+    personasAyuda: string;
+    nombre: string;
+    telefono: string;
+    telefonoAyuda: string;
+    observaciones: string;
+    observacionesAyuda: string;
+    reservar: string;
+    reservando: string;
+  };
+  sinCupo: { titulo: string; texto: string; sinAlternativas: string; alternativa: string; elegir: string };
+  hecho: {
+    titulo: string;
+    texto: string;
+  };
+  detalle: {
+    titulo: string;
+    cargando: string;
+    fecha: string;
+    hora: string;
+    personas: string;
+    nombre: string;
+    observaciones: string;
+    estado: string;
+    guardaEnlace: string;
+    copiar: string;
+    compartir: string;
+    copiado: string;
+    noCopiado: string;
+    cancelar: string;
+    confirmarTitulo: string;
+    confirmarTexto: string;
+    confirmarSi: string;
+    confirmarNo: string;
+    cancelando: string;
+    cancelada: string;
+    noCancelable: string;
+    nuevaReserva: string;
+  };
+  noEncontrada: { titulo: string; texto: string; accion: string };
+}
+
 /** `/panel/reservas` (reservas S2 S6 S7): agenda, reserva telefónica y configuración. */
 export interface TextosReservasPanel {
   titulo: string;
@@ -552,6 +608,7 @@ export interface BarCopy {
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
   reservasPanel: TextosReservasPanel;
+  reservas: TextosReservas;
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };
     cerrarSesion: string;
