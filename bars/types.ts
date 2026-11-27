@@ -514,6 +514,19 @@ export interface TextosReservas {
     noCancelable: string;
     nuevaReserva: string;
   };
+  /** S9: aviso opcional el día de la reserva (push sin cuenta, atado a este enlace). */
+  avisos: {
+    titulo: string;
+    ayuda: string;
+    activar: string;
+    activando: string;
+    activo: string;
+    desactivar: string;
+    desactivando: string;
+    bloqueado: string;
+    permisoNegado: string;
+    suscripcionIncompleta: string;
+  };
   noEncontrada: { titulo: string; texto: string; accion: string };
 }
 

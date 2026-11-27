@@ -1,5 +1,6 @@
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
 import {
   MAX_INTENTOS,
   backoffMs,
@@ -12,6 +13,12 @@ import { internalRecordMutation, internalRecordQuery } from "./_lib/wrappers";
  * Record processors for `avisosEnvio:enviar`; only the record id comes in.
  */
 
+const dispositivosDeReserva = (ctx: { db: DatabaseReader }, reservaId: Id<"reservations">) =>
+  ctx.db
+    .query("reservationPushSubscriptions")
+    .withIndex("by_reserva", (q) => q.eq("reservaId", reservaId))
+    .collect();
+
 const delivery = (record: unknown) => record as Doc<"notificationDeliveries">;
 
 /** What the send action needs: the aviso and its current targets. */
@@ -19,13 +26,19 @@ export const destino = internalRecordQuery({
   table: "notificationDeliveries",
   handler: async (ctx) => {
     const d = delivery(ctx.record);
-    const subs = await subscriptionsOf(ctx, d.userId);
+    // A diner reminder (reservas S9) targets the devices of its reservation; any other aviso, its user.
+    const subs: { _id: string; endpoint: string; p256dh: string; auth: string; reserva: boolean }[] =
+      d.reservaId !== undefined
+        ? (await dispositivosDeReserva(ctx, d.reservaId)).map((s) => ({ ...s, reserva: true }))
+        : d.userId !== undefined
+          ? (await subscriptionsOf(ctx, d.userId)).map((s) => ({ ...s, reserva: false }))
+          : [];
     return {
       estado: d.estado,
       titulo: d.titulo,
       cuerpo: d.cuerpo,
       url: d.url ?? null,
-      subs: subs.map((s) => ({ id: s._id, endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
+      subs: subs.map((s) => ({ id: s._id, reserva: s.reserva, endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
     };
   },
 });
@@ -69,5 +82,13 @@ export const vencerSuscripcion = internalRecordMutation({
   table: "pushSubscriptions",
   handler: async (ctx) => {
     await ctx.db.delete(ctx.record._id as Doc<"pushSubscriptions">["_id"]);
+  },
+});
+
+/** §9 (reservas S9): an expired diner device is deleted too. */
+export const vencerSuscripcionReserva = internalRecordMutation({
+  table: "reservationPushSubscriptions",
+  handler: async (ctx) => {
+    await ctx.db.delete(ctx.record._id as Doc<"reservationPushSubscriptions">["_id"]);
   },
 });

@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
 import { getConfiguracion } from "./configuracion";
 import { accessError } from "./errors";
+import { avisarReservaNueva, programarRecordatorio } from "./reservasAvisos";
 import { normalizarNombre, normalizarTelefono, nuevoToken } from "./takeawayPedido";
 import { wallClock, wallToUtc } from "./tiempo";
 
@@ -289,6 +290,9 @@ export async function crearReserva(
   });
   // S7: at start + tolerance a still-`confirmada` reservation becomes `no_presentada`.
   await ctx.scheduler.runAt(inicioMs + cfg.toleranciaMin * MINUTO_MS, internal.reservas.vencer, { recordId: id });
+  // S9: staff push now; the diner reminder (sent only if they opt in) at 12:00 bar time of the day.
+  await avisarReservaNueva(ctx, { _id: id, fecha: args.fecha, hora: args.hora, personas: args.personas, nombre });
+  await programarRecordatorio(ctx, { _id: id, fecha: args.fecha, inicioMs }, zonaHoraria, nowMs);
   return { id, token };
 }
 

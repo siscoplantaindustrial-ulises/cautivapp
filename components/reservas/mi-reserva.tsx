@@ -8,6 +8,7 @@ import { botonPeligro, botonPrincipal, botonSecundario, insigniaAcento, tarjeta 
 import { Grabado } from "@/components/ornamentos/grabado";
 import { api } from "@/convex/_generated/api";
 import { etiquetaEstado, mensajeDeReserva, rotuloFecha } from "@/lib/reservas/reservar";
+import { AvisarReserva } from "./avisar-reserva";
 import { EnlaceReserva } from "./enlace-reserva";
 
 type Textos = BarCopy["reservas"];
@@ -88,6 +89,8 @@ export function MiReserva({ token, nueva, t }: { token: string; nueva: boolean; 
       </div>
 
       <EnlaceReserva token={token} t={t.detalle} />
+
+      {r.estado === "confirmada" && <AvisarReserva token={token} t={t} />}
 
       {error !== null && (
         <p role="alert" className="rounded-xl bg-danger px-3 py-2 font-semibold text-bg">

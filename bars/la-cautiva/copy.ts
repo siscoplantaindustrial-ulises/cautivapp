@@ -218,6 +218,18 @@ export const copy = {
       noCancelable: "Ya no se puede cancelar desde acá. Si necesitás cambiar algo, comunicate con el bar.",
       nuevaReserva: "Hacer otra reserva",
     },
+    avisos: {
+      titulo: "Avisarme el día de la reserva",
+      ayuda: "Te mandamos un recordatorio a las 12:00 del día de tu reserva, solo a este dispositivo. No hace falta crear una cuenta.",
+      activar: "Avisarme",
+      activando: "Activando…",
+      activo: "Listo: te vamos a avisar el día de tu reserva.",
+      desactivar: "Ya no avisarme",
+      desactivando: "Desactivando…",
+      bloqueado: "Las notificaciones están bloqueadas en este navegador. Habilitalas desde los ajustes del sitio para recibir el aviso.",
+      permisoNegado: "No diste permiso para mostrar notificaciones.",
+      suscripcionIncompleta: "No pudimos registrar este dispositivo. Probá de nuevo.",
+    },
     noEncontrada: {
       titulo: "Reserva no encontrada",
       texto: "Revisá que el enlace esté completo.",

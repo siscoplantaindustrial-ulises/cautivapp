@@ -548,7 +548,10 @@ export default defineSchema({
    */
   notificationDeliveries: defineTable({
     clave: v.string(),
-    userId: v.id("users"),
+    /** Staff/customer recipient. Absent on a diner reminder, which targets `reservaId` instead (reservas S9). */
+    userId: v.optional(v.id("users")),
+    /** Reservation whose diner device receives this aviso (no account); (clave, reservaId) is unique. */
+    reservaId: v.optional(v.id("reservations")),
     titulo: v.string(),
     cuerpo: v.string(),
     url: v.optional(v.string()),
@@ -556,7 +559,21 @@ export default defineSchema({
     intentos: v.number(),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
-  }).index("by_clave_user", ["clave", "userId"]),
+  })
+    .index("by_clave_user", ["clave", "userId"])
+    .index("by_clave_reserva", ["clave", "reservaId"]),
+
+  /**
+   * reservas S9: the diner's push device for one reservation, keyed by the reservation (the link token
+   * is the only way to create or remove it). At most one row per reservation.
+   */
+  reservationPushSubscriptions: defineTable({
+    reservaId: v.id("reservations"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    creadoEn: v.number(),
+  }).index("by_reserva", ["reservaId"]),
 
   /** avisos §2, RF2: push preference per user; no row = push on. */
   notificationPrefs: defineTable({

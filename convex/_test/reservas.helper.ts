@@ -9,6 +9,12 @@ export const reservas = {
   porToken: makeFunctionReference<"query">("reservas:porToken"),
   cancelar: makeFunctionReference<"mutation">("reservas:cancelar"),
 };
+export const avisos = {
+  suscribir: makeFunctionReference<"mutation">("reservasAvisos:suscribir"),
+  desuscribir: makeFunctionReference<"mutation">("reservasAvisos:desuscribir"),
+  estado: makeFunctionReference<"query">("reservasAvisos:estado"),
+  recordar: makeFunctionReference<"mutation">("reservasAvisos:recordar"),
+};
 export const panel = {
   agenda: makeFunctionReference<"query">("reservasPanel:agenda"),
   crear: makeFunctionReference<"mutation">("reservasPanel:crear"),

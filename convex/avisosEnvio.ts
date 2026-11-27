@@ -58,7 +58,10 @@ export const enviar = internalRecordAction({
       else if (result === "error") failed = true;
       else {
         try {
-          await ctx.runMutation(internal.avisosEntregas.vencerSuscripcion, { recordId: sub.id });
+          await ctx.runMutation(
+            sub.reserva ? internal.avisosEntregas.vencerSuscripcionReserva : internal.avisosEntregas.vencerSuscripcion,
+            { recordId: sub.id },
+          );
         } catch {
           // Already deleted (unsubscribed meanwhile): nothing left to expire.
         }
