@@ -470,10 +470,13 @@ export interface TextosReservas {
   errorGenerico: string;
   form: {
     fecha: string;
-    franja: string;
-    franjas: string;
+    hora: string;
+    /** `{desde}`, `{hasta}`. */
+    horaAyuda: string;
+    /** `{libre}`: lugares libres de esa noche. */
     libres: string;
-    sinFranjas: string;
+    sinLugar: string;
+    cerrada: string;
     elegirFecha: string;
     personas: string;
     personasAyuda: string;
@@ -485,7 +488,7 @@ export interface TextosReservas {
     reservar: string;
     reservando: string;
   };
-  sinCupo: { titulo: string; texto: string; sinAlternativas: string; alternativa: string; elegir: string };
+  sinCupo: { titulo: string; texto: string; cercanas: string; sinAlternativas: string; alternativa: string; elegir: string };
   hecho: {
     titulo: string;
     texto: string;
@@ -575,12 +578,12 @@ export interface TextosReservasPanel {
     siguiente: string;
     hoy: string;
     vacio: string;
-    sinFranjas: string;
+    /** `{desde}`, `{hasta}`. */
+    horario: string;
     /** `{ocupadas}`, `{cupo}`. */
     ocupacion: string;
     /** `{n}`. */
     libres: string;
-    sinFranja: string;
     personas: { uno: string; otros: string };
     observaciones: string;
     telefono: string;
@@ -591,11 +594,13 @@ export interface TextosReservasPanel {
   nueva: {
     titulo: string;
     fecha: string;
-    franja: string;
-    elegirFranja: string;
-    /** `{hora}`, `{libre}`. */
-    opcionFranja: string;
-    sinFranjas: string;
+    hora: string;
+    /** `{desde}`, `{hasta}`. */
+    horaAyuda: string;
+    /** `{libre}`. */
+    libres: string;
+    sinLugar: string;
+    cerrada: string;
     personas: string;
     nombre: string;
     telefono: string;
@@ -603,20 +608,15 @@ export interface TextosReservasPanel {
     guardar: string;
     guardada: string;
     alternativas: string;
-    /** `{fecha}`, `{hora}`, `{libre}`. */
+    /** `{fecha}`, `{libre}`. */
     alternativa: string;
     usarAlternativa: string;
   };
   config: {
     titulo: string;
     intro: string;
-    dias: string[];
-    sinFranjas: string;
-    hora: string;
-    horaEjemplo: string;
+    horario: { titulo: string; desde: string; hasta: string; ejemplo: string };
     cupo: string;
-    agregar: string;
-    quitar: string;
     ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
     guardar: string;
     guardada: string;

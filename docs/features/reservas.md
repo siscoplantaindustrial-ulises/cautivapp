@@ -6,8 +6,8 @@ Etapa: 5 · Riesgo: medio
 Que los clientes reserven mesa y el bar administre cupos sin sobrevender.
 
 ## 2. Alcance
-- Formulario: fecha, franja, personas, nombre, teléfono, observaciones.
-- Franjas fijas por día de la semana (por ejemplo 20:00, 21:30, 23:00), cada una con su cupo en personas (por ejemplo 40), configurables.
+- Formulario: fecha, hora, personas, nombre, teléfono, observaciones.
+- Una sola ventana horaria, igual todos los días y configurable (por defecto de 20:00 a 22:00): se reserva a cualquier minuto entre "desde" y "hasta", los dos incluidos; antes o después no. El cupo es uno por noche, en personas (por defecto 40), sin importar la hora que elija cada uno.
 - Confirmación siempre automática si hay cupo.
 - Recordatorio el día de la reserva, por push, si el cliente lo aceptó.
 - Agenda en el panel; asociar la reserva al abrir la mesa.
@@ -22,19 +22,21 @@ Seña o pago anticipado. Venta de entradas para shows.
 
 ## 5. Reglas de negocio
 - R1. Una reserva confirmada ocupa cupo; cancelarla lo libera. Ocupan cupo `pendiente`, `confirmada` y `finalizada` (el grupo que ya llegó sigue ocupando).
-- R2. Dos reservas simultáneas nunca superan el cupo de la franja.
+- R2. Dos reservas simultáneas nunca superan el cupo de la noche, aunque elijan minutos distintos.
 - R3. El beneficio del anfitrión requiere una reserva asociada a la sesión (ver descuentos-puntuales).
   - Hecho. El anfitrión es quien reservó: el mozo confirma 5 o más presentes y marca los ítems del anfitrión; quedan bonificados al 100 %, sin tope, también en noches de show, una vez por sesión.
-- R4. Una reserva no presentada pasada la tolerancia queda como `no_presentada` y libera cupo. Es automático: a la hora de la franja más 15 minutos.
-- R5. Cada franja tiene su propio cupo; una reserva ocupa solo el de su franja. Cambiar el cupo no toca reservas ya hechas.
-- R6. Máximo 2 reservas activas por teléfono (`confirmada` cuya franja no empezó). El mismo número escrito distinto cuenta una vez. La reserva telefónica del encargado omite este límite, nunca el cupo.
-- R7. Se puede cancelar con el enlace hasta la hora de la franja.
-- R8. Fechas y horas se leen en la zona horaria del bar. Un día de la semana sin franjas configuradas no recibe reservas (por defecto no hay ninguna).
+- R4. Una reserva no presentada pasada la tolerancia queda como `no_presentada` y libera cupo. Es automático: a la hora elegida más 15 minutos.
+- R5. El cupo es uno por noche: la suma de personas de las reservas de esa fecha que ocupan cupo no supera el cupo configurado. Cambiar el cupo o la ventana no toca reservas ya hechas.
+- R6. Máximo 2 reservas activas por teléfono (`confirmada` cuya hora elegida no llegó). El mismo número escrito distinto cuenta una vez. La reserva telefónica del encargado omite este límite, nunca el cupo.
+- R7. Se puede cancelar con el enlace hasta la hora elegida.
+- R8. Fechas y horas se leen en la zona horaria del bar. Todos los días de la semana reciben reservas (no hay días cerrados); sin configurar, rige 20:00–22:00 con cupo 40.
 
 ## 6. Validaciones
-Personas 1–40; fecha desde hoy hasta hoy + ventana configurada (por defecto 30 días), con la franja existente y todavía no empezada; teléfono válido (normalizado como take away); observaciones hasta 300 caracteres.
+Personas 1–40; fecha desde hoy hasta hoy + ventana configurada (por defecto 30 días), con una hora "HH:MM" entre "desde" y "hasta" (inclusive) que todavía no pasó; teléfono válido (normalizado como take away); observaciones hasta 300 caracteres.
 
-Ajustes del bar: cupo 1–1000 por franja; tolerancia 1–240 minutos; ventana 1–365 días; límite por teléfono 1–20.
+Fuera de la ventana el error es "Solo se puede reservar entre 20:00 y 22:00, ni antes ni después." (con la ventana configurada).
+
+Ajustes del bar: "desde" y "hasta" en HH:MM con "desde" anterior a "hasta"; cupo 1–1000 por noche; tolerancia 1–240 minutos; ventana 1–365 días; límite por teléfono 1–20.
 
 ## 7. Permisos
 Público para reservar, ver y cancelar con el enlace; `reservations.manage` para el panel. Abrir la mesa y asociar la reserva: `tables.open` (el teléfono solo se ve con `reservations.manage`, nunca el token). Beneficio del anfitrión: `discounts.apply`.
@@ -44,26 +46,29 @@ Público para reservar, ver y cancelar con el enlace; `reservations.manage` para
 
 Hoy toda reserva nace `confirmada`. `pendiente` y `rechazada` quedan en el modelo pero ningún flujo las crea.
 - `finalizada` ("Llegó" en el panel): marcar llegada, o asociar la reserva a una mesa.
-- `no_presentada`: sola a franja + tolerancia; a mano desde el panel solo con la franja ya empezada.
+- `no_presentada`: sola a la hora elegida + tolerancia; a mano desde el panel solo desde la hora elegida.
 - Excepción fuera de la tabla: desasociar la reserva de la mesa la devuelve de `finalizada` a `confirmada` (ver "Mesa y anfitrión").
 
 ## 9. Manejo de errores
-Sin cupo: no se guarda nada y se ofrecen las franjas cercanas con lugar: el mismo día primero, luego los días siguientes, hasta 3. En el formulario público aparecen como "Sin cupo" con franjas para elegir.
+Sin cupo: no se guarda nada y se ofrecen las noches cercanas con lugar (para esa cantidad de personas), con los lugares libres de cada una: de a una distancia de días, la anterior antes que la posterior, hasta 3, dentro de la ventana de días. En el formulario público aparecen como "Sin cupo" con noches para elegir.
 
 ## 10. Criterios de aceptación
 Reglas con test; recordatorio recibido (necesita probarse a mano, ver "Cómo probar").
 
 ## 11. Escenarios de prueba
-- Dos reservas simultáneas por el último lugar → una.
+- Dos reservas simultáneas por el último lugar → una (también con horas distintas la misma noche).
+- 19:59 se rechaza; 20:00, 21:37 y 22:00 entran; 22:01 se rechaza.
 - Cancelar libera cupo.
 - Tercera reserva activa del mismo teléfono → rechazada.
-- Franja sin llegada pasada la tolerancia → `no_presentada` y el cupo vuelve.
+- Reserva sin llegada pasada la hora elegida más la tolerancia → `no_presentada` y el cupo vuelve.
 
 ## 12. Dependencias
 avisos, mesas-y-sesiones, descuentos-puntuales (anfitrión).
 
 ## 13. Riesgos conocidos
 Reservas falsas: límite por teléfono.
+
+Datos viejos: un entorno que todavía guarda `configuracion.reservas.franjas` (franjas por día, de antes del cambio L14) sigue funcionando: ese campo se ignora, rige 20:00–22:00 con cupo 40 hasta que se guarde el horario en el panel, y al guardar se descarta.
 
 Límites conocidos:
 - Quien rota números de teléfono evita el límite por teléfono. Es un límite del producto, no un error.
@@ -76,7 +81,8 @@ Resueltas (dueño, 27/11/2026; ver `odd/tasks/reservas.md`, L2 y L3, y ADR-012):
 
 | Tema | Decisión |
 | --- | --- |
-| Franjas | Fijas por día de la semana, configurables; cada una con cupo en personas |
+| Horario | Cambio de requisito (L14, 27/11/2026): una sola ventana igual todos los días, configurable (20:00–22:00 por defecto), cualquier minuto con los extremos incluidos. Reemplaza las franjas fijas por día de la semana (L2) |
+| Cupo | Uno por noche, en personas (40 por defecto), sin importar la hora elegida. Reemplaza el cupo por franja |
 | Confirmación | Siempre automática si hay cupo (el "grupo grande" de 10 no se usa) |
 | Tolerancia de llegada | 15 minutos; vencida, la reserva pasa sola a no presentada y libera el cupo |
 | Cancelación | Con el enlace propio, hasta la hora de la reserva |
@@ -96,15 +102,15 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 ## 15. Comportamiento implementado
 
 ### Cliente
-- `/reservar`: fecha, franjas como botones con lugar libre, personas, nombre, teléfono y observaciones. Al reservar lleva a `/reserva/<token>` con "¡Reserva confirmada!" y Copiar/Compartir del enlace. "Reservar" está en la barra inferior del comensal, que ahora tiene 6 ítems.
+- `/reservar`: fecha, una entrada de hora limitada a la ventana (grande, pensada para el celular) con "Esa noche quedan N lugares", personas, nombre, teléfono y observaciones. Al reservar lleva a `/reserva/<token>` con "¡Reserva confirmada!" y Copiar/Compartir del enlace. "Reservar" está en la barra inferior del comensal, que ahora tiene 6 ítems.
 - `/reserva/<token>`: estado en español y "Cancelar reserva" mientras se pueda. Un token mal formado o desconocido muestra "no encontrada", sin distinguir. La vista no muestra teléfono ni token de otras reservas.
 - El token es aleatorio de 128 bits y es la única clave de acceso.
 - "Avisarme el día de la reserva" en esa página activa el push del recordatorio (un dispositivo por reserva).
 
 ### Panel (`/panel/reservas`)
-- **Agenda**: por día, por franja con ocupado/cupo. Acciones: Marcar llegada, No se presentó (desde que empieza la franja) y Cancelar.
-- **Reserva telefónica**: el encargado carga una reserva con las mismas validaciones y alternativas sin cupo ("Elegir").
-- **Franjas y ajustes**: franjas y cupo por día, tolerancia, ventana y límite por teléfono.
+- **Agenda**: por día, la ventana, ocupado/cupo de la noche y las reservas ordenadas por hora (cada una con su hora elegida). Acciones: Marcar llegada, No se presentó (desde la hora elegida) y Cancelar.
+- **Reserva telefónica**: el encargado carga una reserva con una entrada de hora limitada a la ventana, las mismas validaciones y noches alternativas sin cupo ("Elegir").
+- **Horario y ajustes**: "Desde", "Hasta", cupo por noche, tolerancia, ventana y límite por teléfono.
 - **Contador** en el menú: reservas confirmadas de hoy que todavía no llegaron.
 
 ### Avisos (push)
@@ -114,15 +120,15 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 ### Mesa y anfitrión
 - Al abrir la mesa, el mozo puede elegir una de las reservas confirmadas de hoy que aún no tienen mesa; también puede asociarla después con la mesa abierta. Asociar pasa la reserva a `finalizada`. Si la asociación se rechaza, la mesa no se abre.
 - Una reserva ocupa una sola mesa, y una mesa tiene una sola reserva. La mesa del mozo muestra "Reserva de Ana · 6 personas", sin teléfono.
-- Desasociar: permitido mientras no haya descuento de anfitrión aplicado. La reserva vuelve a `confirmada` y se reprograma el no presentada (si la franja ya pasó la tolerancia, pasa a `no_presentada` de inmediato). Con el beneficio aplicado se rechaza; anulando ese descuento se puede desasociar.
+- Desasociar: permitido mientras no haya descuento de anfitrión aplicado. La reserva vuelve a `confirmada` y se reprograma el no presentada (si la hora elegida ya pasó la tolerancia, pasa a `no_presentada` de inmediato). Con el beneficio aplicado se rechaza; anulando ese descuento se puede desasociar.
 - Anfitrión: el mozo indica los presentes (5 a 50) y marca los ítems del anfitrión. Cada uno recibe un descuento del 100 % (`origen: anfitrion`), sin límite por rol ni aprobación, y se aplica de inmediato. Una vez por sesión (de nuevo solo tras anularlo). Si algún ítem está pagado, anulado o ya totalmente descontado, o hay un pago en curso, se rechaza todo. Un % a toda la cuenta cargado después no cuenta los ítems del anfitrión: se calcula solo sobre el resto.
 - Auditoría: `tables.linkReservation`, `tables.unlinkReservation`, `discounts.host`, además de `reservations.create|arrive|cancel|noShow` y `configuracion.reservas`.
 
 ## 16. Cómo probar (dueño)
-1. **Configurar**: en `/panel/reservas`, pestaña "Franjas y ajustes", cargar franjas y cupo para hoy y los próximos días (por ejemplo 20:00 con cupo 40).
-2. **Reservar desde el celular**: abrir `/reservar`, elegir fecha, franja, personas, nombre y teléfono. Debe aparecer "¡Reserva confirmada!" y la reserva en la Agenda, con el cupo ocupado actualizado. Probar una franja sin lugar: debe ofrecer otras.
+1. **Configurar**: en `/panel/reservas`, pestaña "Horario y ajustes", revisar "Desde" 20:00, "Hasta" 22:00 y cupo por noche 40 (ya vienen por defecto) y guardar.
+2. **Reservar desde el celular**: abrir `/reservar`, elegir fecha, una hora cualquiera entre 20:00 y 22:00 (probar 21:37, y 19:59 o 22:01, que se rechazan), personas, nombre y teléfono. Debe aparecer "¡Reserva confirmada!" y la reserva en la Agenda, con el cupo de la noche actualizado. Reservar otra a una hora distinta suma al mismo cupo. Probar una noche sin lugar: debe ofrecer otras.
 3. **Cancelar con el enlace**: abrir `/reserva/<token>` y tocar "Cancelar reserva"; el cupo se libera en la Agenda.
-4. **No presentada**: dejar una reserva sin llegar. Pasados 15 minutos de la franja queda "No se presentó" y libera el cupo.
+4. **No presentada**: dejar una reserva sin llegar. Pasados 15 minutos de la hora elegida queda "No se presentó" y libera el cupo.
 5. **Reserva telefónica**: en "Reserva telefónica" cargar una reserva a mano.
 6. **Vincular al abrir la mesa**: con una reserva confirmada de hoy, abrir una mesa y elegirla; la reserva pasa a "Llegó" y la mesa muestra "Reserva de …".
 7. **Anfitrión**: en esa mesa, cargar pedidos, indicar 5 presentes y marcar los ítems del anfitrión: quedan bonificados al 100 %. Con 4 presentes debe rechazarlo; un segundo intento también.

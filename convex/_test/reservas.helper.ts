@@ -29,12 +29,8 @@ export const panel = {
 export const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 export const AHORA = ar("2026-11-19T12:00");
 
-/** Franjas used by the tests: 20:00 on every day but Monday (dia 1, no reservations); Thursday also 21:30 and 23:00. */
-export const FRANJAS = [0, 2, 3, 4, 5, 6].map((dia) => ({ dia, hora: "20:00", cupo: 40 })).concat([
-  { dia: 4, hora: "21:30", cupo: 40 },
-  { dia: 4, hora: "23:00", cupo: 40 },
-]);
-export const CONFIG = { franjas: FRANJAS, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
+/** Nightly window used by the tests (T8): 20:00-22:00 every day, cupo 40 people per night. */
+export const CONFIG = { desde: "20:00", hasta: "22:00", cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
 
 export async function configurar(f: Fixture, reservasCfg: typeof CONFIG = CONFIG) {
   await f.t.run((ctx) => ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, reservas: reservasCfg }));

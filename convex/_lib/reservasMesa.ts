@@ -98,7 +98,7 @@ export async function asociarReserva(ctx: AuthMutationCtx, sessionId: Id<"tableS
  * S6: takes the reservation off an open session, as long as no host discount is applied to it (a voided
  * one does not count). It undoes the link: the reservation goes back to `confirmada` (the party had not
  * really arrived) and its automatic no-show is scheduled again, so a wrong pick does not leave the real
- * reservation hanging; if its franja already passed the tolerance it becomes `no_presentada` right away.
+ * reservation hanging; if its chosen time already passed the tolerance it becomes `no_presentada` right away.
  * This is the only way back from `finalizada` and only for a reservation that this link finalized.
  */
 export async function desasociarReserva(ctx: AuthMutationCtx, sessionId: Id<"tableSessions">) {

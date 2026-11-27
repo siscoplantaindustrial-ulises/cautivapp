@@ -12,7 +12,7 @@ import { alternativasDeError, convertirReserva, type Alternativa } from "@/lib/r
 
 type Textos = BarCopy["reservasPanel"];
 
-/** S6: reserva que llega por teléfono. La franja sale de la disponibilidad; sin cupo, el servidor ofrece las cercanas. */
+/** S6: reserva que llega por teléfono. La hora es una entrada de hora limitada a la ventana; sin cupo, el servidor ofrece las noches cercanas. */
 export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial: string; t: Textos; mensajes: MensajesApi }) {
   const crear = useMutation(api.reservasPanel.crear);
   const [fecha, setFecha] = useState(fechaInicial);
@@ -26,13 +26,14 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
   const [alternativas, setAlternativas] = useState<Alternativa[]>([]);
   const [pendiente, setPendiente] = useState(false);
   const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" ? "skip" : { fecha });
+  const ventana = disponibilidad === undefined ? null : { desde: disponibilidad.desde, hasta: disponibilidad.hasta };
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     setHecho(null);
     setError(null);
     setAlternativas([]);
-    const r = convertirReserva({ fecha, hora, personas, nombre, telefono, observaciones });
+    const r = convertirReserva({ fecha, hora, personas, nombre, telefono, observaciones }, ventana);
     if (!r.ok) {
       setError(r.mensaje);
       return;
@@ -56,12 +57,10 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
 
   function usar(a: Alternativa) {
     setFecha(a.fecha);
-    setHora(a.hora);
     setError(null);
     setAlternativas([]);
   }
 
-  const franjas = disponibilidad?.franjas ?? [];
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4" aria-label={t.nueva.titulo}>
       <h2 className="text-2xl font-bold">{t.nueva.titulo}</h2>
@@ -72,28 +71,29 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
             type="date"
             className={campo}
             value={fecha}
-            onChange={(e) => {
-              setFecha(e.target.value);
-              setHora("");
-            }}
+            onChange={(e) => setFecha(e.target.value)}
           />
         </label>
-        <label className={etiqueta}>
-          {t.nueva.franja}
-          <select className={campo} value={hora} onChange={(e) => setHora(e.target.value)} disabled={franjas.length === 0}>
-            <option value="">{t.nueva.elegirFranja}</option>
-            {franjas.map((f) => (
-              <option key={f.hora} value={f.hora}>
-                {rellenar(t.nueva.opcionFranja, { hora: f.hora, libre: f.libre })}
-              </option>
-            ))}
-          </select>
-        </label>
-        {disponibilidad !== undefined && franjas.length === 0 && (
-          <p role="status" className="text-sm text-text-muted">
-            {t.nueva.sinFranjas}
+        {disponibilidad !== undefined && (
+          <p role="status" className="text-sm font-semibold text-text-muted">
+            {!disponibilidad.abierta ? t.nueva.cerrada : disponibilidad.libre > 0 ? rellenar(t.nueva.libres, { libre: disponibilidad.libre }) : t.nueva.sinLugar}
           </p>
         )}
+        <label className={etiqueta}>
+          {t.nueva.hora}
+          <input
+            type="time"
+            step={60}
+            className={`${campo} min-h-14 text-xl tabular-nums`}
+            min={disponibilidad?.desde}
+            max={disponibilidad?.hasta}
+            value={hora}
+            onChange={(e) => setHora(e.target.value)}
+          />
+          {disponibilidad !== undefined && (
+            <span className="text-xs font-normal">{rellenar(t.nueva.horaAyuda, { desde: disponibilidad.desde, hasta: disponibilidad.hasta })}</span>
+          )}
+        </label>
         <label className={etiqueta}>
           {t.nueva.personas}
           <input className={campo} inputMode="numeric" value={personas} onChange={(e) => setPersonas(e.target.value)} />
@@ -122,8 +122,8 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
           <p className="font-semibold">{t.nueva.alternativas}</p>
           <ul className="flex flex-col gap-2">
             {alternativas.map((a) => (
-              <li key={`${a.fecha}|${a.hora}`} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <span className="tabular-nums">{rellenar(t.nueva.alternativa, { fecha: a.fecha, hora: a.hora, libre: a.libre })}</span>
+              <li key={a.fecha} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <span className="tabular-nums">{rellenar(t.nueva.alternativa, { fecha: a.fecha, libre: a.libre })}</span>
                 <button type="button" className={botonSecundario} onClick={() => usar(a)}>
                   {t.nueva.usarAlternativa}
                 </button>

@@ -58,17 +58,23 @@ describe("fechas en la hora del bar", () => {
 });
 
 describe("S2: validación de la configuración", () => {
-  const ok = { ...DEFAULT_RESERVAS, franjas: [{ dia: 4, hora: "20:00", cupo: 40 }] };
-  it("acepta la configuración por defecto y una válida", () => {
+  const ok = { ...DEFAULT_RESERVAS };
+  it("el valor por defecto es 20:00–22:00, cupo 40, y es válido", () => {
+    expect(DEFAULT_RESERVAS).toEqual({ desde: "20:00", hasta: "22:00", cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 });
     expect(validarConfigReservas(DEFAULT_RESERVAS)).toBeNull();
-    expect(validarConfigReservas(ok)).toBeNull();
   });
-  it("rechaza hora inválida, cupo menor a 1, día fuera de rango y horas repetidas el mismo día", () => {
+  it("rechaza horas inválidas y desde que no es anterior a hasta", () => {
     const mal = MENSAJES_RESERVA.configInvalida;
-    expect(validarConfigReservas({ ...ok, franjas: [{ dia: 4, hora: "24:00", cupo: 1 }] })).toBe(mal);
-    expect(validarConfigReservas({ ...ok, franjas: [{ dia: 4, hora: "20:00", cupo: 0 }] })).toBe(mal);
-    expect(validarConfigReservas({ ...ok, franjas: [{ dia: -1, hora: "20:00", cupo: 1 }] })).toBe(mal);
-    expect(validarConfigReservas({ ...ok, franjas: [ok.franjas[0], ok.franjas[0]] })).toBe(mal);
+    expect(validarConfigReservas({ ...ok, desde: "24:00" })).toBe(mal);
+    expect(validarConfigReservas({ ...ok, hasta: "9:00" })).toBe(mal);
+    expect(validarConfigReservas({ ...ok, desde: "22:00", hasta: "22:00" })).toBe(mal);
+    expect(validarConfigReservas({ ...ok, desde: "22:01", hasta: "22:00" })).toBe(mal);
+    expect(validarConfigReservas({ ...ok, desde: "00:00", hasta: "00:01" })).toBeNull();
+  });
+  it("rechaza un cupo menor a 1, decimal o mayor al máximo", () => {
+    for (const cupo of [0, -5, 2.5, 1001]) expect(validarConfigReservas({ ...ok, cupo })).toBe(MENSAJES_RESERVA.cupoInvalido);
+    expect(validarConfigReservas({ ...ok, cupo: 1 })).toBeNull();
+    expect(validarConfigReservas({ ...ok, cupo: 1000 })).toBeNull();
   });
   it("rechaza ajustes fuera de rango", () => {
     expect(validarConfigReservas({ ...ok, toleranciaMin: 0 })).toBe(MENSAJES_RESERVA.ajustesInvalidos);

@@ -13,7 +13,10 @@ import { convertirReservaPublica, esSinCupo, mensajeDeReserva, rangoDeFechas, ro
 
 type Textos = BarCopy["reservas"];
 
-/** S1 S3 S5: formulario público de reserva. Sin cuenta: nombre y teléfono; al terminar, va a su enlace propio. */
+/**
+ * S1 S2 S3 S5: formulario público de reserva. Una fecha y cualquier minuto de la ventana nocturna (entrada de hora,
+ * grande para el celular); muestra los lugares libres de esa noche. Sin cuenta: nombre y teléfono; al terminar, va a su enlace propio.
+ */
 export function Reservar({ t, zona }: { t: Textos; zona: string }) {
   const router = useRouter();
   const crear = useMutation(api.reservas.crear);
@@ -31,14 +34,14 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
   const [sinCupo, setSinCupo] = useState<Alternativa[] | null>(null);
   const [enviando, setEnviando] = useState(false);
   const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" ? "skip" : { fecha });
-  const franjas = disponibilidad?.franjas ?? [];
+  const ventana = disponibilidad === undefined ? null : { desde: disponibilidad.desde, hasta: disponibilidad.hasta };
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (enviando || rango === null) return;
     setError(null);
     setSinCupo(null);
-    const r = convertirReservaPublica({ fecha, hora, personas, nombre, telefono, observaciones }, rango);
+    const r = convertirReservaPublica({ fecha, hora, personas, nombre, telefono, observaciones }, rango, ventana);
     if (!r.ok) {
       setError(r.mensaje);
       return;
@@ -56,7 +59,6 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
 
   function elegir(a: Alternativa) {
     setFecha(a.fecha);
-    setHora(a.hora);
     setSinCupo(null);
     setError(null);
   }
@@ -74,48 +76,47 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
             value={fecha}
             onChange={(e) => {
               setFecha(e.target.value);
-              setHora("");
               setSinCupo(null);
             }}
           />
         </label>
 
-        <fieldset className="flex flex-col gap-2">
-          <legend className={etiqueta}>{t.form.franjas}</legend>
+        <div className="flex flex-col gap-2">
           {fecha === "" ? (
             <p className="text-sm text-text-muted">{t.form.elegirFecha}</p>
           ) : disponibilidad === undefined ? (
             <p role="status" className="text-sm text-text-muted">
               {t.cargando}
             </p>
-          ) : franjas.length === 0 ? (
+          ) : !disponibilidad.abierta ? (
             <p role="status" className="font-semibold">
-              {t.form.sinFranjas}
+              {t.form.cerrada}
             </p>
           ) : (
-            <ul className="grid grid-cols-2 gap-2">
-              {franjas.map((f) => (
-                <li key={f.hora}>
-                  <label className="flex min-h-14 cursor-pointer flex-col items-center justify-center rounded-2xl border border-rule bg-surface px-3 py-2 text-center font-sans transition has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25 has-[:focus-visible]:ring-2">
-                    <input
-                      type="radio"
-                      name="franja"
-                      className="sr-only"
-                      value={f.hora}
-                      checked={hora === f.hora}
-                      onChange={() => {
-                        setHora(f.hora);
-                        setSinCupo(null);
-                      }}
-                    />
-                    <span className="cifras text-xl font-bold">{f.hora}</span>
-                    <span className="text-xs text-text-muted">{rellenar(t.form.libres, { libre: f.libre })}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <p role="status" className="font-semibold">
+              {disponibilidad.libre > 0 ? rellenar(t.form.libres, { libre: disponibilidad.libre }) : t.form.sinLugar}
+            </p>
           )}
-        </fieldset>
+        </div>
+
+        <label className={etiqueta}>
+          {t.form.hora}
+          <input
+            type="time"
+            step={60}
+            className={`${campo} min-h-14 text-2xl font-bold tabular-nums`}
+            min={disponibilidad?.desde}
+            max={disponibilidad?.hasta}
+            value={hora}
+            onChange={(e) => {
+              setHora(e.target.value);
+              setSinCupo(null);
+            }}
+          />
+          {disponibilidad !== undefined && (
+            <span className="text-xs font-normal">{rellenar(t.form.horaAyuda, { desde: disponibilidad.desde, hasta: disponibilidad.hasta })}</span>
+          )}
+        </label>
 
         <label className={etiqueta}>
           {t.form.personas}
@@ -147,12 +148,12 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
       {sinCupo !== null && (
         <div role="alert" className={`${tarjeta} flex flex-col gap-3`}>
           <p className="cartel text-2xl">{t.sinCupo.titulo}</p>
-          <p>{sinCupo.length > 0 ? t.sinCupo.texto : `${t.sinCupo.texto} ${t.sinCupo.sinAlternativas}`}</p>
+          <p>{sinCupo.length > 0 ? `${t.sinCupo.texto} ${t.sinCupo.cercanas}` : `${t.sinCupo.texto} ${t.sinCupo.sinAlternativas}`}</p>
           <ul className="flex flex-col gap-2">
             {sinCupo.map((a) => (
-              <li key={`${a.fecha}|${a.hora}`} className="flex flex-col gap-2">
+              <li key={a.fecha} className="flex flex-col gap-2">
                 <span className="cifras font-semibold">
-                  {rellenar(t.sinCupo.alternativa, { fecha: rotuloFecha(a.fecha), hora: a.hora, libre: a.libre })}
+                  {rellenar(t.sinCupo.alternativa, { fecha: rotuloFecha(a.fecha), libre: a.libre })}
                 </span>
                 <button type="button" className={botonSecundario} onClick={() => elegir(a)}>
                   {t.sinCupo.elegir}

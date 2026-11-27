@@ -11,7 +11,7 @@ import { FormularioReserva } from "./formulario-reserva";
 
 type Pestana = "agenda" | "nueva" | "configuracion";
 
-/** `/panel/reservas`: agenda del día, reserva telefónica y franjas (`reservations.manage`). */
+/** `/panel/reservas`: agenda del día, reserva telefónica y horario (`reservations.manage`). */
 export function PantallaReservas({
   zonaHoraria,
   textos: t,

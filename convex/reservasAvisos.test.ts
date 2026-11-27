@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { MENSAJES_RESERVA } from "./_lib/reservas";
 import { expectError, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
-import { AHORA, RESERVA, ar, avisos, configurar, panel, reservas, todas } from "./_test/reservas.helper";
+import { AHORA, CONFIG, RESERVA, ar, avisos, configurar, panel, reservas, todas } from "./_test/reservas.helper";
 
 /**
  * reservas S9: push to staff on every new reservation, diner opt-in by token, day-of reminder.
@@ -227,6 +227,16 @@ describe("S9: recordatorio a las 12:00 del día de la reserva", () => {
     const f = await listo();
     await reservar(f);
     expect(await programadas(f)).toEqual([ar("2026-11-19T12:00")]);
+  });
+
+  it("con una ventana que incluye las 12:00, solo se programa si las 12:00 son anteriores a la hora elegida", async () => {
+    const f = await setup();
+    await configurar(f, { ...CONFIG, desde: "11:00", hasta: "13:00" });
+    await reservar(f, { fecha: "2026-11-20", hora: "11:30" });
+    await reservar(f, { fecha: "2026-11-20", hora: "12:00", telefono: "11 4444-0001" });
+    expect(await programadas(f)).toEqual([]);
+    await reservar(f, { fecha: "2026-11-20", hora: "12:01", telefono: "11 4444-0002" });
+    expect(await programadas(f)).toEqual([ar("2026-11-20T12:00")]);
   });
 
   it("hecha desde las 12:00 del mismo día no programa recordatorio", async () => {

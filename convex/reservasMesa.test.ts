@@ -160,7 +160,7 @@ describe("S6: asociar a una mesa ya abierta (llegaron antes de la reserva)", () 
     await asociar(f, sessionId, buena);
     const { sessionId: otra } = await f.as("mozo").mutation(d.abrir, { mesaId: mesa5, comensales: 2 });
     await expectRejectedUnchanged(f, () => asociar(f, otra, buena), "CONFLICT", MSG_RES.yaAsociada);
-    const segunda = await reserva(f, { hora: "23:00", telefono: "11 4444-0005" });
+    const segunda = await reserva(f, { hora: "22:00", telefono: "11 4444-0005" });
     await expectRejectedUnchanged(f, () => asociar(f, sessionId, segunda), "CONFLICT", MSG_RES.mesaConReserva);
 
     await f.as("mozo").mutation(d.cerrar, { sessionId: otra, motivo: "Se fueron" });

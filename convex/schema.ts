@@ -129,13 +129,19 @@ export default defineSchema({
       }),
     ),
     /**
-     * reservas S2 (L3): franjas per day of the week (`dia` 0 = domingo) as `{ hora "HH:MM", cupo }`
-     * with the cupo in people, plus tolerance, window and per-phone limit. Read through
-     * `getReservas` (`_lib/reservas.ts`); absent = no franjas (no reservations), 15 min, 30 days, 2.
+     * reservas S2 (L14): ONE nightly window, the same every day: `desde`..`hasta` ("HH:MM", both
+     * inclusive) and `cupo` in people per night, plus tolerance, window in days and per-phone limit.
+     * Read through `getReservas` (`_lib/reservas.ts`); a missing field = default 20:00, 22:00, 40,
+     * 15 min, 30 days, 2. `franjas` is LEGACY (T1-T3 weekday franjas): kept optional only so a
+     * deployment that still holds the old shape validates; it is never read and the next save of
+     * the settings drops it.
      */
     reservas: v.optional(
       v.object({
-        franjas: v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() })),
+        desde: v.optional(v.string()),
+        hasta: v.optional(v.string()),
+        cupo: v.optional(v.number()),
+        franjas: v.optional(v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() }))),
         toleranciaMin: v.number(),
         ventanaDias: v.number(),
         limitePorTelefono: v.number(),
@@ -145,7 +151,7 @@ export default defineSchema({
 
   /**
    * reservas S1-S5 S7 S8 (ADR-012): a table booking. `fecha` "YYYY-MM-DD" and `hora` "HH:MM" are in the
-   * bar's zone; `inicioMs` is the franja start (UTC). `telefono` is normalized like take away. `token` is the
+   * bar's zone; `hora` is the minute the diner chose inside the nightly window and `inicioMs` that moment (UTC). `telefono` is normalized like take away. `token` is the
    * unguessable key of the diner's own link (the only way to read or cancel without an account).
    */
   reservations: defineTable({

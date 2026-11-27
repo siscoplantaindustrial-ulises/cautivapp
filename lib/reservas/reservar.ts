@@ -15,6 +15,27 @@ export type FormReservaPublica = { fecha: string; hora: string; personas: string
 export type ValorReservaPublica = { fecha: string; hora: string; personas: number; nombre: string; telefono: string; observaciones?: string };
 export type ResultadoReserva = { ok: true; valor: ValorReservaPublica } | { ok: false; mensaje: string };
 export type RangoFechas = { min: string; max: string };
+/** La ventana nocturna (`reservas:disponibilidad`): `desde` y `hasta` "HH:MM". */
+export type VentanaHoraria = { desde: string; hasta: string };
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Cualquier minuto de `desde` a `hasta`, los dos incluidos (L14). */
+export function enVentanaHoraria(hora: string, v: VentanaHoraria): boolean {
+  return HORA.test(hora) && hora >= v.desde && hora <= v.hasta;
+}
+
+/** El mismo mensaje que el servidor cuando la hora cae fuera de la ventana. */
+export const mensajeFueraDeHorario = (v: VentanaHoraria) => `Solo se puede reservar entre ${v.desde} y ${v.hasta}, ni antes ni después.`;
+
+/** Lo evidente de la hora; sin ventana cargada, solo el formato (el servidor decide). */
+export function validarHora(hora: string, ventana: VentanaHoraria | null): string | null {
+  const h = hora.trim();
+  if (h === "") return "Elegí la hora de la reserva.";
+  if (!HORA.test(h)) return "Elegí una hora válida (HH:MM).";
+  if (ventana !== null && !enVentanaHoraria(h, ventana)) return mensajeFueraDeHorario(ventana);
+  return null;
+}
 
 /** Fechas reservables: desde hoy (día del bar) hasta hoy + ventana. */
 export function rangoDeFechas(ahoraMs: number, zona: string, ventanaDias: number = VENTANA_POR_DEFECTO): RangoFechas {
@@ -23,11 +44,12 @@ export function rangoDeFechas(ahoraMs: number, zona: string, ventanaDias: number
 }
 
 /** Lo evidente antes de llamar, con los mismos mensajes que el servidor. */
-export function convertirReservaPublica(f: FormReservaPublica, rango: RangoFechas): ResultadoReserva {
+export function convertirReservaPublica(f: FormReservaPublica, rango: RangoFechas, ventana: VentanaHoraria | null): ResultadoReserva {
   const fecha = f.fecha.trim();
   if (fecha === "") return { ok: false, mensaje: "Elegí una fecha." };
   if (fecha < rango.min || fecha > rango.max) return { ok: false, mensaje: `Elegí una fecha desde hoy hasta el ${rango.max}.` };
-  if (f.hora.trim() === "") return { ok: false, mensaje: "Elegí una franja horaria." };
+  const errorHora = validarHora(f.hora, ventana);
+  if (errorHora !== null) return { ok: false, mensaje: errorHora };
   const texto = f.personas.trim();
   const personas = /^\d+$/.test(texto) ? Number(texto) : NaN;
   if (!Number.isInteger(personas) || personas < PERSONAS_MIN || personas > PERSONAS_MAX) {
@@ -49,11 +71,11 @@ export function convertirReservaPublica(f: FormReservaPublica, rango: RangoFecha
   }
   return {
     ok: true,
-    valor: { fecha, hora: f.hora, personas, nombre, telefono, ...(observaciones === "" ? {} : { observaciones }) },
+    valor: { fecha, hora: f.hora.trim(), personas, nombre, telefono, ...(observaciones === "" ? {} : { observaciones }) },
   };
 }
 
-/** "Sin cupo": el conflicto que el servidor acompaña con las franjas cercanas (aunque no haya ninguna). */
+/** "Sin cupo": el conflicto que el servidor acompaña con las noches cercanas (aunque no haya ninguna). */
 export function esSinCupo(error: unknown): boolean {
   if (!(error instanceof ConvexError)) return false;
   const data: unknown = error.data;

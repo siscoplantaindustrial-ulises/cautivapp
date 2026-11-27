@@ -51,7 +51,7 @@ export async function avisarReservaNueva(
 
 /**
  * S9 (L3): the instant of the reminder, 12:00 bar time on the reservation day; null when it already
- * passed (a booking made from 12:00 on the same day) or is not before the franja start.
+ * passed (a booking made from 12:00 on the same day) or is not before the reservation time.
  */
 export function momentoRecordatorio(r: Pick<Doc<"reservations">, "fecha" | "inicioMs">, zona: string, nowMs: number) {
   const cuando = inicioDeFranja(r.fecha, HORA_RECORDATORIO, zona);

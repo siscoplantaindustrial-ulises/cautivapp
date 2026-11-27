@@ -1,9 +1,9 @@
-# ADR-012: Reservas, cupo por franja y enlace propio
+# ADR-012: Reservas, cupo por noche y enlace propio
 
-Estado: aceptada, 27/11/2026. Decisiones del dueño: L2 de `odd/tasks/reservas.md`; del agente: L3.
+Estado: aceptada, 27/11/2026; el modelo de cupo cambió el mismo día por un requisito del dueño (ver "Cambio de modelo de cupo (T8)"). Decisiones del dueño: L2 y L14 de `odd/tasks/reservas.md`; del agente: L3.
 
 ## Contexto
-reservas (docs/features/reservas.md) deja reservar mesa sin cuenta, con nombre y teléfono, y administrar la reserva con un enlace propio. El bar define franjas fijas por día de la semana con un cupo en personas. Dos personas que reservan a la vez no pueden superar el cupo (R2), y una reserva no presentada tiene que liberar el lugar sola (R4).
+reservas (docs/features/reservas.md) deja reservar mesa sin cuenta, con nombre y teléfono, y administrar la reserva con un enlace propio. Primero el bar definía franjas fijas por día de la semana, cada una con su cupo en personas; desde L14 define una sola ventana nocturna con un cupo por noche. Dos personas que reservan a la vez no pueden superar el cupo (R2), y una reserva no presentada tiene que liberar el lugar sola (R4).
 
 ## Problema
 1. Cómo garantizar que el cupo no se sobrevenda con reservas simultáneas.
@@ -16,7 +16,7 @@ reservas (docs/features/reservas.md) deja reservar mesa sin cuenta, con nombre y
 - No presentada: (a) cron periódico que barre las vencidas; (b) una función programada por reserva en `inicio + tolerancia` (elegida).
 
 ## Decisión
-**Modelo de cupo.** Cada franja (`dia` 0 = domingo, `hora` "HH:MM" en `zonaHoraria`) tiene su propio cupo en personas; una reserva ocupa solo el cupo de su franja. Ocupan cupo `pendiente`, `confirmada` y `finalizada` (el grupo que ya llegó sigue ocupando); `cancelada`, `rechazada` y `no_presentada` lo liberan (R1, R4). No hay contador guardado: la ocupación se calcula sumando las reservas de la franja (índice `by_fecha_hora`), así nunca puede desfasarse de las reservas. Sin franjas configuradas para un día de la semana, ese día no recibe reservas (por defecto no hay ninguna).
+**Modelo de cupo original (reemplazado por T8, ver más abajo).** Cada franja (`dia` 0 = domingo, `hora` "HH:MM" en `zonaHoraria`) tiene su propio cupo en personas; una reserva ocupa solo el cupo de su franja. Ocupan cupo `pendiente`, `confirmada` y `finalizada` (el grupo que ya llegó sigue ocupando); `cancelada`, `rechazada` y `no_presentada` lo liberan (R1, R4). No hay contador guardado: la ocupación se calcula sumando las reservas de la franja (índice `by_fecha_hora`), así nunca puede desfasarse de las reservas. Sin franjas configuradas para un día de la semana, ese día no recibe reservas (por defecto no hay ninguna).
 
 **Atomicidad por OCC de Convex.** `crearReserva` (`convex/_lib/reservas.ts`) lee la ocupación de la franja y escribe la reserva en la misma mutation. Convex ejecuta las mutations como transacciones serializables con control optimista: dos reservas por el último lugar leen el mismo rango del índice, la segunda en confirmar detecta el cambio y se reintenta contra el estado nuevo, donde ya no hay cupo. Nunca se suma fuera de la transacción ni se guarda un contador separado. Sin cupo no se guarda nada y el error `CONFLICT` lleva las franjas cercanas con lugar: el mismo día primero (la hora más cercana primero), luego los días siguientes dentro de la ventana, hasta 3. La reserva telefónica del encargado omite el límite por teléfono pero nunca el cupo.
 
@@ -28,15 +28,26 @@ reservas (docs/features/reservas.md) deja reservar mesa sin cuenta, con nombre y
 
 **Transiciones (S8).** `pendiente` → `confirmada` | `rechazada` | `cancelada`; `confirmada` → `cancelada` | `finalizada` | `no_presentada`; el resto es ilegal y devuelve `INVALID_TRANSITION`. El personal marca "no presentada" a mano solo con la franja ya empezada.
 
-**Permisos y auditoría.** Público: disponibilidad, reservar, ver y cancelar con token (`publicQuery` / `publicMutation`, listados en `wrapper-coverage`). Panel: todo con `reservations.manage`. Se auditan la carga telefónica, llegada, cancelación, no presentada manual y el cambio de franjas y ajustes (catálogo de auditoría); la no presentada automática la hace el sistema y no tiene actor.
+**Permisos y auditoría.** Público: disponibilidad, reservar, ver y cancelar con token (`publicQuery` / `publicMutation`, listados en `wrapper-coverage`). Panel: todo con `reservations.manage`. Se auditan la carga telefónica, llegada, cancelación, no presentada manual y el cambio de horario y ajustes (catálogo de auditoría); la no presentada automática la hace el sistema y no tiene actor.
+
+## Cambio de modelo de cupo (T8, L14)
+Requisito del dueño (27/11/2026, antes de probar): "una unica franja para todos los dias (dejarla configurable) entre las 20 y las 22, ni antes ni despues se puede resrvar, solo entre ese horario, libre, pero sigue dependiendo del cupo". Respuestas: "Cualquier minuto"; cupo "Uno por noche"; "22:00 es el último horario" (los dos extremos incluidos). Reemplaza el modelo de cupo por franja de arriba; el resto del ADR (OCC, token, no presentada, transiciones) sigue igual.
+
+- **Config.** `configuracion.reservas` = `{ desde, hasta, cupo, toleranciaMin, ventanaDias, limitePorTelefono }`; `desde` y `hasta` en "HH:MM" con `desde` < `hasta`, `cupo` entero 1–1000 (personas por noche). Por defecto 20:00, 22:00 y 40, para que reservar funcione sin configurar. La misma ventana rige todos los días (no hay días cerrados).
+- **Compatibilidad del esquema.** El entorno de desarrollo puede tener el documento viejo con `franjas`. Para que el esquema siga desplegable contra esos datos (Convex valida los documentos existentes al desplegar), `franjas` queda como campo opcional LEGACY (nadie lo lee) y `desde`, `hasta` y `cupo` son opcionales; `getReservas` completa lo que falta con los valores por defecto. La próxima vez que se guarda la configuración en el panel el documento se reemplaza entero y `franjas` desaparece. No hay migración: no hace falta tocar datos, y se evita una migración en dos pasos.
+- **Reserva.** El comensal elige fecha y cualquier minuto de la ventana; `hora` guarda ese minuto e `inicioMs` ese instante. Se valida en este orden: formato "HH:MM" ("Elegí una hora válida (HH:MM)."), dentro de la ventana ("Solo se puede reservar entre 20:00 y 22:00, ni antes ni después.") y en el futuro ("Ese horario ya pasó. Elegí otro."). Aplica igual a la reserva pública y a la telefónica del encargado.
+- **Cupo por noche, atómico.** `ocupadas(fecha)` lee TODO el rango del índice `by_fecha_hora` de la fecha (prefijo `fecha`, sin `hora`) y suma las personas de `pendiente`, `confirmada` y `finalizada`, en la misma mutation que inserta la reserva. Como la lectura abarca todas las horas de la noche, dos reservas a minutos distintos por el último lugar entran en conflicto de OCC y solo una se guarda. Sin cupo no se guarda nada y el error `CONFLICT` lleva `alternativas`: hasta 3 noches cercanas con lugar para esa cantidad de personas (`{ fecha, libre }`), por distancia en días con la anterior antes que la posterior, solo noches reservables (dentro de la ventana de días y que todavía no terminaron).
+- **Disponibilidad.** `reservas:disponibilidad(fecha)` devuelve `{ fecha, abierta, desde, hasta, libre }`; fuera de la ventana de días o con la noche ya terminada, `abierta` es falso y `libre` 0 (antes devolvía franjas vacías).
+- **Tiempos.** No presentada a la hora elegida + tolerancia; se cancela hasta la hora elegida; el recordatorio sigue a las 12:00 y no se programa si las 12:00 no son anteriores a la hora elegida; el vínculo con la mesa no cambia.
+- **Consecuencias.** Cada reserva lee todas las de su noche (acotado por el cupo); todas las reservas de una noche se serializan entre sí, un poco más que con franjas. Cambiar el cupo o la ventana no toca reservas ya hechas.
 
 ## Justificación
 Sumar dentro de la transacción es la forma más simple de que R2 se cumpla por construcción: no hay un contador que pueda quedar mal ni un candado que administrar. El token de 128 bits no se adivina ni se enumera, y como es la única clave no hace falta cuenta. La función programada libera el cupo en el instante exacto que dice la spec.
 
 ## Consecuencias
-- Cada reserva lee todas las de su franja: acotado por el cupo (como mucho unas decenas de filas por franja).
-- Dos reservas de la misma franja se serializan; en una noche de mucha demanda pueden reintentarse, siempre con el resultado correcto.
-- Cambiar el cupo de una franja no toca las reservas ya hechas: si baja por debajo de lo reservado, simplemente no entran reservas nuevas.
+- Cada reserva lee todas las de su noche: acotado por el cupo (como mucho unas decenas de filas).
+- Dos reservas de la misma noche se serializan; en una noche de mucha demanda pueden reintentarse, siempre con el resultado correcto.
+- Cambiar el cupo no toca las reservas ya hechas: si baja por debajo de lo reservado, simplemente no entran reservas nuevas.
 - El recordatorio, el aviso al encargado y el vínculo con la sesión de mesa (anfitrión) se agregaron sin cambiar este modelo (ver abajo).
 
 ## Ampliación: avisos y mesa (T4 y T5)

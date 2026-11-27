@@ -9,12 +9,12 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
-import { accionesDe, agruparPorFranja, hoyDelBar, moverDia, porcentajeOcupado } from "@/lib/reservas-panel/agenda";
+import { accionesDe, hoyDelBar, moverDia, ordenarPorHora, resumenDeNoche } from "@/lib/reservas-panel/agenda";
 
 type Textos = BarCopy["reservasPanel"];
 type Reserva = FunctionReturnType<typeof api.reservasPanel.agenda>["reservas"][number];
 
-/** Agenda de un día: franjas con su ocupación y las reservas de cada una, con sus acciones. */
+/** Agenda de una noche: ocupado / cupo y las reservas ordenadas por hora, con sus acciones. */
 export function Agenda({
   fecha,
   onFecha,
@@ -35,7 +35,8 @@ export function Agenda({
     return () => clearInterval(id);
   }, []);
   const hoy = hoyDelBar(ahora, zonaHoraria);
-  const grupos = agenda === undefined ? [] : agruparPorFranja(agenda.franjas, agenda.reservas);
+  const noche = agenda === undefined ? null : resumenDeNoche(agenda);
+  const reservas = agenda === undefined ? [] : ordenarPorHora(agenda.reservas);
 
   return (
     <section className="flex flex-col gap-4" aria-label={t.pestanas.agenda}>
@@ -55,56 +56,41 @@ export function Agenda({
         </button>
       </div>
 
-      {agenda === undefined ? (
+      {agenda === undefined || noche === null ? (
         <p role="status" className="text-text-muted">
           {t.cargando}
         </p>
-      ) : grupos.length === 0 ? (
-        <p role="status" className="text-text-muted">
-          {t.agenda.sinFranjas}
-        </p>
       ) : (
         <>
-          {agenda.reservas.length === 0 && (
+          <div className={`${tarjeta} flex flex-col gap-2`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+              <h2 className="cartel text-2xl tabular-nums">{rellenar(t.agenda.horario, { desde: agenda.desde, hasta: agenda.hasta })}</h2>
+              <p className="text-sm font-semibold tabular-nums text-text-muted">
+                {rellenar(t.agenda.ocupacion, { ocupadas: noche.ocupadas, cupo: noche.cupo })} · {rellenar(t.agenda.libres, { n: noche.libre })}
+              </p>
+            </div>
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={noche.cupo}
+              aria-valuenow={Math.min(noche.ocupadas, noche.cupo)}
+              aria-label={rellenar(t.agenda.ocupacion, { ocupadas: noche.ocupadas, cupo: noche.cupo })}
+              className="h-2 overflow-hidden rounded-full bg-rule"
+            >
+              <div className="h-full bg-accion" style={{ width: `${noche.porcentaje}%` }} />
+            </div>
+          </div>
+          {reservas.length === 0 ? (
             <p role="status" className="text-text-muted">
               {t.agenda.vacio}
             </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {reservas.map((r) => (
+                <FilaReserva key={r.id} r={r} ahora={ahora} t={t} mensajes={mensajes} />
+              ))}
+            </ul>
           )}
-          <ul className="flex flex-col gap-4">
-            {grupos.map((g) => (
-              <li key={g.hora} className={`${tarjeta} flex min-w-0 flex-col gap-3`}>
-                <div className="flex flex-col gap-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                    <h2 className="cartel text-2xl tabular-nums">{g.hora}</h2>
-                    <p className="text-sm font-semibold tabular-nums text-text-muted">
-                      {g.cupo === null
-                        ? t.agenda.sinFranja
-                        : `${rellenar(t.agenda.ocupacion, { ocupadas: g.ocupadas, cupo: g.cupo })} · ${rellenar(t.agenda.libres, { n: g.libre ?? 0 })}`}
-                    </p>
-                  </div>
-                  {g.cupo !== null && (
-                    <div
-                      role="progressbar"
-                      aria-valuemin={0}
-                      aria-valuemax={g.cupo}
-                      aria-valuenow={Math.min(g.ocupadas, g.cupo)}
-                      aria-label={rellenar(t.agenda.ocupacion, { ocupadas: g.ocupadas, cupo: g.cupo })}
-                      className="h-2 overflow-hidden rounded-full bg-rule"
-                    >
-                      <div className="h-full bg-accion" style={{ width: `${porcentajeOcupado(g.ocupadas, g.cupo)}%` }} />
-                    </div>
-                  )}
-                </div>
-                {g.reservas.length > 0 && (
-                  <ul className="flex flex-col gap-3">
-                    {g.reservas.map((r) => (
-                      <FilaReserva key={r.id} r={r} ahora={ahora} t={t} mensajes={mensajes} />
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
         </>
       )}
     </section>
@@ -125,7 +111,9 @@ function FilaReserva({ r, ahora, t, mensajes }: { r: Reserva; ahora: number; t: 
   return (
     <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-rule p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{r.nombre}</p>
+        <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">
+          <span className="cifras tabular-nums">{r.hora}</span> · {r.nombre}
+        </p>
         <span className={activa ? insigniaAcento : insignia}>{estado}</span>
       </div>
       <p className="text-sm tabular-nums text-text-muted">

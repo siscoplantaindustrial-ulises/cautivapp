@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   VENTANA_POR_DEFECTO,
   convertirReservaPublica,
+  enVentanaHoraria,
   esSinCupo,
   etiquetaEstado,
   mensajeDeReserva,
@@ -16,6 +17,7 @@ import {
 const ZONA = "America/Argentina/Buenos_Aires";
 const AHORA = Date.parse("2026-11-19T12:00:00-03:00");
 const rango = rangoDeFechas(AHORA, ZONA, 30);
+const VENTANA = { desde: "20:00", hasta: "22:00" };
 const base: FormReservaPublica = { fecha: "2026-11-20", hora: "20:00", personas: "4", nombre: " Ana  Pérez ", telefono: "11 5555-1234", observaciones: "" };
 
 describe("rangoDeFechas", () => {
@@ -31,13 +33,20 @@ describe("rangoDeFechas", () => {
   });
 });
 
+describe("enVentanaHoraria", () => {
+  it("cualquier minuto de desde a hasta, los dos incluidos", () => {
+    for (const h of ["20:00", "20:01", "21:37", "21:59", "22:00"]) expect(enVentanaHoraria(h, VENTANA)).toBe(true);
+    for (const h of ["19:59", "22:01", "00:00", "23:59", "", "9:00", "25:00"]) expect(enVentanaHoraria(h, VENTANA)).toBe(false);
+  });
+});
+
 describe("convertirReservaPublica", () => {
   it("arma lo que espera reservas:crear: nombre normalizado, sin observaciones vacías", () => {
-    expect(convertirReservaPublica(base, rango)).toEqual({
+    expect(convertirReservaPublica(base, rango, VENTANA)).toEqual({
       ok: true,
       valor: { fecha: "2026-11-20", hora: "20:00", personas: 4, nombre: "Ana Pérez", telefono: "11 5555-1234" },
     });
-    expect(convertirReservaPublica({ ...base, observaciones: " sin gluten " }, rango)).toMatchObject({
+    expect(convertirReservaPublica({ ...base, observaciones: " sin gluten " }, rango, VENTANA)).toMatchObject({
       ok: true,
       valor: { observaciones: "sin gluten" },
     });
@@ -46,7 +55,10 @@ describe("convertirReservaPublica", () => {
     [{ fecha: "" }, "Elegí una fecha."],
     [{ fecha: "2026-11-18" }, "Elegí una fecha desde hoy hasta el 2026-12-19."],
     [{ fecha: "2026-12-20" }, "Elegí una fecha desde hoy hasta el 2026-12-19."],
-    [{ hora: "" }, "Elegí una franja horaria."],
+    [{ hora: "" }, "Elegí la hora de la reserva."],
+    [{ hora: "19:59" }, "Solo se puede reservar entre 20:00 y 22:00, ni antes ni después."],
+    [{ hora: "22:01" }, "Solo se puede reservar entre 20:00 y 22:00, ni antes ni después."],
+    [{ hora: "9:00" }, "Elegí una hora válida (HH:MM)."],
     [{ personas: "0" }, "Las reservas son para 1 a 40 personas."],
     [{ personas: "41" }, "Las reservas son para 1 a 40 personas."],
     [{ personas: "2,5" }, "Las reservas son para 1 a 40 personas."],
@@ -58,16 +70,21 @@ describe("convertirReservaPublica", () => {
     [{ telefono: "abc def ghi jk" }, "Ingresá un teléfono válido, con código de área."],
     [{ observaciones: "x".repeat(301) }, "Las observaciones admiten hasta 300 caracteres."],
   ])("rechaza %j con su mensaje en español", (over, mensaje) => {
-    expect(convertirReservaPublica({ ...base, ...over }, rango)).toEqual({ ok: false, mensaje });
+    expect(convertirReservaPublica({ ...base, ...over }, rango, VENTANA)).toEqual({ ok: false, mensaje });
+  });
+  it("acepta los dos extremos y un minuto cualquiera de la ventana; sin ventana cargada deja decidir al servidor", () => {
+    for (const hora of ["20:00", "21:37", "22:00"]) expect(convertirReservaPublica({ ...base, hora }, rango, VENTANA).ok).toBe(true);
+    expect(convertirReservaPublica({ ...base, hora: "23:00" }, rango, null).ok).toBe(true);
+    expect(convertirReservaPublica({ ...base, hora: "" }, rango, null)).toEqual({ ok: false, mensaje: "Elegí la hora de la reserva." });
   });
   it("acepta el primer y el último día de la ventana", () => {
-    expect(convertirReservaPublica({ ...base, fecha: "2026-11-19" }, rango).ok).toBe(true);
-    expect(convertirReservaPublica({ ...base, fecha: "2026-12-19" }, rango).ok).toBe(true);
+    expect(convertirReservaPublica({ ...base, fecha: "2026-11-19" }, rango, VENTANA).ok).toBe(true);
+    expect(convertirReservaPublica({ ...base, fecha: "2026-12-19" }, rango, VENTANA).ok).toBe(true);
   });
 });
 
 describe("errores del servidor", () => {
-  const sinCupo = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20", hora: "21:30", libre: 6 }] });
+  const sinCupo = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20", libre: 6 }] });
   it("esSinCupo solo para el conflicto que trae alternativas (aunque estén vacías)", () => {
     expect(esSinCupo(sinCupo)).toBe(true);
     expect(esSinCupo(new ConvexError({ code: "CONFLICT", message: "m", alternativas: [] }))).toBe(true);

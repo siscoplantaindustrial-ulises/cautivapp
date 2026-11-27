@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accionesDe, agruparPorFranja, hoyDelBar, moverDia, porcentajeOcupado, type ReservaVista } from "./agenda";
+import { accionesDe, hoyDelBar, moverDia, ordenarPorHora, porcentajeOcupado, resumenDeNoche, type ReservaVista } from "./agenda";
 
 const r = (over: Partial<ReservaVista>): ReservaVista => ({
   id: "r1",
@@ -23,29 +23,20 @@ describe("hoyDelBar / moverDia", () => {
   });
 });
 
-describe("agruparPorFranja", () => {
-  it("una fila por franja, con ocupación y reservas por hora; las franjas sin reservas se muestran", () => {
-    const g = agruparPorFranja(
-      [
-        { hora: "20:00", cupo: 40, ocupadas: 10 },
-        { hora: "21:30", cupo: 40, ocupadas: 0 },
-      ],
-      [r({ id: "a" }), r({ id: "b", hora: "20:00", personas: 6 })],
-    );
-    expect(g.map((x) => [x.hora, x.cupo, x.ocupadas, x.libre, x.reservas.map((y) => y.id)])).toEqual([
-      ["20:00", 40, 10, 30, ["a", "b"]],
-      ["21:30", 40, 0, 40, []],
-    ]);
+describe("resumenDeNoche", () => {
+  it("ocupado, cupo y libres de la noche, con el porcentaje de la barra", () => {
+    expect(resumenDeNoche({ cupo: 40, ocupadas: 10 })).toEqual({ ocupadas: 10, cupo: 40, libre: 30, porcentaje: 25 });
   });
-  it("una reserva en una hora que ya no es franja va en su propio grupo, sin cupo", () => {
-    const g = agruparPorFranja([{ hora: "20:00", cupo: 40, ocupadas: 0 }], [r({ id: "x", hora: "19:00" })]);
-    expect(g.map((x) => [x.hora, x.cupo, x.libre])).toEqual([
-      ["19:00", null, null],
-      ["20:00", 40, 40],
-    ]);
+  it("lugares libres nunca bajan de cero y el porcentaje topa en 100", () => {
+    expect(resumenDeNoche({ cupo: 4, ocupadas: 6 })).toEqual({ ocupadas: 6, cupo: 4, libre: 0, porcentaje: 100 });
   });
-  it("lugares libres nunca bajan de cero", () => {
-    expect(agruparPorFranja([{ hora: "20:00", cupo: 4, ocupadas: 6 }], [])[0].libre).toBe(0);
+});
+
+describe("ordenarPorHora", () => {
+  it("ordena por la hora elegida y respeta el orden de llegada en la misma hora, sin tocar el original", () => {
+    const lista = [r({ id: "c", hora: "21:37" }), r({ id: "a", hora: "20:00" }), r({ id: "b", hora: "20:00" }), r({ id: "d", hora: "22:00" })];
+    expect(ordenarPorHora(lista).map((x) => x.id)).toEqual(["a", "b", "c", "d"]);
+    expect(lista.map((x) => x.id)).toEqual(["c", "a", "b", "d"]);
   });
 });
 
@@ -60,10 +51,10 @@ describe("porcentajeOcupado", () => {
 describe("accionesDe", () => {
   const antes = Date.parse("2026-11-19T19:00:00-03:00");
   const despues = Date.parse("2026-11-19T20:05:00-03:00");
-  it("confirmada antes de la franja: llegada y cancelar, no 'no presentada'", () => {
+  it("confirmada antes de la hora elegida: llegada y cancelar, no 'no presentada'", () => {
     expect(accionesDe(r({}), antes)).toEqual(["llegada", "cancelar"]);
   });
-  it("confirmada con la franja empezada: también 'no presentada'", () => {
+  it("confirmada con la hora elegida cumplida: también 'no presentada'", () => {
     expect(accionesDe(r({}), despues)).toEqual(["llegada", "noPresentada", "cancelar"]);
     expect(accionesDe(r({}), r({}).inicioEn)).toContain("noPresentada");
   });
