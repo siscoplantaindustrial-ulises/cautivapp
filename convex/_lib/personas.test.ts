@@ -41,7 +41,19 @@ describe("repartoPorPersona (S3 S4 S8)", () => {
     const r = repartoPorPersona3();
     expect(r.personas.map((p) => p.subtotal)).toEqual([3334, 3333, 3333]);
     expect(r.sinAsignar).toEqual([expect.objectContaining({ itemId: "u", neto: 10000 })]);
-    expect(r.personas[0].items).toEqual([{ itemId: "u", nombre: "u", opciones: [], cantidad: 1, monto: 3334, compartido: true, bonificado: false, pagado: false }]);
+    expect(r.personas[0].items).toEqual([{ itemId: "u", nombre: "u", opciones: [], cantidad: 1, monto: 3334, compartido: true, bonificado: false, pagado: false, enProceso: false, falta: 3334 }]);
+  });
+
+  it("falta (T2): what each person still owes; paid, reserved-by-own-share and bonificado items owe nothing, and never more than is left", () => {
+    const r = repartoPorPersona(personas("A", "B"), [
+      item("x", 10000, ["p1", "p2"], { cubiertas: ["p1"], restante: 5000, enProceso: true }),
+      item("y", 4000, ["p1"], { pagado: true }),
+      item("z", 3000, ["p1", "p2"], { restante: 1000 }),
+      item("b", 0, ["p1"]),
+    ]);
+    expect(r.personas.map((p) => p.falta)).toEqual([1000, 5000 + 1000]);
+    expect(r.personas[0].items.map((i) => [i.itemId, i.falta, i.enProceso])).toEqual([["x", 0, true], ["y", 0, false], ["z", 1000, false], ["b", 0, false]]);
+    expect(r.personas[1].items.map((i) => [i.itemId, i.falta])).toEqual([["x", 5000], ["z", 1000]]);
   });
 
   it("a bonificado item (net 0) adds nothing and is flagged", () => {

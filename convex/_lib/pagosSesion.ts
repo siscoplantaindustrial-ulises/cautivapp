@@ -82,3 +82,42 @@ export function cubrirEnOrden(pool: number, restantes: readonly number[]): { cub
   });
   return { cubierto, sobrante: resto };
 }
+
+/**
+ * pago-por-items (ADR-011): item-level coverage. An item is split in `UNIDAD` units, the least common multiple of
+ * 1..30: any fraction 1/2..1/10 and any share 1/m of an item among up to 30 people is a whole number of units, so
+ * R1 (reserved + paid never above 1) is an exact integer sum, whatever the mix of denominators.
+ */
+export const UNIDAD = (() => {
+  let l = 1;
+  for (let i = 2; i <= 30; i++) l = (l / mcd(l, i)) * i;
+  return l;
+})();
+
+export function mcd(a: number, b: number): number {
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
+}
+
+/** Units as a reduced fraction of the item (0 → 0/1). */
+export function fraccionDeUnidades(unidades: number): { numerador: number; denominador: number } {
+  if (unidades <= 0) return { numerador: 0, denominador: 1 };
+  const g = mcd(unidades, UNIDAD);
+  return { numerador: unidades / g, denominador: UNIDAD / g };
+}
+
+/**
+ * The item coverage that counts: `reservada` rows (their hold is active) and `pagada` rows, except those of a payment
+ * that was fully refunded (the money went back: the item is unpaid again). Low level, like the rest of this file.
+ */
+export async function coberturasActivas(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<Doc<"itemCoverage">[]> {
+  const filas: Doc<"itemCoverage">[] = [];
+  for (const estado of ["reservada", "pagada"] as const) {
+    const rows = await db.query("itemCoverage").withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", estado)).collect();
+    for (const r of rows) {
+      if (estado === "pagada" && r.paymentId !== undefined && (await db.get(r.paymentId))?.estado === "refunded") continue;
+      filas.push(r);
+    }
+  }
+  return filas;
+}

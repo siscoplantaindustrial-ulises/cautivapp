@@ -102,6 +102,8 @@ export async function iniciarPagoMesa(
     sessionId: sesion._id,
     forma: a.forma,
     monto: a.monto,
+    personaId: a.personaId,
+    seleccion: a.seleccion,
     propina: a.propina,
     montoConfirmado: a.montoConfirmado,
     venceEn: now + VENCE_MESA_MS,

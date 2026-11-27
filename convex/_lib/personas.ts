@@ -20,8 +20,8 @@ export const PERSONAS_MSG = {
   repetido: "Ya hay alguien con ese nombre en la mesa.",
   persona: "Esa persona no es de esta mesa.",
   anulado: "Ese ítem está anulado: no se le puede asignar a nadie.",
-  pagado: "Ese ítem ya está pagado: no se puede cambiar a quién se le asigna.",
-  enPago: "Hay un pago en curso en la mesa: no se puede cambiar a quién se le asigna un ítem.",
+  pagado: "Ese ítem ya está pagado, total o parcialmente: no se puede cambiar a quién se le asigna.",
+  enPago: "Ese ítem tiene un pago en curso: no se puede cambiar a quién se le asigna.",
 } as const;
 
 /** "A nombre de": an existing person of the session, or a name (created when the session has none like it). */
@@ -80,7 +80,14 @@ export type ItemReparto<I extends string = string> = {
   /** After its discount; 0 = bonificado (S8). */
   neto: number;
   personaIds: readonly string[];
+  /** Fully paid: item-level coverage complete, or its order covered by the table payments. */
   pagado: boolean;
+  /** T2: part of it is reserved by a payment in course. */
+  enProceso?: boolean;
+  /** T2: what is still to pay of the item (net minus item-level coverage); defaults to the net. */
+  restante?: number;
+  /** T2: people whose own share of this item already has a payment (reserved or paid). */
+  cubiertas?: readonly string[];
 };
 export type ItemDePersona<I extends string = string> = {
   itemId: I;
@@ -93,10 +100,14 @@ export type ItemDePersona<I extends string = string> = {
   compartido: boolean;
   bonificado: boolean;
   pagado: boolean;
+  enProceso: boolean;
+  /** T2: what this person still owes of this item (0 when paid, reserved, or covered by their own payment). */
+  falta: number;
 };
 export type Reparto<P extends string = string, I extends string = string> = {
-  personas: { id: P; nombre: string; items: ItemDePersona<I>[]; subtotal: number }[];
-  sinAsignar: { itemId: I; nombre: string; opciones: string[]; cantidad: number; neto: number; bonificado: boolean; pagado: boolean }[];
+  /** `falta`: what the person still owes, the sum of the `falta` of their items. */
+  personas: { id: P; nombre: string; items: ItemDePersona<I>[]; subtotal: number; falta: number }[];
+  sinAsignar: { itemId: I; nombre: string; opciones: string[]; cantidad: number; neto: number; bonificado: boolean; pagado: boolean; enProceso: boolean }[];
 };
 
 /**
@@ -110,14 +121,16 @@ export function repartoPorPersona<P extends string, I extends string>(
   personas: readonly { id: P; nombre: string }[],
   items: readonly ItemReparto<I>[],
 ): Reparto<P, I> {
-  const reparto: Reparto<P, I> = { personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, items: [], subtotal: 0 })), sinAsignar: [] };
+  const reparto: Reparto<P, I> = { personas: personas.map((p) => ({ id: p.id, nombre: p.nombre, items: [], subtotal: 0, falta: 0 })), sinAsignar: [] };
   const lugar = new Map(personas.map((p, i) => [p.id as string, i]));
   for (const it of items) {
     const bonificado = it.neto === 0;
+    const enProceso = it.enProceso ?? false;
+    const restante = it.restante ?? it.neto;
     const propias = [...new Set(it.personaIds)].filter((id) => lugar.has(id)).map((id) => lugar.get(id)!).sort((a, b) => a - b);
     const sinAsignar = propias.length === 0;
     if (sinAsignar) {
-      reparto.sinAsignar.push({ itemId: it.itemId, nombre: it.nombre, opciones: it.opciones, cantidad: it.cantidad, neto: it.neto, bonificado, pagado: it.pagado });
+      reparto.sinAsignar.push({ itemId: it.itemId, nombre: it.nombre, opciones: it.opciones, cantidad: it.cantidad, neto: it.neto, bonificado, pagado: it.pagado, enProceso });
       if (bonificado) continue;
     }
     const destinos = sinAsignar ? personas.map((_, i) => i) : propias;
@@ -125,6 +138,8 @@ export function repartoPorPersona<P extends string, I extends string>(
     const partes = allocate(it.neto, destinos.map(() => 1));
     destinos.forEach((d, k) => {
       const p = reparto.personas[d];
+      // T2: a share is owed unless the item is paid or this person's own share already has a payment; never more than is left of the item.
+      const falta = bonificado || it.pagado || (it.cubiertas ?? []).includes(p.id) ? 0 : Math.max(0, Math.min(partes[k], restante));
       p.items.push({
         itemId: it.itemId,
         nombre: it.nombre,
@@ -134,8 +149,11 @@ export function repartoPorPersona<P extends string, I extends string>(
         compartido: destinos.length > 1,
         bonificado,
         pagado: it.pagado,
+        enProceso,
+        falta,
       });
       p.subtotal += partes[k];
+      p.falta += falta;
     });
   }
   return reparto;

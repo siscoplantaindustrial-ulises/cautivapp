@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseWriter } from "./_generated/server";
-import { cuentaConPedidos } from "./_lib/cuenta";
+import { cuentaDetallada } from "./_lib/cuenta";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { PERSONAS_MSG, crearPersona, personaDeSesion } from "./_lib/personas";
@@ -17,19 +17,20 @@ import { authMutation, publicMutation } from "./_lib/wrappers";
 type Ctx = { db: DatabaseWriter };
 
 /**
- * S3 (agent decision L4): whether an item can change the people it is assigned to. T2 extends THIS
- * check with item-level reservations and payments. Today: the item must be a live one of this
- * session, and neither paid (derived per order) nor possibly covered by a payment in progress
- * (any payment in process on the session).
+ * S3 (agent decision L4, narrowed by pago-por-items T2): whether an item can change the people it is assigned to. The item
+ * must be a live one of this session and have no item-level coverage, reserved or paid (a person's share or a fraction), and
+ * its order must not be covered by the table payments. A payment in process that covers other items, or an amount payment
+ * (todo, partes, monto), does not block it.
  */
 async function itemAsignable(ctx: Ctx, sessionId: Id<"tableSessions">, itemId: Id<"orderItems">): Promise<Doc<"orderItems">> {
   const item = await ctx.db.get(itemId);
   const order = item === null ? null : await ctx.db.get(item.orderId);
   if (item === null || order === null || order.sessionId !== sessionId) throw accessError("NOT_FOUND");
   if (item.anulado || order.estado === "cancelado") throw accessError("CONFLICT", PERSONAS_MSG.anulado);
-  const { cuenta, pagados } = await cuentaConPedidos(ctx.db, sessionId);
-  if (pagados.has(order._id)) throw accessError("CONFLICT", PERSONAS_MSG.pagado);
-  if (cuenta.enProceso > 0) throw accessError("CONFLICT", PERSONAS_MSG.enPago);
+  const e = (await cuentaDetallada(ctx.db, sessionId)).porItem.get(item._id);
+  if (e === undefined) throw accessError("NOT_FOUND");
+  if (e.pagado || e.pagadoU > 0) throw accessError("CONFLICT", PERSONAS_MSG.pagado);
+  if (e.reservadoU > 0) throw accessError("CONFLICT", PERSONAS_MSG.enPago);
   return item;
 }
 
