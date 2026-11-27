@@ -85,6 +85,6 @@ Ver `odd/tasks/mesas-y-sesiones.md`.
   - cada dispositivo tiene su propio acceso;
   - `/mesa` muestra la mesa unida.
 - Pendiente:
-  - la reserva asociada (llega con reservas);
+  - la reserva asociada: hecha con reservas (`tableSessions.reservaId`; `mesas:abrir` acepta `reservaId` opcional y `reservasMesa:delDia|asociar|desasociar`; ver `docs/features/reservas.md`);
   - el límite por IP;
   - los pedidos de la mesa (comandas-mozo) y la cuenta (cuenta-en-vivo).

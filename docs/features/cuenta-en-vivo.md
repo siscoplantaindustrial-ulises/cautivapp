@@ -7,7 +7,7 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 
 ## 2. Alcance
 - Pantalla Mi mesa con la cuenta como ticket: ítems, descuentos, consumo, pagado, en proceso y saldo.
-- Marca de ítems ya pagados. Un ítem figura pagado cuando su pedido está cobrado por completo (neto de devoluciones). Los ítems con descuento llevan la marca "Descuento −$X" con el importe bruto tachado (descuentos-puntuales); los bonificados del anfitrión quedan para reservas y pago-por-items.
+- Marca de ítems ya pagados. Un ítem figura pagado cuando su pedido está cobrado por completo (neto de devoluciones). Los ítems con descuento llevan la marca "Descuento −$X" con el importe bruto tachado (descuentos-puntuales); los bonificados del anfitrión (reservas, hecho) se ven como cualquier ítem con descuento del 100 %; el pago por ítems los excluye (pago-por-items).
 - Los ítems anulados se muestran tachados, sin monto ni motivo, y no cuentan en el consumo.
 - Cobro manual simple de la mesa: el mozo registra efectivo o transferencia por el saldo completo, para que cerrar la mesa (mesas-y-sesiones R10) no pida siempre un motivo.
 
@@ -18,7 +18,7 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 ## 3. Fuera de alcance
 - Pago en línea, pago parcial o por persona, y cobro de la mesa desde el celular (pago-en-mesa).
 - Recibo PDF de mesa.
-- Bonificados del anfitrión (beneficio R6 de descuentos-puntuales, que llega con reservas, y pago-por-items). Los descuentos puntuales ya están hechos (descuentos-puntuales).
+- Bonificados del anfitrión: el beneficio R6 de descuentos-puntuales ya está hecho en reservas y sus ítems llegan a la cuenta como descuentos del 100 %; pago-por-items está hecho. Los descuentos puntuales ya están hechos (descuentos-puntuales).
 
 ## 4. Requisitos funcionales
 - RF1. Cada ítem cargado, anulado o descontado aparece sin recargar.
@@ -94,6 +94,6 @@ Decididas por el equipo:
 Postergadas:
 - Recibo de mesa: queda para una feature propia si el dueño lo pide.
 - Pago parcial o por persona, y pagos en proceso de una mesa: pago-en-mesa (necesita pagos a nivel sesión, ver ADR-009).
-- Bonificados del anfitrión: el beneficio R6 de descuentos-puntuales llega con reservas; pago-por-items. Los descuentos puntuales ya están en la cuenta.
+- Bonificados del anfitrión: el beneficio R6 de descuentos-puntuales ya está hecho en reservas (descuento del 100 % por ítem). Los descuentos puntuales ya están en la cuenta.
 
 Pendiente: prueba del dueño en el celular (acceso del comensal y pantallas del mozo con datos reales).

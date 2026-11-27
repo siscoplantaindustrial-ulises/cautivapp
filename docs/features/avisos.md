@@ -8,6 +8,8 @@ Avisar a clientes y personal cuando algo cambia, aunque no tengan la app abierta
 ## 2. Alcance
 - Push web (Android; iPhone con la app agregada a la pantalla de inicio).
 - Cliente: pedido aceptado y listo, reserva confirmada, recordatorio de reserva.
+  - Reservas (hecho): el recordatorio "Hoy tenés tu reserva" sale a las 12:00 (hora del bar) del día, clave `reserva.recordatorio:<id>`, solo si la reserva sigue confirmada y el cliente aceptó el push en `/reserva/<token>` (sin cuenta: el destinatario es la reserva). "Reserva confirmada" no se manda a propósito: la página de la reserva ya lo muestra.
+  - Personal con `reservations.manage`: "Reserva nueva" (clave `reserva.nueva:<id>`) en cada reserva, pública o telefónica; enlaza a `/panel/reservas`.
 - Personal: pedido nuevo, llamado de mesa, pago en revisión.
 - Dueño: descuento cargado, diferencia de caja. "Descuento cargado" (clave `descuento.aplicado:<id>`) se manda al dueño cuando un descuento se aplica directo.
 - Quienes aprueban descuentos (`discounts.approve`, el dueño incluido): "Descuento para aprobar" (clave `descuento.pendiente:<id>`) cuando un descuento supera el límite del rol y queda pendiente; enlaza a `/panel/descuentos`. Reemplaza al "Descuento cargado" de ese descuento. Ninguno de los dos lleva montos, motivo ni autorizador (R5).

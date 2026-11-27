@@ -22,7 +22,7 @@ Cupones de código público.
 - R2. Una promo no acumulable no se combina con otra; si hay varias aplicables, gana la de mayor beneficio para el cliente.
 - R3. Se evalúa con el horario del bar al momento de cargar el ítem.
 - R4. Una promo vencida no altera pedidos donde ya se aplicó.
-- R5. Ítems del anfitrión bonificados no reciben promos.
+- R5. Ítems del anfitrión bonificados no reciben promos. El beneficio del anfitrión ya existe (reservas, descuento del 100 % por ítem con `origen: anfitrion`).
 
 ## 6. Validaciones
 Vigencia coherente; porcentaje 1–100.

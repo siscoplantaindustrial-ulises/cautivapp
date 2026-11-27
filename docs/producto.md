@@ -32,6 +32,7 @@ Un solo modelo de pedido con tres canales:
 | Sistema del salón | La app es el oficial. | Dueño, 16/11/2026 |
 | Carga de pedidos en mesa | La hacen los mozos desde el celular. | Dueño |
 | Mesas | 15. Sectores del salón a definir. | Dueño |
+| Reservas | Franjas fijas por día de la semana con cupo en personas; confirmación siempre automática; tolerancia 15 minutos y no presentada automática; cancelación con el enlace hasta la hora; ventana 30 días; máximo 2 reservas activas por teléfono; recordatorio por push si el cliente lo aceptó. Detalle en `docs/features/reservas.md`. | Dueño, 27/11/2026 |
 | Reserva de 5 o más | El anfitrión no paga nada de lo suyo. Sin tope. Vale también en noches de show. Requiere reserva y al menos 5 presentes confirmados por el mozo. | Dueño |
 | Viandas | Solo retiro por ahora. Pago online o al retirar. | Dueño |
 | Take away | Pago online o al retirar. | Dueño |
@@ -52,7 +53,6 @@ Ninguna se resuelve con supuestos durante la implementación. Mientras estén ab
 | Take away | Tiempo de preparación y anticipación mínima | take-away |
 | Puntos | Tasa de suma, premios, vencimiento | puntos |
 | Promos | Si se acumulan entre sí y con descuentos | promos |
-| Reservas | Duración de franjas, tolerancia de llegada, política de cancelación | reservas |
 | Sectores | Sectores del salón y de producción (cocina, barra, otros) | mesas-y-sesiones, cocina-y-barra |
 | Caja | Turnos reales | caja-diaria |
 | Efectivo | Quién puede registrar y corregir cobros | pago-en-mesa, caja-diaria |
