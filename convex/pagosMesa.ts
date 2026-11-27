@@ -1,9 +1,10 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
 import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta, sesionDelAcceso } from "./_lib/mesas";
 import { cotizarForma, dividirSesion, estadoDePago } from "./_lib/pagosMesa";
-import { detalleFormaArgs, formaValidator } from "./_lib/pagosMesaItems";
+import { detalleFormaArgs, formaValidator, type Seleccion } from "./_lib/pagosMesaItems";
 import { anularCobroManual, cobrarManualMesa, medioMesaValidator } from "./_lib/pagosMesaManual";
 import { cancelarPedido as cancelarPedidoDeMesa, confirmarPedido as confirmarPedidoDeMesa, pedidosPendientes, pedirPagoMesa } from "./_lib/pagosMesaPedido";
 import { cancelarPagoMp as cancelarPagoMpDeMesa, iniciarPagoMesa, pagosMpAbiertos } from "./_lib/pagosMesaPago";
@@ -18,24 +19,52 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
 
 const forma = formaValidator;
 
+type ArgsCotizar = {
+  forma: "todo" | "partes" | "monto" | "persona" | "items";
+  monto?: number;
+  propina?: number;
+  personaId?: Id<"sessionPersons">;
+  seleccion?: Seleccion[];
+};
+
+/** The quote of a form for an open session; shared by the diner's `cotizar` and the waiter's `cotizarMesa`. */
+async function cotizarDeSesion(db: DatabaseReader, sesion: Doc<"tableSessions">, args: ArgsCotizar) {
+  const estado = await estadoDePago(db, sesion);
+  const { lineas, recortado, ...q } = await cotizarForma(db, sesion, estado, {
+    forma: args.forma,
+    monto: args.monto,
+    personaId: args.personaId,
+    seleccion: args.seleccion,
+    propina: args.propina,
+  });
+  const base = { ...q, disponible: estado.disponible, division: estado.division };
+  if (args.forma !== "persona" && args.forma !== "items") return base;
+  // pago-por-items: `items` is what the payment covers of each item; `recortado`: the saldo cut the selection (S7).
+  return { ...base, items: lineas.map((l) => ({ itemId: l.itemId, numerador: l.numerador, denominador: l.denominador, monto: l.monto })), recortado };
+}
+
 /** R1 S8 S13: the amount for a forma, with the tip kept apart; recalculated on every read. Null without access. */
 export const cotizar = publicQuery({
   args: { qrId: v.string(), token: v.string(), forma, monto: v.optional(v.number()), propina: v.optional(v.number()), ...detalleFormaArgs },
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
-    const estado = await estadoDePago(ctx.db, r.sesion);
-    const { lineas, recortado, ...q } = await cotizarForma(ctx.db, r.sesion, estado, {
-      forma: args.forma,
-      monto: args.monto,
-      personaId: args.personaId,
-      seleccion: args.seleccion,
-      propina: args.propina,
-    });
-    const base = { ...q, disponible: estado.disponible, division: estado.division };
-    if (args.forma !== "persona" && args.forma !== "items") return base;
-    // pago-por-items: `items` is what the payment covers of each item; `recortado`: the saldo cut the selection (S7).
-    return { ...base, items: lineas.map((l) => ({ itemId: l.itemId, numerador: l.numerador, denominador: l.denominador, monto: l.monto })), recortado };
+    return cotizarDeSesion(ctx.db, r.sesion, args);
+  },
+});
+
+/**
+ * pago-por-items T3: the same quote for the waiter, by table (the id comes from the URL, like `estadoDeMesa`). It is what
+ * `cobrarManual` will charge for the same form. Null for a malformed id or a table without an open session.
+ */
+export const cotizarMesa = authQuery({
+  args: { mesaId: v.string(), forma, monto: v.optional(v.number()), propina: v.optional(v.number()), ...detalleFormaArgs },
+  permission: "payments.register",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    if (mesaId === null) return null;
+    const s = await sesionAbierta(ctx.db, mesaId);
+    return s === null ? null : cotizarDeSesion(ctx.db, s, args);
   },
 });
 

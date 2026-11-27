@@ -6,6 +6,12 @@
 
 import { CANTIDAD_MAX } from "@/lib/takeaway/carrito";
 
+/** pago-por-items S2: "a nombre de": a person of the session (`id`) or a name the server creates or reuses. */
+export interface PersonaDeItem {
+  id?: string;
+  nombre: string;
+}
+
 export interface ItemComanda {
   id: string;
   productId: string;
@@ -16,6 +22,8 @@ export interface ItemComanda {
   variantes: string[];
   cantidad: number;
   notas: string;
+  /** S2: who the item goes to; none = "de la mesa". */
+  persona?: PersonaDeItem;
 }
 
 export interface Comanda {
@@ -34,8 +42,10 @@ function aleatorioHex(bytes: number): string {
 /** A key the server accepts (`/^[A-Za-z0-9_-]{16,64}$/`). */
 export const nuevaClave = () => aleatorioHex(16);
 
+const clavePersona = (p: PersonaDeItem | undefined) => (p === undefined ? "" : (p.id ?? p.nombre.trim().toLowerCase()));
+
 const mismaLinea = (a: Omit<ItemComanda, "id">, b: Omit<ItemComanda, "id">) =>
-  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim();
+  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim() && clavePersona(a.persona) === clavePersona(b.persona);
 
 const bloqueada = (c: Comanda) => c.clave !== null;
 
@@ -87,8 +97,33 @@ export function esRechazoDelServidor(e: unknown): boolean {
 export function cargaDelEnvio(c: Comanda) {
   return c.items.map((i) => {
     const notas = i.notas.trim();
-    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }) };
+    const persona = i.persona === undefined ? {} : { persona: i.persona.id !== undefined ? { id: i.persona.id } : { nombre: i.persona.nombre } };
+    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }), ...persona };
   });
+}
+
+/** Same bound as the server (`NOMBRE_MAX`). */
+export const NOMBRE_PERSONA_MAX = 30;
+
+const mismoNombre = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * S2: the "+ nombre" of the comanda. A trimmed name, 1 to 30 characters; one that already exists (ignoring case) picks that
+ * person, so the table never gets two of the same name.
+ */
+export function elegirNombreNuevo(texto: string, conocidas: readonly PersonaDeItem[]): { ok: true; persona: PersonaDeItem } | { ok: false; motivo: "vacio" | "largo" } {
+  const nombre = texto.trim();
+  if (nombre === "") return { ok: false, motivo: "vacio" };
+  if (nombre.length > NOMBRE_PERSONA_MAX) return { ok: false, motivo: "largo" };
+  const igual = conocidas.find((p) => mismoNombre(p.nombre, nombre));
+  return { ok: true, persona: igual ?? { nombre } };
+}
+
+/** S2: the chips: the session's people, then the new names that were not sent yet (no repeats ignoring case). */
+export function unirPersonas(existentes: readonly PersonaDeItem[], nuevas: readonly PersonaDeItem[]): PersonaDeItem[] {
+  const todas = [...existentes];
+  for (const n of nuevas) if (!todas.some((p) => mismoNombre(p.nombre, n.nombre))) todas.push(n);
+  return todas;
 }
 
 const ORDEN_ESTADO: Record<string, number> = { listo: 0, en_preparacion: 1, pendiente: 2, entregado: 3 };

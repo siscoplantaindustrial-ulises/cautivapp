@@ -63,3 +63,81 @@ describe("puedeCobrar", () => {
     expect(puedeCobrar(null, ["payments.register"])).toBe(false);
   });
 });
+
+import { alternarPersona, asignadasDe, estadoDeItem, itemsAsignables, vistaPorPersona } from "./cuenta";
+
+const vivo = (o: object = {}) => ({ ...item(), itemId: "i1", enProceso: false, falta: 100, libre: { numerador: 1, denominador: 1 }, ...o });
+const porPersona = {
+  personas: [
+    {
+      id: "a",
+      nombre: "Ana",
+      subtotal: 550,
+      falta: 450,
+      items: [
+        { itemId: "i1", nombre: "Pizza", opciones: [], cantidad: 1, monto: 450, compartido: true, bonificado: false, pagado: false, enProceso: true, falta: 450 },
+        { itemId: "i3", nombre: "Flan", opciones: [], cantidad: 1, monto: 100, compartido: true, bonificado: false, pagado: true, enProceso: false, falta: 0 },
+      ],
+    },
+    { id: "b", nombre: "Beto", subtotal: 0, falta: 0, items: [] },
+  ],
+  sinAsignar: [{ itemId: "i3", nombre: "Flan", opciones: [], cantidad: 1, neto: 200, bonificado: false, pagado: false, enProceso: false }],
+};
+
+describe("S4: la cuenta agrupada por persona", () => {
+  it("sin personas no hay vista agrupada (el ticket queda como hoy)", () => {
+    expect(vistaPorPersona({ ...base, items: [item()] })).toBeNull();
+  });
+
+  it("cada persona con su subtotal, lo que falta y el estado de cada ítem; sin quién pagó", () => {
+    const v = vistaPorPersona({ ...base, items: [item()], porPersona } as never)!;
+    expect(v.personas.map((p) => [p.nombre, p.subtotal, p.falta, p.saldada])).toEqual([["Ana", 550, 450, false], ["Beto", 0, 0, false]]);
+    expect(v.personas[0].items.map((i) => [i.itemId, i.monto, i.compartido, i.estado])).toEqual([["i1", 450, true, "enProceso"], ["i3", 100, true, "pagado"]]);
+    expect(v.sinAsignar).toEqual({ total: 200, items: [expect.objectContaining({ itemId: "i3", neto: 200, estado: "pendiente" })] });
+    expect(JSON.stringify(v)).not.toMatch(/pag[oó] /i);
+  });
+
+  it("una persona sin nada que pagar y con consumo está al día", () => {
+    const v = vistaPorPersona({ ...base, items: [item()], porPersona: { personas: [{ ...porPersona.personas[0], falta: 0 }], sinAsignar: [] } } as never)!;
+    expect(v.personas[0].saldada).toBe(true);
+    expect(v.sinAsignar.items).toEqual([]);
+  });
+
+  it("estado de un ítem: pagado gana, luego en proceso, si no pendiente", () => {
+    expect(estadoDeItem({ pagado: true, enProceso: true })).toBe("pagado");
+    expect(estadoDeItem({ pagado: false, enProceso: true })).toBe("enProceso");
+    expect(estadoDeItem({ pagado: false })).toBe("pendiente");
+  });
+});
+
+describe("S3: ítems para reasignar", () => {
+  const cuenta = {
+    ...base,
+    items: [vivo(), vivo({ itemId: "i2", nombre: "Agua", pagado: true }), vivo({ itemId: "i3", nombre: "Flan", libre: { numerador: 1, denominador: 2 } }), vivo({ itemId: "i4", enProceso: true, libre: { numerador: 0, denominador: 1 } }), { anulado: true as const, nombre: "x", opciones: [], cantidad: 1 }],
+    porPersona,
+  } as never;
+
+  it("lista los ítems vivos con su estado y los cubiertos (pagado, en proceso o fracción tomada) quedan bloqueados", () => {
+    const l = itemsAsignables(cuenta);
+    expect(l.map((i) => [i.itemId, i.bloqueado])).toEqual([["i1", false], ["i2", true], ["i3", true], ["i4", true]]);
+  });
+
+  it("a mano (sin libre) solo bloquea lo pagado o en proceso", () => {
+    const sinLibre = { ...base, items: [{ ...item(), itemId: "x" }, { ...item({ pagado: true }), itemId: "y" }, { ...item({ enProceso: true }), itemId: "z" }] } as never;
+    expect(itemsAsignables(sinLibre).map((i) => i.bloqueado)).toEqual([false, true, true]);
+  });
+
+  it("las personas actuales salen de la cuenta agrupada; un ítem sin asignar no tiene ninguna", () => {
+    expect(asignadasDe(cuenta, "i1")).toEqual(["a"]);
+    expect(asignadasDe(cuenta, "i3")).toEqual([]);
+    expect(asignadasDe(cuenta, "nope")).toEqual([]);
+  });
+});
+
+describe("S3: el multi-select de nombres", () => {
+  it("alterna una persona sin tocar las otras; sin nadie es 'de la mesa'", () => {
+    expect(alternarPersona(["a"], "b")).toEqual(["a", "b"]);
+    expect(alternarPersona(["a", "b"], "a")).toEqual(["b"]);
+    expect(alternarPersona(["a"], "a")).toEqual([]);
+  });
+});

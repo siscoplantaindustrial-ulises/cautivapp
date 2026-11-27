@@ -12,6 +12,8 @@ import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
+import { ANombreDe } from "@/components/comandas/a-nombre-de";
+import { AsignarMesa } from "@/components/cuenta/asignar-mesa";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
 import { PagosMpDeMesa } from "@/components/cuenta/pagos-mp-de-mesa";
@@ -43,6 +45,7 @@ import {
   seleccionCompleta,
   type Comanda,
   type ItemComanda,
+  type PersonaDeItem,
 } from "@/lib/comandas/comanda";
 import { claveAlmacen, leerComanda, serializarComanda } from "@/lib/comandas/persistencia";
 
@@ -95,6 +98,9 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
   // S16: the llamado shortcut opens on Cuenta (`?pestana=cuenta`); mounted only on the client, so reading the URL is safe.
   const [pestana, setPestana] = useState<Pestana>(() => (typeof window === "undefined" ? "cargar" : pestanaInicial(window.location.search)));
   const [aviso, setAviso] = useState<string | null>(null);
+  // pago-por-items S2: the name chosen in "A nombre de" stays chosen for the next items (and across tabs and sends).
+  const [destino, setDestino] = useState<PersonaDeItem | null>(null);
+  const [nuevas, setNuevas] = useState<PersonaDeItem[]>([]);
   // Only mounted once the query has answered on the client, so reading storage here is safe.
   const [comanda, setComanda] = useState<Comanda>(() =>
     typeof window === "undefined" ? COMANDA_VACIA : leerComanda(window.localStorage.getItem(claveAlmacen(sessionId))),
@@ -133,6 +139,10 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
           comanda={comanda}
           cambiar={cambiar}
           copy={copy}
+          destino={destino}
+          nuevas={nuevas}
+          elegirDestino={setDestino}
+          agregarNombre={(p) => setNuevas((n) => [...n, p])}
           alEnviar={() => {
             setAviso(t.cargar.enviado);
             setPestana("items");
@@ -163,8 +173,9 @@ function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: st
       <PagosMpDeMesa pagos={estado?.pagosMp} permisos={permisos} copy={copy} />
       {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
       <TicketCuenta cuenta={cuenta} />
+      {permisos.includes("orders.create") && <AsignarMesa mesaId={mesaId} cuenta={cuenta} copy={copy} />}
       {resumen && <EstadoCobroMesa resumen={resumen} pagado={cuenta.pagado} />}
-      {resumen?.puedeCobrar && estado && <CobrarMesa mesaId={mesaId} estado={estado} copy={copy} alCobrar={setCobrado} />}
+      {resumen?.puedeCobrar && estado && <CobrarMesa mesaId={mesaId} estado={estado} copy={copy} alCobrar={setCobrado} cuenta={cuenta} />}
       {cobros && <CobrosManualesMesa cobros={cobros} permisos={permisos} copy={copy} />}
       {resumen && <CerrarMesaPagada sessionId={sessionId} resumen={resumen} permisos={permisos} copy={copy} />}
       <AccionDescuento mesaId={mesaId} copy={copy} />
@@ -257,8 +268,33 @@ function ItemsMesa({ mesaId, items, copy }: { mesaId: string; items: DatosMesa["
   );
 }
 
-function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"tables">; comanda: Comanda; cambiar: (c: Comanda) => void; copy: BarCopy; alEnviar: () => void }) {
+function Cargador({
+  mesaId,
+  comanda,
+  cambiar,
+  copy,
+  alEnviar,
+  destino,
+  nuevas,
+  elegirDestino,
+  agregarNombre,
+}: {
+  mesaId: Id<"tables">;
+  comanda: Comanda;
+  cambiar: (c: Comanda) => void;
+  copy: BarCopy;
+  alEnviar: () => void;
+  destino: PersonaDeItem | null;
+  nuevas: PersonaDeItem[];
+  elegirDestino: (p: PersonaDeItem | null) => void;
+  agregarNombre: (p: PersonaDeItem) => void;
+}) {
   const carta = useQuery(api.cartaPublica.carta, {});
+  const cuenta = useQuery(api.comandas.cuenta, { mesaId });
+  // S2: the people already on the table (the bill lists them only once there are some).
+  const existentes: PersonaDeItem[] = (cuenta?.porPersona?.personas ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
+  // A name typed before and now created by a send is the same person: use its id.
+  const persona = destino === null ? undefined : (existentes.find((p) => p.nombre.trim().toLowerCase() === destino.nombre.trim().toLowerCase()) ?? destino);
   const enviar = useMutation(api.comandas.enviar);
   const sinConexion = useAvisoConexion();
   const [consulta, setConsulta] = useState("");
@@ -299,6 +335,7 @@ function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"ta
     <div className="flex flex-col gap-4">
       {!bloqueada && (
         <>
+          <ANombreDe existentes={existentes} nuevas={nuevas} destino={persona ?? null} alElegir={elegirDestino} alAgregarNombre={agregarNombre} />
           <label className={etiqueta}>
             {t.cargar.buscar}
             <input className={campo} type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)} />
@@ -311,7 +348,7 @@ function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"ta
               copy={copy}
               cancelar={() => setEligiendo(null)}
               agregar={(item) => {
-                cambiar(agregarItem(comanda, item));
+                cambiar(agregarItem(comanda, { ...item, ...(persona ? { persona } : {}) }));
                 setEligiendo(null);
               }}
             />
@@ -333,7 +370,7 @@ function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"ta
                         onClick={() =>
                           p.tieneVariantes
                             ? setEligiendo(p)
-                            : cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "" }))
+                            : cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "", ...(persona ? { persona } : {}) }))
                         }
                         className={`${tarjeta} flex min-h-14 w-full items-center justify-between gap-3 text-left disabled:opacity-50`}
                       >
@@ -367,6 +404,7 @@ function Cargador({ mesaId, comanda, cambiar, copy, alEnviar }: { mesaId: Id<"ta
                 )}
               </div>
               {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+              {i.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(i.persona.nombre)}</p>}
               <div className="flex items-center gap-3">
                 <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
                   −
