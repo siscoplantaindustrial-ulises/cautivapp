@@ -175,6 +175,9 @@ export const aplicar = authMutation({
     }
     // S5 S7: what those items still have after the discounts already applied.
     const yaDescontado = descuentoPorItem(await descuentosAplicados(ctx.db, sesion._id), filas);
+    // reservas S12: a whole-bill discount leaves out the items already at 100 % (net 0: the anfitrión's, or any
+    // 100 % item discount): they are not in its base nor in its split. Partially discounted items stay.
+    if (args.alcance === "sesion") afectados = afectados.filter((i) => subtotal(filas[i].item) - yaDescontado[i] > 0);
     const disponible = afectados.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
     if (disponible <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
     if (args.tipo === "monto" && args.valor > disponible) throw accessError("INVALID_INPUT", DESCUENTOS_MSG.montoExcede);
@@ -185,7 +188,7 @@ export const aplicar = authMutation({
     const limites = await getLimitesDescuento(ctx);
     let pendiente = false;
     if (limites.activo && !ctx.permissions.has("discounts.approve")) {
-      const { monto } = evaluarDescuento({ tipo: args.tipo, valor: args.valor, itemsAfectados }, filas, cobrados, await descuentosAplicados(ctx.db, sesion._id));
+      const { monto } = evaluarDescuento({ alcance: args.alcance, tipo: args.tipo, valor: args.valor, itemsAfectados }, filas, cobrados, await descuentosAplicados(ctx.db, sesion._id));
       pendiente = superaLimite(limites.roles.find((l) => l.rol === ctx.role.clave), args, monto, disponible);
     }
     const estado = pendiente ? "pendiente_aprobacion" : "aplicado";
@@ -429,9 +432,10 @@ export const aprobar = authMutation({
     // Approving applies it to the bill: same guard as `aplicar`.
     await asegurarSinPagoEnCurso(ctx.db, d.sessionId, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, d.sessionId);
-    const { conflicto } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
+    const { conflicto, itemsAfectados } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
     if (conflicto !== null) throw accessError("CONFLICT", conflicto);
-    await ctx.db.patch(d._id, { estado: "aplicado", resueltoPor: ctx.user._id, resueltoEn: Date.now() });
+    // reservas S12: a whole-bill discount is frozen again without the items that went to net 0 while it waited.
+    await ctx.db.patch(d._id, { estado: "aplicado", resueltoPor: ctx.user._id, resueltoEn: Date.now(), itemsAfectados });
     await audit(ctx, {
       accion: "discounts.approve",
       entidad: "discounts",

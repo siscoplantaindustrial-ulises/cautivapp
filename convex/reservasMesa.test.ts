@@ -427,12 +427,13 @@ describe("S10 R6: beneficio del anfitrión", () => {
     await expectRejectedUnchanged(e.f, () => e.f.as("cocina").query(api.anfitrion, { mesaId: e.mesa3 }), "FORBIDDEN", MSG.noPermission);
   });
 
-  it("un descuento de toda la cuenta cargado después sigue repartiendo exacto y no toca al anfitrión", async () => {
+  it("un % de toda la cuenta cargado después se calcula solo sobre lo que queda (S12) y no toca al anfitrión", async () => {
     const e = await conReserva();
     await anfitrion(e, { itemIds: [e.milaItem] });
     await e.f.as("mozo").mutation(api.aplicar, base(e.mesa3, e.f.users.dueno, { tipo: "porcentaje", valor: 10 }));
     const b = await cuenta(e.f, e.mesa3);
-    expect(b.items[2].descuento).toBe(1800000);
+    expect(b.items.map((i) => i.descuento)).toEqual([30000, 15000, 1800000]);
+    expect(b.descuentos).toBe(1845000);
     expect(b.descuentos).toBeLessThanOrEqual(b.consumo);
     identidad(b);
   });

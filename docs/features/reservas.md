@@ -115,7 +115,7 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 - Al abrir la mesa, el mozo puede elegir una de las reservas confirmadas de hoy que aún no tienen mesa; también puede asociarla después con la mesa abierta. Asociar pasa la reserva a `finalizada`. Si la asociación se rechaza, la mesa no se abre.
 - Una reserva ocupa una sola mesa, y una mesa tiene una sola reserva. La mesa del mozo muestra "Reserva de Ana · 6 personas", sin teléfono.
 - Desasociar: permitido mientras no haya descuento de anfitrión aplicado. La reserva vuelve a `confirmada` y se reprograma el no presentada (si la franja ya pasó la tolerancia, pasa a `no_presentada` de inmediato). Con el beneficio aplicado se rechaza; anulando ese descuento se puede desasociar.
-- Anfitrión: el mozo indica los presentes (5 a 50) y marca los ítems del anfitrión. Cada uno recibe un descuento del 100 % (`origen: anfitrion`), sin límite por rol ni aprobación, y se aplica de inmediato. Una vez por sesión (de nuevo solo tras anularlo). Si algún ítem está pagado, anulado o ya totalmente descontado, o hay un pago en curso, se rechaza todo.
+- Anfitrión: el mozo indica los presentes (5 a 50) y marca los ítems del anfitrión. Cada uno recibe un descuento del 100 % (`origen: anfitrion`), sin límite por rol ni aprobación, y se aplica de inmediato. Una vez por sesión (de nuevo solo tras anularlo). Si algún ítem está pagado, anulado o ya totalmente descontado, o hay un pago en curso, se rechaza todo. Un % a toda la cuenta cargado después no cuenta los ítems del anfitrión: se calcula solo sobre el resto.
 - Auditoría: `tables.linkReservation`, `tables.unlinkReservation`, `discounts.host`, además de `reservations.create|arrive|cancel|noShow` y `configuracion.reservas`.
 
 ## 16. Cómo probar (dueño)
