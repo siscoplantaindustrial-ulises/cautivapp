@@ -33,7 +33,7 @@ Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
 - R4. El saldo manda: si antes hubo pagos por monto, el último paga el saldo restante, no la suma de sus ítems. El monto de todo pago es `min(monto de la selección, saldo disponible)`; si el saldo recorta la selección, solo se cubren por ítem las líneas que entran enteras y el resto de la plata es un pago por monto.
 - R5. Ítems bonificados al anfitrión no se pueden elegir. Todo ítem con neto 0 cuenta como bonificado.
 - R6. Cada pago parcial tiene su recibo con solo lo que cubrió. **Postergada**: todavía no hay recibo, igual que en pago-en-mesa (S10).
-- R7. Personas: son etiquetas de la sesión, no cuentas de usuario. Un nombre sin espacios sobrantes, no vacío, de hasta 30 caracteres, único en la sesión sin distinguir mayúsculas. Hasta 30 personas por sesión. Sin personas, la cuenta se ve igual que antes.
+- R7. Personas: son etiquetas de la sesión, no cuentas de usuario. Un nombre sin espacios sobrantes, no vacío, de hasta 30 caracteres, único en la sesión sin distinguir mayúsculas. Hasta 30 personas por sesión y nunca más nombres que comensales de la mesa (S12): al pasarse, la mesa rechaza el nombre con un mensaje que pide subir la cantidad de comensales, y el mozo la cambia (mesas-y-sesiones R11); un nombre que ya existe se reutiliza aunque la mesa esté llena. Sin personas, la cuenta se ve igual que antes.
 - R8. Asignación: un ítem se asigna a cero o más personas de su sesión. Con varias, se reparte en partes iguales con `allocate` en un orden estable (los centavos suman exacto). Un ítem sin asignar ("de la mesa") se reparte en partes iguales entre todas las personas y se suma al subtotal de cada una.
 - R9. No se puede reasignar un ítem con cobertura reservada o pagada, ni de un pedido ya cubierto: no cambia el monto de nadie a mitad de un pago. Un pago en curso que cubre otros ítems, o por monto, no bloquea.
 - R10. La cuenta agrupa por persona, con subtotal y cada ítem pagado o pendiente. No muestra quién pagó (cuenta-en-vivo R3).
@@ -42,7 +42,8 @@ Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
 
 ## 6. Validaciones
 - Fracciones de 1/2 a 1/10 (o el ítem entero); al menos un ítem y cada ítem una sola vez. Un ítem es la línea completa, con su cantidad.
-- Nombre de persona: 1–30 caracteres, único en la sesión; hasta 30 personas.
+- Nombre de persona: 1–30 caracteres, único en la sesión; hasta 30 personas y no más que los comensales de la mesa.
+- Partes iguales: de 2 a 30 y no más que los comensales de la mesa (R2 de pago-en-mesa). Las divisiones guardadas antes de esta regla quedan como están.
 - Una selección mal formada, un ítem de otra mesa (sin decir nada de él) o un ítem bonificado: INVALID_INPUT.
 - Con saldo disponible 0 se rechaza: "La mesa no tiene saldo disponible para pagar."
 

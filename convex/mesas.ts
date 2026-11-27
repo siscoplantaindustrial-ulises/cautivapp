@@ -25,6 +25,7 @@ import {
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { personasDeSesion } from "./_lib/personas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { cancelarLlamadosDeSesion } from "./_lib/llamados";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
@@ -62,6 +63,39 @@ export const abrir = authMutation({
       despues: sesionAuditable(sesion),
     });
     return { sessionId };
+  },
+});
+
+/**
+ * pago-por-items S12 (L12): the waiter changes the comensales of an open table (more people arrive,
+ * or the count was wrong). Never below the parts already fixed or the names already loaded. Audited
+ * like the opening (`tables.open`, with the previous state in `antes`).
+ */
+export const cambiarComensales = authMutation({
+  args: { mesaId: v.id("tables"), comensales: v.number() },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const mesa = await ctx.db.get(args.mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
+      throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
+    }
+    const antes = await sesionAbierta(ctx.db, mesa._id);
+    if (antes === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    if (antes.division !== undefined && args.comensales < antes.division.partes) {
+      throw accessError("CONFLICT", MESAS_MSG.bajarPartes(antes.division.partes));
+    }
+    const nombres = (await personasDeSesion(ctx.db, antes._id)).length;
+    if (args.comensales < nombres) throw accessError("CONFLICT", MESAS_MSG.bajarNombres(nombres));
+    await ctx.db.patch(antes._id, { comensales: args.comensales });
+    await audit(ctx, {
+      accion: "tables.open",
+      entidad: "tableSessions",
+      id: antes._id,
+      antes: sesionAuditable(antes),
+      despues: sesionAuditable((await ctx.db.get(antes._id))!),
+    });
+    return { comensales: args.comensales };
   },
 });
 

@@ -27,7 +27,7 @@ import {
   type FormaDetalle,
   type SeleccionItems,
 } from "@/lib/cobro-mesa/cobro-mesa";
-import { PROPINAS_SUGERIDAS, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
+import { PROPINAS_SUGERIDAS, partesMaximas, puedeDividirEnPartes, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
 type Medio = "efectivo" | "transferencia" | "tarjeta";
 type OpcionPropina = (typeof PROPINAS_SUGERIDAS)[number] | "libre";
@@ -81,7 +81,7 @@ export function CobrarMesa({
   const esDetalle = forma === "persona" || forma === "items";
   const hayPersonas = (cuenta?.porPersona?.personas ?? []).length > 0;
   const hayItems = (cuenta?.items ?? []).some((i) => !i.anulado && itemElegible(i));
-  const formasDisponibles: (Forma | FormaDetalle)[] = ["todo", "partes", "monto", ...(hayPersonas ? ["persona" as const] : []), ...(hayItems ? ["items" as const] : [])];
+  const formasDisponibles: (Forma | FormaDetalle)[] = ["todo", ...(puedeDividirEnPartes(estado) ? ["partes" as const] : []), "monto", ...(hayPersonas ? ["persona" as const] : []), ...(hayItems ? ["items" as const] : [])];
 
   // S5: the chosen person only counts while they still owe something (they may have paid since).
   const personaActual = personaVigente(personaId, cuenta?.porPersona?.personas);
@@ -132,7 +132,8 @@ export function CobrarMesa({
     : armarCobro({ forma, textoMonto, propina, disponible: estado.disponible, division: estado.division });
   const sinDivision = forma === "partes" && estado.division === null;
 
-  const partes = partesDeTexto(textoPartes);
+  const partesMax = partesMaximas(estado.comensales);
+  const partes = partesDeTexto(textoPartes, estado.comensales);
   const puedeFijar = forma === "partes" && (estado.division === null || (estado.division.pagadas === 0 && estado.division.enCurso === 0));
   const fijando = puedeFijar && (estado.division === null || cambiandoDivision);
 
@@ -330,15 +331,15 @@ export function CobrarMesa({
               className={campo}
               inputMode="numeric"
               placeholder={t.cobrar.dividirEjemplo}
-              aria-label={t.cobrar.dividirPartes}
+              aria-label={t.cobrar.dividirPartes(partesMax)}
               value={textoPartes}
               disabled={pendiente}
               onChange={(e) => setTextoPartes(e.target.value)}
             />
           </label>
-          {textoPartes.trim() !== "" && partes === null && <p role="alert" className="font-semibold text-danger">{t.cobrar.dividirInvalida}</p>}
+          {textoPartes.trim() !== "" && partes === null && <p role="alert" className="font-semibold text-danger">{t.cobrar.dividirInvalida(partesMax)}</p>}
           <button type="button" className={`${botonSecundario} min-h-12`} disabled={partes === null || pendiente} onClick={fijarDivision}>
-            {pendiente ? t.cobrar.dividiendo : partes === null ? t.cobrar.dividirPartes : t.cobrar.dividirConfirmar(partes)}
+            {pendiente ? t.cobrar.dividiendo : partes === null ? t.cobrar.dividirPartes(partesMax) : t.cobrar.dividirConfirmar(partes)}
           </button>
         </div>
       )}

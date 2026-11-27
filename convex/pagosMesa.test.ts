@@ -61,7 +61,7 @@ async function salon() {
   const c = await cartaDePrueba(f);
   const { ids } = await f.as("dueno").mutation(api.crearMesas, { numeros: [3, 5] });
   const qr = await f.t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))!.qrId)));
-  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 3 });
+  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 30 });
   const { token } = await f.t.mutation(api.solicitar, { qrId: qr[0], dispositivo: "dispositivo-a-0001" });
   const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId));
   await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
@@ -395,7 +395,7 @@ describe("S12: the live bill with holds and session payments", () => {
     identidad(b);
     const mozo = (await s.f.as("mozo").query(api.cuentaMozo, { mesaId: s.mesa3 }))!;
     expect(mozo).toMatchObject({ enProceso: 400000, saldo: 600000 });
-    expect(await estado(s)).toEqual({ saldo: 600000, disponible: 600000, reservado: 400000, enProceso: 400000, pagada: false, division: null, pedidos: [], pagosMp: [] });
+    expect(await estado(s)).toEqual({ saldo: 600000, disponible: 600000, reservado: 400000, enProceso: 400000, pagada: false, division: null, comensales: 30, pedidos: [], pagosMp: [] });
   });
 
   it("'pagada' is derived: saldo 0 and nothing in progress; a hold keeps it false", async () => {
@@ -404,7 +404,7 @@ describe("S12: the live bill with holds and session payments", () => {
     expect(await estado(s)).toMatchObject({ saldo: 0, enProceso: 1000000, pagada: false });
     await pagoSesion(s.f, s.sessionId, s.orden, 1000000, "approved", { balanceHoldId: r.holdId });
     await consumir(s.f, r.holdId);
-    expect(await estado(s)).toEqual({ saldo: 0, disponible: 0, reservado: 0, enProceso: 0, pagada: true, division: null, pedidos: [], pagosMp: [] });
+    expect(await estado(s)).toEqual({ saldo: 0, disponible: 0, reservado: 0, enProceso: 0, pagada: true, division: null, comensales: 30, pedidos: [], pagosMp: [] });
     const b = await cuentaDe(s);
     expect(b).toMatchObject({ pagado: 1000000, enProceso: 0, saldo: 0 });
     identidad(b);

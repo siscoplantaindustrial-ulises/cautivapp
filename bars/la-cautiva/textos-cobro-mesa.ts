@@ -69,10 +69,10 @@ export const TEXTOS_COBRO_MESA = {
     cobrando: "Cobrando…",
     hecho: (total: string) => `Cobraste ${total}.`,
     dividir: "¿Entre cuántos se divide la mesa?",
-    dividirPartes: "Cantidad de partes (2 a 30)",
+    dividirPartes: (max: number) => `Cantidad de partes (2 a ${max})`,
     dividirEjemplo: "Ej.: 3",
     dividirConfirmar: (n: number) => `Dividir entre ${n}`,
-    dividirInvalida: "Poné un número entero entre 2 y 30.",
+    dividirInvalida: (max: number) => `Poné un número entero entre 2 y ${max}: no puede haber más partes que comensales.`,
     dividiendo: "Dividiendo…",
     cambiarDivision: "Cambiar la división",
     errores: {

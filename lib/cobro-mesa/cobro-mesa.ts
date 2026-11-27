@@ -1,7 +1,7 @@
 import type { Motivo } from "@/convex/_lib/llamados";
 import { motivoTexto } from "@/lib/llamados/llamados";
 import { parsearPesos } from "@/lib/carta/dinero";
-import { estadoDeDivision, propinaDeEleccion, type EleccionPropina, type EstadoMesa, type Forma } from "@/lib/pago-mesa/pago-mesa";
+import { estadoDeDivision, partesMaximas, propinaDeEleccion, type EleccionPropina, type EstadoMesa, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
 /**
  * pago-en-mesa T5: pure view logic of the waiter's table payment (S10 S11 S12). The client only picks
@@ -98,12 +98,12 @@ export const puedeAnularCobros = (permisos: readonly string[]): boolean => permi
 export const puedeAnularPago = (p: { estado: string }, permisos: readonly string[]): boolean =>
   puedeAnularCobros(permisos) && p.estado === "approved";
 
-/** S3: participants of an equal-parts split, 2-30 (as the server). Null if not valid. */
-export function partesDeTexto(texto: string): number | null {
+/** S3: participants of an equal-parts split, 2 to min(30, comensales) (as the server, pago-por-items S12). Null if not valid. */
+export function partesDeTexto(texto: string, comensales?: number): number | null {
   const t = texto.trim();
   if (!/^\d+$/.test(t)) return null;
   const n = Number(t);
-  return n >= 2 && n <= 30 ? n : null;
+  return n >= 2 && n <= partesMaximas(comensales) ? n : null;
 }
 
 /** S15 S17: a diner's payment request (`pagosMesa:estadoDeMesa` → `pedidos`). */

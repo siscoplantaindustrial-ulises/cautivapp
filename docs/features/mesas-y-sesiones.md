@@ -19,6 +19,7 @@ Pedidos, cobros y llamados (otras specs).
 - RF1. Escanear QR sin sesión abierta lleva a la carta.
 - RF2. Con sesión abierta, pide el código y une el dispositivo.
 - RF3. El mozo ve dispositivos unidos y puede revocarlos.
+- RF4. Con la mesa abierta, el mozo puede cambiar la cantidad de comensales (pago-por-items S12).
 
 ## 5. Reglas de negocio
 - R1. El QR lleva un identificador aleatorio, nunca el número de mesa.
@@ -31,6 +32,7 @@ Pedidos, cobros y llamados (otras specs).
 - R8. Ninguna consulta devuelve datos de una sesión sin un acceso válido de esa sesión o permiso de personal.
 - R9. Una mesa no puede tener dos sesiones abiertas.
 - R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0, así que una mesa cobrada por completo se cierra sin motivo.
+- R11. Cambiar los comensales (`mesas:cambiarComensales`, con `tables.open` como abrir): un entero de 1 a 50, solo con la mesa abierta, queda auditado como la apertura (`tables.open`, con el estado anterior). No se puede bajar por debajo de las partes ya fijadas ni de los nombres cargados (CONFLICT, no cambia nada). Los comensales limitan las partes iguales y los nombres de la mesa (pago-en-mesa R2, pago-por-items R7); subirlos sube esos límites.
 
 ## 6. Validaciones
 Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso.
@@ -74,7 +76,7 @@ Ver `odd/tasks/mesas-y-sesiones.md`.
   - listado para quien tiene `tables.open`;
   - hoja de QR para imprimir (`/m/<qrId>`).
 - Mozo → Mis mesas:
-  - abrir con cantidad de comensales;
+  - abrir con cantidad de comensales, y cambiarla con la mesa abierta (control con botones grandes en la pantalla de la mesa; muestra el mensaje del servidor si no se puede bajar);
   - aceptar o rechazar pedidos de ingreso, desde una franja arriba de todo o desde el detalle de la mesa;
   - ver los dispositivos y revocarlos;
   - cerrar la mesa, con motivo si tiene saldo pendiente (R10).

@@ -25,7 +25,7 @@ Existía (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo complet
 
 ## 5. Reglas de negocio
 - R1. El monto lo calcula el servidor según la forma elegida; el cliente solo elige forma, partes o monto.
-- R2. Partes iguales: saldo dividido por participantes con `allocate`; cada parte pagada se descuenta del saldo. La mesa guarda solo cuántas partes son y cuántas se pagaron; cada parte es `allocate(saldo disponible, partes que faltan)`, así las comandas nuevas las absorben las partes restantes. La fija el primero que elige partes iguales ("dividida en 3", "faltan 2 de 3") y se puede cambiar mientras no haya una parte pagada ni en curso.
+- R2. Partes iguales: saldo dividido por participantes con `allocate`; cada parte pagada se descuenta del saldo. La mesa guarda solo cuántas partes son y cuántas se pagaron; cada parte es `allocate(saldo disponible, partes que faltan)`, así las comandas nuevas las absorben las partes restantes. La fija el primero que elige partes iguales ("dividida en 3", "faltan 2 de 3") y se puede cambiar mientras no haya una parte pagada ni en curso. Nunca hay más partes que comensales de la mesa (pago-por-items S12): con 2 comensales solo se divide en 2, y con 1 no hay división ni se ofrece la opción. Si llega más gente, el mozo sube los comensales (mesas-y-sesiones R11) y el límite sube con ellos.
 - R3. Un monto libre debe ser > 0 y ≤ saldo disponible (saldo − reservas activas).
 - R4. Iniciar un pago crea una reserva de saldo; dos pagos simultáneos nunca reservan más que el saldo.
 - R5. Una reserva no se libera por tiempo sin consultar antes el estado real del pago (ADR-004). En una mesa, un pago de Mercado Pago sin terminar dura 15 minutos (take-away y viandas siguen con 30).
@@ -39,7 +39,7 @@ Existía (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo complet
 - R11. Mesa "pagada": saldo 0, nada en proceso y algo pagado. Sigue abierta por si piden algo más y el mozo la cierra con un toque. Con una reserva activa o un pago en proceso no se puede cerrar la mesa ni aplicar, anular o aprobar un descuento.
 
 ## 6. Validaciones
-Participantes 2–30; propina ≥ 0 y ≤ 100 % del monto; motivo de anulación 1–500 caracteres.
+Participantes de 2 a 30 y nunca más que los comensales de la mesa ("La mesa tiene 2 comensales: se puede dividir en 2 como máximo."; con 1 comensal, "La mesa tiene 1 comensal: no se puede dividir."); propina ≥ 0 y ≤ 100 % del monto; motivo de anulación 1–500 caracteres.
 
 ## 7. Permisos
 Comensal con acceso. `payments.register` para los cobros manuales y para fijar o cambiar la división desde el mozo. `payments.void` (nuevo; encargado y dueño, no mozo) para anular un cobro manual. Un rol `encargado` ya guardado en un bar existente no recibe `payments.void` solo: el dueño lo agrega editando el rol.

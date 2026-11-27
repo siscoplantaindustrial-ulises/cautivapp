@@ -16,7 +16,22 @@ export type EstadoMesa = {
   enProceso: number;
   pagada: boolean;
   division: { partes: number; pagadas: number; enCurso: number; faltan: number } | null;
+  /** pago-por-items S12: the people of the table. Optional: an older answer without it keeps the old range (2 to 30). */
+  comensales?: number;
 };
+
+/** S3 (pago-por-items S12): most parts an equal split can have. */
+export const PARTES_MAX = 30;
+
+/** S12: equal parts go from 2 to min(30, comensales); without the count, the old 30. */
+export const partesMaximas = (comensales: number | undefined): number => Math.min(PARTES_MAX, comensales ?? PARTES_MAX);
+
+/** S12: "Partes iguales" is offered only when the table can split (2+ comensales), or already has a split. */
+export const puedeDividirEnPartes = (e: Pick<EstadoMesa, "comensales" | "division"> | null): boolean =>
+  e === null || e.division !== null || partesMaximas(e.comensales) >= 2;
+
+/** S12: a whole number of parts from 2 to the table's maximum. */
+export const partesValidas = (n: number, comensales: number | undefined): boolean => Number.isInteger(n) && n >= 2 && n <= partesMaximas(comensales);
 
 /** S8 (L2): suggested tips, in percent of the monto. */
 export const PROPINAS_SUGERIDAS = [0, 10, 15] as const;

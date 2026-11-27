@@ -59,7 +59,7 @@ async function mesaDe10000() {
   const f = await setup();
   const c = await cartaDePrueba(f);
   const { ids } = await f.as("dueno").mutation(api.crearMesas, { numeros: [3, 5] });
-  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 3 });
+  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 30 });
   // The owner can be notified (a push subscription), so an annulment leaves a visible aviso.
   await f.t.run((ctx) => ctx.db.insert("pushSubscriptions", { userId: f.users.dueno, endpoint: "https://fcm.googleapis.com/fcm/send/1", p256dh: "k", auth: "a", creadoEn: 0 }));
   const orden = await enviar(f, ids[0], [

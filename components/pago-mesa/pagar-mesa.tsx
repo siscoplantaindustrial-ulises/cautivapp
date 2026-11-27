@@ -19,6 +19,9 @@ import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
   estadoDeDivision,
+  partesMaximas,
+  partesValidas,
+  puedeDividirEnPartes,
   MEDIOS,
   pagoMpPropio,
   pedidoPropio,
@@ -178,7 +181,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
   async function fijarDivision() {
     const n = Number(participantes);
-    if (!Number.isInteger(n) || n < 2 || n > 30) return setError(t.partes.invalida);
+    if (!partesValidas(n, estado?.comensales)) return setError(t.partes.invalida(partesMaximas(estado?.comensales)));
     setOcupado(true);
     setError(null);
     try {
@@ -414,7 +417,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {FORMAS_DINER.map((f) => (
+              {FORMAS_DINER.filter((f) => f !== "partes" || puedeDividirEnPartes(estado ?? null)).map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -459,14 +462,14 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                       type="number"
                       inputMode="numeric"
                       min={2}
-                      max={30}
+                      max={partesMaximas(estado?.comensales)}
                       step={1}
                       className={campo}
                       value={participantes}
                       onChange={(e) => setParticipantes(e.target.value)}
                     />
                   </label>
-                  <p className="text-sm text-text-muted">{t.partes.ayuda}</p>
+                  <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales))}</p>
                   <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={fijarDivision}>
                     {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
                   </button>

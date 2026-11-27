@@ -44,7 +44,7 @@ export const TEXTOS_PAGO_MESA = {
   recortado: (monto: string) => `La mesa tiene menos saldo que lo que elegiste: pagás ${monto}, que es lo que falta. Solo se marcan pagados los ítems que entran enteros.`,
   partes: {
     cuantos: "¿Entre cuántos pagan?",
-    ayuda: "De 2 a 30 personas. Queda así para toda la mesa.",
+    ayuda: (max: number) => `De 2 a ${max} personas: no puede haber más que comensales en la mesa. Queda así para toda la mesa.`,
     dividir: (n: number) => `Dividir entre ${n}`,
     dividiendo: "Dividiendo…",
     dividida: (n: number) => `La mesa está dividida en ${n}.`,
@@ -53,7 +53,7 @@ export const TEXTOS_PAGO_MESA = {
     cambiar: "Cambiar la división",
     noSeCambia: "Ya se empezó a pagar por partes: la división no se puede cambiar.",
     agotadas: "Ya se pagaron, o están en curso, todas las partes.",
-    invalida: "Elegí entre 2 y 30 personas.",
+    invalida: (max: number) => `Elegí entre 2 y ${max} personas.`,
   },
   monto: {
     etiqueta: "Monto a pagar",

@@ -80,7 +80,7 @@ export async function salon() {
   const f = await setup();
   const c = await cartaDePrueba(f);
   const { ids } = await f.as("dueno").mutation(api.crearMesas, { numeros: [3, 5] });
-  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 2 });
+  const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 30 });
   return { f, c, mesa3: ids[0], mesa5: ids[1], sessionId };
 }
 
