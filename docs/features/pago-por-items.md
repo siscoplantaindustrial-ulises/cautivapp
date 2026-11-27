@@ -2,7 +2,7 @@
 
 Etapa: 4 · Riesgo: alto
 
-Estado: implementada en la rama `feature/pago-por-items`; falta la prueba del dueño en el celular. Decisión de diseño: [ADR-011](../decisiones/ADR-011-pago-por-items.md) (extiende ADR-010).
+Estado: implementada en la rama `feature/pago-por-items`; probada por el dueño en el celular el 27/11/2026. Decisión de diseño: [ADR-011](../decisiones/ADR-011-pago-por-items.md) (extiende ADR-010).
 
 ## 1. Objetivo
 Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
