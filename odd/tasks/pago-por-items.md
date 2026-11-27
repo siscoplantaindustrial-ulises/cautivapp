@@ -16,6 +16,14 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
 - S9. Payment methods and tip. A payment by person or by items uses the same methods and tip as pago-en-mesa (agent decision L4): the diner picks Mercado Pago, Efectivo or Tarjeta, Efectivo or Tarjeta become a request the waiter confirms with "Cobrado", the waiter can register a manual payment, and the tip "va aparte: no reduce saldo ni suma puntos".
 - S10. Receipt. Owner decision (L2): "Todavía no: igual que en pago-en-mesa, se deja para más adelante". R6 ("Cada pago parcial tiene su recibo con solo lo que cubrió.") is deferred.
 - S11. Big tables and phones. L8: "el problema viene en una mesa de cumpleaños por ejemplo, con 10 personas, multiples pedidos, ahi esta el lio real para organizar todo." Risk (§13): "Complejidad de interfaz: probar con usuarios mayores en el piloto." pago-en-mesa L12: "en telefono los botones se ven apretados." Assigning, grouping and paying must be easy to use for a 10-person table on a phone.
+- S12. Limit by comensales (L12): "arme una mesa con 2 comensales, quise probar y poner dividir entre 10, y me dejo hacerlo. eso no deberia pasar, no podemos dividir por un numero mayor a la cantidad de comensales que hay en una mesa!"
+  - Owner decisions (L12):
+    - Equal parts allow at most "Los comensales de la mesa" ("Con 2 comensales, solo se puede dividir en 2. Con 1, no aparece la opción de dividir.").
+    - If more people arrive, "El mozo puede cambiarla" ("Con la mesa abierta, el mozo ajusta la cantidad de comensales y el límite de partes se actualiza. No se puede bajar por debajo de partes ya fijadas.").
+    - Names: "Sí, no más nombres que comensales" ("si llega alguien, el mozo sube la cantidad de comensales").
+  - The count is `tableSessions.comensales`.
+  - The limit applies to the diner's `dividir` and the waiter's `dividirMesa`, and to creating people, including names created through `enviar`.
+  - Lowering comensales below the fixed parts or below the existing names is rejected.
 
 ## Tasks
 
@@ -25,6 +33,7 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
 | T2 | S5, S6, S7, S8, S9, S10 | Backend for paying by person or by items/fractions: quote, item reservations, all medios, saldo manda, mixing with partes/monto. Includes ADR-011. gentle-ai-worker. Risk: item 4 (concurrent reservations) | 0b72c2e (verified, L6) |
 | T3 | S2, S3, S4, S5, S9, S11 | Waiter UI: "a nombre de" chip that stays selected in the comanda form, Cuenta tab grouped by person, reassigning items, and charging by person or items. gentle-ai-worker | 88e4b8e (L7) |
 | T4 | S3, S4, S5, S6, S11 | Diner UI: Mi mesa grouped by person, claim or share items, and pay by person or by items and fractions. gentle-ai-worker | cc3c527 (L8) |
+| T6 | S12 | Limit equal parts and names to the table's comensales; the waiter can change comensales on an open table; the diner and waiter pickers cap at comensales. gentle-ai-worker. Risk: item 3 (changes the pago-en-mesa split validation) | da12501 (verified, L13) |
 | T5 | S1-S11 | Docs close: feature spec §5/§14 updated to what was built, the cuenta-en-vivo note, and the features README status with its SVG. gentle-ai-worker | 05d6bcd (spec + cuenta-en-vivo note). README and SVG wait for the owner test and merge. |
 
 ## Log
@@ -138,3 +147,20 @@ Branch `feature/pago-por-items` from main a557dab. Product spec: `docs/features/
   - Pending: the owner's phone test with 2+ phones. Nothing was rendered.
 - L10 (27/11/2026, user): "Del lado de cliente hay cambios de ui que quiero hacer, cambia lo de "Sin asignar / De la mesa" por algo mas corto pero claro, porque el texto al ser tan largo no entra ya que tiene el precio del plato al lado y eso queda feo". Fix f972311: the label is now "De la mesa" (shared by the diner and waiter grouped view), and names truncate while amounts never wrap. Focused tests 17/17, tsc and eslint clean. Not checked on a phone.
 - L11 (27/11/2026, user): "listo todo probado y funcionando correctamente, podes commitear pushear y mergear". The owner phone test passed. README and dependencias.svg now mark pago-por-items as Hecho. Published as chained PRs.
+- L12 (27/11/2026, user): "algo que se me ocurrio probar y vi que causo un error grave, arme una mesa con 2 comensales, quise probar y poner dividir entre 10, y me dejo hacerlo. eso no deberia pasar, no podemos dividir por un numero mayor a la cantidad de comensales que hay en una mesa!" Owner answers:
+  - Max parts: "Los comensales de la mesa (recomendado)".
+  - More people arrive: "El mozo puede cambiarla (recomendado)".
+  - Names limited: "Sí, no más nombres que comensales (recomendado)".
+  - Code: `dividirSesion` (convex/_lib/pagosMesa.ts:152) only checks PARTES_MIN 2 to PARTES_MAX 30, and `comensales` is set only at `mesas` open (convex/mesas.ts:39). Merge is on hold until T6 is done.
+- L13 (T6 evidence, 27/11/2026):
+  - The bug reproduced first.
+  - `dividirSesion` now rejects when comensales < 2 or partes > comensales.
+  - New `mesas:cambiarComensales`: needs `tables.open`, rejects going below the fixed parts or the names count, and is audited as `tables.open`.
+  - The names cap is min(30, comensales).
+  - The bill state exposes `comensales`.
+  - Diner and waiter pickers cap at comensales. The waiter has a stepper in the open-table screen.
+  - Checks:
+    - Independent verify passed S12, with no blockers or majors.
+    - Full suite: 130 files, 2008 tests. tsc and eslint clean.
+    - Parent spot check: 133/133.
+  - The first CI run of PR 2/5 (#35) failed on the unrelated e2e `conexion.spec.ts` offline banner. The other PRs carrying the same code passed, and the failed job was re-run.
