@@ -13,7 +13,34 @@ export const TEXTOS_PAGO_MESA = {
     todo: "Todo lo que falta",
     partes: "Partes iguales",
     monto: "Un monto",
+    /** pago-por-items T4 (S5): pagar lo de una persona, o ítems y fracciones. */
+    persona: "Lo de una persona",
+    items: "Ítems y fracciones",
   },
+  /** pago-por-items S5: «Pago lo de María». El monto exacto lo calcula el servidor. */
+  persona: {
+    elegir: "¿Lo de quién pagás?",
+    nadie: "Nadie tiene nada pendiente de pago.",
+    pagoLoDe: (nombre: string) => `Pago lo de ${nombre}`,
+    ayuda: "Incluye su parte de lo que se comparte.",
+  },
+  /** pago-por-items S5 S6 S8: ítems sueltos y fracciones. */
+  items: {
+    elegir: "Elegí los ítems",
+    ayuda: "Tocá un ítem para sumarlo. Podés pagar solo una parte: 1/2, 1/3… hasta 1/10.",
+    sinItems: "No hay ítems para elegir.",
+    fraccion: "Cuánto del ítem",
+    entero: "Entero",
+    parte: (d: number) => `1/${d}`,
+    tomado: "Ya está pagado o lo está pagando alguien",
+    enProceso: "Otra persona lo está pagando",
+    pagado: "Pagado",
+    bonificado: "Bonificado",
+    quitados: (nombres: string) => `Alguien ya eligió o pagó: ${nombres}. Lo sacamos de lo que elegiste; revisá el monto.`,
+    quitadosSinNombre: "Alguien ya eligió o pagó algunos ítems. Los sacamos de lo que elegiste; revisá el monto.",
+  },
+  /** S7: el saldo manda, la cotización puede ser menos que lo elegido. */
+  recortado: (monto: string) => `La mesa tiene menos saldo que lo que elegiste: pagás ${monto}, que es lo que falta. Solo se marcan pagados los ítems que entran enteros.`,
   partes: {
     cuantos: "¿Entre cuántos pagan?",
     ayuda: "De 2 a 30 personas. Queda así para toda la mesa.",

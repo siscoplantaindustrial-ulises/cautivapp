@@ -26,4 +26,20 @@ export const textosMesa = {
     terminoTitulo: "Tu acceso a la mesa terminó",
     termino: "Tu acceso a la mesa terminó, escaneá el QR de nuevo",
   },
+  /** pago-por-items T4 (S2 S3): poner nombres y elegir «Soy …» desde el teléfono. */
+  personas: {
+    titulo: "Nombres de la mesa",
+    ayuda: "Poné nombres para ver la cuenta por persona y pagar solo lo tuyo.",
+    soyTitulo: "¿Quién sos?",
+    soy: (nombre: string) => `Soy ${nombre}`,
+    soyAyuda: "Solo te ahorra toques en este teléfono.",
+    soyQuitar: "No soy nadie de la lista",
+    nuevoPrimero: "¿Cómo te llamás?",
+    nuevoOtro: "Agregar a otra persona",
+    campo: "Nombre",
+    ejemplo: "Ej.: María",
+    agregar: "Agregar",
+    agregando: "Agregando…",
+    invalido: "Escribí un nombre de hasta 30 caracteres.",
+  },
 } as const;
