@@ -29,7 +29,7 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
 | T3 | S1, S9, S11 | Panel UI `/panel/promos`: list by state, create and edit form, save preview and conflict warning, state actions, nav enabled; staff see the applied promo per item in the waiter and panel bill (RF2). gentle-ai-worker | T3 commit (L7) |
 | T4 | S12 | Diner Hoy: the promos section lists the active promos for today, with the existing empty state. gentle-ai-worker | T4 commit (L8) |
 | T6 | S11, S14 | Owner feedback (L10): save activates, and promos can be deleted in any state. Backend, panel UI, Hoy, engine exclusion, audit, tests and ADR-013 together. gentle-ai-worker | T6 commit (L12) |
-| T5 | S1-S14 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker | |
+| T5 | S1-S14 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker |T5 close commit (L14) |
 
 ## Log
 
@@ -124,3 +124,5 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
     - `npx vitest run`: 152 files, 2470 tests passed. `npx tsc --noEmit` is clean.
     - Playwright webServer build OK. `e2e/promos.spec.ts`: 4 passed.
     - Parent spot check: 189 tests passed, tsc=0.
+- L13. Owner phone retest and delivery authorization (30/11/2026): "todo anda 10 puntos, hace commits, push, pr, merge. etc". Delivery plan: T5 docs close, then chained PRs (1 T1, 2 T2 plus F1, 3 T3, 4 T4, 5 T6 plus T5 docs), each targeting main and merged in order with merge commits once CI `checks` passes.
+- L14. T5 docs close: docs/features/promos.md rewritten to built behavior with "Cómo probar (dueño)" (S1-S14); notes updated in descuentos-puntuales, cuenta-en-vivo, pago-por-items, comandas-mozo, carta-publica, reservas (anfitrión), producto (decision recorded, pending row removed) and modelo-datos (`promos`, `orderItems.promo`, `promosDosPorUno`). README: promos Hecho, queue note leaves only carta-admin, Mermaid node `:::hecho`, dependencias.svg re-rendered with mermaid-cli. UI strings taken from `bars/la-cautiva/copy.ts` and the log.

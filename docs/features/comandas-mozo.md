@@ -67,4 +67,5 @@ Ver `odd/tasks/comandas-mozo.md`.
     - Cargar pedido: buscar, elegir variantes, cantidad y nota, y enviar.
     - Ítems de la mesa: entregar y anular con motivo.
   - La comanda se guarda en el celular. Un envío sin confirmar conserva su clave, así que el reintento no duplica (§9).
+- Promos (promos T2): al enviar, `comandas:enviar` aplica las promos activas del momento a cada ítem (`aplicarPromosMesa`) y guarda la foto en el ítem. El mozo ve "Promo {nombre} −{monto}" en el ticket de la cuenta y en la cuenta por persona. Un reintento con la misma `claveEnvio` no duplica promos ni usos.
 - Pendiente: la prueba del dueño con 5 ítems en menos de 30 segundos en un celular (§10).
