@@ -705,6 +705,7 @@ export const copy = {
       "users.delete": "Eliminó una cuenta",
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
+      "orders.accept": "Aceptó un pedido take away",
       "payments.revision": "Marcó un pago para revisión",
       "payments.revisionResolve": "Marcó como solucionada la revisión de un pago",
       "payments.register": "Registró un pago manual",

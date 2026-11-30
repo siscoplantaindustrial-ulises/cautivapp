@@ -325,6 +325,7 @@ function TarjetaPedido({
           }}
         >
           <SelectorMotivo motivos={MOTIVOS_RECHAZO} legend="Motivo del rechazo" onChange={setMotivo} />
+          {online && <p className="font-semibold">El pedido ya está pagado: se devuelve el total por Mercado Pago.</p>}
           <div className="flex flex-wrap gap-3">
             <button type="submit" className={botonPeligro} disabled={accion.pendiente || motivo === null}>
               Confirmar rechazo

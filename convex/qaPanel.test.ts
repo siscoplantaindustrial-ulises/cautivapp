@@ -6,6 +6,7 @@
  */
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { MSG, expectError, setup, type Fixture, type UserKey } from "./_test/access.fixture";
 import { carta, categoria, producto } from "./_test/carta.helper";
@@ -89,7 +90,12 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(AHORA);
 });
-afterEach(() => vi.useRealTimers());
+beforeEach(() => vi.stubEnv("MP_ACCESS_TOKEN", "TEST-secret-token"));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 
 /** Rejected with `code` (and `message` when given) and every observed table unchanged. */
@@ -187,6 +193,20 @@ const pagoDe = (f: Fixture, orderId: Id<"orders">, x: Partial<Doc<"payments">> =
     }),
   );
 const pagoDoc = (f: Fixture, id: Id<"payments">) => f.t.run((ctx) => ctx.db.get(id));
+/** Mercado Pago stub for the refund POST: a number is an HTTP status, "red" a network failure (never the real API). */
+function stubMp(respuesta: number | "red" | Record<string, unknown> = { id: "ORD1", status: "processed", status_detail: "refunded", transactions: { refunds: [{ id: "REF1" }] } }) {
+  const llamadas: { method: string; idempotencyKey: string | undefined }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      llamadas.push({ method: init.method ?? "GET", idempotencyKey: (init.headers as Record<string, string>)["X-Idempotency-Key"] });
+      if (respuesta === "red") throw new TypeError("fetch failed");
+      if (typeof respuesta === "number") return new Response(null, { status: respuesta });
+      return Response.json(respuesta);
+    }),
+  );
+  return { llamadas };
+}
 const refundsDe = (f: Fixture) => f.t.run((ctx) => ctx.db.query("refunds").collect());
 
 /* ------------------------------------------------------------------ */
@@ -895,14 +915,95 @@ describe("PANEL pedidos take away", () => {
     });
   });
 
-  it("BUG: rechazar un pedido take away ya pagado online deja el pago aprobado sin devolución ni marca de revisión (plata retenida en silencio)", async () => {
+  it("rechazar un pedido take away ya pagado online devuelve el total por Mercado Pago y queda auditado (S9)", async () => {
     const f = await setup();
     const id = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
     const pago = await pagoDe(f, id, { medio: "mercadopago", mpPaymentId: "ORD1" });
+    const mp = stubMp();
     await dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" });
-    const p = await pagoDoc(f, pago);
-    const devoluciones = await refundsDe(f);
-    expect(p!.revision !== undefined || devoluciones.length > 0 || p!.estado !== "approved").toBe(true);
+    expect(await refundsDe(f)).toHaveLength(1);
+    const [r] = await refundsDe(f);
+    expect(r).toMatchObject({ paymentId: pago, monto: 10000, estado: "pending", motivo: "Rechazo del pedido: Sin stock" });
+    expect((await pagoDoc(f, pago))!.estado).toBe("approved"); // moves to refunded when Mercado Pago confirms
+    await f.t.action(internal.devoluciones.enviar, { recordId: r._id });
+    expect(mp.llamadas).toHaveLength(1);
+    expect(mp.llamadas[0]).toMatchObject({ method: "POST", idempotencyKey: r.idempotencyKey });
+    expect(await refundsDe(f)).toMatchObject([{ estado: "approved", mpRefundId: "REF1" }]);
+    expect(await pagoDoc(f, pago)).toMatchObject({ estado: "refunded" });
+    expect((await pagoDoc(f, pago))!.revision).toBeUndefined();
+    const rows = await auditRows(f);
+    expect(rows.map((x) => x.accion).sort()).toEqual(["orders.cancel", "payments.refund"]);
+    expect(rows.find((x) => x.accion === "payments.refund")).toMatchObject({
+      entidad: "payments",
+      entidadId: pago,
+      motivo: "Rechazo del pedido: Sin stock",
+      despues: { monto: 10000, estadoDevolucion: "pending", medio: "mercadopago" },
+    });
+  });
+
+  it("rechazar dos veces un pedido take away pagado devuelve una sola vez (la segunda se rechaza)", async () => {
+    const f = await setup();
+    const id = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
+    await pagoDe(f, id, { medio: "mercadopago", mpPaymentId: "ORD1" });
+    stubMp();
+    await dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" });
+    await expectRejectedUnchanged(f, () => dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" }), "INVALID_TRANSITION");
+    expect(await refundsDe(f)).toHaveLength(1);
+  });
+
+  it("dos rechazos simultáneos de un pedido take away pagado devuelven una sola vez", async () => {
+    const f = await setup();
+    const id = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
+    await pagoDe(f, id, { medio: "mercadopago", mpPaymentId: "ORD1" });
+    stubMp();
+    const res = await Promise.allSettled([
+      dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" }),
+      dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" }),
+    ]);
+    expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await refundsDe(f)).toHaveLength(1);
+  });
+
+  it("si Mercado Pago rechaza la devolución del pedido rechazado, el pago queda marcado para revisión en Pagos (no aprobado en silencio)", async () => {
+    const f = await setup();
+    const id = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
+    const pago = await pagoDe(f, id, { medio: "mercadopago", mpPaymentId: "ORD1" });
+    stubMp(400);
+    await dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" });
+    const [r] = await refundsDe(f);
+    await f.t.action(internal.devoluciones.enviar, { recordId: r._id });
+    expect((await refundsDe(f))[0].estado).toBe("rejected");
+    const p = (await pagoDoc(f, pago))!;
+    expect(p.estado).toBe("approved");
+    expect(p.revision?.motivo).toMatch(/^No se pudo devolver el pago del pedido rechazado/);
+    expect((await auditRows(f)).filter((x) => x.accion === "payments.revision")).toHaveLength(1);
+    const lista = (await dueno(f).query(fn.devLista, {})) as { _id: string; revision: string | null }[];
+    expect(lista.find((x) => x._id === pago)?.revision).toMatch(/No se pudo devolver/);
+  });
+
+  it("si Mercado Pago no responde, la devolución sigue pendiente y el pago queda marcado para revisión", async () => {
+    const f = await setup();
+    const id = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
+    const pago = await pagoDe(f, id, { medio: "mercadopago", mpPaymentId: "ORD1" });
+    stubMp("red");
+    await dueno(f).mutation(fn.taRechazar, { orderId: id, motivo: "Sin stock" });
+    const [r] = await refundsDe(f);
+    await f.t.action(internal.devoluciones.enviar, { recordId: r._id });
+    expect((await refundsDe(f))[0]).toMatchObject({ estado: "pending", intentos: 1 });
+    expect((await pagoDoc(f, pago))!.revision).toBeDefined();
+  });
+
+  it("rechazar un pedido take away sin pago online por Mercado Pago (al retirar, o cobrado en efectivo) no genera devoluciones ni llama a Mercado Pago", async () => {
+    const f = await setup();
+    const mp = stubMp();
+    const alRetirar = await pedidoTakeAway(f, "pendiente");
+    await dueno(f).mutation(fn.taRechazar, { orderId: alRetirar, motivo: "Sin stock" });
+    const efectivo = await pedidoTakeAway(f, "pendiente", { pago: "online", aprobado: true });
+    await pagoDe(f, efectivo, { medio: "efectivo" });
+    await dueno(f).mutation(fn.taRechazar, { orderId: efectivo, motivo: "Sin stock" });
+    expect(await refundsDe(f)).toEqual([]);
+    expect(mp.llamadas).toEqual([]);
+    expect((await auditRows(f)).map((x) => x.accion)).toEqual(["orders.cancel", "orders.cancel"]);
   });
 });
 
@@ -1730,10 +1831,12 @@ describe("PANEL auditoría", () => {
     expect(rows[0]).toMatchObject({ accion: "viandas.priceChange", entidad: "viandaPlatos", antes: { precio: plato.precio }, despues: { precio: 999999 } });
   });
 
-  it("BUG: aceptar un pedido take away desde el panel no deja fila de auditoría (rechazar y cancelar sí)", async () => {
+  it("aceptar un pedido take away desde el panel deja una fila de auditoría orders.accept", async () => {
     const f = await setup();
     const id = await pedidoTakeAway(f, "pendiente");
     await dueno(f).mutation(fn.taAceptar, { orderId: id });
-    expect(await auditRows(f)).toHaveLength(1);
+    const rows = await auditRows(f);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ accion: "orders.accept", entidad: "orders", entidadId: id, antes: { estado: "pendiente" }, despues: { estado: "aceptado" } });
   });
 });

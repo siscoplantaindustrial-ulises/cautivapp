@@ -55,6 +55,8 @@ export const AUDIT_CATALOG = {
   // pedidos-core (R5): voiding and cancelling always carry a motivo.
   "orderItems.void": { entidad: "orderItems", motivoObligatorio: true },
   "orders.cancel": { entidad: "orders", motivoObligatorio: true },
+  // blindaje-qa P19: the take away panel accepts a pending order.
+  "orders.accept": { entidad: "orders", motivoObligatorio: false },
   // pagos-mercadopago (R5, L4 D3): a payment flagged for review; no user (the system did it).
   "payments.revision": { entidad: "payments", motivoObligatorio: false },
   // pagos-mercadopago (S6, R8): a manual payment (efectivo/transferencia) loaded by staff.
