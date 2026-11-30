@@ -88,7 +88,7 @@ export function MiReserva({ token, nueva, t }: { token: string; nueva: boolean; 
         </dl>
       </div>
 
-      <EnlaceReserva token={token} t={t.detalle} />
+      <EnlaceReserva token={token} t={t.detalle} compacto={!nueva} />
 
       {r.estado === "confirmada" && <AvisarReserva token={token} t={t} />}
 

@@ -194,7 +194,7 @@ export const copy = {
     },
     hecho: {
       titulo: "¡Reserva confirmada!",
-      texto: "Guardá este enlace: es tu única forma de ver o cancelar tu reserva. Podés compartirlo con quienes vengan.",
+      texto: "Tu reserva quedó hecha. Más abajo está tu enlace: guardalo.",
     },
     detalle: {
       titulo: "Tu reserva",
@@ -205,7 +205,11 @@ export const copy = {
       nombre: "A nombre de",
       observaciones: "Observaciones",
       estado: "Estado",
-      guardaEnlace: "Guardá este enlace: es tu única forma de volver a tu reserva.",
+      guardaEnlace: "Guardá este enlace",
+      enlaceParaQue: "Con él podés ver o cancelar tu reserva y activar el recordatorio. No hace falta cuenta.",
+      enlaceSinEnlace: "Sin el enlace, para cambiarla tenés que llamar al bar.",
+      enlaceAbrir: "Tocá el enlace para abrir tu reserva",
+      enlaceCompactoTitulo: "Tu enlace",
       compartir: "Compartir",
       copiar: "Copiar enlace",
       copiado: "¡Enlace copiado!",

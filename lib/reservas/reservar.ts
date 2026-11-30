@@ -119,6 +119,9 @@ export function etiquetaEstado(estado: string): string {
 export const rutaReserva = (token: string) => `/reserva/${encodeURIComponent(token)}`;
 export const urlReserva = (origen: string, token: string) => `${origen}${rutaReserva(token)}`;
 
+/** S14: el enlace como se muestra al comensal (sin "https://"); sin origen (render del servidor) queda la ruta. */
+export const textoEnlace = (origen: string, token: string) => urlReserva(origen, token).replace(/^[a-z][a-z\d+.-]*:\/\//i, "");
+
 const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 
 /** "jueves 19/11/2026" a partir de "YYYY-MM-DD". */

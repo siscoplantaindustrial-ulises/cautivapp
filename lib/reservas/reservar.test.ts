@@ -11,6 +11,7 @@ import {
   rangoDeFechas,
   rotuloFecha,
   rutaReserva,
+  textoEnlace,
   urlReserva,
   type FormReservaPublica,
 } from "./reservar";
@@ -124,6 +125,11 @@ describe("enlaces y fechas", () => {
   it("rutaReserva y urlReserva", () => {
     expect(rutaReserva("abc123")).toBe("/reserva/abc123");
     expect(urlReserva("https://bar.test", "abc123")).toBe("https://bar.test/reserva/abc123");
+  });
+  it("textoEnlace: el enlace visible, sin protocolo; sin origen queda la ruta", () => {
+    expect(textoEnlace("https://bar.test", "abc123")).toBe("bar.test/reserva/abc123");
+    expect(textoEnlace("http://localhost:3000", "abc")).toBe("localhost:3000/reserva/abc");
+    expect(textoEnlace("", "abc123")).toBe("/reserva/abc123");
   });
   it("rotuloFecha: día de la semana en español", () => {
     expect(rotuloFecha("2026-11-19")).toBe("jueves 19/11/2026");

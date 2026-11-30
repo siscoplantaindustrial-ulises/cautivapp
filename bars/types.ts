@@ -505,6 +505,10 @@ export interface TextosReservas {
     observaciones: string;
     estado: string;
     guardaEnlace: string;
+    enlaceParaQue: string;
+    enlaceSinEnlace: string;
+    enlaceAbrir: string;
+    enlaceCompactoTitulo: string;
     copiar: string;
     compartir: string;
     copiado: string;
