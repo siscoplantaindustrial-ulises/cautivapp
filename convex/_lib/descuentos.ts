@@ -77,15 +77,19 @@ export function montosDeDescuentos(descuentos: readonly Doc<"discounts">[], fila
  * ones, over the affected items that are still unpaid and not voided; `disponible` is what those
  * items still have. `conflicto` is why it can not be applied now (`aprobar` re-validates with it): an
  * affected item got paid, nothing is left, or a monto no longer fits. Then `monto` is 0.
+ * reservas S12: for a whole-bill discount (`alcance` "sesion") the items already at net 0 (100 % discounted since it
+ * was loaded) are left out; `itemsAfectados` of the result is the list it would be frozen with.
  */
 export function evaluarDescuento(
-  d: Afectados,
+  d: Afectados & { alcance?: Doc<"discounts">["alcance"] },
   filas: Filas,
   cobrados: ReadonlySet<Id<"orders">>,
   aplicados: readonly Doc<"discounts">[],
-): { monto: number; disponible: number; conflicto: string | null } {
-  const vivos = filas.flatMap((f, i) => (!f.anulado && d.itemsAfectados.includes(f.item._id) ? [i] : []));
+): { monto: number; disponible: number; conflicto: string | null; itemsAfectados: Id<"orderItems">[] } {
   const yaDescontado = descuentoPorItem(aplicados, filas);
+  const vivos = filas.flatMap((f, i) =>
+    !f.anulado && d.itemsAfectados.includes(f.item._id) && !(d.alcance === "sesion" && subtotal(f.item) - yaDescontado[i] <= 0) ? [i] : [],
+  );
   const disponible = vivos.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
   let conflicto: string | null = null;
   if (vivos.some((i) => cobrados.has(filas[i].order._id))) conflicto = DESCUENTOS_MSG.aprobarPagado;
@@ -93,7 +97,7 @@ export function evaluarDescuento(
   else if (d.tipo === "monto" && d.valor > disponible) conflicto = DESCUENTOS_MSG.aprobarExcede;
   const suma = (xs: readonly Afectados[]) => descuentoPorItem(xs, filas).reduce((a, b) => a + b, 0);
   const vigente: Afectados = { ...d, itemsAfectados: vivos.map((i) => filas[i].item._id) };
-  return { monto: conflicto === null ? suma([...aplicados, vigente]) - suma(aplicados) : 0, disponible, conflicto };
+  return { monto: conflicto === null ? suma([...aplicados, vigente]) - suma(aplicados) : 0, disponible, conflicto, itemsAfectados: vigente.itemsAfectados };
 }
 
 /** S10 R2: whether the discount (its percentage of what it affects, or its `monto`) is over the role's limit. */

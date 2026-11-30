@@ -76,6 +76,38 @@ export async function encolarAviso(ctx: MutationCtx, aviso: Aviso, destinatarios
   return enqueued;
 }
 
+/**
+ * reservas S9: an aviso for the diner devices of one reservation (no account). Same queue, retries and
+ * dedup as `encolarAviso`, keyed by (clave, reservaId). Nothing is enqueued without a device.
+ * Returns whether it was enqueued.
+ */
+export async function encolarAvisoReserva(ctx: MutationCtx, aviso: Aviso, reservaId: Id<"reservations">) {
+  const existing = await ctx.db
+    .query("notificationDeliveries")
+    .withIndex("by_clave_reserva", (q) => q.eq("clave", aviso.clave).eq("reservaId", reservaId))
+    .first();
+  if (existing !== null) return false;
+  const devices = await ctx.db
+    .query("reservationPushSubscriptions")
+    .withIndex("by_reserva", (q) => q.eq("reservaId", reservaId))
+    .first();
+  if (devices === null) return false;
+  const now = Date.now();
+  const id = await ctx.db.insert("notificationDeliveries", {
+    clave: aviso.clave,
+    reservaId,
+    titulo: aviso.titulo,
+    cuerpo: aviso.cuerpo,
+    url: aviso.url,
+    estado: "pendiente",
+    intentos: 0,
+    creadoEn: now,
+    actualizadoEn: now,
+  });
+  await ctx.scheduler.runAfter(0, internal.avisosEnvio.enviar, { recordId: id });
+  return true;
+}
+
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 const MAX_LEN = 2048;
 

@@ -11,7 +11,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import { claveServidor, datosSuscripcion, estadoSoporte, type Soporte } from "@/lib/avisos/push";
 
-type Dispositivo = { soporte: Soporte; suscrito: boolean };
+export type Dispositivo = { soporte: Soporte; suscrito: boolean };
 
 /** Suscripción push de este dispositivo y preferencia de avisos (S2, S5, S6). Solo para personal activo. */
 export function PreferenciasAvisos({
@@ -28,10 +28,10 @@ export function PreferenciasAvisos({
   return <Tarjeta copy={copy} erroresApi={erroresApi} compacto={compacto} />;
 }
 
-const CLAVE = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+export const CLAVE = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 /** Lee el navegador; solo se llama después del montaje, nunca durante el render. */
-async function leerDispositivo(): Promise<Dispositivo> {
+export async function leerDispositivo(): Promise<Dispositivo> {
   const registro =
     "serviceWorker" in navigator ? ((await navigator.serviceWorker.getRegistration()) ?? null) : null;
   const soporte = estadoSoporte({

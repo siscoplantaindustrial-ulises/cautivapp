@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import type { Id } from "./_generated/dataModel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_CONFIGURACION } from "./_lib/configuracion";
 import { MENSAJES_RESERVA } from "./_lib/reservas";
 import { MSG, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
 import { AHORA, CONFIG, RESERVA, ar, configurar, panel, reservas, todas } from "./_test/reservas.helper";
@@ -40,23 +41,25 @@ describe("S6: permisos", () => {
 });
 
 describe("agenda", () => {
-  it("lista por hora con cupo y ocupación de cada franja, con teléfono y sin token", async () => {
+  it("muestra la ventana, las mesas ocupadas / total de la noche, las mesas de cada reserva, y las reservas ordenadas por hora, con teléfono y sin token", async () => {
     const f = await listo();
     await f.t.mutation(reservas.crear, { ...RESERVA, hora: "21:30", personas: 6 });
+    const cancelada = await f.t.mutation(reservas.crear, { ...RESERVA, hora: "20:00", nombre: "Cancelada Uno", telefono: "11 4444-0007", personas: 9 });
+    await f.t.mutation(reservas.cancelar, { token: cancelada.token });
     await f.t.mutation(reservas.crear, { ...RESERVA, nombre: "Beto Gómez", telefono: "11 4444-0001", personas: 10 });
     const agenda = await f.as("encargado").query(panel.agenda, { fecha: "2026-11-19" });
-    expect(agenda.franjas).toEqual([
-      { hora: "20:00", cupo: 40, ocupadas: 10 },
-      { hora: "21:30", cupo: 40, ocupadas: 6 },
-      { hora: "23:00", cupo: 40, ocupadas: 0 },
-    ]);
+    expect(agenda).toMatchObject({ fecha: "2026-11-19", desde: "20:00", hasta: "22:00", mesas: 15, mesasOcupadas: 8 }); // 3 + 5 (la cancelada no cuenta)
     expect(agenda.reservas.map((r: { hora: string; nombre: string }) => [r.hora, r.nombre])).toEqual([
+      ["20:00", "Cancelada Uno"],
       ["20:00", "Beto Gómez"],
       ["21:30", "Ana Pérez"],
     ]);
-    expect(agenda.reservas[0]).toMatchObject({ telefono: "+541144440001", estado: "confirmada", origen: "publico", personas: 10, llegadaEn: null });
+    expect(agenda.reservas[1]).toMatchObject({ telefono: "+541144440001", estado: "confirmada", origen: "publico", personas: 10, mesas: 5, llegadaEn: null });
+    expect(agenda.reservas.map((r: { mesas: number }) => r.mesas)).toEqual([5, 5, 3]);
+    expect(agenda).not.toHaveProperty("cupo");
+    expect(agenda).not.toHaveProperty("ocupadas");
     expect(JSON.stringify(agenda)).not.toContain("token");
-    expect((await f.as("encargado").query(panel.agenda, { fecha: "2026-11-20" })).reservas).toEqual([]);
+    expect(await f.as("encargado").query(panel.agenda, { fecha: "2026-11-20" })).toMatchObject({ mesasOcupadas: 0, mesas: 15, reservas: [] });
   });
 });
 
@@ -78,9 +81,9 @@ describe("S6 S5 R2: reserva telefónica del encargado", () => {
     expect(await todas(f)).toHaveLength(3);
     // el público con ese teléfono sigue bloqueado
     await expectRejectedUnchanged(f, () => f.t.mutation(reservas.crear, { ...RESERVA, fecha: "2026-11-22" }), "CONFLICT", MENSAJES_RESERVA.limite(2));
-    await staffCrea(f, { personas: 36, telefono: "11 4444-0001" }); // 4 + 36 = 40
+    await staffCrea(f, { personas: 26, hora: "21:15", telefono: "11 4444-0001" }); // 2 + 13 = 15 mesas
     const antes = await f.snapshot();
-    const error = (await staffCrea(f, { personas: 1, telefono: "11 4444-0002" }).then(
+    const error = (await staffCrea(f, { personas: 1, hora: "20:30", telefono: "11 4444-0002" }).then(
       () => undefined,
       (e: unknown) => e,
     )) as { data: { code: string; message: string } };
@@ -92,7 +95,11 @@ describe("S6 S5 R2: reserva telefónica del encargado", () => {
     const f = await listo();
     await expectRejectedUnchanged(f, () => staffCrea(f, { personas: 41 }), "INVALID_INPUT", MENSAJES_RESERVA.personas);
     await expectRejectedUnchanged(f, () => staffCrea(f, { telefono: "abc" }), "INVALID_INPUT", MENSAJES_RESERVA.telefono);
-    await expectRejectedUnchanged(f, () => staffCrea(f, { fecha: "2026-11-23" }), "INVALID_INPUT", MENSAJES_RESERVA.franja);
+    const fuera = MENSAJES_RESERVA.fueraDeHorario("20:00", "22:00");
+    await expectRejectedUnchanged(f, () => staffCrea(f, { hora: "19:59" }), "INVALID_INPUT", fuera);
+    await expectRejectedUnchanged(f, () => staffCrea(f, { hora: "22:01" }), "INVALID_INPUT", fuera);
+    await staffCrea(f, { hora: "21:37" });
+    await staffCrea(f, { hora: "22:00", telefono: "11 4444-0003" });
   });
 });
 
@@ -115,18 +122,20 @@ describe("S7 S8: llegada, cancelación y no presentada del panel", () => {
 
   it("cancelar libera el cupo y se audita", async () => {
     const f = await listo();
-    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 40 });
+    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 30 });
     const id = (await todas(f))[0]._id;
     await f.as("encargado").mutation(panel.cancelar, { reservationId: id });
     expect((await todas(f))[0].estado).toBe("cancelada");
     expect((await todas(f))[0].canceladaEn).toBeGreaterThanOrEqual(AHORA);
-    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).franjas[0]).toEqual({ hora: "20:00", libre: 40 });
+    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 30 })).entra).toBe(true);
     expect((await auditoria(f)).map((a) => a.accion)).toEqual(["reservations.cancel"]);
   });
 
-  it("marcar no presentada: solo cuando la franja ya empezó; libera el cupo", async () => {
+  it("marcar no presentada: solo desde la hora elegida; libera el cupo", async () => {
     const f = await listo();
     const id = await una(f);
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(panel.marcarNoPresentada, { reservationId: id }), "CONFLICT", MENSAJES_RESERVA.noPresentadaAntes);
+    vi.setSystemTime(ar("2026-11-19T19:59"));
     await expectRejectedUnchanged(f, () => f.as("encargado").mutation(panel.marcarNoPresentada, { reservationId: id }), "CONFLICT", MENSAJES_RESERVA.noPresentadaAntes);
     vi.setSystemTime(ar("2026-11-19T20:05"));
     await f.as("encargado").mutation(panel.marcarNoPresentada, { reservationId: id });
@@ -163,48 +172,71 @@ describe("S7 S8: llegada, cancelación y no presentada del panel", () => {
   });
 });
 
-describe("S2: configuración de franjas y ajustes", () => {
-  it("sin configuración devuelve los valores por defecto: ninguna franja", async () => {
+describe("S2: configuración de la ventana nocturna y ajustes", () => {
+  it("sin configuración devuelve los valores por defecto: 20:00–22:00, 15 mesas de 2 personas", async () => {
     const f = await setup();
-    expect(await f.as("encargado").query(panel.configuracion, {})).toEqual({ franjas: [], toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 });
+    expect(await f.as("encargado").query(panel.configuracion, {})).toEqual({ desde: "20:00", hasta: "22:00", mesas: 15, personasPorMesa: 2, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 });
   });
 
   it("guarda, crea la fila si falta, audita y conserva el resto de la configuración", async () => {
     const f = await setup();
-    const nueva = { franjas: [{ dia: 5, hora: "21:00", cupo: 30 }, { dia: 5, hora: "22:30", cupo: 20 }], toleranciaMin: 20, ventanaDias: 14, limitePorTelefono: 3 };
+    const nueva = { desde: "19:00", hasta: "23:30", mesas: 55, personasPorMesa: 3, toleranciaMin: 20, ventanaDias: 14, limitePorTelefono: 3 };
     expect(await f.as("encargado").mutation(panel.guardarConfiguracion, nueva)).toEqual(nueva);
     expect(await f.as("encargado").query(panel.configuracion, {})).toEqual(nueva);
     const filas = await f.t.run((ctx) => ctx.db.query("configuracion").collect());
     expect(filas).toHaveLength(1);
     expect(filas[0]).toMatchObject({ zonaHoraria: "America/Argentina/Buenos_Aires", cierreDia: "04:00" });
+    expect(filas[0].reservas).not.toHaveProperty("franjas");
     const log = await auditoria(f);
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ accion: "configuracion.reservas", entidad: "configuracion", entidadId: filas[0]._id });
-    expect(log[0].antes).toMatchObject({ franjas: [] });
-    expect(log[0].despues).toMatchObject({ toleranciaMin: 20 });
-    // se aplica: viernes 20/11 21:00
-    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-20" })).franjas).toEqual([{ hora: "21:00", libre: 30 }, { hora: "22:30", libre: 20 }]);
+    expect(log[0].antes).toMatchObject({ desde: "20:00", mesas: 15, personasPorMesa: 2 });
+    expect(log[0].despues).toMatchObject({ desde: "19:00", toleranciaMin: 20 });
+    // se aplica a las reservas públicas
+    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-20", personas: 3 })).toEqual({ fecha: "2026-11-20", abierta: true, desde: "19:00", hasta: "23:30", entra: true });
   });
 
-  it("valida horas, cupo, días, duplicados y ajustes, y no cambia nada", async () => {
+  it("reemplaza un documento viejo con franjas y cupo: lo guardado ya no los trae", async () => {
+    const f = await setup();
+    await f.t.run((ctx) =>
+      ctx.db.insert("configuracion", {
+        ...DEFAULT_CONFIGURACION,
+        reservas: { franjas: [{ dia: 4, hora: "13:00", cupo: 5 }], cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 },
+      }),
+    );
+    await f.as("encargado").mutation(panel.guardarConfiguracion, CONFIG);
+    const [fila] = await f.t.run((ctx) => ctx.db.query("configuracion").collect());
+    expect(fila.reservas).toEqual(CONFIG);
+    expect(fila.reservas).not.toHaveProperty("cupo");
+  });
+
+  it("valida horas, desde < hasta, mesas, personas por mesa y ajustes, y no cambia nada", async () => {
     const f = await listo();
     const rechazo = (c: Record<string, unknown>, msg: string) =>
       expectRejectedUnchanged(f, () => f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, ...c }), "INVALID_INPUT", msg);
     const mal = MENSAJES_RESERVA.configInvalida;
-    await rechazo({ franjas: [{ dia: 4, hora: "25:00", cupo: 10 }] }, mal);
-    await rechazo({ franjas: [{ dia: 4, hora: "9:00", cupo: 10 }] }, mal);
-    await rechazo({ franjas: [{ dia: 4, hora: "20:00", cupo: 0 }] }, mal);
-    await rechazo({ franjas: [{ dia: 4, hora: "20:00", cupo: 2.5 }] }, mal);
-    await rechazo({ franjas: [{ dia: 7, hora: "20:00", cupo: 10 }] }, mal);
-    await rechazo({ franjas: [{ dia: 4, hora: "20:00", cupo: 10 }, { dia: 4, hora: "20:00", cupo: 5 }] }, mal);
+    await rechazo({ desde: "25:00" }, mal);
+    await rechazo({ desde: "9:00" }, mal);
+    await rechazo({ hasta: "22:60" }, mal);
+    await rechazo({ hasta: "" }, mal);
+    await rechazo({ desde: "22:00", hasta: "22:00" }, mal);
+    await rechazo({ desde: "23:00", hasta: "21:00" }, mal);
+    await rechazo({ mesas: 0 }, MENSAJES_RESERVA.mesasInvalidas);
+    await rechazo({ mesas: 2.5 }, MENSAJES_RESERVA.mesasInvalidas);
+    await rechazo({ mesas: 201 }, MENSAJES_RESERVA.mesasInvalidas);
+    await rechazo({ personasPorMesa: 0 }, MENSAJES_RESERVA.personasPorMesaInvalidas);
+    await rechazo({ personasPorMesa: 1.5 }, MENSAJES_RESERVA.personasPorMesaInvalidas);
+    await rechazo({ personasPorMesa: 21 }, MENSAJES_RESERVA.personasPorMesaInvalidas);
     await rechazo({ toleranciaMin: 0 }, MENSAJES_RESERVA.ajustesInvalidos);
     await rechazo({ ventanaDias: 0 }, MENSAJES_RESERVA.ajustesInvalidos);
     await rechazo({ limitePorTelefono: 0 }, MENSAJES_RESERVA.ajustesInvalidos);
   });
 
-  it("la misma hora en días distintos es válida", async () => {
+  it("acepta los extremos: de 00:00 a 23:59, 1 mesa de 1 persona y 200 mesas de 20", async () => {
     const f = await setup();
-    await f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, franjas: [{ dia: 4, hora: "20:00", cupo: 10 }, { dia: 5, hora: "20:00", cupo: 10 }] });
-    expect((await f.as("encargado").query(panel.configuracion, {})).franjas).toHaveLength(2);
+    const c = { ...CONFIG, desde: "00:00", hasta: "23:59", mesas: 1, personasPorMesa: 1 };
+    expect(await f.as("encargado").mutation(panel.guardarConfiguracion, c)).toEqual(c);
+    const d = { ...CONFIG, mesas: 200, personasPorMesa: 20 };
+    expect(await f.as("encargado").mutation(panel.guardarConfiguracion, d)).toEqual(d);
   });
 });

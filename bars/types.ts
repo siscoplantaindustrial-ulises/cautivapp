@@ -461,6 +461,178 @@ export interface TextosRecibos {
   };
 }
 
+/** Reservas del comensal (reservas S1 S3 S4 S5): `/reservar` y `/reserva/<token>`. Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosReservas {
+  titulo: string;
+  subtitulo: string;
+  cargando: string;
+  /** Mensaje genérico cuando el error no trae uno del servidor. */
+  errorGenerico: string;
+  form: {
+    fecha: string;
+    hora: string;
+    /** `{desde}`, `{hasta}`. */
+    horaAyuda: string;
+    /** S13: el grupo entra esa noche. Nunca se muestra cuántas mesas quedan. */
+    hayLugar: string;
+    /** S13: `{n}` personas no entran esa noche. */
+    sinLugarPara: string;
+    cerrada: string;
+    elegirFecha: string;
+    personas: string;
+    personasAyuda: string;
+    nombre: string;
+    telefono: string;
+    telefonoAyuda: string;
+    observaciones: string;
+    observacionesAyuda: string;
+    reservar: string;
+    reservando: string;
+  };
+  /** `alternativa`: `{fecha}` (noche donde el grupo entra, sin conteos). */
+  sinCupo: { titulo: string; texto: string; cercanas: string; sinAlternativas: string; alternativa: string; elegir: string };
+  hecho: {
+    titulo: string;
+    texto: string;
+  };
+  detalle: {
+    titulo: string;
+    cargando: string;
+    fecha: string;
+    hora: string;
+    personas: string;
+    nombre: string;
+    observaciones: string;
+    estado: string;
+    guardaEnlace: string;
+    enlaceParaQue: string;
+    enlaceSinEnlace: string;
+    enlaceAbrir: string;
+    enlaceCompactoTitulo: string;
+    copiar: string;
+    compartir: string;
+    copiado: string;
+    noCopiado: string;
+    cancelar: string;
+    confirmarTitulo: string;
+    confirmarTexto: string;
+    confirmarSi: string;
+    confirmarNo: string;
+    cancelando: string;
+    cancelada: string;
+    noCancelable: string;
+    nuevaReserva: string;
+  };
+  /** S9: aviso opcional el día de la reserva (push sin cuenta, atado a este enlace). */
+  avisos: {
+    titulo: string;
+    ayuda: string;
+    activar: string;
+    activando: string;
+    activo: string;
+    desactivar: string;
+    desactivando: string;
+    bloqueado: string;
+    permisoNegado: string;
+    suscripcionIncompleta: string;
+  };
+  noEncontrada: { titulo: string; texto: string; accion: string };
+}
+
+/** Mozo: reserva de la mesa y beneficio del anfitrión (reservas S6 S10). Los textos con {llaves} se rellenan con rellenar(). */
+export interface TextosReservasMesa {
+  /** Selector al abrir la mesa o con la mesa abierta. */
+  elegir: {
+    titulo: string;
+    ayuda: string;
+    sinReserva: string;
+    opcion: string;
+    asociar: string;
+    asociando: string;
+    hecho: string;
+  };
+  /** Reserva ya asociada. */
+  asociada: { vinculo: string; quitar: string; quitando: string; hecho: string; quitada: string };
+  anfitrion: {
+    titulo: string;
+    ayuda: string;
+    anfitrionEs: string;
+    presentes: string;
+    presentesAyuda: string;
+    presentesInvalido: string;
+    items: string;
+    item: string;
+    sinItems: string;
+    sinElegir: string;
+    aplicar: string;
+    aplicando: string;
+    aplicado: string;
+    yaAplicado: string;
+    cargando: string;
+  };
+}
+
+/** `/panel/reservas` (reservas S2 S6 S7): agenda, reserva telefónica y configuración. */
+export interface TextosReservasPanel {
+  titulo: string;
+  cargando: string;
+  sinAcceso: string;
+  pestanas: { etiqueta: string; agenda: string; nueva: string; configuracion: string };
+  agenda: {
+    dia: string;
+    anterior: string;
+    siguiente: string;
+    hoy: string;
+    vacio: string;
+    /** `{desde}`, `{hasta}`. */
+    horario: string;
+    /** `{ocupadas}`, `{mesas}`: mesas ocupadas / total de la noche. */
+    ocupacion: string;
+    /** `{n}` mesas libres. */
+    libres: string;
+    personas: { uno: string; otros: string };
+    /** Mesas que ocupa una reserva; `otros` con `{n}`. */
+    mesasReserva: { una: string; otras: string };
+    observaciones: string;
+    telefono: string;
+    estados: Record<"pendiente" | "confirmada" | "rechazada" | "cancelada" | "finalizada" | "no_presentada", string>;
+    acciones: { llegada: string; noPresentada: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
+    hecho: { llegada: string; noPresentada: string; cancelada: string };
+  };
+  nueva: {
+    titulo: string;
+    fecha: string;
+    hora: string;
+    /** `{desde}`, `{hasta}`. */
+    horaAyuda: string;
+    /** El grupo entra esa noche (el panel puede ver los conteos en la agenda). */
+    hayLugar: string;
+    /** `{n}` personas no entran esa noche. */
+    sinLugarPara: string;
+    cerrada: string;
+    elegirFecha: string;
+    personas: string;
+    nombre: string;
+    telefono: string;
+    observaciones: string;
+    guardar: string;
+    guardada: string;
+    alternativas: string;
+    /** `{fecha}`. */
+    alternativa: string;
+    usarAlternativa: string;
+  };
+  config: {
+    titulo: string;
+    intro: string;
+    horario: { titulo: string; desde: string; hasta: string };
+    cupo: { titulo: string; mesas: string; mesasAyuda: string; personasPorMesa: string; personasPorMesaAyuda: string };
+    ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
+    guardar: string;
+    guardada: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -491,6 +663,9 @@ export interface BarCopy {
     /** panel-mobile-y-pagos S1: the "Más" button and sheet of the phone bottom bar. */
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
+  reservasPanel: TextosReservasPanel;
+  reservasMesa: TextosReservasMesa;
+  reservas: TextosReservas;
   acceso: {
     ingresar: { titulo: string; texto: string; sinConfigurar: string };
     cerrarSesion: string;

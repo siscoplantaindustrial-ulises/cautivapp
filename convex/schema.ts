@@ -129,13 +129,21 @@ export default defineSchema({
       }),
     ),
     /**
-     * reservas S2 (L3): franjas per day of the week (`dia` 0 = domingo) as `{ hora "HH:MM", cupo }`
-     * with the cupo in people, plus tolerance, window and per-phone limit. Read through
-     * `getReservas` (`_lib/reservas.ts`); absent = no franjas (no reservations), 15 min, 30 days, 2.
+     * reservas S2 S13 (L14, L16): ONE nightly window, the same every day: `desde`..`hasta` ("HH:MM", both
+     * inclusive) and the cupo in TABLES per night (`mesas`, `personasPorMesa`), plus tolerance, window in
+     * days and per-phone limit. Read through `getReservas` (`_lib/reservas.ts`); a missing field = default
+     * 20:00, 22:00, 15 mesas, 2 per mesa, 15 min, 30 days, 2. `franjas` (T1-T3 weekday franjas) and `cupo`
+     * (T8, people per night) are LEGACY: kept optional only so a deployment that still holds the old
+     * shape validates; they are never read and the next save of the settings drops them.
      */
     reservas: v.optional(
       v.object({
-        franjas: v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() })),
+        desde: v.optional(v.string()),
+        hasta: v.optional(v.string()),
+        mesas: v.optional(v.number()),
+        personasPorMesa: v.optional(v.number()),
+        cupo: v.optional(v.number()),
+        franjas: v.optional(v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() }))),
         toleranciaMin: v.number(),
         ventanaDias: v.number(),
         limitePorTelefono: v.number(),
@@ -145,7 +153,7 @@ export default defineSchema({
 
   /**
    * reservas S1-S5 S7 S8 (ADR-012): a table booking. `fecha` "YYYY-MM-DD" and `hora` "HH:MM" are in the
-   * bar's zone; `inicioMs` is the franja start (UTC). `telefono` is normalized like take away. `token` is the
+   * bar's zone; `hora` is the minute the diner chose inside the nightly window and `inicioMs` that moment (UTC). `telefono` is normalized like take away. `token` is the
    * unguessable key of the diner's own link (the only way to read or cancel without an account).
    */
   reservations: defineTable({
@@ -153,6 +161,12 @@ export default defineSchema({
     hora: v.string(),
     inicioMs: v.number(),
     personas: v.number(),
+    /**
+     * reservas S13: tables the party holds, fixed when booking (ceil(personas / personasPorMesa of that
+     * moment)) so a later change of `personasPorMesa` never re-prices a promised reservation. Absent on
+     * reservations from before T9: read as ceil(personas / current personasPorMesa).
+     */
+    mesas: v.optional(v.number()),
     nombre: v.string(),
     telefono: v.string(),
     observaciones: v.optional(v.string()),
@@ -223,9 +237,12 @@ export default defineSchema({
      * many were paid; each part = allocate(saldo restante, partes restantes). Absent = not split.
      */
     division: v.optional(v.object({ partes: v.number(), pagadas: v.number() })),
+    /** reservas S6 (T5): the reservation of the party that sits here; one reservation links at most one session. */
+    reservaId: v.optional(v.id("reservations")),
   })
     .index("by_table_estado", ["tableId", "estado"])
-    .index("by_estado", ["estado"]),
+    .index("by_estado", ["estado"])
+    .index("by_reserva", ["reservaId"]),
 
   /**
    * mesas-y-sesiones S11 (R5, L11): a diner device's entry request and access to one session.
@@ -548,7 +565,10 @@ export default defineSchema({
    */
   notificationDeliveries: defineTable({
     clave: v.string(),
-    userId: v.id("users"),
+    /** Staff/customer recipient. Absent on a diner reminder, which targets `reservaId` instead (reservas S9). */
+    userId: v.optional(v.id("users")),
+    /** Reservation whose diner device receives this aviso (no account); (clave, reservaId) is unique. */
+    reservaId: v.optional(v.id("reservations")),
     titulo: v.string(),
     cuerpo: v.string(),
     url: v.optional(v.string()),
@@ -556,7 +576,21 @@ export default defineSchema({
     intentos: v.number(),
     creadoEn: v.number(),
     actualizadoEn: v.number(),
-  }).index("by_clave_user", ["clave", "userId"]),
+  })
+    .index("by_clave_user", ["clave", "userId"])
+    .index("by_clave_reserva", ["clave", "reservaId"]),
+
+  /**
+   * reservas S9: the diner's push device for one reservation, keyed by the reservation (the link token
+   * is the only way to create or remove it). At most one row per reservation.
+   */
+  reservationPushSubscriptions: defineTable({
+    reservaId: v.id("reservations"),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    creadoEn: v.number(),
+  }).index("by_reserva", ["reservaId"]),
 
   /** avisos §2, RF2: push preference per user; no row = push on. */
   notificationPrefs: defineTable({

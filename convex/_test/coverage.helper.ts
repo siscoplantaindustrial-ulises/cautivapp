@@ -111,6 +111,8 @@ export const PUBLIC_LEVEL = [
   // reservas: availability and the diner's own reservation, read with its token only.
   "reservas:disponibilidad",
   "reservas:porToken",
+  // reservas avisos: whether the diner's own reservation has a reminder push, read with its token only.
+  "reservasAvisos:estado",
   "takeaway:estado",
   "takeaway:seguimiento",
   "recibos:porToken",
@@ -136,6 +138,9 @@ export const PUBLIC_MUTATIONS = [
   // reservas: booking without an account and cancelling with the link token.
   "reservas:crear",
   "reservas:cancelar",
+  // reservas avisos: the diner turns the reminder push on or off with the link token.
+  "reservasAvisos:suscribir",
+  "reservasAvisos:desuscribir",
   "mesas:solicitar",
   // llamar-mozo: guarded by the diner access token (sesionDelAcceso).
   "llamados:crear",

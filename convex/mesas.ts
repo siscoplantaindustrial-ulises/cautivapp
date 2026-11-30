@@ -25,6 +25,7 @@ import {
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { asociarReserva } from "./_lib/reservasMesa";
 import { personasDeSesion } from "./_lib/personas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { cancelarLlamadosDeSesion } from "./_lib/llamados";
@@ -37,7 +38,7 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
  */
 
 export const abrir = authMutation({
-  args: { mesaId: v.id("tables"), comensales: v.number() },
+  args: { mesaId: v.id("tables"), comensales: v.number(), reservaId: v.optional(v.id("reservations")) },
   permission: "tables.open",
   handler: async (ctx, args) => {
     const mesa = await ctx.db.get(args.mesaId);
@@ -62,6 +63,8 @@ export const abrir = authMutation({
       antes: null,
       despues: sesionAuditable(sesion),
     });
+    // reservas S6: optionally the party's reservation; if it can not be linked the whole opening is rejected.
+    if (args.reservaId !== undefined) await asociarReserva(ctx, sessionId, args.reservaId);
     return { sessionId };
   },
 });

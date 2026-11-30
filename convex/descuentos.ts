@@ -16,9 +16,10 @@ import {
   usuariosConPermiso,
 } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
-import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
+import { COMENSALES_MAX, MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { subtotal } from "./_lib/pedidos";
+import { descuentosAnfitrion, PRESENTES_MIN, RESERVAS_MESA_MSG, vistaReservaDeMesa } from "./_lib/reservasMesa";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /**
@@ -174,6 +175,9 @@ export const aplicar = authMutation({
     }
     // S5 S7: what those items still have after the discounts already applied.
     const yaDescontado = descuentoPorItem(await descuentosAplicados(ctx.db, sesion._id), filas);
+    // reservas S12: a whole-bill discount leaves out the items already at 100 % (net 0: the anfitrión's, or any
+    // 100 % item discount): they are not in its base nor in its split. Partially discounted items stay.
+    if (args.alcance === "sesion") afectados = afectados.filter((i) => subtotal(filas[i].item) - yaDescontado[i] > 0);
     const disponible = afectados.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
     if (disponible <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
     if (args.tipo === "monto" && args.valor > disponible) throw accessError("INVALID_INPUT", DESCUENTOS_MSG.montoExcede);
@@ -184,7 +188,7 @@ export const aplicar = authMutation({
     const limites = await getLimitesDescuento(ctx);
     let pendiente = false;
     if (limites.activo && !ctx.permissions.has("discounts.approve")) {
-      const { monto } = evaluarDescuento({ tipo: args.tipo, valor: args.valor, itemsAfectados }, filas, cobrados, await descuentosAplicados(ctx.db, sesion._id));
+      const { monto } = evaluarDescuento({ alcance: args.alcance, tipo: args.tipo, valor: args.valor, itemsAfectados }, filas, cobrados, await descuentosAplicados(ctx.db, sesion._id));
       pendiente = superaLimite(limites.roles.find((l) => l.rol === ctx.role.clave), args, monto, disponible);
     }
     const estado = pendiente ? "pendiente_aprobacion" : "aplicado";
@@ -217,6 +221,118 @@ export const aplicar = authMutation({
     if (pendiente) await avisarPendiente(ctx, { _id: id, alcance: args.alcance }, mesa.numero);
     else await avisarDescuento(ctx, { _id: id, alcance: args.alcance }, mesa.numero);
     return { id };
+  },
+});
+
+/**
+ * reservas S10 (descuentos R6): what the waiter needs to apply the anfitrión benefit on the table's open
+ * session: the linked reservation (its nombre is the host: the one who booked; never the phone), whether the
+ * benefit is already applied and the live items with what each still costs (`neto`). `elegible` = not voided,
+ * not paid and with something left. A table without an open session reads as no reservation.
+ */
+export const anfitrion = authQuery({
+  args: { mesaId: v.string() },
+  permission: "discounts.apply",
+  handler: async (ctx, args) => {
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const sesion = mesaId === null ? null : await sesionAbierta(ctx.db, mesaId);
+    const reserva = sesion?.reservaId === undefined ? null : await ctx.db.get(sesion.reservaId);
+    if (sesion === null || reserva === null) return { reserva: null, aplicado: false, items: [] };
+    const filas = await itemsDeSesion(ctx.db, sesion._id);
+    const cobrados = await pedidosCobrados(ctx.db, filas);
+    const descontado = descuentoPorItem(await descuentosAplicados(ctx.db, sesion._id), filas);
+    return {
+      reserva: vistaReservaDeMesa(reserva),
+      aplicado: (await descuentosAnfitrion(ctx.db, sesion._id)).length > 0,
+      items: filas.flatMap((f, i) => {
+        if (f.anulado) return [];
+        const neto = subtotal(f.item) - descontado[i];
+        return [{ itemId: f.item._id, nombre: f.item.nombre, cantidad: f.item.cantidad, neto, elegible: neto > 0 && !cobrados.has(f.order._id) }];
+      }),
+    };
+  },
+});
+
+/**
+ * reservas S10 (descuentos R6): the anfitrión benefit. On a table whose session has a linked reservation, the
+ * waiter confirms the `presentes` (5 or more) and marks the host's items; each gets a 100 % discount
+ * (`origen` "anfitrion", one `orderItems` row per discount like any item discount), applied at once: no
+ * per-role limit, no approval, also on show nights. Once per session (a voided benefit can be applied again);
+ * the host is the person who booked, so no authorizer is picked: `autorizadoPor` is the waiter. All items are
+ * checked before any write: paid, voided, fully discounted or foreign ones reject the whole action. The same
+ * `clave` never repeats it (retry returns the same discounts).
+ */
+export const aplicarAnfitrion = authMutation({
+  args: { mesaId: v.string(), clave: v.string(), presentes: v.number(), itemIds: v.array(v.id("orderItems")) },
+  permission: "discounts.apply",
+  handler: async (ctx, args) => {
+    if (!CLAVE.test(args.clave)) throw accessError("INVALID_INPUT", DESCUENTOS_MSG.clave);
+    const mesaId = ctx.db.normalizeId("tables", args.mesaId);
+    const mesa = mesaId === null ? null : await ctx.db.get(mesaId);
+    if (mesa === null) throw accessError("NOT_FOUND");
+    const claveDe = (k: number) => `anf:${args.clave}:${k}`;
+    const previas: Id<"discounts">[] = [];
+    for (let k = 0; ; k++) {
+      const previo = await ctx.db.query("discounts").withIndex("by_idempotency_key", (q) => q.eq("idempotencyKey", claveDe(k))).first();
+      if (previo === null) break;
+      if ((await ctx.db.get(previo.sessionId))?.tableId !== mesa._id) throw accessError("CONFLICT", DESCUENTOS_MSG.claveUsada);
+      previas.push(previo._id);
+    }
+    if (previas.length > 0) return { ids: previas };
+
+    const sesion = await sesionAbierta(ctx.db, mesa._id);
+    if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    const reserva = sesion.reservaId === undefined ? null : await ctx.db.get(sesion.reservaId);
+    if (reserva === null) throw accessError("CONFLICT", RESERVAS_MESA_MSG.sinReserva);
+    if (!Number.isInteger(args.presentes) || args.presentes < PRESENTES_MIN || args.presentes > COMENSALES_MAX) {
+      throw accessError("INVALID_INPUT", RESERVAS_MESA_MSG.presentes);
+    }
+    if ((await descuentosAnfitrion(ctx.db, sesion._id)).length > 0) throw accessError("CONFLICT", RESERVAS_MESA_MSG.anfitrionAplicado);
+    const itemIds = [...new Set(args.itemIds)];
+    if (itemIds.length === 0) throw accessError("INVALID_INPUT", RESERVAS_MESA_MSG.sinItems);
+    await asegurarSinPagoEnCurso(ctx.db, sesion._id, PAGOS_MESA_MSG.descuento);
+
+    const filas = await itemsDeSesion(ctx.db, sesion._id);
+    const cobrados = await pedidosCobrados(ctx.db, filas);
+    const descontado = descuentoPorItem(await descuentosAplicados(ctx.db, sesion._id), filas);
+    for (const itemId of itemIds) {
+      const i = filas.findIndex((f) => f.item._id === itemId);
+      if (i < 0) throw accessError("NOT_FOUND");
+      if (filas[i].anulado) throw accessError("CONFLICT", DESCUENTOS_MSG.itemAnulado);
+      if (cobrados.has(filas[i].order._id)) throw accessError("CONFLICT", DESCUENTOS_MSG.itemPagado);
+      if (subtotal(filas[i].item) - descontado[i] <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
+    }
+
+    const motivo = `Anfitrión: reserva de ${reserva.nombre} · ${args.presentes} presentes`;
+    const ids: Id<"discounts">[] = [];
+    for (const [k, itemId] of itemIds.entries()) {
+      const id = await ctx.db.insert("discounts", {
+        sessionId: sesion._id,
+        alcance: "item",
+        orderItemId: itemId,
+        itemsAfectados: [itemId],
+        tipo: "porcentaje",
+        valor: 100,
+        origen: "anfitrion",
+        estado: "aplicado",
+        motivo,
+        aplicadoPor: ctx.user._id,
+        autorizadoPor: ctx.user._id,
+        idempotencyKey: claveDe(k),
+        creadoEn: Date.now(),
+      });
+      ids.push(id);
+      await audit(ctx, {
+        accion: "discounts.host",
+        entidad: "discounts",
+        id,
+        antes: null,
+        despues: { sessionId: sesion._id, alcance: "item", orderItemId: itemId, tipo: "porcentaje", valor: 100, estado: "aplicado", reservaId: reserva._id, presentes: args.presentes },
+        motivo,
+        autorizadoPor: ctx.user._id,
+      });
+    }
+    return { ids };
   },
 });
 
@@ -316,9 +432,10 @@ export const aprobar = authMutation({
     // Approving applies it to the bill: same guard as `aplicar`.
     await asegurarSinPagoEnCurso(ctx.db, d.sessionId, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, d.sessionId);
-    const { conflicto } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
+    const { conflicto, itemsAfectados } = evaluarDescuento(d, filas, await pedidosCobrados(ctx.db, filas), await descuentosAplicados(ctx.db, d.sessionId));
     if (conflicto !== null) throw accessError("CONFLICT", conflicto);
-    await ctx.db.patch(d._id, { estado: "aplicado", resueltoPor: ctx.user._id, resueltoEn: Date.now() });
+    // reservas S12: a whole-bill discount is frozen again without the items that went to net 0 while it waited.
+    await ctx.db.patch(d._id, { estado: "aplicado", resueltoPor: ctx.user._id, resueltoEn: Date.now(), itemsAfectados });
     await audit(ctx, {
       accion: "discounts.approve",
       entidad: "discounts",

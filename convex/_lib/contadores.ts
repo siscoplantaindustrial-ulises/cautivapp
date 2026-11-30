@@ -47,3 +47,14 @@ export async function contarPagosEnRevision(ctx: QueryCtx): Promise<number> {
   const recientes = await ctx.db.query("payments").order("desc").take(VENTANA_PAGOS);
   return recientes.filter((p) => p.revision !== undefined).length;
 }
+
+/** `reservasPanel:agenda` of the bar's today: `confirmada` reservations whose party has not arrived (L3). */
+export async function contarReservasPorLlegar(ctx: QueryCtx): Promise<number> {
+  const { zonaHoraria } = await getConfiguracion(ctx);
+  const fecha = fechaDelBar(Date.now(), zonaHoraria);
+  const rows = await ctx.db
+    .query("reservations")
+    .withIndex("by_fecha_hora", (q) => q.eq("fecha", fecha))
+    .collect();
+  return rows.filter((r) => r.estado === "confirmada").length;
+}

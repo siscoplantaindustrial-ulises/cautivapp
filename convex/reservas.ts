@@ -5,12 +5,13 @@ import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_RESERVA,
+  PERSONAS_MAX,
+  PERSONAS_MIN,
   assertTransicion,
   crearReserva,
-  diasEntre,
-  franjasConLugar,
   getReservas,
-  hoy,
+  nocheAbierta,
+  nocheEntra,
   parseFecha,
   reservaPorToken,
 } from "./_lib/reservas";
@@ -19,31 +20,38 @@ import { internalRecordMutation, publicMutation, publicQuery } from "./_lib/wrap
 /**
  * Reservas, public side (docs/features/reservas.md S1 S3 S4 S5 S7, ADR-012). Nobody signs in:
  * the diner books with name and phone and manages the reservation with the unguessable token of
- * its own link. Responses carry only that reservation and the free places of the franjas.
+ * its own link. Responses carry only that reservation and whether a group fits the night (never how many tables remain, S13).
  */
 
 const MINUTO_MS = 60_000;
 
-/** Public: the franjas of a date that still have room (and have not started). Out of the window: none. */
+/**
+ * Public (S13): the nightly window and whether a group of `personas` fits that date: `entra`. It never says
+ * how many tables remain. Closed (outside the days window or already over): `abierta` false, `entra` false.
+ */
 export const disponibilidad = publicQuery({
-  args: { fecha: v.string() },
+  args: { fecha: v.string(), personas: v.number() },
   handler: async (ctx, args) => {
     if (parseFecha(args.fecha) === null) throw accessError("INVALID_INPUT", MENSAJES_RESERVA.fecha);
+    if (!Number.isSafeInteger(args.personas) || args.personas < PERSONAS_MIN || args.personas > PERSONAS_MAX) {
+      throw accessError("INVALID_INPUT", MENSAJES_RESERVA.personas);
+    }
     const now = Date.now();
     const { zonaHoraria } = await getConfiguracion(ctx);
     const cfg = await getReservas(ctx);
-    const dias = diasEntre(hoy(now, zonaHoraria), args.fecha);
-    if (dias < 0 || dias > cfg.ventanaDias) return { fecha: args.fecha, franjas: [] };
-    const franjas = (await franjasConLugar(ctx, cfg, args.fecha, zonaHoraria, now))
-      .filter((f) => f.libre > 0)
-      .map(({ hora, libre }) => ({ hora, libre }));
-    return { fecha: args.fecha, franjas };
+    return {
+      fecha: args.fecha,
+      abierta: nocheAbierta(cfg, args.fecha, zonaHoraria, now),
+      desde: cfg.desde,
+      hasta: cfg.hasta,
+      entra: await nocheEntra(ctx, cfg, args.fecha, args.personas, zonaHoraria, now),
+    };
   },
 });
 
 /**
  * S1 S3 S5 R2: books a table, `confirmada` right away (L3). All or nothing: without room, nothing
- * is stored and the error lists the nearest franjas with room. Returns only the link token.
+ * is stored and the error lists the nearest nights with room. Returns only the link token.
  */
 export const crear = publicMutation({
   args: {
@@ -82,7 +90,7 @@ export const porToken = publicQuery({
   },
 });
 
-/** S4 R1: the diner cancels with the link until the franja starts; the cupo is freed. */
+/** S4 R1: the diner cancels with the link until the chosen time; the cupo is freed. */
 export const cancelar = publicMutation({
   args: { token: v.string() },
   handler: async (ctx, args) => {
@@ -97,7 +105,7 @@ export const cancelar = publicMutation({
 });
 
 /**
- * S7 R4: runs at franja start + tolerancia (scheduled when booking). A still-`confirmada` reservation
+ * S7 R4: runs at the chosen time + tolerancia (scheduled when booking). A still-`confirmada` reservation
  * becomes `no_presentada` and frees its cupo; any other state is left alone (arrival, cancellation).
  * If the tolerance was raised since booking, it waits for the new deadline. Idempotent.
  */

@@ -26,13 +26,13 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 4 | pago-en-mesa | alto | Hecho |
 | 4 | pago-por-items | alto | Hecho |
 | 4 | descuentos-puntuales | alto | Hecho |
-| 5 | reservas | medio | Pendiente |
+| 5 | reservas | medio | Hecho |
 | 5 | promos | alto | Pendiente |
 | 5 | puntos | alto | Pendiente (en pausa) |
 | 5 | stock | alto | Pendiente (en pausa) |
 | 5 | reportes | medio | Pendiente (en pausa) |
 
-**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): reservas y promos; además `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
+**Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): promos; además `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
 
 Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
 
@@ -76,7 +76,7 @@ flowchart TB
     descuentos_puntuales["descuentos-puntuales"]:::hecho
   end
   subgraph E5["Etapa 5"]
-    reservas["reservas"]:::pendiente
+    reservas["reservas"]:::hecho
     promos["promos"]:::pendiente
     puntos["puntos"]:::pausa
     stock["stock"]:::pausa
