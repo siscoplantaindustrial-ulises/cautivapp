@@ -5,7 +5,7 @@ import { itemsDeSesion } from "./comandas";
 import { descuentoPorItem, descuentosAplicados } from "./descuentos";
 import { coberturasActivas, cubrirEnOrden, fraccionDeUnidades, movimientosDeSesion, UNIDAD } from "./pagosSesion";
 import { personasDeSesion, repartoPorPersona, type Reparto } from "./personas";
-import { subtotal } from "./pedidos";
+import { descuentoPromo, subtotal } from "./pedidos";
 import { calcularTotales } from "./totales";
 
 /**
@@ -32,6 +32,11 @@ import { calcularTotales } from "./totales";
  * item-covered: per order, the pool is what the session received minus what the items already got, poured oldest first
  * over what each order still owes after its own item-level coverage. The identity above never depends on this split.
  *
+ * promos S4 S9 (ADR-013): an item created at a table carries the promo it got (`orderItems.promo`, a snapshot). The promo
+ * money counts in `descuento` and in `descuentos` together with the staff discounts, which go over the price WITH promo
+ * (`descuentoPorItem`), so `subtotal - descuento` is what the item costs everywhere (bill, payments by items, order totals).
+ * `promo` is the detail of the applied promo, only present on an item that has one (RF2: staff see it; the diner does not).
+ *
  * descuentos-puntuales S4 S5 S9: the `aplicado` discounts of the session reduce each item
  * (`descuento`, whole cents, computed on read with `allocate`) and so each order's `saldo`;
  * `descuentos` is their sum and `consumo` stays the undiscounted total.
@@ -45,8 +50,10 @@ export type ItemCuenta =
       cantidad: number;
       precioUnitario: number;
       subtotal: number;
-      /** S9: what the discounts take off this item (0 when it has none). */
+      /** S9: what the discounts take off this item (0 when it has none): its promo plus the staff discounts. */
       descuento: number;
+      /** promos RF2: the promo applied when the item was loaded, and what it took off (part of `descuento`). */
+      promo?: { nombre: string; tipo: "porcentaje" | "monto" | "dosPorUno"; valor: number; descuento: number };
       /** Fully paid: by item-level coverage, or because its order is covered by the table payments. */
       pagado: boolean;
       /**
@@ -149,7 +156,9 @@ export async function cuentaConPedidos(
   const ctx = { db };
   const filas = await itemsDeSesion(db, sessionId);
   // S5: the discount of each row; an order's total is its items net of them.
-  const descuentoDe = descuentoPorItem(await descuentosAplicados(db, sessionId), filas);
+  // promos S4: the promo of each live item first; the staff discounts were computed over the price with promo.
+  const promoDe = filas.map((f) => (f.anulado ? 0 : descuentoPromo(f.item)));
+  const descuentoDe = descuentoPorItem(await descuentosAplicados(db, sessionId), filas).map((d, i) => d + promoDe[i]);
 
   // Money per order (each order is paid on its own). `pagado` of an item: its order is fully
   // cobrado, net of refunds; a fully refunded order is not paid any more.
@@ -256,6 +265,7 @@ export async function cuentaConPedidos(
       precioUnitario: item.precioUnitario,
       subtotal: subtotal(item),
       descuento: descuentoDe[i],
+      ...(promoDe[i] > 0 ? { promo: { nombre: item.promo!.nombre, tipo: item.promo!.tipo, valor: item.promo!.valor, descuento: promoDe[i] } } : {}),
       pagado: porItem.get(item._id)!.pagado,
       enProceso: porItem.get(item._id)!.reservadoU > 0,
       itemId: item._id,

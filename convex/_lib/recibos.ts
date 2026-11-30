@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
-import { itemsDelPedido, subtotal } from "./pedidos";
+import { itemsDelPedido, subtotalConPromo } from "./pedidos";
 
 /**
  * recibo-pdf (docs/features/recibo-pdf.md): immutable internal receipts, one per settled
@@ -62,7 +62,7 @@ async function lineasDelPedido(ctx: { db: DatabaseReader }, o: Doc<"orders">): P
     variantes: i.variantes.map((x) => `${x.grupo}: ${x.opcion}`),
     cantidad: i.cantidad,
     precioUnitario: i.precioUnitario,
-    total: subtotal(i),
+    total: subtotalConPromo(i),
   }));
 }
 

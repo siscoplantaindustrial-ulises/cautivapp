@@ -532,6 +532,29 @@ export default defineSchema({
      * person's creation order, not this list's). Absent or empty = "sin asignar" / "de la mesa".
      */
     personaIds: v.optional(v.array(v.id("sessionPersons"))),
+    /**
+     * promos S9 (ADR-013): the promo applied when this item was loaded at a table (mesa channel only), as a
+     * snapshot: the promo expiring, pausing or changing later never alters it (R4). `descuentoPorUnidad` is
+     * the discount of each unit in cents (length = `cantidad`); the item's price with promo is its list
+     * subtotal minus `descuentoTotal`. `unidadesBonificadas` is what it added to the promo's `usosUsados`.
+     */
+    promo: v.optional(
+      v.object({
+        promoId: v.id("promos"),
+        nombre: v.string(),
+        tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno")),
+        valor: v.number(),
+        descuentoPorUnidad: v.array(v.number()),
+        descuentoTotal: v.number(),
+        unidadesBonificadas: v.number(),
+      }),
+    ),
+    /**
+     * promos S6 (L3c): the 2x1 promos that applied (active, in their window, covering the product) when this item
+     * was loaded, even when its unit had no pair yet. They are the units a later unit of the same product pairs
+     * with, and what is recomputed when a unit is voided.
+     */
+    promosDosPorUno: v.optional(v.array(v.id("promos"))),
   })
     .index("by_order", ["orderId"])
     .index("by_product", ["productId"]),

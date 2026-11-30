@@ -10,6 +10,7 @@ import { cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { medioManualValidator } from "./_lib/pagosOrden";
 import { armarItems, itemInput } from "./_lib/pedidos";
 import { personaRef, resolverPersona } from "./_lib/personas";
+import { aplicarPromosMesa } from "./_lib/promosPedido";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -102,7 +103,9 @@ export const enviar = authMutation({
     const sesion = await sesionAbierta(ctx.db, args.mesaId);
     if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
     const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
-    const items = await rutearItems(ctx, await armarItems(ctx, entradas, Date.now()));
+    const ahora = Date.now();
+    // promos S5: the waiter's comanda is the mesa channel; the engine runs on every item as it is created.
+    const items = await aplicarPromosMesa(ctx, sesion._id, await rutearItems(ctx, await armarItems(ctx, entradas, ahora)), ahora);
     const personas: (Id<"sessionPersons"> | undefined)[] = [];
     for (const item of args.items) {
       const ref = item.persona ?? args.persona;

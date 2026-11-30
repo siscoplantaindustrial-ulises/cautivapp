@@ -312,7 +312,17 @@ export const cuenta = publicQuery({
   args: { qrId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
-    return r === null ? null : cuentaDeSesion(ctx.db, r.sesion._id);
+    if (r === null) return null;
+    // promos S12: the diner sees the discount in the totals, never which promo an item got.
+    const cuenta = await cuentaDeSesion(ctx.db, r.sesion._id);
+    return {
+      ...cuenta,
+      items: cuenta.items.map((i) => {
+        if (i.anulado || i.promo === undefined) return i;
+        const { promo: _promo, ...sinPromo } = i;
+        return sinPromo;
+      }),
+    };
   },
 });
 

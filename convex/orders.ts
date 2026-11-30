@@ -7,10 +7,12 @@ import { itemsDeSesion } from "./_lib/comandas";
 import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
+import { aplicarPromosMesa, liberarPromosDeItems } from "./_lib/promosPedido";
 import {
   ADMITE_ITEMS,
   AGREGAR_MSG,
   armarItems,
+  descuentoPromo,
   type EstadoItem,
   type EstadoPedido,
   estadoPorItems,
@@ -63,7 +65,10 @@ export const agregarItems = authMutation({
     const order = await getOrder(ctx, args.orderId);
     if (order.canal !== "mesa") throw accessError("CONFLICT", AGREGAR_MSG.soloMesa);
     if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
-    const items = await rutearItems(ctx, await armarItems(ctx, args.items, Date.now()));
+    const ahora = Date.now();
+    const armados = await rutearItems(ctx, await armarItems(ctx, args.items, ahora));
+    // promos S5: an order of a table session is the mesa channel; one without a session never gets promos.
+    const items = order.sessionId === undefined ? armados : await aplicarPromosMesa(ctx, order.sessionId, armados, ahora);
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true });
     return null;
   },
@@ -182,6 +187,7 @@ export const obtener = authQuery({
     // descuentos-puntuales S5: the share of the session's discounts on this order (mesa orders only).
     const descuento =
       order.sessionId === undefined ? 0 : await descuentoDelPedido(ctx.db, order, await itemsDeSesion(ctx.db, order.sessionId));
+    const promos = items.filter((i) => !i.anulado).reduce((a, i) => a + descuentoPromo(i), 0);
     return {
       ...base,
       items: items.map((i) => ({
@@ -189,10 +195,13 @@ export const obtener = authQuery({
         variantes: i.variantes.map((x) => ({ grupo: x.grupo, opcion: x.opcion, precioAdicional: x.precioAdicional })),
         precioUnitario: i.precioUnitario,
         subtotal: subtotal(i),
+        // promos RF2: the promo applied to the item (staff only: this branch carries amounts).
+        ...(i.promo === undefined ? {} : { promo: { nombre: i.promo.nombre, tipo: i.promo.tipo, valor: i.promo.valor, descuento: descuentoPromo(i) } }),
       })),
       totales: calcularTotales({
         items: items.map((i) => ({ subtotal: subtotal(i), anulado: i.anulado })),
-        descuentos: descuento > 0 ? [{ tipo: "monto", valor: descuento }] : [],
+        // promos S4: the promo money of the live items plus the staff discounts over the price with promo.
+        descuentos: descuento + promos > 0 ? [{ tipo: "monto", valor: descuento + promos }] : [],
         cobrado,
         devuelto,
       }),
@@ -233,6 +242,8 @@ export const anularItem = authMutation({
     if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
     if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
     await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    // promos S6 S8: its bonified units come back and the 2x1 pairs of the session are recomputed.
+    await liberarPromosDeItems(ctx, [item]);
     await seguirItems(ctx, order);
     // comandas-mozo R3: enqueued only; the aviso never reverts the void.
     await avisarItemAnulado(ctx, order, item, ctx.user._id);
@@ -263,6 +274,7 @@ export const cancelar = authMutation({
     }
     for (const item of vivos) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
     await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
+    await liberarPromosDeItems(ctx, vivos);
     await audit(ctx, {
       accion: "orders.cancel",
       entidad: "orders",

@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 import { accessError } from "./errors";
 import { calcularPrecio } from "./precio";
+import { componerConDescuento } from "./promos";
 import { estaDisponible } from "./tiempo";
 
 /**
@@ -204,3 +205,14 @@ export const AGREGAR_MSG = {
 
 export const subtotal = (item: Pick<Doc<"orderItems">, "precioUnitario" | "cantidad">) =>
   item.precioUnitario * item.cantidad;
+
+/**
+ * promos S4 (ADR-013): what the promo stored on the item takes off its list subtotal (0 without promo). The price
+ * with promo is the base every staff discount applies over: `componerConDescuento` caps it at the subtotal.
+ */
+export const descuentoPromo = (item: Pick<Doc<"orderItems">, "precioUnitario" | "cantidad" | "promo">) =>
+  componerConDescuento(item, item.promo?.descuentoTotal ?? 0, null).descuentoPromo;
+
+/** promos S4: the subtotal of the item after its promo (the base of the staff discounts). */
+export const subtotalConPromo = (item: Pick<Doc<"orderItems">, "precioUnitario" | "cantidad" | "promo">) =>
+  subtotal(item) - descuentoPromo(item);

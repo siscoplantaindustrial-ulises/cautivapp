@@ -47,6 +47,7 @@ import type * as _lib_personas from "../_lib/personas.js";
 import type * as _lib_precio from "../_lib/precio.js";
 import type * as _lib_privacy from "../_lib/privacy.js";
 import type * as _lib_promos from "../_lib/promos.js";
+import type * as _lib_promosPedido from "../_lib/promosPedido.js";
 import type * as _lib_recibos from "../_lib/recibos.js";
 import type * as _lib_reservas from "../_lib/reservas.js";
 import type * as _lib_reservasAvisos from "../_lib/reservasAvisos.js";
@@ -157,6 +158,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/precio": typeof _lib_precio;
   "_lib/privacy": typeof _lib_privacy;
   "_lib/promos": typeof _lib_promos;
+  "_lib/promosPedido": typeof _lib_promosPedido;
   "_lib/recibos": typeof _lib_recibos;
   "_lib/reservas": typeof _lib_reservas;
   "_lib/reservasAvisos": typeof _lib_reservasAvisos;
