@@ -702,6 +702,21 @@ export interface TextosReservasPanel {
   };
 }
 
+/** promos S12: the diner's Hoy section (mesa channel only: the diner sees nothing else of promos). */
+export interface TextosHoyPromos {
+  titulo: string;
+  vacio: string;
+  /** "20 % off": {valor} is the percentage. */
+  porcentaje: string;
+  /** "$ 500 off": {monto} is the formatted amount. */
+  monto: string;
+  dosPorUno: string;
+  cuenta: string;
+  /** "de 20 a 23 h": {desde} and {hasta}. */
+  ventana: string;
+  soloSalon: string;
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -713,7 +728,8 @@ export interface BarCopy {
     /** S4 (carta-publica): the Hoy screen. The próximo show section only appears once one is loaded. */
     hoy: {
       vianda: { titulo: string; vacio: string };
-      promos: { titulo: string; vacio: string };
+      /** S12 (promos): the promos that apply today. `ventana` takes {desde} and {hasta}; `off` follows the amount. */
+      promos: TextosHoyPromos;
       verCarta: string;
     };
     carta: TextosCartaPublica;

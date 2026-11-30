@@ -34,7 +34,16 @@ export const copy = {
     },
     hoy: {
       vianda: { titulo: "Vianda del día", vacio: "Se está calentando la olla: todavía no se cargó la vianda de hoy." },
-      promos: { titulo: "Promos", vacio: "Hoy no hay promos cargadas." },
+      promos: {
+        titulo: "Promos",
+        vacio: "Hoy no hay promos cargadas.",
+        porcentaje: "{valor} % off",
+        monto: "{monto} off",
+        dosPorUno: "2x1",
+        cuenta: "toda la cuenta",
+        ventana: "de {desde} a {hasta} h",
+        soloSalon: "solo en el salón",
+      },
       verCarta: "Ver la carta",
     },
     carta: {

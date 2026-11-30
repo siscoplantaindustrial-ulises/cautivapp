@@ -117,6 +117,8 @@ export const PUBLIC_LEVEL = [
   "takeaway:seguimiento",
   "recibos:porToken",
   "viandas:menus",
+  // promos S12: today's promos for the diner's Hoy screen, public fields only.
+  "promosPublicas:vigentes",
   // mesas-y-sesiones: the QR landing and the diner's session, read with a valid access only (R8).
   "mesas:porQr",
   "mesas:sesion",

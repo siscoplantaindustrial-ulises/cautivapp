@@ -26,7 +26,7 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
 | T1 | S1-S4, S6-S8, S10, S11 | Backend core: `promos` schema; a pure engine (`convex/_lib/promos.ts`) that picks the winning promo per item in the bar's time zone (percent, amount, 2x1, scopes producto/categoría/cuenta, days, window, validity, usage limit); CRUD and state mutations behind `promos.manage` with validation, a conflict warning and a save preview; automatic `vencida`. ADR-013. gentle-ai-worker. Risk: item 6 (wrong money with no visible error) | T1 commit (verified, L5) |
 | T2 | S2-S10 | Apply at load: diner orders and waiter comandas in the mesa channel evaluate the engine when an item is created; store a promo snapshot on the item; count usage atomically; discounts apply on the promo price; anfitrión items lose the promo; bill, payment by items and receipt totals stay consistent. gentle-ai-worker. Risk: item 3 (shared cuenta and descuentos totals), item 4 (usage counter) | T2 commit (independent verify pending: verifier network failure, L6) |
 | T3 | S1, S9, S11 | Panel UI `/panel/promos`: list by state, create and edit form, save preview and conflict warning, state actions, nav enabled; staff see the applied promo per item in the waiter and panel bill (RF2). gentle-ai-worker | T3 commit (L7) |
-| T4 | S12 | Diner Hoy: the promos section lists the active promos for today, with the existing empty state. gentle-ai-worker | |
+| T4 | S12 | Diner Hoy: the promos section lists the active promos for today, with the existing empty state. gentle-ai-worker | T4 commit (L8) |
 | T5 | S1-S13 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker | |
 
 ## Log
@@ -90,3 +90,13 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
     - `npx vitest run`: 150 files, 2408 tests passed. `npx tsc --noEmit` exits 0.
     - The Playwright webServer build passed with `/panel/promos` static. `npx playwright test e2e/promos.spec.ts`: 4 passed.
     - Parent spot check: 22 tests passed, tsc=0.
+- L8. T4 done.
+  - Query: the public query `promosPublicas:vigentes` returns only `{nombre, tipo, valor, alcance, aplicaA[], horaDesde, horaHasta}`. It lists the promos that are `activa`, inside their validity and on today's weekday in the bar's time zone, and under their usage limit.
+  - Writer decision: all of today's promos are listed, including ones whose window already ended, because the card shows the window.
+  - Shared code: the helper `esDiaDePromo` was extracted, and `enFranja` was refactored with unchanged behavior. `PUBLIC_LEVEL` in `convex/_test/coverage.helper.ts` gained `promosPublicas:vigentes`.
+  - UI: `components/promos/hoy-promos.tsx` shows the name, benefit ("20 % off", "$ 500 off", "2x1"), what it applies to, "de 20 a 23 h" and "solo en el salón".
+  - Evidence:
+    - No RED was observed; the query was written before its tests.
+    - `npx vitest run`: 152 files, 2427 tests passed. `npx tsc --noEmit` exits 0.
+    - Playwright webServer build OK. `npx playwright test e2e/entradas.spec.ts`: 18 passed, with the spec unchanged.
+    - Parent spot check: 84 tests passed.
