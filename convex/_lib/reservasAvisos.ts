@@ -69,22 +69,3 @@ export async function programarRecordatorio(
   if (cuando === null) return;
   await ctx.scheduler.runAt(cuando, internal.reservasAvisos.recordar, { recordId: r._id });
 }
-
-const PUSH_HOSTS = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
-const PUSH_SUFFIXES = [".notify.windows.com", ".push.apple.com"];
-
-/**
- * C3: whether `endpoint` is https on a real Web Push service (FCM, Mozilla autopush, WNS, Apple), never an
- * arbitrary or internal host: the server posts to this URL to deliver the reminder.
- */
-export function endpointPushPermitido(endpoint: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(endpoint);
-  } catch {
-    return false;
-  }
-  const host = url.hostname.toLowerCase();
-  const hostOk = PUSH_HOSTS.includes(host) || PUSH_SUFFIXES.some((s) => host.endsWith(s) && host.length > s.length);
-  return url.protocol === "https:" && hostOk && url.username === "" && url.password === "" && (url.port === "" || url.port === "443");
-}

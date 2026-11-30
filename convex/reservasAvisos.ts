@@ -5,7 +5,7 @@ import { encolarAvisoReserva, validSubscription } from "./_lib/avisos";
 import { accessError } from "./_lib/errors";
 import { assertTransicion, reservaPorToken } from "./_lib/reservas";
 import { getConfiguracion } from "./_lib/configuracion";
-import { endpointPushPermitido, momentoRecordatorio, personasTexto } from "./_lib/reservasAvisos";
+import { momentoRecordatorio, personasTexto } from "./_lib/reservasAvisos";
 import { internalRecordMutation, publicMutation, publicQuery } from "./_lib/wrappers";
 
 /**
@@ -54,7 +54,6 @@ export const suscribir = publicMutation({
   handler: async (ctx, args) => {
     const r = await reservaAvisable(ctx, args.token);
     const sub = validSubscription(args);
-    if (!endpointPushPermitido(sub.endpoint)) throw accessError("INVALID_INPUT");
     for (const row of await dispositivosDe(ctx, r._id)) await ctx.db.delete(row._id);
     await ctx.db.insert("reservationPushSubscriptions", { reservaId: r._id, ...sub, creadoEn: Date.now() });
     return null;

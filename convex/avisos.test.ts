@@ -66,11 +66,31 @@ describe("S12 (§6): suscripciones push válidas", () => {
   it.each([
     ["http endpoint", { ...sub(1), endpoint: "http://fcm.googleapis.com/x" }],
     ["not a URL", { ...sub(1), endpoint: "device-1" }],
+    ["foreign https host", { ...sub(1), endpoint: "https://evil.example.com/push" }],
+    ["internal host", { ...sub(1), endpoint: "https://localhost/push" }],
+    ["private IP", { ...sub(1), endpoint: "https://169.254.169.254/latest" }],
+    ["lookalike host", { ...sub(1), endpoint: "https://fcm.googleapis.com.evil.com/x" }],
+    ["userinfo", { ...sub(1), endpoint: "https://fcm.googleapis.com@evil.com/x" }],
+    ["non-443 port", { ...sub(1), endpoint: "https://fcm.googleapis.com:8443/x" }],
     ["empty p256dh", { ...sub(1), p256dh: "" }],
     ["auth not base64url", { ...sub(1), auth: "a b/c" }],
   ])("rejects %s with INVALID_INPUT and changes nothing", async (_name, args) => {
     const f = await setup();
     await expectRejectedUnchanged(f, () => f.as("mozo").mutation(fn.suscribir, args), "INVALID_INPUT");
+  });
+});
+
+describe("S12 (§6): real push hosts are accepted", () => {
+  it.each([
+    "https://fcm.googleapis.com/fcm/send/abc",
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://web.push.apple.com/abc",
+    "https://api.push.apple.com/3/device/abc",
+    "https://db5.notify.windows.com/?token=abc",
+  ])("subscribes %s", async (endpoint) => {
+    const f = await setup();
+    await f.as("mozo").mutation(fn.suscribir, { ...sub(1), endpoint });
+    expect((await subsOf(f)).map((r) => r.endpoint)).toEqual([endpoint]);
   });
 });
 

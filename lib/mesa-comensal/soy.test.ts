@@ -92,4 +92,10 @@ describe("S2: nombre nuevo desde el teléfono", () => {
     expect(nombreDePersona("a".repeat(30))).toHaveLength(30);
     expect(nombreDePersona("a".repeat(31))).toBeNull();
   });
+
+  it("cuenta caracteres visibles: 20 emojis entran, 31 no", () => {
+    expect(nombreDePersona("😀".repeat(20))).toBe("😀".repeat(20));
+    expect(nombreDePersona("😀".repeat(30))).toBe("😀".repeat(30));
+    expect(nombreDePersona("😀".repeat(31))).toBeNull();
+  });
 });
