@@ -5,6 +5,7 @@ import type { BarCopy, MensajesApi } from "@/bars";
 import { SinAcceso } from "@/components/acceso/sin-acceso";
 import { useAcceso } from "@/components/acceso/contexto";
 import { hoyDelBar } from "@/lib/reservas-panel/agenda";
+import { useAhora } from "@/lib/viandas/ahora";
 import { Agenda } from "./agenda";
 import { ConfiguracionReservas } from "./configuracion";
 import { FormularioReserva } from "./formulario-reserva";
@@ -25,10 +26,14 @@ export function PantallaReservas({
 }) {
   const permisos = useAcceso()?.permisos ?? [];
   const [pestana, setPestana] = useState<Pestana>("agenda");
-  const [fecha, setFecha] = useState(() => hoyDelBar(Date.now(), zonaHoraria));
+  // `null` hasta que el usuario navega: entonces rige el "hoy" del bar leído al montar (nunca durante el prerender).
+  const ahora = useAhora();
+  const [elegida, setFecha] = useState<string | null>(null);
+  const fecha = elegida ?? (ahora === null ? null : hoyDelBar(ahora, zonaHoraria));
   if (!permisos.includes("reservations.manage")) {
     return <SinAcceso titulo={sinAcceso.titulo} texto={t.sinAcceso} enlace={{ href: "/", label: sinAcceso.volver }} />;
   }
+  if (fecha === null) return null;
   const opciones: { clave: Pestana; texto: string }[] = [
     { clave: "agenda", texto: t.pestanas.agenda },
     { clave: "nueva", texto: t.pestanas.nueva },
