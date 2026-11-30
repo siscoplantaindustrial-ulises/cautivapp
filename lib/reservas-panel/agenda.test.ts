@@ -6,6 +6,7 @@ const r = (over: Partial<ReservaVista>): ReservaVista => ({
   hora: "20:00",
   inicioEn: Date.parse("2026-11-19T20:00:00-03:00"),
   personas: 4,
+  mesas: 2,
   nombre: "Ana",
   telefono: "+541155551234",
   observaciones: null,
@@ -24,11 +25,11 @@ describe("hoyDelBar / moverDia", () => {
 });
 
 describe("resumenDeNoche", () => {
-  it("ocupado, cupo y libres de la noche, con el porcentaje de la barra", () => {
-    expect(resumenDeNoche({ cupo: 40, ocupadas: 10 })).toEqual({ ocupadas: 10, cupo: 40, libre: 30, porcentaje: 25 });
+  it("mesas ocupadas, total y libres de la noche, con el porcentaje de la barra", () => {
+    expect(resumenDeNoche({ mesas: 15, mesasOcupadas: 6 })).toEqual({ mesasOcupadas: 6, mesas: 15, libres: 9, porcentaje: 40 });
   });
-  it("lugares libres nunca bajan de cero y el porcentaje topa en 100", () => {
-    expect(resumenDeNoche({ cupo: 4, ocupadas: 6 })).toEqual({ ocupadas: 6, cupo: 4, libre: 0, porcentaje: 100 });
+  it("mesas libres nunca bajan de cero y el porcentaje topa en 100", () => {
+    expect(resumenDeNoche({ mesas: 4, mesasOcupadas: 6 })).toEqual({ mesasOcupadas: 6, mesas: 4, libres: 0, porcentaje: 100 });
   });
 });
 

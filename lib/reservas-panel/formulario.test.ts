@@ -42,14 +42,18 @@ describe("hora dentro de la ventana", () => {
 
 describe("alternativasDeError", () => {
   it("lee las noches cercanas del error sin cupo", () => {
-    const e = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20", libre: 12 }] });
-    expect(alternativasDeError(e)).toEqual([{ fecha: "2026-11-20", libre: 12 }]);
+    const e = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20" }] });
+    expect(alternativasDeError(e)).toEqual([{ fecha: "2026-11-20" }]);
+  });
+  it("nunca pasa un conteo de mesas, aunque venga", () => {
+    const e = new ConvexError({ alternativas: [{ fecha: "2026-11-20", libre: 12, mesas: 3 }] });
+    expect(alternativasDeError(e)).toEqual([{ fecha: "2026-11-20" }]);
   });
   it("devuelve vacío con otros errores o datos mal formados", () => {
     expect(alternativasDeError(new Error("x"))).toEqual([]);
     expect(alternativasDeError(new ConvexError({ code: "CONFLICT", message: "m" }))).toEqual([]);
-    expect(alternativasDeError(new ConvexError({ alternativas: [{ libre: "x" }, null, { fecha: "2026-11-19", libre: 3 }] }))).toEqual([
-      { fecha: "2026-11-19", libre: 3 },
+    expect(alternativasDeError(new ConvexError({ alternativas: [{ libre: "x" }, null, { fecha: "2026-11-19" }] }))).toEqual([
+      { fecha: "2026-11-19" },
     ]);
   });
 });

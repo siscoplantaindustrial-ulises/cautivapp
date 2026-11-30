@@ -129,17 +129,19 @@ export default defineSchema({
       }),
     ),
     /**
-     * reservas S2 (L14): ONE nightly window, the same every day: `desde`..`hasta` ("HH:MM", both
-     * inclusive) and `cupo` in people per night, plus tolerance, window in days and per-phone limit.
-     * Read through `getReservas` (`_lib/reservas.ts`); a missing field = default 20:00, 22:00, 40,
-     * 15 min, 30 days, 2. `franjas` is LEGACY (T1-T3 weekday franjas): kept optional only so a
-     * deployment that still holds the old shape validates; it is never read and the next save of
-     * the settings drops it.
+     * reservas S2 S13 (L14, L16): ONE nightly window, the same every day: `desde`..`hasta` ("HH:MM", both
+     * inclusive) and the cupo in TABLES per night (`mesas`, `personasPorMesa`), plus tolerance, window in
+     * days and per-phone limit. Read through `getReservas` (`_lib/reservas.ts`); a missing field = default
+     * 20:00, 22:00, 15 mesas, 2 per mesa, 15 min, 30 days, 2. `franjas` (T1-T3 weekday franjas) and `cupo`
+     * (T8, people per night) are LEGACY: kept optional only so a deployment that still holds the old
+     * shape validates; they are never read and the next save of the settings drops them.
      */
     reservas: v.optional(
       v.object({
         desde: v.optional(v.string()),
         hasta: v.optional(v.string()),
+        mesas: v.optional(v.number()),
+        personasPorMesa: v.optional(v.number()),
         cupo: v.optional(v.number()),
         franjas: v.optional(v.array(v.object({ dia: v.number(), hora: v.string(), cupo: v.number() }))),
         toleranciaMin: v.number(),
@@ -159,6 +161,12 @@ export default defineSchema({
     hora: v.string(),
     inicioMs: v.number(),
     personas: v.number(),
+    /**
+     * reservas S13: tables the party holds, fixed when booking (ceil(personas / personasPorMesa of that
+     * moment)) so a later change of `personasPorMesa` never re-prices a promised reservation. Absent on
+     * reservations from before T9: read as ceil(personas / current personasPorMesa).
+     */
+    mesas: v.optional(v.number()),
     nombre: v.string(),
     telefono: v.string(),
     observaciones: v.optional(v.string()),

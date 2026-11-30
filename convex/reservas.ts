@@ -5,10 +5,13 @@ import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_RESERVA,
+  PERSONAS_MAX,
+  PERSONAS_MIN,
   assertTransicion,
   crearReserva,
   getReservas,
-  nocheConLugar,
+  nocheAbierta,
+  nocheEntra,
   parseFecha,
   reservaPorToken,
 } from "./_lib/reservas";
@@ -17,21 +20,32 @@ import { internalRecordMutation, publicMutation, publicQuery } from "./_lib/wrap
 /**
  * Reservas, public side (docs/features/reservas.md S1 S3 S4 S5 S7, ADR-012). Nobody signs in:
  * the diner books with name and phone and manages the reservation with the unguessable token of
- * its own link. Responses carry only that reservation and the free places of the night.
+ * its own link. Responses carry only that reservation and whether a group fits the night (never how many tables remain, S13).
  */
 
 const MINUTO_MS = 60_000;
 
-/** Public: the nightly window and the free places of a date. Closed (outside the days window or already over): `abierta` false, 0 free. */
+/**
+ * Public (S13): the nightly window and whether a group of `personas` fits that date: `entra`. It never says
+ * how many tables remain. Closed (outside the days window or already over): `abierta` false, `entra` false.
+ */
 export const disponibilidad = publicQuery({
-  args: { fecha: v.string() },
+  args: { fecha: v.string(), personas: v.number() },
   handler: async (ctx, args) => {
     if (parseFecha(args.fecha) === null) throw accessError("INVALID_INPUT", MENSAJES_RESERVA.fecha);
+    if (!Number.isSafeInteger(args.personas) || args.personas < PERSONAS_MIN || args.personas > PERSONAS_MAX) {
+      throw accessError("INVALID_INPUT", MENSAJES_RESERVA.personas);
+    }
     const now = Date.now();
     const { zonaHoraria } = await getConfiguracion(ctx);
     const cfg = await getReservas(ctx);
-    const libre = await nocheConLugar(ctx, cfg, args.fecha, zonaHoraria, now);
-    return { fecha: args.fecha, abierta: libre !== null, desde: cfg.desde, hasta: cfg.hasta, libre: libre ?? 0 };
+    return {
+      fecha: args.fecha,
+      abierta: nocheAbierta(cfg, args.fecha, zonaHoraria, now),
+      desde: cfg.desde,
+      hasta: cfg.hasta,
+      entra: await nocheEntra(ctx, cfg, args.fecha, args.personas, zonaHoraria, now),
+    };
   },
 });
 

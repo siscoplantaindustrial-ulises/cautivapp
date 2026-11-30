@@ -10,6 +10,7 @@ import {
   crearReserva,
   OCUPAN,
   getReservas,
+  mesasDeReserva,
   parseFecha,
   resumenReserva,
   validarConfigReservas,
@@ -22,12 +23,13 @@ import { authMutation, authQuery, type AuthMutationCtx } from "./_lib/wrappers";
  * `reservations.manage`. The staff sees the phone but never the diner's link token.
  */
 
-const vista = (r: Doc<"reservations">) => ({
+const vista = (r: Doc<"reservations">, cfg: ConfigReservas) => ({
   id: r._id,
   fecha: r.fecha,
   hora: r.hora,
   inicioEn: r.inicioMs,
   personas: r.personas,
+  mesas: mesasDeReserva(r, cfg),
   nombre: r.nombre,
   telefono: r.telefono,
   observaciones: r.observaciones ?? null,
@@ -40,7 +42,7 @@ const vista = (r: Doc<"reservations">) => ({
 
 const resumen = resumenReserva;
 
-/** The agenda of a date: the nightly window, the night's cupo and places taken, and every reservation by hour. */
+/** The agenda of a date: the nightly window, the night's tables (total and occupied) and every reservation with its tables, and every reservation by hour. */
 export const agenda = authQuery({
   args: { fecha: v.string() },
   permission: "reservations.manage",
@@ -57,9 +59,9 @@ export const agenda = authQuery({
       fecha: args.fecha,
       desde: cfg.desde,
       hasta: cfg.hasta,
-      cupo: cfg.cupo,
-      ocupadas: reservas.filter((r) => OCUPAN.includes(r.estado)).reduce((a, r) => a + r.personas, 0),
-      reservas: reservas.map(vista),
+      mesas: cfg.mesas,
+      mesasOcupadas: reservas.filter((r) => OCUPAN.includes(r.estado)).reduce((a, r) => a + mesasDeReserva(r, cfg), 0),
+      reservas: reservas.map((r) => vista(r, cfg)),
     };
   },
 });
@@ -79,7 +81,7 @@ export const crear = authMutation({
     const { id } = await crearReserva(ctx, args, { origen: "staff", creadaPor: ctx.user._id });
     const r = (await ctx.db.get(id))!;
     await audit(ctx, { accion: "reservations.create", entidad: "reservations", id, antes: null, despues: resumen(r) });
-    return vista(r);
+    return vista(r, await getReservas(ctx));
   },
 });
 
@@ -93,7 +95,7 @@ async function mover(ctx: AuthMutationCtx, id: Doc<"reservations">["_id"], cambi
   await ctx.db.patch(id, { estado: c.estado, ...c.campos });
   const despues = (await ctx.db.get(id))!;
   await audit(ctx, { accion: c.accion, entidad: "reservations", id, antes: resumen(r), despues: resumen(despues) });
-  return vista(despues);
+  return vista(despues, await getReservas(ctx));
 }
 
 /** S7 S8: the party arrived (also before the chosen time): `confirmada` → `finalizada`; the automatic no-show then leaves it alone. */
@@ -124,19 +126,20 @@ export const marcarNoPresentada = authMutation({
     }),
 });
 
-/** S2: the nightly window, cupo and settings (defaults when none are stored). */
+/** S2 S13: the nightly window, mesas, personas por mesa and settings (defaults when none are stored). */
 export const configuracion = authQuery({
   args: {},
   permission: "reservations.manage",
   handler: async (ctx) => getReservas(ctx),
 });
 
-/** S2: replaces the window, cupo and settings (a legacy `franjas` field is dropped); validated whole, creates the settings row if missing. */
+/** S2 S13: replaces the window, mesas, personas por mesa and settings (legacy `franjas` and `cupo` are dropped); validated whole, creates the settings row if missing. */
 export const guardarConfiguracion = authMutation({
   args: {
     desde: v.string(),
     hasta: v.string(),
-    cupo: v.number(),
+    mesas: v.number(),
+    personasPorMesa: v.number(),
     toleranciaMin: v.number(),
     ventanaDias: v.number(),
     limitePorTelefono: v.number(),
@@ -146,7 +149,8 @@ export const guardarConfiguracion = authMutation({
     const nueva: ConfigReservas = {
       desde: args.desde,
       hasta: args.hasta,
-      cupo: args.cupo,
+      mesas: args.mesas,
+      personasPorMesa: args.personasPorMesa,
       toleranciaMin: args.toleranciaMin,
       ventanaDias: args.ventanaDias,
       limitePorTelefono: args.limitePorTelefono,

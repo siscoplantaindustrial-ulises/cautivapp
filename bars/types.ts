@@ -473,9 +473,10 @@ export interface TextosReservas {
     hora: string;
     /** `{desde}`, `{hasta}`. */
     horaAyuda: string;
-    /** `{libre}`: lugares libres de esa noche. */
-    libres: string;
-    sinLugar: string;
+    /** S13: el grupo entra esa noche. Nunca se muestra cuántas mesas quedan. */
+    hayLugar: string;
+    /** S13: `{n}` personas no entran esa noche. */
+    sinLugarPara: string;
     cerrada: string;
     elegirFecha: string;
     personas: string;
@@ -488,6 +489,7 @@ export interface TextosReservas {
     reservar: string;
     reservando: string;
   };
+  /** `alternativa`: `{fecha}` (noche donde el grupo entra, sin conteos). */
   sinCupo: { titulo: string; texto: string; cercanas: string; sinAlternativas: string; alternativa: string; elegir: string };
   hecho: {
     titulo: string;
@@ -580,11 +582,13 @@ export interface TextosReservasPanel {
     vacio: string;
     /** `{desde}`, `{hasta}`. */
     horario: string;
-    /** `{ocupadas}`, `{cupo}`. */
+    /** `{ocupadas}`, `{mesas}`: mesas ocupadas / total de la noche. */
     ocupacion: string;
-    /** `{n}`. */
+    /** `{n}` mesas libres. */
     libres: string;
     personas: { uno: string; otros: string };
+    /** Mesas que ocupa una reserva; `otros` con `{n}`. */
+    mesasReserva: { una: string; otras: string };
     observaciones: string;
     telefono: string;
     estados: Record<"pendiente" | "confirmada" | "rechazada" | "cancelada" | "finalizada" | "no_presentada", string>;
@@ -597,10 +601,12 @@ export interface TextosReservasPanel {
     hora: string;
     /** `{desde}`, `{hasta}`. */
     horaAyuda: string;
-    /** `{libre}`. */
-    libres: string;
-    sinLugar: string;
+    /** El grupo entra esa noche (el panel puede ver los conteos en la agenda). */
+    hayLugar: string;
+    /** `{n}` personas no entran esa noche. */
+    sinLugarPara: string;
     cerrada: string;
+    elegirFecha: string;
     personas: string;
     nombre: string;
     telefono: string;
@@ -608,15 +614,15 @@ export interface TextosReservasPanel {
     guardar: string;
     guardada: string;
     alternativas: string;
-    /** `{fecha}`, `{libre}`. */
+    /** `{fecha}`. */
     alternativa: string;
     usarAlternativa: string;
   };
   config: {
     titulo: string;
     intro: string;
-    horario: { titulo: string; desde: string; hasta: string; ejemplo: string };
-    cupo: string;
+    horario: { titulo: string; desde: string; hasta: string };
+    cupo: { titulo: string; mesas: string; mesasAyuda: string; personasPorMesa: string; personasPorMesaAyuda: string };
     ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
     guardar: string;
     guardada: string;

@@ -12,24 +12,29 @@ import { wallClock, wallToUtc } from "./tiempo";
  * Reservas (docs/features/reservas.md, ADR-012). Dates ("YYYY-MM-DD") and hours ("HH:MM") are in the
  * bar's zone (`configuracion.zonaHoraria`). T8 (L14): ONE nightly window `desde`..`hasta`, the same every
  * day; the diner picks any minute inside it (both ends included) and `inicioMs` is that UTC instant. The
- * cupo is ONE per night, in people: it counts every reservation of the date, whatever minute it chose.
+ * cupo is ONE per night, in TABLES (T9, S13): it counts the tables of every reservation of the date,
+ * whatever minute it chose. A reservation holds ceil(personas / personasPorMesa) tables, fixed when booked.
  */
 export type Estado = Doc<"reservations">["estado"];
 export type ConfigReservas = {
   desde: string;
   hasta: string;
-  cupo: number;
+  /** Tables available for reservations each night. */
+  mesas: number;
+  /** People each table seats (the same for all). */
+  personasPorMesa: number;
   toleranciaMin: number;
   ventanaDias: number;
   limitePorTelefono: number;
 };
 
-/** L14: window 20:00–22:00 and cupo 40 (the L2 example) so reservations work without setup; tolerance 15, window 30 days, 2 per phone. */
-export const DEFAULT_RESERVAS: ConfigReservas = { desde: "20:00", hasta: "22:00", cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
+/** L14 L16: window 20:00–22:00, 15 mesas of 2 people (the owner example) so reservations work without setup; tolerance 15, window 30 days, 2 per phone. */
+export const DEFAULT_RESERVAS: ConfigReservas = { desde: "20:00", hasta: "22:00", mesas: 15, personasPorMesa: 2, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
 
 export const PERSONAS_MIN = 1;
 export const PERSONAS_MAX = 40;
-export const CUPO_MAX = 1000;
+export const MESAS_MAX = 200;
+export const PERSONAS_POR_MESA_MAX = 20;
 export const ALTERNATIVAS_MAX = 3;
 const MINUTO_MS = 60_000;
 
@@ -49,7 +54,8 @@ export const MENSAJES_RESERVA = {
   transicion: "Esa reserva no puede pasar a ese estado.",
   noPresentadaAntes: "La hora de la reserva todavía no llegó: no se puede marcar como no presentada.",
   configInvalida: "Revisá el horario: desde y hasta se escriben como HH:MM y desde tiene que ser anterior a hasta.",
-  cupoInvalido: `El cupo por noche es un número entero de personas, de 1 a ${CUPO_MAX}.`,
+  mesasInvalidas: `Las mesas para reservas son un número entero, de 1 a ${MESAS_MAX}.`,
+  personasPorMesaInvalidas: `Personas por mesa es un número entero, de 1 a ${PERSONAS_POR_MESA_MAX}.`,
   ajustesInvalidos: "Revisá los ajustes: tolerancia 1 a 240 minutos, ventana 1 a 365 días y límite por teléfono 1 a 20.",
 } as const;
 
@@ -65,7 +71,8 @@ const ventanaValida = (desde: string, hasta: string) => HORA.test(desde) && HORA
 /** Error message of an invalid configuration, or null when it is valid. */
 export function validarConfigReservas(c: ConfigReservas): string | null {
   if (!ventanaValida(c.desde, c.hasta)) return MENSAJES_RESERVA.configInvalida;
-  if (!entero(c.cupo, 1, CUPO_MAX)) return MENSAJES_RESERVA.cupoInvalido;
+  if (!entero(c.mesas, 1, MESAS_MAX)) return MENSAJES_RESERVA.mesasInvalidas;
+  if (!entero(c.personasPorMesa, 1, PERSONAS_POR_MESA_MAX)) return MENSAJES_RESERVA.personasPorMesaInvalidas;
   if (!entero(c.toleranciaMin, 1, 240) || !entero(c.ventanaDias, 1, 365) || !entero(c.limitePorTelefono, 1, 20)) {
     return MENSAJES_RESERVA.ajustesInvalidos;
   }
@@ -74,7 +81,8 @@ export function validarConfigReservas(c: ConfigReservas): string | null {
 
 /**
  * The stored settings, or the defaults when there is no row or field. A document from before T8 holds
- * `franjas` and no window: those are ignored (legacy) and the window and cupo take the defaults.
+ * `franjas` and no window, one from T8 holds `cupo` in people: both are ignored (legacy) and the window,
+ * mesas and personasPorMesa take the defaults.
  */
 export async function getReservas(ctx: { db: DatabaseReader }): Promise<ConfigReservas> {
   const r = (await ctx.db.query("configuracion").first())?.reservas;
@@ -83,7 +91,9 @@ export async function getReservas(ctx: { db: DatabaseReader }): Promise<ConfigRe
   return {
     desde: ventana ? r.desde! : DEFAULT_RESERVAS.desde,
     hasta: ventana ? r.hasta! : DEFAULT_RESERVAS.hasta,
-    cupo: r.cupo !== undefined && entero(r.cupo, 1, CUPO_MAX) ? r.cupo : DEFAULT_RESERVAS.cupo,
+    mesas: r.mesas !== undefined && entero(r.mesas, 1, MESAS_MAX) ? r.mesas : DEFAULT_RESERVAS.mesas,
+    personasPorMesa:
+      r.personasPorMesa !== undefined && entero(r.personasPorMesa, 1, PERSONAS_POR_MESA_MAX) ? r.personasPorMesa : DEFAULT_RESERVAS.personasPorMesa,
     toleranciaMin: entero(r.toleranciaMin, 1, 240) ? r.toleranciaMin : DEFAULT_RESERVAS.toleranciaMin,
     ventanaDias: entero(r.ventanaDias, 1, 365) ? r.ventanaDias : DEFAULT_RESERVAS.ventanaDias,
     limitePorTelefono: entero(r.limitePorTelefono, 1, 20) ? r.limitePorTelefono : DEFAULT_RESERVAS.limitePorTelefono,
@@ -143,6 +153,12 @@ export const ACTIVAS: readonly Estado[] = ["pendiente", "confirmada"];
 /** What audit rows keep of a reservation. */
 export const resumenReserva = (r: Doc<"reservations">) => ({ estado: r.estado, personas: r.personas, fecha: r.fecha, hora: r.hora });
 
+/** S13: tables a party of `personas` needs. */
+export const mesasDe = (personas: number, personasPorMesa: number) => Math.ceil(personas / personasPorMesa);
+
+/** Tables a stored reservation holds: the ones fixed when booking; a pre-T9 reservation, by the current personasPorMesa. */
+export const mesasDeReserva = (r: Doc<"reservations">, cfg: ConfigReservas) => r.mesas ?? mesasDe(r.personas, cfg.personasPorMesa);
+
 /** S8: legal moves. */
 export const TRANSICIONES: Record<Estado, readonly Estado[]> = {
   pendiente: ["confirmada", "rechazada", "cancelada"],
@@ -162,16 +178,14 @@ export function assertTransicion(de: Estado, a: Estado, mensaje: string = MENSAJ
   if (!puedeTransitar(de, a)) throw accessError("INVALID_TRANSITION", mensaje);
 }
 
-/** People already holding cupo on a night. Reading the date's whole index range makes concurrent bookings conflict (OCC, R2). */
-export async function ocupadas(ctx: { db: DatabaseReader }, fecha: string): Promise<number> {
+/** Tables already held on a night. Reading the date's whole index range makes concurrent bookings conflict (OCC, R2). */
+export async function mesasOcupadas(ctx: { db: DatabaseReader }, cfg: ConfigReservas, fecha: string): Promise<number> {
   const rows = await ctx.db
     .query("reservations")
     .withIndex("by_fecha_hora", (q) => q.eq("fecha", fecha))
     .collect();
-  return rows.filter((r) => OCUPAN.includes(r.estado)).reduce((a, r) => a + r.personas, 0);
+  return rows.filter((r) => OCUPAN.includes(r.estado)).reduce((a, r) => a + mesasDeReserva(r, cfg), 0);
 }
-
-export type Disponible = { fecha: string; libre: number };
 
 /** Whether the night of `fecha` can still take bookings: inside the days window and its last minute has not passed. */
 export function nocheAbierta(cfg: ConfigReservas, fecha: string, zona: string, nowMs: number): boolean {
@@ -179,19 +193,22 @@ export function nocheAbierta(cfg: ConfigReservas, fecha: string, zona: string, n
   return dias >= 0 && dias <= cfg.ventanaDias && inicioDeFranja(fecha, cfg.hasta, zona) > nowMs;
 }
 
-/** Free places of a bookable night (0 when full); null when the night is closed. */
-export async function nocheConLugar(
+/** Whether a party of `personas` fits a night (its tables ≤ the free ones); false when the night is closed. */
+export async function nocheEntra(
   ctx: { db: DatabaseReader },
   cfg: ConfigReservas,
   fecha: string,
+  personas: number,
   zona: string,
   nowMs: number,
-): Promise<number | null> {
-  if (!nocheAbierta(cfg, fecha, zona, nowMs)) return null;
-  return Math.max(0, cfg.cupo - (await ocupadas(ctx, fecha)));
+): Promise<boolean> {
+  if (!nocheAbierta(cfg, fecha, zona, nowMs)) return false;
+  return mesasDe(personas, cfg.personasPorMesa) <= cfg.mesas - (await mesasOcupadas(ctx, cfg, fecha));
 }
 
-/** L14: the nearest other nights with room for `personas` (closest first, the earlier one on a tie), up to 3. */
+export type Disponible = { fecha: string };
+
+/** L14 L16: the nearest other nights where the party of `personas` fits (closest first, the earlier one on a tie), up to 3; no counts. */
 export async function alternativas(
   ctx: { db: DatabaseReader },
   cfg: ConfigReservas,
@@ -204,8 +221,7 @@ export async function alternativas(
   for (let d = 1; d <= cfg.ventanaDias + 1 && out.length < ALTERNATIVAS_MAX; d++) {
     for (const f of [fechaMas(fecha, -d), fechaMas(fecha, d)]) {
       if (out.length >= ALTERNATIVAS_MAX) break;
-      const libre = await nocheConLugar(ctx, cfg, f, zona, nowMs);
-      if (libre !== null && libre >= personas) out.push({ fecha: f, libre });
+      if (await nocheEntra(ctx, cfg, f, personas, zona, nowMs)) out.push({ fecha: f });
     }
   }
   return out;
@@ -235,7 +251,7 @@ async function activasDelTelefono(ctx: { db: DatabaseReader }, telefono: string,
  * S1 S3 S5 R2: validates and stores a reservation as `confirmada` (L3: always automatic), or
  * throws and stores nothing. Used by the public booking and the staff phone booking; the latter
  * skips the phone limit and never the cupo. The cupo is read and written in this one mutation:
- * Convex serializes two bookings of the same night (OCC), whatever minute each chose, so the last places are never sold twice.
+ * Convex serializes two bookings of the same night (OCC), whatever minute each chose, so the last tables are never sold twice.
  */
 export async function crearReserva(
   ctx: MutationCtx,
@@ -266,8 +282,8 @@ export async function crearReserva(
   if (opciones.origen === "publico" && (await activasDelTelefono(ctx, telefono, nowMs)) >= cfg.limitePorTelefono) {
     throw accessError("CONFLICT", MENSAJES_RESERVA.limite(cfg.limitePorTelefono));
   }
-  const libre = cfg.cupo - (await ocupadas(ctx, args.fecha));
-  if (args.personas > libre) {
+  const mesas = mesasDe(args.personas, cfg.personasPorMesa);
+  if (mesas > cfg.mesas - (await mesasOcupadas(ctx, cfg, args.fecha))) {
     throw new ConvexError({
       code: "CONFLICT",
       message: MENSAJES_RESERVA.sinCupo,
@@ -281,6 +297,7 @@ export async function crearReserva(
     hora: args.hora,
     inicioMs,
     personas: args.personas,
+    mesas,
     nombre,
     telefono,
     observaciones: observaciones === undefined || observaciones === "" ? undefined : observaciones,

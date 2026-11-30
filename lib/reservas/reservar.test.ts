@@ -7,6 +7,7 @@ import {
   esSinCupo,
   etiquetaEstado,
   mensajeDeReserva,
+  personasDeTexto,
   rangoDeFechas,
   rotuloFecha,
   rutaReserva,
@@ -83,8 +84,17 @@ describe("convertirReservaPublica", () => {
   });
 });
 
+describe("personasDeTexto", () => {
+  it("un entero de 1 a 40 es la cantidad para consultar si entra; cualquier otra cosa, null", () => {
+    expect(personasDeTexto(" 4 ")).toBe(4);
+    expect(personasDeTexto("1")).toBe(1);
+    expect(personasDeTexto("40")).toBe(40);
+    for (const t of ["", "0", "41", "2,5", "abc", "-1"]) expect(personasDeTexto(t)).toBeNull();
+  });
+});
+
 describe("errores del servidor", () => {
-  const sinCupo = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20", libre: 6 }] });
+  const sinCupo = new ConvexError({ code: "CONFLICT", message: "No hay lugar", alternativas: [{ fecha: "2026-11-20" }] });
   it("esSinCupo solo para el conflicto que trae alternativas (aunque estén vacías)", () => {
     expect(esSinCupo(sinCupo)).toBe(true);
     expect(esSinCupo(new ConvexError({ code: "CONFLICT", message: "m", alternativas: [] }))).toBe(true);

@@ -6,8 +6,8 @@ export type FormReserva = { fecha: string; hora: string; personas: string; nombr
 export type ValorReserva = { fecha: string; hora: string; personas: number; nombre: string; telefono: string; observaciones?: string };
 type Resultado = { ok: true; valor: ValorReserva } | { ok: false; mensaje: string };
 
-/** Una noche cercana con lugar (el servidor no ofrece otra hora: la hora la elige quien reserva). */
-export type Alternativa = { fecha: string; libre: number };
+/** Una noche cercana donde el grupo entra, sin conteos (el servidor no ofrece otra hora: la hora la elige quien reserva). */
+export type Alternativa = { fecha: string };
 
 const OBSERVACIONES_MAX = 300;
 
@@ -42,8 +42,8 @@ export function alternativasDeError(error: unknown): Alternativa[] {
   const out: Alternativa[] = [];
   for (const a of lista) {
     if (typeof a !== "object" || a === null) continue;
-    const { fecha, libre } = a as Record<string, unknown>;
-    if (typeof fecha === "string" && typeof libre === "number") out.push({ fecha, libre });
+    const { fecha } = a as Record<string, unknown>;
+    if (typeof fecha === "string") out.push({ fecha });
   }
   return out;
 }

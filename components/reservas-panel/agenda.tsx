@@ -14,7 +14,7 @@ import { accionesDe, hoyDelBar, moverDia, ordenarPorHora, resumenDeNoche } from 
 type Textos = BarCopy["reservasPanel"];
 type Reserva = FunctionReturnType<typeof api.reservasPanel.agenda>["reservas"][number];
 
-/** Agenda de una noche: ocupado / cupo y las reservas ordenadas por hora, con sus acciones. */
+/** Agenda de una noche: mesas ocupadas / total y las reservas ordenadas por hora, con sus acciones. */
 export function Agenda({
   fecha,
   onFecha,
@@ -66,15 +66,15 @@ export function Agenda({
             <div className="flex flex-wrap items-baseline justify-between gap-x-4">
               <h2 className="cartel text-2xl tabular-nums">{rellenar(t.agenda.horario, { desde: agenda.desde, hasta: agenda.hasta })}</h2>
               <p className="text-sm font-semibold tabular-nums text-text-muted">
-                {rellenar(t.agenda.ocupacion, { ocupadas: noche.ocupadas, cupo: noche.cupo })} · {rellenar(t.agenda.libres, { n: noche.libre })}
+                {rellenar(t.agenda.ocupacion, { ocupadas: noche.mesasOcupadas, mesas: noche.mesas })} · {rellenar(t.agenda.libres, { n: noche.libres })}
               </p>
             </div>
             <div
               role="progressbar"
               aria-valuemin={0}
-              aria-valuemax={noche.cupo}
-              aria-valuenow={Math.min(noche.ocupadas, noche.cupo)}
-              aria-label={rellenar(t.agenda.ocupacion, { ocupadas: noche.ocupadas, cupo: noche.cupo })}
+              aria-valuemax={noche.mesas}
+              aria-valuenow={Math.min(noche.mesasOcupadas, noche.mesas)}
+              aria-label={rellenar(t.agenda.ocupacion, { ocupadas: noche.mesasOcupadas, mesas: noche.mesas })}
               className="h-2 overflow-hidden rounded-full bg-rule"
             >
               <div className="h-full bg-accion" style={{ width: `${noche.porcentaje}%` }} />
@@ -118,6 +118,7 @@ function FilaReserva({ r, ahora, t, mensajes }: { r: Reserva; ahora: number; t: 
       </div>
       <p className="text-sm tabular-nums text-text-muted">
         {r.personas === 1 ? t.agenda.personas.uno : rellenar(t.agenda.personas.otros, { n: r.personas })} ·{" "}
+        {r.mesas === 1 ? t.agenda.mesasReserva.una : rellenar(t.agenda.mesasReserva.otras, { n: r.mesas })} ·{" "}
         <a className="underline" href={`tel:${r.telefono}`} aria-label={`${t.agenda.telefono} ${r.telefono}`}>
           {r.telefono}
         </a>

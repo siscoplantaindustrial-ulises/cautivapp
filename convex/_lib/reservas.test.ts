@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RESERVAS,
+  mesasDe,
   MENSAJES_RESERVA,
   TRANSICIONES,
   diasEntre,
@@ -57,10 +58,18 @@ describe("fechas en la hora del bar", () => {
   });
 });
 
+describe("S13: mesas de una reserva", () => {
+  it("ceil(personas / personas por mesa)", () => {
+    expect([1, 2, 3, 4, 5, 6].map((p) => mesasDe(p, 2))).toEqual([1, 1, 2, 2, 3, 3]);
+    expect([1, 4, 5, 8, 9].map((p) => mesasDe(p, 4))).toEqual([1, 1, 2, 2, 3]);
+    expect(mesasDe(40, 2)).toBe(20);
+  });
+});
+
 describe("S2: validación de la configuración", () => {
   const ok = { ...DEFAULT_RESERVAS };
-  it("el valor por defecto es 20:00–22:00, cupo 40, y es válido", () => {
-    expect(DEFAULT_RESERVAS).toEqual({ desde: "20:00", hasta: "22:00", cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 });
+  it("el valor por defecto es 20:00–22:00, 15 mesas de 2 personas, y es válido", () => {
+    expect(DEFAULT_RESERVAS).toEqual({ desde: "20:00", hasta: "22:00", mesas: 15, personasPorMesa: 2, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 });
     expect(validarConfigReservas(DEFAULT_RESERVAS)).toBeNull();
   });
   it("rechaza horas inválidas y desde que no es anterior a hasta", () => {
@@ -71,10 +80,15 @@ describe("S2: validación de la configuración", () => {
     expect(validarConfigReservas({ ...ok, desde: "22:01", hasta: "22:00" })).toBe(mal);
     expect(validarConfigReservas({ ...ok, desde: "00:00", hasta: "00:01" })).toBeNull();
   });
-  it("rechaza un cupo menor a 1, decimal o mayor al máximo", () => {
-    for (const cupo of [0, -5, 2.5, 1001]) expect(validarConfigReservas({ ...ok, cupo })).toBe(MENSAJES_RESERVA.cupoInvalido);
-    expect(validarConfigReservas({ ...ok, cupo: 1 })).toBeNull();
-    expect(validarConfigReservas({ ...ok, cupo: 1000 })).toBeNull();
+  it("rechaza mesas menores a 1, decimales o mayores a 200", () => {
+    for (const mesas of [0, -5, 2.5, 201]) expect(validarConfigReservas({ ...ok, mesas })).toBe(MENSAJES_RESERVA.mesasInvalidas);
+    expect(validarConfigReservas({ ...ok, mesas: 1 })).toBeNull();
+    expect(validarConfigReservas({ ...ok, mesas: 200 })).toBeNull();
+  });
+  it("rechaza personas por mesa menores a 1, decimales o mayores a 20", () => {
+    for (const personasPorMesa of [0, -1, 1.5, 21]) expect(validarConfigReservas({ ...ok, personasPorMesa })).toBe(MENSAJES_RESERVA.personasPorMesaInvalidas);
+    expect(validarConfigReservas({ ...ok, personasPorMesa: 1 })).toBeNull();
+    expect(validarConfigReservas({ ...ok, personasPorMesa: 20 })).toBeNull();
   });
   it("rechaza ajustes fuera de rango", () => {
     expect(validarConfigReservas({ ...ok, toleranciaMin: 0 })).toBe(MENSAJES_RESERVA.ajustesInvalidos);

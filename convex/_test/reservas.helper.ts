@@ -29,8 +29,8 @@ export const panel = {
 export const ar = (fechaHora: string) => Date.parse(`${fechaHora}:00-03:00`);
 export const AHORA = ar("2026-11-19T12:00");
 
-/** Nightly window used by the tests (T8): 20:00-22:00 every day, cupo 40 people per night. */
-export const CONFIG = { desde: "20:00", hasta: "22:00", cupo: 40, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
+/** Nightly window used by the tests: 20:00-22:00 every day, cupo of 15 tables per night, 2 people per table (T9). */
+export const CONFIG = { desde: "20:00", hasta: "22:00", mesas: 15, personasPorMesa: 2, toleranciaMin: 15, ventanaDias: 30, limitePorTelefono: 2 };
 
 export async function configurar(f: Fixture, reservasCfg: typeof CONFIG = CONFIG) {
   await f.t.run((ctx) => ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, reservas: reservasCfg }));

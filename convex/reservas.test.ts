@@ -17,13 +17,19 @@ async function listo() {
   return f;
 }
 const reservar = (f: Fixture, over: Record<string, unknown> = {}) => f.t.mutation(reservas.crear, { ...RESERVA, ...over });
-const libre = async (f: Fixture, fecha: string) => (await f.t.query(reservas.disponibilidad, { fecha })).libre as number;
+const entra = async (f: Fixture, personas: number, fecha = "2026-11-19") => (await f.t.query(reservas.disponibilidad, { fecha, personas })).entra as boolean;
+/** Occupies `mesas` tables of a night with 2-person staff bookings (one table each), at distinct minutes. */
+async function ocupar(f: Fixture, mesas: number, fecha = "2026-11-19") {
+  for (let i = 0; i < mesas; i++) {
+    await f.as("encargado").mutation(panel.crear, { ...RESERVA, fecha, hora: `20:${String(i).padStart(2, "0")}`, personas: 2, nombre: `Cupo ${i}`, telefono: tel(i) });
+  }
+}
 const tel = (n: number) => `11 4444-${String(1000 + n)}`;
 const errorDe = async (p: Promise<unknown>) =>
   (await p.then(
     () => undefined,
     (e: unknown) => e,
-  )) as { data: { code: string; message: string; alternativas?: { fecha: string; libre: number }[] } };
+  )) as { data: { code: string; message: string; alternativas?: { fecha: string }[] } };
 
 describe("S1: formulario y validaciones", () => {
   it("reserva confirmada: devuelve solo el token y guarda los datos normalizados", async () => {
@@ -52,10 +58,15 @@ describe("S1: formulario y validaciones", () => {
     await expectRejectedUnchanged(f, () => reservar(f, { personas }), "INVALID_INPUT", MENSAJES_RESERVA.personas);
   });
 
-  it.each([1, 40])("personas %s es válido", async (personas) => {
+  it.each([1, 30])("personas %s es válido", async (personas) => {
     const f = await listo();
     await reservar(f, { personas });
     expect((await todas(f))[0].personas).toBe(personas);
+  });
+
+  it("40 personas son válidas por formato pero necesitan 20 mesas: con 15 no entran", async () => {
+    const f = await listo();
+    await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 40 }));
   });
 
   it("una fecha pasada se rechaza", async () => {
@@ -120,45 +131,47 @@ describe("S2: una sola ventana por noche", () => {
     await reservar(f, { hora: "23:15", telefono: tel(1) });
     await expectRejectedUnchanged(f, () => reservar(f, { hora: "19:29", fecha: "2026-11-20" }), "INVALID_INPUT", fuera);
     await expectRejectedUnchanged(f, () => reservar(f, { hora: "23:16", fecha: "2026-11-20" }), "INVALID_INPUT", fuera);
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-20" })).toEqual({
+    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-20", personas: 2 })).toEqual({
       fecha: "2026-11-20",
       abierta: true,
       desde: "19:30",
       hasta: "23:15",
-      libre: 40,
+      entra: true,
     });
   });
 
-  it("sin configuración rige 20:00–22:00 con cupo 40: reservar funciona sin ajustes", async () => {
+  it("sin configuración rige 20:00–22:00 con 15 mesas de 2 personas: reservar funciona sin ajustes", async () => {
     const f = await setup();
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).toEqual({
+    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 30 })).toEqual({
       fecha: "2026-11-19",
       abierta: true,
       desde: "20:00",
       hasta: "22:00",
-      libre: 40,
+      entra: true,
     });
-    await reservar(f, { hora: "21:00", personas: 40 });
+    await reservar(f, { hora: "21:00", personas: 30 });
     await expectRejectedUnchangedConflict(f, () => reservar(f, { telefono: tel(1), personas: 1 }));
   });
 
-  it("un documento viejo con franjas por día se lee con la ventana y el cupo por defecto, ignorando las franjas", async () => {
+  it("un documento viejo con franjas o con cupo en personas se lee con 15 mesas de 2 por defecto, ignorando lo viejo", async () => {
     const f = await setup();
     await f.t.run((ctx) =>
       ctx.db.insert("configuracion", {
         ...DEFAULT_CONFIGURACION,
-        reservas: { franjas: [{ dia: 4, hora: "13:00", cupo: 5 }], toleranciaMin: 30, ventanaDias: 10, limitePorTelefono: 1 },
+        reservas: { franjas: [{ dia: 4, hora: "13:00", cupo: 5 }], cupo: 3, toleranciaMin: 30, ventanaDias: 10, limitePorTelefono: 1 },
       }),
     );
     expect(await f.as("encargado").query(panel.configuracion, {})).toEqual({
       desde: "20:00",
       hasta: "22:00",
-      cupo: 40,
+      mesas: 15,
+      personasPorMesa: 2,
       toleranciaMin: 30,
       ventanaDias: 10,
       limitePorTelefono: 1,
     });
-    expect(await libre(f, "2026-11-19")).toBe(40);
+    expect(await entra(f, 30)).toBe(true); // el cupo viejo de 3 personas se ignora
+    expect(await entra(f, 31)).toBe(false);
     await reservar(f, { hora: "21:00" });
     await expectRejectedUnchanged(f, () => reservar(f, { fecha: "2026-11-20" }), "CONFLICT", MENSAJES_RESERVA.limite(1));
   });
@@ -170,116 +183,191 @@ describe("S2: una sola ventana por noche", () => {
   });
 });
 
-describe("S2: disponibilidad", () => {
-  it("devuelve la ventana y los lugares libres de la noche, y descuenta lo reservado", async () => {
+describe("S2 S13: disponibilidad (solo si el grupo entra, nunca cuántas mesas quedan)", () => {
+  it("devuelve la ventana y si el grupo entra esa noche; no expone ningún conteo", async () => {
     const f = await listo();
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).toEqual({
-      fecha: "2026-11-19",
-      abierta: true,
-      desde: "20:00",
-      hasta: "22:00",
-      libre: 40,
-    });
-    await reservar(f, { personas: 15, hora: "20:10" });
-    await reservar(f, { personas: 5, hora: "21:59", telefono: tel(1) });
-    expect(await libre(f, "2026-11-19")).toBe(20);
-    expect(await libre(f, "2026-11-20")).toBe(40);
+    const r = await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 2 });
+    expect(r).toEqual({ fecha: "2026-11-19", abierta: true, desde: "20:00", hasta: "22:00", entra: true });
+    await ocupar(f, 14);
+    const lleno = await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 3 });
+    expect(lleno).toEqual({ fecha: "2026-11-19", abierta: true, desde: "20:00", hasta: "22:00", entra: false });
+    expect(JSON.stringify(lleno)).not.toMatch(/libre|mesas|cupo|ocupad/i);
+    expect(await entra(f, 20, "2026-11-20")).toBe(true); // 10 mesas de 15
   });
 
-  it("noche llena: abierta con 0 libres; ya terminada o fuera de la ventana de días: cerrada", async () => {
+  it("entra según las mesas que necesita el grupo: 14 de 15 ocupadas → 1 o 2 sí, 3 no", async () => {
     const f = await listo();
-    await reservar(f, { personas: 40 });
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).toMatchObject({ abierta: true, libre: 0 });
-    vi.setSystemTime(ar("2026-11-19T21:00"));
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).toMatchObject({ abierta: true, libre: 0 });
+    await ocupar(f, 14);
+    expect(await entra(f, 1)).toBe(true);
+    expect(await entra(f, 2)).toBe(true);
+    expect(await entra(f, 3)).toBe(false);
+    expect(await entra(f, 40)).toBe(false);
+  });
+
+  it("noche llena: abierta pero no entra; terminada o fuera de la ventana de días: cerrada", async () => {
+    const f = await listo();
+    await ocupar(f, 15);
+    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 1 })).toMatchObject({ abierta: true, entra: false });
     vi.setSystemTime(ar("2026-11-19T22:00"));
-    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).toMatchObject({ abierta: false, libre: 0 });
+    expect(await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 1 })).toMatchObject({ abierta: false, entra: false });
     for (const fecha of ["2026-11-18", "2026-12-20"]) {
-      expect(await f.t.query(reservas.disponibilidad, { fecha })).toEqual({ fecha, abierta: false, desde: "20:00", hasta: "22:00", libre: 0 });
+      expect(await f.t.query(reservas.disponibilidad, { fecha, personas: 1 })).toEqual({ fecha, abierta: false, desde: "20:00", hasta: "22:00", entra: false });
     }
   });
 
-  it("una fecha mal escrita es INVALID_INPUT", async () => {
+  it("una fecha mal escrita o personas inválidas son INVALID_INPUT", async () => {
     const f = await listo();
-    await expectError(f.t.query(reservas.disponibilidad, { fecha: "2026-13-01" }), "INVALID_INPUT", MENSAJES_RESERVA.fecha);
+    await expectError(f.t.query(reservas.disponibilidad, { fecha: "2026-13-01", personas: 2 }), "INVALID_INPUT", MENSAJES_RESERVA.fecha);
+    for (const personas of [0, 41, 2.5]) {
+      await expectError(f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas }), "INVALID_INPUT", MENSAJES_RESERVA.personas);
+    }
   });
 });
 
-describe("S3 R1 R2: cupo por noche", () => {
-  it("el cupo es uno por noche: suma reservas de cualquier minuto y la que lo supera no entra", async () => {
+describe("S13 S3 R1 R2: cupo en mesas por noche", () => {
+  it("mesas por cantidad de personas con el valor por defecto: 1–2 → 1, 3–4 → 2, 5–6 → 3", async () => {
+    for (const [personas, mesas] of [[1, 1], [2, 1], [3, 2], [4, 2], [5, 3], [6, 3]]) {
+      const g = await listo();
+      await ocupar(g, 15 - mesas); // quedan justo las que necesita
+      expect(await entra(g, personas), `${personas} entra con ${mesas} libres`).toBe(true);
+      await reservar(g, { personas, telefono: tel(99) });
+      expect((await todas(g)).find((r) => r.nombre === "Ana Pérez")?.mesas).toBe(mesas);
+      expect(await entra(g, 1)).toBe(false); // ocuparon justo lo libre
+      if (mesas > 1) {
+        const h = await listo();
+        await ocupar(h, 15 - mesas + 1); // falta una
+        expect(await entra(h, personas), `${personas} no entra con ${mesas - 1} libres`).toBe(false);
+      }
+    }
+  });
+
+  it("con personas por mesa 4: 1–4 → 1 mesa, 5–8 → 2, 9 → 3", async () => {
+    for (const [personas, mesas] of [[1, 1], [4, 1], [5, 2], [8, 2], [9, 3]]) {
+      const f = await setup();
+      await configurar(f, { ...CONFIG, mesas: 3, personasPorMesa: 4 });
+      await reservar(f, { personas });
+      expect((await todas(f))[0].mesas).toBe(mesas);
+      const libres = 3 - mesas;
+      expect(await entra(f, 1)).toBe(libres > 0);
+      if (libres > 0) {
+        expect(await entra(f, 4 * libres)).toBe(true);
+        expect(await entra(f, 4 * libres + 1)).toBe(false);
+      }
+    }
+  });
+
+  it("Con 15 mesas, si ya se reservaron 14, entra una reserva de 1 o 2 personas pero no una de 3", async () => {
     const f = await listo();
-    await reservar(f, { hora: "20:00", personas: 15, telefono: tel(1) });
-    await reservar(f, { hora: "21:37", personas: 20, telefono: tel(2) });
-    await reservar(f, { hora: "22:00", personas: 5, telefono: tel(3) });
-    expect(await libre(f, "2026-11-19")).toBe(0);
+    await ocupar(f, 14);
+    await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 3, telefono: tel(50) }));
+    await reservar(f, { personas: 1, telefono: tel(51) });
+    expect(await todas(f)).toHaveLength(15);
+    const g = await listo();
+    await ocupar(g, 14);
+    await reservar(g, { personas: 2, telefono: tel(52) });
+    expect(await todas(g)).toHaveLength(15);
+  });
+
+  it("el cupo es uno por noche: suma las mesas de reservas de cualquier minuto y la que lo supera no entra", async () => {
+    const f = await listo();
+    await reservar(f, { hora: "20:00", personas: 10, telefono: tel(1) }); // 5
+    await reservar(f, { hora: "21:37", personas: 12, telefono: tel(2) }); // 6
+    await reservar(f, { hora: "22:00", personas: 7, telefono: tel(3) }); // 4 → 15
+    expect(await entra(f, 1)).toBe(false);
     await expectRejectedUnchangedConflict(f, () => reservar(f, { hora: "20:01", personas: 1, telefono: tel(4) }));
     expect(await todas(f)).toHaveLength(3);
   });
 
-  it("sin cupo no guarda nada y ofrece las noches más cercanas con lugar (hasta 3, con lugares libres)", async () => {
+  it("sin lugar no guarda nada y ofrece las noches más cercanas donde ESE grupo entra (hasta 3, sin conteos)", async () => {
     const f = await listo();
-    await reservar(f, { personas: 40, telefono: tel(1) });
-    await reservar(f, { fecha: "2026-11-20", personas: 38, hora: "21:00", telefono: tel(2) });
+    await ocupar(f, 15);
+    await ocupar(f, 14, "2026-11-20"); // 1 libre: entran 1–2 personas, no 3
     const antes = await f.snapshot();
-    const error = await errorDe(reservar(f, { personas: 5, hora: "21:00", telefono: tel(3) }));
+    const error = await errorDe(reservar(f, { personas: 3, hora: "21:00", telefono: tel(60) }));
     expect(error.data).toEqual({
       code: "CONFLICT",
       message: MENSAJES_RESERVA.sinCupo,
-      alternativas: [
-        // el 20/11 tiene 2 libres: no alcanza para 5
-        { fecha: "2026-11-21", libre: 40 },
-        { fecha: "2026-11-22", libre: 40 },
-        { fecha: "2026-11-23", libre: 40 },
-      ],
+      alternativas: [{ fecha: "2026-11-21" }, { fecha: "2026-11-22" }, { fecha: "2026-11-23" }],
     });
     expect(await f.snapshot()).toEqual(antes);
+    // un grupo de 2 sí entra el 20/11: esa noche es alternativa para él
+    const dos = await errorDe(reservar(f, { personas: 2, hora: "21:00", telefono: tel(61) }));
+    expect(dos.data.alternativas).toEqual([{ fecha: "2026-11-20" }, { fecha: "2026-11-21" }, { fecha: "2026-11-22" }]);
   });
 
   it("las alternativas son otras noches: nunca la misma, y también anteriores si todavía se puede reservar", async () => {
     const f = await listo();
-    await reservar(f, { fecha: "2026-11-20", personas: 40, telefono: tel(1) });
-    const error = await errorDe(reservar(f, { fecha: "2026-11-20", personas: 2, telefono: tel(2) }));
-    expect(error.data.alternativas).toEqual([
-      { fecha: "2026-11-19", libre: 40 },
-      { fecha: "2026-11-21", libre: 40 },
-      { fecha: "2026-11-22", libre: 40 },
-    ]);
+    await ocupar(f, 15, "2026-11-20");
+    const error = await errorDe(reservar(f, { fecha: "2026-11-20", personas: 2, telefono: tel(62) }));
+    expect(error.data.alternativas).toEqual([{ fecha: "2026-11-19" }, { fecha: "2026-11-21" }, { fecha: "2026-11-22" }]);
   });
 
   it("una noche que ya terminó no se ofrece; sin ninguna noche con lugar la lista va vacía", async () => {
     const f = await setup();
-    await configurar(f, { ...CONFIG, ventanaDias: 1, cupo: 10 });
-    await reservar(f, { personas: 10, telefono: tel(1) });
-    await reservar(f, { fecha: "2026-11-20", personas: 10, telefono: tel(2) });
-    expect((await errorDe(reservar(f, { personas: 1, telefono: tel(3) }))).data.alternativas).toEqual([]);
+    await configurar(f, { ...CONFIG, ventanaDias: 1, mesas: 5 });
+    await ocupar(f, 5);
+    await ocupar(f, 5, "2026-11-20");
+    expect((await errorDe(reservar(f, { personas: 1, telefono: tel(63) }))).data.alternativas).toEqual([]);
     vi.setSystemTime(ar("2026-11-19T22:30"));
-    await f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, ventanaDias: 1, cupo: 10 });
-    expect((await errorDe(reservar(f, { fecha: "2026-11-20", telefono: tel(4), personas: 1 }))).data.alternativas).toEqual([]);
+    await f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, ventanaDias: 1, mesas: 5 });
+    expect((await errorDe(reservar(f, { fecha: "2026-11-20", telefono: tel(64), personas: 1 }))).data.alternativas).toEqual([]);
   });
 
-  it("una reserva que supera el cupo de la noche entera nunca entra", async () => {
+  it("una reserva que necesita más mesas que el total nunca entra", async () => {
     const f = await listo();
-    await f.as("dueno").mutation(panel.guardarConfiguracion, { ...CONFIG, cupo: 10 });
-    await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 11 }));
-    await reservar(f, { personas: 10 });
+    await f.as("dueno").mutation(panel.guardarConfiguracion, { ...CONFIG, mesas: 5 });
+    await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 11 })); // 6 mesas
+    await reservar(f, { personas: 10 }); // 5 mesas
   });
 
-  it("Cancelar libera cupo: el lugar vuelve a estar disponible", async () => {
+  it("Cancelar libera mesas: el lugar vuelve a estar disponible", async () => {
     const f = await listo();
-    const { token } = await reservar(f, { personas: 40 });
-    expect(await libre(f, "2026-11-19")).toBe(0);
+    const { token } = await reservar(f, { personas: 30 }); // 15 mesas
+    expect(await entra(f, 1)).toBe(false);
     await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 1, hora: "21:00", telefono: tel(9) }));
     expect(await f.t.mutation(reservas.cancelar, { token })).toBeNull();
-    expect(await libre(f, "2026-11-19")).toBe(40);
-    await reservar(f, { personas: 40, hora: "21:00", telefono: tel(9) });
-    expect(await libre(f, "2026-11-19")).toBe(0);
+    expect(await entra(f, 30)).toBe(true);
+    await reservar(f, { personas: 30, hora: "21:00", telefono: tel(9) });
+    expect(await entra(f, 1)).toBe(false);
+  });
+
+  it("una reserva finalizada (el grupo ya llegó) sigue ocupando sus mesas: la noche llena no admite otra y no se guarda nada", async () => {
+    const f = await listo();
+    await ocupar(f, 15);
+    const [primera] = await todas(f);
+    await f.as("encargado").mutation(panel.marcarLlegada, { reservationId: primera._id });
+    expect((await todas(f)).filter((r) => r.estado === "finalizada")).toHaveLength(1);
+    expect(await entra(f, 1)).toBe(false);
+    await expectRejectedUnchangedConflict(f, () => reservar(f, { personas: 1, hora: "21:00", telefono: tel(70) }));
+    await expectRejectedUnchangedConflict(f, () => f.as("encargado").mutation(panel.crear, { ...RESERVA, personas: 1, hora: "21:00", telefono: tel(71) }));
+    expect(await todas(f)).toHaveLength(15);
   });
 
   it("cada noche tiene su propio cupo", async () => {
     const f = await listo();
-    await reservar(f, { personas: 40 });
-    await reservar(f, { fecha: "2026-11-20", personas: 40 });
+    await reservar(f, { personas: 30 });
+    await reservar(f, { fecha: "2026-11-20", personas: 30 });
     expect(await todas(f)).toHaveLength(2);
+  });
+
+  it("las mesas se guardan al reservar: cambiar personas por mesa después no cambia lo ya reservado", async () => {
+    const f = await listo();
+    await reservar(f, { personas: 4 }); // 2 mesas con 2 por mesa
+    expect((await todas(f))[0].mesas).toBe(2);
+    await f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, mesas: 3, personasPorMesa: 4 });
+    expect((await todas(f))[0].mesas).toBe(2); // sigue ocupando 2 mesas
+    expect((await f.as("encargado").query(panel.agenda, { fecha: "2026-11-19" })).mesasOcupadas).toBe(2);
+    expect(await entra(f, 4)).toBe(true); // 1 mesa libre
+    expect(await entra(f, 5)).toBe(false); // 2 mesas con 4 por mesa
+  });
+
+  it("una reserva vieja sin mesas guardadas ocupa ceil(personas / personas por mesa) actuales", async () => {
+    const f = await listo();
+    await f.t.run((ctx) =>
+      ctx.db.insert("reservations", { fecha: "2026-11-19", hora: "20:00", inicioMs: ar("2026-11-19T20:00"), personas: 5, nombre: "Vieja Uno", telefono: "+541144440009", estado: "confirmada", token: "a".repeat(32), origen: "publico" }),
+    );
+    expect(await entra(f, 24)).toBe(true); // 3 + 12 = 15
+    expect(await entra(f, 25)).toBe(false);
   });
 });
 

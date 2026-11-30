@@ -10,7 +10,7 @@ import { convertirConfig, formDeConfig, type ConfigReservas, type FormConfig } f
 
 type Textos = BarCopy["reservasPanel"];
 
-/** S2 (L14): pantalla mínima de la ventana nocturna (desde/hasta), el cupo por noche y los ajustes. */
+/** S2 (L14): pantalla mínima de la ventana nocturna (desde/hasta), las mesas por noche y los ajustes. */
 export function ConfiguracionReservas({ t, mensajes }: { t: Textos; mensajes: MensajesApi }) {
   const config = useQuery(api.reservasPanel.configuracion, {});
   if (config === undefined) {
@@ -57,9 +57,18 @@ function Formulario({ inicial, t, mensajes }: { inicial: ConfigReservas; t: Text
             <input type="time" step={60} className={`${campo} min-h-12 tabular-nums`} value={form.hasta} onChange={(e) => cambiar({ hasta: e.target.value })} />
           </label>
         </div>
+      </fieldset>
+      <fieldset className={`${tarjeta} flex flex-col gap-3`}>
+        <legend className="cartel px-1 text-xl">{t.config.cupo.titulo}</legend>
         <label className={etiqueta}>
-          {t.config.cupo}
-          <input className={campo} inputMode="numeric" value={form.cupo} onChange={(e) => cambiar({ cupo: e.target.value })} />
+          {t.config.cupo.mesas}
+          <input className={campo} inputMode="numeric" value={form.mesas} onChange={(e) => cambiar({ mesas: e.target.value })} />
+          <span className="text-xs font-normal">{t.config.cupo.mesasAyuda}</span>
+        </label>
+        <label className={etiqueta}>
+          {t.config.cupo.personasPorMesa}
+          <input className={campo} inputMode="numeric" value={form.personasPorMesa} onChange={(e) => cambiar({ personasPorMesa: e.target.value })} />
+          <span className="text-xs font-normal">{t.config.cupo.personasPorMesaAyuda}</span>
         </label>
       </fieldset>
       <fieldset className={`${tarjeta} flex flex-col gap-3`}>

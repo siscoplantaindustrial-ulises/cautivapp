@@ -9,13 +9,13 @@ import { api } from "@/convex/_generated/api";
 import { rellenar } from "@/lib/acceso/personal";
 import { useAhora } from "@/lib/viandas/ahora";
 import { alternativasDeError, type Alternativa } from "@/lib/reservas-panel/formulario";
-import { convertirReservaPublica, esSinCupo, mensajeDeReserva, rangoDeFechas, rotuloFecha, rutaReserva, type RangoFechas } from "@/lib/reservas/reservar";
+import { convertirReservaPublica, esSinCupo, mensajeDeReserva, personasDeTexto, rangoDeFechas, rotuloFecha, rutaReserva, type RangoFechas } from "@/lib/reservas/reservar";
 
 type Textos = BarCopy["reservas"];
 
 /**
  * S1 S2 S3 S5: formulario público de reserva. Una fecha y cualquier minuto de la ventana nocturna (entrada de hora,
- * grande para el celular); muestra los lugares libres de esa noche. Sin cuenta: nombre y teléfono; al terminar, va a su enlace propio.
+ * grande para el celular); dice si el grupo entra esa noche (nunca cuántas mesas quedan). Sin cuenta: nombre y teléfono; al terminar, va a su enlace propio.
  */
 export function Reservar({ t, zona }: { t: Textos; zona: string }) {
   const router = useRouter();
@@ -33,7 +33,8 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
   const [error, setError] = useState<string | null>(null);
   const [sinCupo, setSinCupo] = useState<Alternativa[] | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" ? "skip" : { fecha });
+  const cantidad = personasDeTexto(personas);
+  const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" || cantidad === null ? "skip" : { fecha, personas: cantidad });
   const ventana = disponibilidad === undefined ? null : { desde: disponibilidad.desde, hasta: disponibilidad.hasta };
 
   async function enviar(e: FormEvent) {
@@ -82,7 +83,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
         </label>
 
         <div className="flex flex-col gap-2">
-          {fecha === "" ? (
+          {fecha === "" || cantidad === null ? (
             <p className="text-sm text-text-muted">{t.form.elegirFecha}</p>
           ) : disponibilidad === undefined ? (
             <p role="status" className="text-sm text-text-muted">
@@ -94,7 +95,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
             </p>
           ) : (
             <p role="status" className="font-semibold">
-              {disponibilidad.libre > 0 ? rellenar(t.form.libres, { libre: disponibilidad.libre }) : t.form.sinLugar}
+              {disponibilidad.entra ? t.form.hayLugar : rellenar(t.form.sinLugarPara, { n: cantidad })}
             </p>
           )}
         </div>
@@ -153,7 +154,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
             {sinCupo.map((a) => (
               <li key={a.fecha} className="flex flex-col gap-2">
                 <span className="cifras font-semibold">
-                  {rellenar(t.sinCupo.alternativa, { fecha: rotuloFecha(a.fecha), libre: a.libre })}
+                  {rellenar(t.sinCupo.alternativa, { fecha: rotuloFecha(a.fecha) })}
                 </span>
                 <button type="button" className={botonSecundario} onClick={() => elegir(a)}>
                   {t.sinCupo.elegir}

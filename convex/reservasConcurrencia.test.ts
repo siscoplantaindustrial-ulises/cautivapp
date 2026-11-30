@@ -11,7 +11,9 @@ const outcome = (p: Promise<unknown>) =>
     (e: { data?: { code?: string; message?: string } }) => e.data,
   );
 
-describe("R2: reservas simultáneas nunca superan el cupo", () => {
+const mesasUsadas = async (f: Fixture) => (await todas(f)).reduce((a, r) => a + (r.mesas ?? 0), 0);
+
+describe("R2: reservas simultáneas nunca superan el cupo de mesas", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(AHORA);
@@ -21,7 +23,7 @@ describe("R2: reservas simultáneas nunca superan el cupo", () => {
   it("Dos reservas simultáneas por el último lugar → una", async () => {
     const f = await setup();
     await configurar(f);
-    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 39 });
+    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 28 }); // 14 de 15 mesas
     const resultados = await Promise.all([
       outcome(f.t.mutation(reservas.crear, { ...RESERVA, personas: 1, nombre: "Uno Uno", telefono: "11 4444-0001" })),
       outcome(f.t.mutation(reservas.crear, { ...RESERVA, personas: 1, nombre: "Dos Dos", telefono: "11 4444-0002" })),
@@ -31,34 +33,46 @@ describe("R2: reservas simultáneas nunca superan el cupo", () => {
     expect(rechazo).toMatchObject({ code: "CONFLICT", message: MENSAJES_RESERVA.sinCupo });
     const rows = await todas(f);
     expect(rows).toHaveLength(2);
-    expect(rows.reduce((a, r) => a + r.personas, 0)).toBe(40);
-    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).libre).toBe(0);
+    expect(await mesasUsadas(f)).toBe(15);
+    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 1 })).entra).toBe(false);
   });
 
   it("Dos reservas simultáneas por el último lugar a distintos minutos de la misma noche → una", async () => {
     const f = await setup();
     await configurar(f);
-    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 39 });
+    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 28 });
     const resultados = await Promise.all([
       outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: "20:30", personas: 1, nombre: "Uno Uno", telefono: "11 4444-0001" })),
       outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: "21:45", personas: 1, nombre: "Dos Dos", telefono: "11 4444-0002" })),
     ]);
     expect(resultados.filter((r) => r === "ok")).toHaveLength(1);
     expect(resultados.find((r) => r !== "ok")).toMatchObject({ code: "CONFLICT", message: MENSAJES_RESERVA.sinCupo });
-    expect((await todas(f)).reduce((a, r) => a + r.personas, 0)).toBe(40);
+    expect(await mesasUsadas(f)).toBe(15);
   });
 
-  it("varias reservas públicas y del panel a la vez: el total ocupado nunca pasa de 40", async () => {
+  it("la última mesa: una de 3 personas (2 mesas) y una de 2 (1 mesa) a la vez con 1 libre → solo entra la de 2", async () => {
+    const f = await setup();
+    await configurar(f);
+    await f.t.mutation(reservas.crear, { ...RESERVA, personas: 28 });
+    const resultados = await Promise.all([
+      outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: "20:30", personas: 3, nombre: "Uno Uno", telefono: "11 4444-0001" })),
+      outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: "21:45", personas: 2, nombre: "Dos Dos", telefono: "11 4444-0002" })),
+    ]);
+    expect(resultados.filter((r) => r === "ok")).toHaveLength(1);
+    expect(await mesasUsadas(f)).toBe(15);
+    expect((await todas(f)).some((r) => r.personas === 3)).toBe(false);
+  });
+
+  it("varias reservas públicas y del panel a la vez: las mesas ocupadas nunca pasan de 15", async () => {
     const f = await setup();
     await configurar(f);
     const tel = (n: number) => `11 5000-${String(1000 + n)}`;
     const calls: Promise<unknown>[] = [];
-    for (let i = 0; i < 6; i++) calls.push(outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: `20:${10 + i}`, personas: 9, nombre: `Cliente ${i}`, telefono: tel(i) })));
+    for (let i = 0; i < 6; i++) calls.push(outcome(f.t.mutation(reservas.crear, { ...RESERVA, hora: `20:${10 + i}`, personas: 9, nombre: `Cliente ${i}`, telefono: tel(i) }))); // 9 personas = 5 mesas
     for (let i = 6; i < 9; i++) calls.push(outcome(f.as("encargado").mutation(panel.crear, { ...RESERVA, hora: `21:${10 + i}`, personas: 9, nombre: `Cliente ${i}`, telefono: tel(i) })));
     const resultados = await Promise.all(calls);
-    expect(resultados.filter((r) => r === "ok")).toHaveLength(4); // 4 × 9 = 36; la quinta (45) no entra
-    const total = (await todas(f)).reduce((a, r) => a + r.personas, 0);
-    expect(total).toBe(36);
+    expect(resultados.filter((r) => r === "ok")).toHaveLength(3); // 3 × 5 = 15 mesas; la cuarta (20) no entra
+    expect(await mesasUsadas(f)).toBe(15);
   });
 });
 
@@ -74,15 +88,15 @@ describe("S7 R4: no presentada automática", () => {
   it("pasada la tolerancia (hora elegida + 15 min) una confirmada pasa a no_presentada y libera el cupo", async () => {
     const f = await setup();
     await configurar(f);
-    await f.t.mutation(reservas.crear, { ...RESERVA, hora: "21:10", personas: 40 });
-    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).libre).toBe(0);
+    await f.t.mutation(reservas.crear, { ...RESERVA, hora: "21:10", personas: 30 });
+    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 1 })).entra).toBe(false);
     await f.t.finishAllScheduledFunctions(vi.runAllTimers);
     expect(vi.getMockedSystemTime()?.getTime()).toBe(ar("2026-11-19T21:25"));
     const [r] = await todas(f);
     expect(r).toMatchObject({ estado: "no_presentada", noPresentadaEn: ar("2026-11-19T21:25") });
     // libera el cupo de la noche: hay lugar otra vez (a las 21:25 todavía se puede reservar hasta 22:00)
-    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19" })).libre).toBe(40);
-    expect((await f.as("encargado").query(panel.agenda, { fecha: "2026-11-19" })).ocupadas).toBe(0);
+    expect((await f.t.query(reservas.disponibilidad, { fecha: "2026-11-19", personas: 30 })).entra).toBe(true);
+    expect((await f.as("encargado").query(panel.agenda, { fecha: "2026-11-19" })).mesasOcupadas).toBe(0);
   });
 
   it("antes de vencer la tolerancia sigue confirmada", async () => {

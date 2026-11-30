@@ -75,6 +75,13 @@ export function convertirReservaPublica(f: FormReservaPublica, rango: RangoFecha
   };
 }
 
+/** La cantidad de personas escrita, si es un entero válido (para preguntar si el grupo entra); null si no. */
+export function personasDeTexto(texto: string): number | null {
+  const t = texto.trim();
+  const n = /^\d+$/.test(t) ? Number(t) : NaN;
+  return Number.isInteger(n) && n >= PERSONAS_MIN && n <= PERSONAS_MAX ? n : null;
+}
+
 /** "Sin cupo": el conflicto que el servidor acompaña con las noches cercanas (aunque no haya ninguna). */
 export function esSinCupo(error: unknown): boolean {
   if (!(error instanceof ConvexError)) return false;

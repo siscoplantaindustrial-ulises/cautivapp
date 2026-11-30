@@ -8,6 +8,7 @@ import { Avisos } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { rellenar } from "@/lib/acceso/personal";
+import { personasDeTexto } from "@/lib/reservas/reservar";
 import { alternativasDeError, convertirReserva, type Alternativa } from "@/lib/reservas-panel/formulario";
 
 type Textos = BarCopy["reservasPanel"];
@@ -25,7 +26,8 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
   const [hecho, setHecho] = useState<string | null>(null);
   const [alternativas, setAlternativas] = useState<Alternativa[]>([]);
   const [pendiente, setPendiente] = useState(false);
-  const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" ? "skip" : { fecha });
+  const cantidad = personasDeTexto(personas);
+  const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" || cantidad === null ? "skip" : { fecha, personas: cantidad });
   const ventana = disponibilidad === undefined ? null : { desde: disponibilidad.desde, hasta: disponibilidad.hasta };
 
   async function enviar(e: FormEvent) {
@@ -74,11 +76,15 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
             onChange={(e) => setFecha(e.target.value)}
           />
         </label>
-        {disponibilidad !== undefined && (
-          <p role="status" className="text-sm font-semibold text-text-muted">
-            {!disponibilidad.abierta ? t.nueva.cerrada : disponibilidad.libre > 0 ? rellenar(t.nueva.libres, { libre: disponibilidad.libre }) : t.nueva.sinLugar}
-          </p>
-        )}
+        <p role="status" className="text-sm font-semibold text-text-muted">
+          {fecha === "" || cantidad === null || disponibilidad === undefined
+            ? t.nueva.elegirFecha
+            : !disponibilidad.abierta
+              ? t.nueva.cerrada
+              : disponibilidad.entra
+                ? t.nueva.hayLugar
+                : rellenar(t.nueva.sinLugarPara, { n: cantidad })}
+        </p>
         <label className={etiqueta}>
           {t.nueva.hora}
           <input
@@ -123,7 +129,7 @@ export function FormularioReserva({ fechaInicial, t, mensajes }: { fechaInicial:
           <ul className="flex flex-col gap-2">
             {alternativas.map((a) => (
               <li key={a.fecha} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <span className="tabular-nums">{rellenar(t.nueva.alternativa, { fecha: a.fecha, libre: a.libre })}</span>
+                <span className="tabular-nums">{rellenar(t.nueva.alternativa, { fecha: a.fecha })}</span>
                 <button type="button" className={botonSecundario} onClick={() => usar(a)}>
                   {t.nueva.usarAlternativa}
                 </button>

@@ -1,4 +1,4 @@
-/** Reglas puras de la agenda de reservas del panel (docs/features/reservas.md S2 S6 S7 S8, ADR-012): una noche, una ventana, un cupo. */
+/** Reglas puras de la agenda de reservas del panel (docs/features/reservas.md S2 S6 S7 S8, ADR-012): una noche, una ventana, un cupo en mesas. */
 
 import { fechaDelBar, fechaMasDias } from "@/convex/_lib/viandas";
 
@@ -10,15 +10,17 @@ export type ReservaVista = {
   hora: string;
   inicioEn: number;
   personas: number;
+  /** Mesas que ocupa (guardadas al reservar). */
+  mesas: number;
   nombre: string;
   telefono: string;
   observaciones: string | null;
   estado: string;
 };
 
-/** Ocupación de la noche: lo que `reservasPanel:agenda` devuelve (`cupo` por noche, `ocupadas` personas). */
-export type NocheVista = { cupo: number; ocupadas: number };
-export type ResumenNoche = { ocupadas: number; cupo: number; libre: number; porcentaje: number };
+/** Ocupación de la noche en mesas: lo que `reservasPanel:agenda` devuelve (`mesas` totales, `mesasOcupadas`). */
+export type NocheVista = { mesas: number; mesasOcupadas: number };
+export type ResumenNoche = { mesasOcupadas: number; mesas: number; libres: number; porcentaje: number };
 export type AccionReserva = "llegada" | "noPresentada" | "cancelar";
 
 /** Día de hoy del bar ("YYYY-MM-DD"), en su zona horaria. */
@@ -31,14 +33,14 @@ export function moverDia(fecha: string, dias: number): string {
 }
 
 /** Ocupación 0–100 de la noche (para la barra); sin cupo, 0. */
-export function porcentajeOcupado(ocupadas: number, cupo: number): number {
-  if (cupo <= 0) return 0;
-  return Math.min(100, Math.round((ocupadas / cupo) * 100));
+export function porcentajeOcupado(ocupadas: number, mesas: number): number {
+  if (mesas <= 0) return 0;
+  return Math.min(100, Math.round((ocupadas / mesas) * 100));
 }
 
-/** Ocupado / cupo de la noche, con los lugares libres (nunca negativos) y el porcentaje de la barra. */
+/** Mesas ocupadas / total de la noche, con las libres (nunca negativas) y el porcentaje de la barra. */
 export function resumenDeNoche(n: NocheVista): ResumenNoche {
-  return { ocupadas: n.ocupadas, cupo: n.cupo, libre: Math.max(0, n.cupo - n.ocupadas), porcentaje: porcentajeOcupado(n.ocupadas, n.cupo) };
+  return { mesasOcupadas: n.mesasOcupadas, mesas: n.mesas, libres: Math.max(0, n.mesas - n.mesasOcupadas), porcentaje: porcentajeOcupado(n.mesasOcupadas, n.mesas) };
 }
 
 /** Las reservas de la noche por hora elegida; en la misma hora, el orden en que vienen (el de llegada). */
