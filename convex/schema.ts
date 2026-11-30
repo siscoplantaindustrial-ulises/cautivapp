@@ -324,6 +324,37 @@ export default defineSchema({
     .index("by_pago", ["pagoId"]),
 
   /**
+   * promos S1-S4 S6-S8 S10 S11 (ADR-013): an automatic promotion, always for the mesa channel and never
+   * stacked with another promo. `tipo`: `porcentaje` (`valor` 1-100), `monto` (`valor` = cents off EACH unit,
+   * same unit as prices) or `dosPorUno` (`valor` 0: every second unit of the same product is free).
+   * `alcance`: `producto` (`productIds`), `categoria` (`categoryIds`) or `cuenta` (any item). `vigenciaDesde`/
+   * `vigenciaHasta` are "YYYY-MM-DD" in the bar's `zonaHoraria`, both days inclusive; `dias` are weekdays
+   * (0 = domingo); `horaDesde`/`horaHasta` are "HH:MM" in the same zone, the end minute inclusive.
+   * `limiteUsos` (optional) caps the bonified UNITS over the whole validity; `usosUsados` counts them (T2).
+   * `estado` (S11): `borrador` -> `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`.
+   */
+  promos: defineTable({
+    nombre: v.string(),
+    tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno")),
+    valor: v.number(),
+    alcance: v.union(v.literal("producto"), v.literal("categoria"), v.literal("cuenta")),
+    productIds: v.optional(v.array(v.id("products"))),
+    categoryIds: v.optional(v.array(v.id("categories"))),
+    vigenciaDesde: v.string(),
+    vigenciaHasta: v.string(),
+    dias: v.array(v.number()),
+    horaDesde: v.string(),
+    horaHasta: v.string(),
+    limiteUsos: v.optional(v.number()),
+    usosUsados: v.number(),
+    estado: v.union(v.literal("borrador"), v.literal("activa"), v.literal("pausada"), v.literal("vencida")),
+    creadoPor: v.id("users"),
+    creadoEn: v.number(),
+    actualizadoPor: v.id("users"),
+    actualizadoEn: v.number(),
+  }).index("by_estado", ["estado"]),
+
+  /**
    * Carta (docs/features/carta-admin.md). Prices are integer cents > 0 (R1). `version`
    * counts edits by `actualizar`: an update that carries a stale version still wins but
    * reports `sobrescribio` (S14). `orden` is 1-based within its scope.

@@ -27,6 +27,7 @@ export const AUDIT_ENTIDADES = [
   "discounts",
   "configuracion",
   "reservations",
+  "promos",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -92,6 +93,14 @@ export const AUDIT_CATALOG = {
   "tables.unlinkReservation": { entidad: "tableSessions", motivoObligatorio: false },
   // reservas S10 (descuentos R6): the host's items at 100 %, one audit row per discount, with a fixed motivo.
   "discounts.host": { entidad: "discounts", motivoObligatorio: false },
+  // promos S11 (auditoria RF1: configuración): every create, edit and state change of a promo. `promos.expire` is
+  // also written by the system (no actor) when the validity ends.
+  "promos.create": { entidad: "promos", motivoObligatorio: false },
+  "promos.update": { entidad: "promos", motivoObligatorio: false },
+  "promos.activate": { entidad: "promos", motivoObligatorio: false },
+  "promos.pause": { entidad: "promos", motivoObligatorio: false },
+  "promos.resume": { entidad: "promos", motivoObligatorio: false },
+  "promos.expire": { entidad: "promos", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

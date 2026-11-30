@@ -651,6 +651,12 @@ export const copy = {
       "reservations.arrive": "Marcó la llegada de una reserva",
       "reservations.cancel": "Canceló una reserva",
       "reservations.noShow": "Marcó una reserva como no presentada",
+      "promos.create": "Creó una promo",
+      "promos.update": "Editó una promo",
+      "promos.activate": "Activó una promo",
+      "promos.pause": "Pausó una promo",
+      "promos.resume": "Reanudó una promo",
+      "promos.expire": "Venció una promo",
     },
     entidades: {
       memberships: "Personal",
@@ -669,6 +675,7 @@ export const copy = {
       discounts: "Descuentos",
       configuracion: "Configuración",
       reservations: "Reservas",
+      promos: "Promos",
     },
     claves: {
       email: "Email",
