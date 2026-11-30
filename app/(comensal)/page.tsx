@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { botonPrincipal } from "@/components/pagina-aviso";
+import { HoyPromos } from "@/components/promos/hoy-promos";
 import { HoyVianda } from "@/components/viandas/hoy-vianda";
 import { Logotipo } from "@/components/logotipo";
 import { Grabado } from "@/components/ornamentos/grabado";
@@ -14,8 +15,6 @@ import { currentBar } from "@/lib/brand/current";
  * viewport and the centering contract holds; the CTA moved from below the cards into the hero,
  * which pays for the taller photo.
  */
-const texto = "font-serif leading-snug text-text-muted italic text-[clamp(1rem,2.1dvh,1.25rem)]";
-
 function Seccion({ id, titulo, children }: { id: string; titulo: string; children: React.ReactNode }) {
   return (
     <section
@@ -69,7 +68,7 @@ export default function HoyPage() {
         <HoyVianda vacio={hoy.vianda.vacio} zona={bar.zonaHoraria} />
       </Seccion>
       <Seccion id="hoy-promos" titulo={hoy.promos.titulo}>
-        <p className={texto}>{hoy.promos.vacio}</p>
+        <HoyPromos textos={hoy.promos} />
       </Seccion>
     </div>
   );

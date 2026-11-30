@@ -96,6 +96,7 @@ import type * as panel from "../panel.js";
 import type * as personas from "../personas.js";
 import type * as products from "../products.js";
 import type * as promos from "../promos.js";
+import type * as promosPublicas from "../promosPublicas.js";
 import type * as recibos from "../recibos.js";
 import type * as reservas from "../reservas.js";
 import type * as reservasAvisos from "../reservasAvisos.js";
@@ -207,6 +208,7 @@ declare const fullApi: ApiFromModules<{
   personas: typeof personas;
   products: typeof products;
   promos: typeof promos;
+  promosPublicas: typeof promosPublicas;
   recibos: typeof recibos;
   reservas: typeof reservas;
   reservasAvisos: typeof reservasAvisos;

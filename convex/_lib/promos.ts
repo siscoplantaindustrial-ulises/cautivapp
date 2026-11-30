@@ -56,13 +56,22 @@ const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.sl
  * 23:00:59 and not at 23:01. A window never crosses midnight (`horaDesde` < `horaHasta`).
  */
 export function enFranja(p: Pick<PromoMotor, "vigenciaDesde" | "vigenciaHasta" | "dias" | "horaDesde" | "horaHasta">, ahora: number, zonaHoraria: string): boolean {
+  if (!esDiaDePromo(p, ahora, zonaHoraria)) return false;
+  const w = wallClock(ahora, zonaHoraria);
+  const minuto = w.h * 60 + w.mi;
+  return minuto >= minutos(p.horaDesde) && minuto <= minutos(p.horaHasta);
+}
+
+/**
+ * S12: whether `ahora` falls on a day the promo runs: the bar's calendar day (in `zonaHoraria`) is inside the
+ * validity and its weekday is in `dias`. The time window is NOT checked (the diner's Hoy lists all of today's promos).
+ */
+export function esDiaDePromo(p: Pick<PromoMotor, "vigenciaDesde" | "vigenciaHasta" | "dias">, ahora: number, zonaHoraria: string): boolean {
   const w = wallClock(ahora, zonaHoraria);
   const dos = (n: number) => String(n).padStart(2, "0");
   const fecha = `${w.y}-${dos(w.m)}-${dos(w.d)}`;
   if (fecha < p.vigenciaDesde || fecha > p.vigenciaHasta) return false;
-  if (!p.dias.includes(new Date(Date.UTC(w.y, w.m - 1, w.d)).getUTCDay())) return false;
-  const minuto = w.h * 60 + w.mi;
-  return minuto >= minutos(p.horaDesde) && minuto <= minutos(p.horaHasta);
+  return p.dias.includes(new Date(Date.UTC(w.y, w.m - 1, w.d)).getUTCDay());
 }
 
 /** Whether the promo covers the product (S1 alcance; S7: `cuenta` covers every item). */
