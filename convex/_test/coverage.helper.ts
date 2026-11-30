@@ -108,6 +108,9 @@ export const PUBLIC_LEVEL = [
   "cartaPublica:precio",
   "customers:currentPolicy",
   "pagosOnline:disponible",
+  // reservas: availability and the diner's own reservation, read with its token only.
+  "reservas:disponibilidad",
+  "reservas:porToken",
   "takeaway:estado",
   "takeaway:seguimiento",
   "recibos:porToken",
@@ -130,6 +133,9 @@ export const PUBLIC_LEVEL = [
  * each validates every input itself and returns only what the caller created.
  */
 export const PUBLIC_MUTATIONS = [
+  // reservas: booking without an account and cancelling with the link token.
+  "reservas:crear",
+  "reservas:cancelar",
   "mesas:solicitar",
   // llamar-mozo: guarded by the diner access token (sesionDelAcceso).
   "llamados:crear",

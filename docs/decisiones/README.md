@@ -17,3 +17,4 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 | 009 | Pago manual de mesa, un pago por pedido | Aceptada (enmendada por ADR-010) |
 | 010 | Pagos de mesa a nivel sesión y reservas de saldo | Aceptada |
 | 011 | Pago por personas e ítems: cobertura por ítem | Aceptada |
+| 012 | Reservas: cupo por franja, token y no presentada automática | Aceptada |

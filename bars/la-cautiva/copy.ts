@@ -449,6 +449,11 @@ export const copy = {
       "discounts.approve": "Aprobó un descuento",
       "discounts.reject": "Rechazó un descuento",
       "configuracion.discountLimits": "Cambió los límites de descuento",
+      "configuracion.reservas": "Cambió las franjas y ajustes de reservas",
+      "reservations.create": "Cargó una reserva telefónica",
+      "reservations.arrive": "Marcó la llegada de una reserva",
+      "reservations.cancel": "Canceló una reserva",
+      "reservations.noShow": "Marcó una reserva como no presentada",
     },
     entidades: {
       memberships: "Personal",
@@ -466,6 +471,7 @@ export const copy = {
       tableAccesses: "Accesos a mesas",
       discounts: "Descuentos",
       configuracion: "Configuración",
+      reservations: "Reservas",
     },
     claves: {
       email: "Email",

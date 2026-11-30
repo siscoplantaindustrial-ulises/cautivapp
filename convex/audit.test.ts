@@ -44,6 +44,7 @@ describe("S9: closed catalog", () => {
       [
         "bootstrap.owner",
         "configuracion.discountLimits",
+        "configuracion.reservas",
         "customers.anonymize",
         "discounts.apply",
         "discounts.approve",
@@ -58,6 +59,10 @@ describe("S9: closed catalog", () => {
         "payments.revision",
         "payments.revisionResolve",
         "products.priceChange",
+        "reservations.arrive",
+        "reservations.cancel",
+        "reservations.create",
+        "reservations.noShow",
         "roles.create",
         "roles.update",
         "salonSectors.configure",
