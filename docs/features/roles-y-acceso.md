@@ -36,6 +36,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 
 ## 6. Validaciones
 Email válido, rol existente, permisos dentro del catálogo.
+- Blindaje QA: el nombre visible de un rol es único en el bar sin importar mayúsculas ni espacios, y los nombres de los roles de sistema (p. ej. "Dueño") están reservados: crear o renombrar un rol con un nombre ya usado se rechaza con `CONFLICT`.
 
 ## 7. Permisos
 `users.manage` para personal; el cliente sobre sus propios datos. `payments.void` (pago-en-mesa) anula un cobro manual de mesa: lo tienen el encargado por defecto y el dueño (rol de sistema); el mozo no. Un rol `encargado` ya guardado no lo recibe solo: el dueño lo agrega editando el rol (R4b: solo `dueno` se sincroniza).

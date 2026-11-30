@@ -31,6 +31,7 @@ Envío a domicilio.
 
 ## 6. Validaciones
 Teléfono argentino válido; nombre 2–60 caracteres; franja dentro del horario y con la anticipación mínima.
+- Blindaje QA: guardar la configuración (`configuracion.takeAway`) y pausar o reanudar (`configuracion.takeAwayPausa`) dejan una fila de auditoría con `antes` y `despues`.
 
 ## 7. Permisos
 Público para pedir; `orders.read` y `orders.cancel` para el panel.

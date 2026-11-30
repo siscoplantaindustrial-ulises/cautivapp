@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import {
   aplicarOrden,
+  assertProductoSinPromo,
   getOrNotFound,
   ordenAlFinalDeCategoria,
   sobrescribio,
@@ -168,6 +169,7 @@ export const eliminar = authMutation({
   handler: async (ctx, { productId }) => {
     const product = await getOrNotFound(ctx, productId);
     if (await productoTieneVentas(ctx, productId)) throw accessError("CONFLICT");
+    await assertProductoSinPromo(ctx, productId);
     const groups = await ctx.db
       .query("modifierGroups")
       .withIndex("by_product", (q) => q.eq("productId", productId))

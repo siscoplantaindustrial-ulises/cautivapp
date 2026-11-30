@@ -212,6 +212,7 @@ function FormularioLimites({
               <input
                 className={campo}
                 inputMode="decimal"
+                maxLength={6}
                 placeholder={t.limites.sinTope}
                 value={f.porcentaje}
                 onChange={(e) => cambiar(f.rol, { porcentaje: e.target.value })}

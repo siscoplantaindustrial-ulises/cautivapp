@@ -45,6 +45,9 @@ describe("S9: closed catalog", () => {
         "bootstrap.owner",
         "configuracion.discountLimits",
         "configuracion.reservas",
+        "configuracion.takeAway",
+        "configuracion.takeAwayPausa",
+        "configuracion.viandas",
         "customers.anonymize",
         "discounts.apply",
         "discounts.approve",
@@ -92,6 +95,7 @@ describe("S9: closed catalog", () => {
         "tables.revokeAccess",
         "tables.unlinkReservation",
         "users.delete",
+        "viandas.priceChange",
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".

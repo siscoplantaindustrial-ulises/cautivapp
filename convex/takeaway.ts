@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
+import { audit } from "./_lib/audit";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
@@ -71,9 +72,15 @@ export const configuracion = authQuery({
 /** Writes the take away settings, creating the settings row with the bar defaults if missing. */
 async function escribir(ctx: MutationCtx, cambios: Partial<TakeAway>) {
   const row = await ctx.db.query("configuracion").first();
-  const takeAway = { ...(await getTakeAway(ctx)), ...cambios };
-  if (row === null) await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, takeAway });
-  else await ctx.db.patch(row._id, { takeAway });
+  const antes = await getTakeAway(ctx);
+  const takeAway = { ...antes, ...cambios };
+  let id;
+  if (row === null) id = await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, takeAway });
+  else {
+    await ctx.db.patch(row._id, { takeAway });
+    id = row._id;
+  }
+  return { id, antes, despues: takeAway };
 }
 
 export const guardarConfiguracion = authMutation({
@@ -86,11 +93,12 @@ export const guardarConfiguracion = authMutation({
   handler: async (ctx, args) => {
     const error = validarConfigTakeAway(args);
     if (error !== null) throw accessError("INVALID_INPUT", error);
-    await escribir(ctx, {
+    const { id, antes, despues } = await escribir(ctx, {
       horario: args.horario.map(({ dia, desde, hasta }) => ({ dia, desde, hasta })),
       preparacionMinutos: args.preparacionMinutos,
       anticipacionMinutos: args.anticipacionMinutos,
     });
+    await audit(ctx, { accion: "configuracion.takeAway", entidad: "configuracion", id, antes, despues });
   },
 });
 
@@ -238,6 +246,13 @@ export const cambiarPausa = authMutation({
   args: { pausado: v.boolean() },
   permission: "orders.cancel",
   handler: async (ctx, args) => {
-    await escribir(ctx, { pausado: args.pausado });
+    const { id, antes, despues } = await escribir(ctx, { pausado: args.pausado });
+    await audit(ctx, {
+      accion: "configuracion.takeAwayPausa",
+      entidad: "configuracion",
+      id,
+      antes: { pausado: antes.pausado },
+      despues: { pausado: despues.pausado },
+    });
   },
 });

@@ -193,7 +193,7 @@ export function FormularioPromo({
         </div>
         <label className={etiqueta}>
           {f.limite}
-          <input className={campo} inputMode="numeric" value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
+          <input className={campo} inputMode="numeric" maxLength={7} value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
           <span className="text-xs font-normal">{f.limiteAyuda}</span>
         </label>
       </div>

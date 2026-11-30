@@ -31,6 +31,7 @@ Stock por unidades (stock). Recetas.
 
 ## 6. Validaciones
 Nombre requerido; mínimo ≤ máximo en grupos; precio adicional ≥ 0; imagen jpg/png/webp hasta 5 MB.
+- Blindaje QA: eliminar un producto o una categoría que alguna promo no eliminada usa se rechaza con `CONFLICT` y un mensaje que nombra la promo (evita referencias fantasma).
 
 ## 7. Permisos
 `products.write` para editar; `products.availability` para agotado.

@@ -31,6 +31,7 @@ Envío a domicilio (el modelo no debe impedirlo).
 
 ## 6. Validaciones
 Cupo entero ≥ 1; cierre anterior a la primera franja de retiro; cantidad 1–10.
+- Blindaje QA: el precio de un plato admite hasta el mismo tope que la carta ($100.000.000), el cupo hasta 500 viandas y no puede haber dos platos con el mismo nombre el mismo día (sin importar mayúsculas ni espacios; `CONFLICT`). Guardar la franja de retiro y el cierre (`configuracion.viandas`) y cambiar el precio de un plato (`viandas.priceChange`) quedan auditados. Quitar un plato pide confirmación en el panel.
 
 ## 7. Permisos
 Cliente para pedir; `orders.read` para la lista; `products.write` para cargar menús.

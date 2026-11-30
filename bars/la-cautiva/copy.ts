@@ -737,6 +737,10 @@ export const copy = {
       "promos.resume": "Reanudó una promo",
       "promos.expire": "Venció una promo",
       "promos.delete": "Borró una promo",
+      "configuracion.takeAway": "Cambió la configuración de take away",
+      "configuracion.takeAwayPausa": "Pausó o reanudó take away",
+      "configuracion.viandas": "Cambió la franja y el cierre de viandas",
+      "viandas.priceChange": "Cambió el precio de un plato de vianda",
     },
     entidades: {
       memberships: "Personal",
@@ -756,6 +760,7 @@ export const copy = {
       configuracion: "Configuración",
       reservations: "Reservas",
       promos: "Promos",
+      viandaPlatos: "Platos de viandas",
     },
     claves: {
       email: "Email",

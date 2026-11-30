@@ -1,11 +1,13 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
+import { audit } from "./_lib/audit";
 import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_VIANDAS,
   type PlatoInput,
+  claveNombrePlato,
   fechaDelBar,
   fechaMasDias,
   fechaValida,
@@ -101,12 +103,26 @@ export const guardarConfiguracion = authMutation({
     const viandas = { cierre: args.cierre, retiro: { desde: args.retiro.desde, hasta: args.retiro.hasta } };
     const error = validarConfigViandas(viandas);
     if (error !== null) throw accessError("INVALID_INPUT", error);
+    const antes = await getViandas(ctx);
     const row = await ctx.db.query("configuracion").first();
-    if (row === null) await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, viandas });
-    else await ctx.db.patch(row._id, { viandas });
+    let id;
+    if (row === null) id = await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, viandas });
+    else {
+      await ctx.db.patch(row._id, { viandas });
+      id = row._id;
+    }
+    await audit(ctx, { accion: "configuracion.viandas", entidad: "configuracion", id, antes, despues: viandas });
     return null;
   },
 });
+
+/** A plato name already used by another plato of the day (case- and whitespace-insensitive). */
+function exigirNombreLibre(platos: Doc<"viandaPlatos">[], nombre: string, excluir?: Id<"viandaPlatos">) {
+  const clave = claveNombrePlato(nombre);
+  if (platos.some((p) => p._id !== excluir && claveNombrePlato(p.nombre) === clave)) {
+    throw accessError("CONFLICT", MENSAJES_VIANDAS.platoRepetido);
+  }
+}
 
 export const agregarPlato = authMutation({
   args: { fecha: v.string(), ...platoArgs },
@@ -114,8 +130,10 @@ export const agregarPlato = authMutation({
   handler: async (ctx, { fecha, ...input }) => {
     await exigirEditable(ctx, fecha);
     const plato = exigirPlato(input);
-    const menuId = (await menuDe(ctx, fecha))?._id ?? (await ctx.db.insert("viandaMenus", { fecha }));
-    const platos = await platosDe(ctx, menuId);
+    const existente = await menuDe(ctx, fecha);
+    const platos = existente === null ? [] : await platosDe(ctx, existente._id);
+    exigirNombreLibre(platos, plato.nombre);
+    const menuId = existente?._id ?? (await ctx.db.insert("viandaMenus", { fecha }));
     const orden = platos.length === 0 ? 0 : platos[platos.length - 1].orden + 1;
     return ctx.db.insert("viandaPlatos", { menuId, ...plato, reservados: 0, orden });
   },
@@ -141,7 +159,17 @@ export const editarPlato = authMutation({
     const actual = await platoEditable(ctx, platoId);
     const plato = exigirPlato(input);
     if (plato.cupo < actual.reservados) throw accessError("INVALID_INPUT", MENSAJES_VIANDAS.cupoMenorAPedidos(actual.reservados));
+    exigirNombreLibre(await platosDe(ctx, actual.menuId), plato.nombre, platoId);
     await ctx.db.replace(platoId, { menuId: actual.menuId, ...plato, reservados: actual.reservados, orden: actual.orden });
+    if (plato.precio !== actual.precio) {
+      await audit(ctx, {
+        accion: "viandas.priceChange",
+        entidad: "viandaPlatos",
+        id: platoId,
+        antes: { nombre: actual.nombre, precio: actual.precio },
+        despues: { nombre: plato.nombre, precio: plato.precio },
+      });
+    }
     return null;
   },
 });

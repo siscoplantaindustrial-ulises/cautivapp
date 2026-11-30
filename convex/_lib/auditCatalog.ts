@@ -28,6 +28,7 @@ export const AUDIT_ENTIDADES = [
   "configuracion",
   "reservations",
   "promos",
+  "viandaPlatos",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -103,6 +104,11 @@ export const AUDIT_CATALOG = {
   "promos.expire": { entidad: "promos", motivoObligatorio: false },
   // promos S14 (L10, L11b): a soft delete, with the promo as it was in `antes`.
   "promos.delete": { entidad: "promos", motivoObligatorio: false },
+  // panel QA (P15-P18): take away settings and pause, viandas franja/cierre, and a vianda plato price change.
+  "configuracion.takeAway": { entidad: "configuracion", motivoObligatorio: false },
+  "configuracion.takeAwayPausa": { entidad: "configuracion", motivoObligatorio: false },
+  "configuracion.viandas": { entidad: "configuracion", motivoObligatorio: false },
+  "viandas.priceChange": { entidad: "viandaPlatos", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

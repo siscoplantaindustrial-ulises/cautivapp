@@ -13,6 +13,7 @@ export const LIMITES_MSG = {
   rol: "Ese rol no existe.",
   repetido: "Cada rol puede figurar una sola vez.",
   porcentaje: "El porcentaje máximo tiene que estar entre 1 y 100.",
+  porcentajeDecimales: "El porcentaje máximo admite hasta 2 decimales.",
   monto: "El monto máximo tiene que ser un importe entero mayor a 0.",
 } as const;
 
@@ -57,6 +58,9 @@ export const guardarLimitesDescuento = authMutation({
       vistos.add(l.rol);
       if (l.porcentajeMax !== undefined && !(l.porcentajeMax >= 1 && l.porcentajeMax <= 100)) {
         throw accessError("INVALID_INPUT", LIMITES_MSG.porcentaje);
+      }
+      if (l.porcentajeMax !== undefined && Math.abs(l.porcentajeMax * 100 - Math.round(l.porcentajeMax * 100)) > 1e-6) {
+        throw accessError("INVALID_INPUT", LIMITES_MSG.porcentajeDecimales);
       }
       if (l.montoMax !== undefined && !(Number.isSafeInteger(l.montoMax) && l.montoMax > 0)) {
         throw accessError("INVALID_INPUT", LIMITES_MSG.monto);

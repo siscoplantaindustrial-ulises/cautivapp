@@ -1,4 +1,6 @@
 import { v } from "convex/values";
+import type { Id } from "./_generated/dataModel";
+import type { DatabaseReader } from "./_generated/server";
 import { audit } from "./_lib/audit";
 import { accessError, MESSAGES } from "./_lib/errors";
 import { assertCanGrant, assertNotHigher, roleView, validPermisos } from "./_lib/manage";
@@ -12,6 +14,18 @@ import { authMutation, authQuery } from "./_lib/wrappers";
  */
 
 const CLAVE = /^[a-z][a-z0-9_-]{1,31}$/;
+
+/** Case- and whitespace-insensitive key of a display name. */
+const claveNombre = (nombre: string) => nombre.trim().replace(/s+/g, " ").toLocaleLowerCase("es");
+
+/** Roles share one display name per bar (system roles included): the role picker must not repeat options. */
+async function assertNombreLibre(ctx: { db: DatabaseReader }, nombre: string, excluir?: Id<"roles">) {
+  const clave = claveNombre(nombre);
+  const roles = await ctx.db.query("roles").collect();
+  if (roles.some((r) => r._id !== excluir && claveNombre(r.nombre) === clave)) {
+    throw accessError("CONFLICT", "Ya existe un rol con ese nombre.");
+  }
+}
 
 function validNombre(raw: string): string {
   const nombre = raw.trim();
@@ -40,6 +54,7 @@ export const create = authMutation({
     const nombre = validNombre(args.nombre);
     const permisos = validPermisos(args.permisos);
     assertCanGrant(ctx, permisos);
+    await assertNombreLibre(ctx, nombre);
     const existing = await ctx.db
       .query("roles")
       .withIndex("by_clave", (q) => q.eq("clave", args.clave))
@@ -73,6 +88,7 @@ export const update = authMutation({
     const role = await ctx.db.get(args.roleId);
     if (role === null) throw accessError("NOT_FOUND");
     if (role.sistema) deny(ctx, "system_role", MESSAGES.systemRole, { targetId: role._id });
+    if (nombre !== undefined) await assertNombreLibre(ctx, nombre, role._id);
     assertNotHigher(ctx, rolePermissions(role), role._id);
     // Rule 3 also covers the holders: editing the role changes what they can do.
     // Every estado counts: an invitada can be activated and a desactivada reactivated.
