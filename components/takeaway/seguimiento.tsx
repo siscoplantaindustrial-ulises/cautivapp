@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { formatearPesos } from "@/lib/carta/dinero";
@@ -36,6 +36,17 @@ export function Seguimiento({ token, zona, recibo }: { token: string; zona: stri
   const ahora = useAhora();
   const [error, setError] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
+  // A second tap before the first settles must not fire the mutation again (blindaje-qa).
+  const pagoEnCurso = useRef(false);
+  const unaVez = async (accion: () => Promise<unknown>) => {
+    if (pagoEnCurso.current) return null;
+    pagoEnCurso.current = true;
+    try {
+      return await accion();
+    } finally {
+      pagoEnCurso.current = false;
+    }
+  };
 
   if (s === undefined) return <p className="text-text-muted">Cargando tu pedido…</p>;
   if (s === null) {
@@ -122,8 +133,8 @@ export function Seguimiento({ token, zona, recibo }: { token: string; zona: stri
       {po !== null && s.pago === "online" && s.estado !== "cancelado" && (
         <EstadoPagoOnline
           pagoOnline={po}
-          onReintentar={() => pagarOnline({ token })}
-          onPagarEnElLocal={() => pagarEnElLocal({ token })}
+          onReintentar={() => unaVez(() => pagarOnline({ token }))}
+          onPagarEnElLocal={() => unaVez(() => pagarEnElLocal({ token }))}
           mensajeError={mensajeDeError}
         />
       )}
@@ -142,6 +153,7 @@ export function Seguimiento({ token, zona, recibo }: { token: string; zona: stri
             type="button"
             disabled={cancelando}
             onClick={async () => {
+              if (cancelando) return;
               setCancelando(true);
               setError(null);
               try {

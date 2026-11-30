@@ -248,6 +248,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   }
 
   async function cancelarPagoMp(pagoMpId: string) {
+    if (cancelandoMp) return;
     setCancelandoMp(true);
     setError(null);
     try {
@@ -262,6 +263,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   }
 
   async function cancelarPedido(p: PedidoPropio) {
+    if (cancelando) return;
     setCancelando(true);
     setError(null);
     try {
@@ -361,7 +363,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       )}
 
       {vistaPago !== null && vistaPago.tipo !== "cargando" && (pagoMp === null || iniciado) && (
-        <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} />
+        <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} ocupado={ocupado || cancelandoMp} />
       )}
 
       {pedidoMozo !== null && (
@@ -388,7 +390,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
           <p role="status" className={`font-semibold ${resultado.tipo === "cobrado" ? "text-success" : "text-text-muted"}`}>
             {resultado.tipo === "cobrado" ? t.pedido.cobrado(resultado.total) : t.pedido.cancelado}
           </p>
-          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={() => setResultado(null)}>
+          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={() => setResultado(null)}>
             {t.pedido.listo}
           </button>
         </>
@@ -407,7 +409,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       )}
 
       {sinPagoEnCurso && pedidoMozo === null && pagoMp === null && vista.tipo === "pagable" && !abierto && (
-        <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} onClick={abrir}>
+        <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={abrir}>
           {t.boton}
         </button>
       )}
@@ -619,7 +621,7 @@ function Fila({ nombre, valor, fuerte = false }: { nombre: string; valor: string
   );
 }
 
-function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPago; total: string; iniciado: boolean; alTerminar: () => void }) {
+function EstadoDelPago({ vista, total, iniciado, alTerminar, ocupado }: { vista: VistaPago; total: string; iniciado: boolean; alTerminar: () => void; ocupado: boolean }) {
   switch (vista.tipo) {
     case "aprobado":
       return (
@@ -627,7 +629,7 @@ function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPag
           <p role="status" className="font-semibold text-success">
             {t.pago.aprobado(total)}
           </p>
-          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={alTerminar}>
+          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={alTerminar}>
             {t.pago.listo}
           </button>
         </>
@@ -639,7 +641,7 @@ function EstadoDelPago({ vista, total, iniciado, alTerminar }: { vista: VistaPag
           <p role="alert" className="font-semibold text-danger">
             {vista.tipo === "no_aprobado" ? t.pago.noAprobado : t.pago.noResponde}
           </p>
-          <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} onClick={alTerminar}>
+          <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={alTerminar}>
             {t.pago.reintentar}
           </button>
         </>

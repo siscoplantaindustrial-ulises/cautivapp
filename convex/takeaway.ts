@@ -32,6 +32,7 @@ import {
   normalizarNombre,
   normalizarTelefono,
   nuevoToken,
+  pedidoRepetido,
   pedidoPorToken,
   sinPagarAbiertos,
 } from "./_lib/takeawayPedido";
@@ -123,9 +124,19 @@ export const confirmar = publicMutation({
     if (!retiro.ok) {
       throw accessError(retiro.mensaje === MENSAJES_TAKE_AWAY.franjaInvalida ? "INVALID_INPUT" : "CONFLICT", retiro.mensaje);
     }
+    const armados = await armarItems(ctx, args.items, now);
+    // C2: a double tap returns the order just created instead of a second one.
+    const repetido = await pedidoRepetido(ctx, now, {
+      telefono,
+      pago,
+      loAntesPosible: args.retiro.tipo === "lo_antes_posible",
+      retiroEn: retiro.retiroEn,
+      items: armados,
+    });
+    if (repetido?.takeAway !== undefined) return { token: repetido.takeAway.token };
     if ((await sinPagarAbiertos(ctx, telefono)) >= LIMITE_SIN_PAGAR) throw accessError("CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
 
-    const items = await rutearItems(ctx, await armarItems(ctx, args.items, now));
+    const items = await rutearItems(ctx, armados);
     const token = nuevoToken();
     const id = await ctx.db.insert("orders", {
       canal: "takeaway",
@@ -192,6 +203,7 @@ export const cancelarPorCliente = publicMutation({
     if (order === null) throw accessError("NOT_FOUND");
     // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
     if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+    if (order.estado === "cancelado") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.yaCancelado);
     await assertCancelableSinProcesando(ctx, order);
     if (order.estado !== "pendiente") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.noCancelable);
     await cancelarPedidoImpago(ctx, order, MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente);

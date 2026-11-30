@@ -4,6 +4,7 @@ import type { DatabaseReader } from "../_generated/server";
 import { accessError } from "./errors";
 import { calcularPrecio } from "./precio";
 import { componerConDescuento } from "./promos";
+import { largoVisible } from "./texto";
 import { estaDisponible } from "./tiempo";
 
 /**
@@ -21,10 +22,13 @@ export const itemInput = v.object({
 export type ItemInput = typeof itemInput.type;
 
 export const NOTAS_MAX = 140;
+/** blindaje-qa C4: lines per order (a cart of hundreds of lines is never a real order). */
+export const LINEAS_MAX = 50;
 
 export const PEDIDO_MSG = {
   sinItems: "El pedido tiene que tener al menos un ítem.",
   cantidad: "La cantidad tiene que ser un número entero de 1 a 99.",
+  lineas: `El pedido puede tener hasta ${LINEAS_MAX} ítems. Dividilo en dos pedidos.`,
   notas: `Las notas tienen hasta ${NOTAS_MAX} caracteres.`,
   noDisponible: (nombre: string) => `"${nombre}" no está disponible.`,
   agotado: (nombre: string) => `"${nombre}" está agotado.`,
@@ -43,7 +47,7 @@ function validCantidad(cantidad: number): number {
 function validNotas(raw: string | undefined): string | undefined {
   const notas = raw?.trim();
   if (notas === undefined || notas === "") return undefined;
-  if (notas.length > NOTAS_MAX) throw accessError("INVALID_INPUT", PEDIDO_MSG.notas);
+  if (largoVisible(notas) > NOTAS_MAX) throw accessError("INVALID_INPUT", PEDIDO_MSG.notas);
   return notas;
 }
 
@@ -121,6 +125,7 @@ export async function armarItem(ctx: { db: DatabaseReader }, input: ItemInput, n
 /** Every item is validated before anything is written: one bad item fails the order. */
 export async function armarItems(ctx: { db: DatabaseReader }, inputs: readonly ItemInput[], now: number) {
   if (inputs.length === 0) throw accessError("INVALID_INPUT", PEDIDO_MSG.sinItems);
+  if (inputs.length > LINEAS_MAX) throw accessError("INVALID_INPUT", PEDIDO_MSG.lineas);
   const items: NuevoItem[] = [];
   for (const input of inputs) items.push(await armarItem(ctx, input, now));
   return items;

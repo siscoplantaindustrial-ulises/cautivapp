@@ -18,11 +18,16 @@ export const DEFAULT_TAKE_AWAY: TakeAway = { horario: [], pausado: false, prepar
 export const PASO_FRANJA_MS = 15 * 60_000;
 const MINUTO_MS = 60_000;
 const MINUTOS_MAX = 240;
+/** blindaje-qa P2: 7 days with a few franjas each; far above any real horario. */
+export const FRANJAS_MAX = 50;
 
 export const MENSAJES_TAKE_AWAY = {
   pausado: "El take away está pausado. Probá en un rato.",
   cerrado: "El take away está cerrado en este horario.",
+  sinTiempo: "Con la demora de preparación el pedido saldría después del cierre. Probá mañana o elegí otro horario.",
   franjaInvalida: "Elegí una franja de retiro válida.",
+  horarioRepetido: "Revisá el horario: hay franjas repetidas.",
+  horarioLargo: `El horario puede tener hasta ${FRANJAS_MAX} franjas.`,
   horarioInvalido: "Revisá el horario: cada franja necesita día y horas válidas (HH:MM) distintas.",
   minutosInvalidos: "Los minutos tienen que ser un número entero entre 1 y 240.",
 } as const;
@@ -35,10 +40,13 @@ function minutosValidos(n: number): boolean {
 
 /** Error message for an invalid configuration, or null when it is valid. */
 export function validarConfigTakeAway(c: Pick<TakeAway, "horario" | "preparacionMinutos" | "anticipacionMinutos">): string | null {
+  if (c.horario.length > FRANJAS_MAX) return MENSAJES_TAKE_AWAY.horarioLargo;
   for (const f of c.horario) {
     const ok = Number.isSafeInteger(f.dia) && f.dia >= 0 && f.dia <= 6 && HORA.test(f.desde) && HORA.test(f.hasta) && f.desde !== f.hasta;
     if (!ok) return MENSAJES_TAKE_AWAY.horarioInvalido;
   }
+  const vistas = new Set(c.horario.map((f) => `${f.dia}|${f.desde}|${f.hasta}`));
+  if (vistas.size !== c.horario.length) return MENSAJES_TAKE_AWAY.horarioRepetido;
   if (!minutosValidos(c.preparacionMinutos) || !minutosValidos(c.anticipacionMinutos)) return MENSAJES_TAKE_AWAY.minutosInvalidos;
   return null;
 }
@@ -104,7 +112,14 @@ export function resolverRetiro(
 ): { ok: true; retiroEn: number } | { ok: false; mensaje: string } {
   if (cfg.pausado) return { ok: false, mensaje: MENSAJES_TAKE_AWAY.pausado };
   if (!abiertoEn(nowMs, zona, cfg.horario)) return { ok: false, mensaje: MENSAJES_TAKE_AWAY.cerrado };
-  if (retiro.tipo === "lo_antes_posible") return { ok: true, retiroEn: nowMs + cfg.preparacionMinutos * MINUTO_MS };
+  if (retiro.tipo === "lo_antes_posible") {
+    const retiroEn = nowMs + cfg.preparacionMinutos * MINUTO_MS;
+    // C5: never promise a pickup when the bar is already closed (or the day is over) by then.
+    if (!abiertoEn(retiroEn, zona, cfg.horario) || retiroEn >= proximoCierre(nowMs, zona, cierreDia)) {
+      return { ok: false, mensaje: MENSAJES_TAKE_AWAY.sinTiempo };
+    }
+    return { ok: true, retiroEn };
+  }
   if (franjasDeRetiro(nowMs, zona, cierreDia, cfg).includes(retiro.en)) return { ok: true, retiroEn: retiro.en };
   return { ok: false, mensaje: MENSAJES_TAKE_AWAY.franjaInvalida };
 }

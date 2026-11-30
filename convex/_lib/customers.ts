@@ -1,6 +1,7 @@
 import type { Doc } from "../_generated/dataModel";
 import { accessError } from "./errors";
 import { PRIVACY_POLICY_VERSION } from "./privacy";
+import { normalizarTelefono } from "./takeawayPedido";
 
 /** Placeholder name of an anonymized customer (R7). */
 export const ANONYMIZED_NAME = "Cliente anonimizado";
@@ -14,10 +15,11 @@ export function validNombre(raw: string): string {
   return nombre;
 }
 
-/** Digits with an optional leading `+`, spaces, dashes and parentheses; 5 to 20 characters. */
+/** Digits with an optional leading `+`, spaces, dashes and parentheses; 5 to 20 characters and a valid Argentine number with area code. */
 export function validTelefono(raw: string): string {
   const telefono = raw.trim();
-  if (!PHONE.test(telefono)) throw accessError("INVALID_INPUT");
+  // C8: the same rule take-away, viandas and reservas apply, so a saved phone is always usable.
+  if (!PHONE.test(telefono) || normalizarTelefono(telefono) === null) throw accessError("INVALID_INPUT");
   return telefono;
 }
 

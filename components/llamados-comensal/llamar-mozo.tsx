@@ -44,7 +44,11 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
-  const v = validarTextoOtro(texto);
+  // Characters as the person sees them (an emoji is 1), like the server; `validarTextoOtro` counts UTF-16 units.
+  const base = validarTextoOtro(texto);
+  const usados = [...base.texto].length;
+  const v = { ...base, usados, restantes: TEXTO_MAX - usados, valido: base.texto !== "" && usados <= TEXTO_MAX };
+  const [quitando, setQuitando] = useState(false);
   const ahora = useAhora();
   const pendientes = ahora === null ? [] : llamadosVisibles(propios ?? [], ahora);
 
@@ -70,11 +74,15 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
   }
 
   async function quitar(llamadoId: Id<"waiterCalls">) {
+    if (quitando) return;
+    setQuitando(true);
     setAviso(null);
     try {
       await cancelar({ qrId, token, llamadoId });
     } catch (e) {
       setAviso(mensajeDeLlamado(e));
+    } finally {
+      setQuitando(false);
     }
   }
 
@@ -106,7 +114,7 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
         >
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-text-muted">
             ¿Qué necesitás?
-            <input className={campo} value={texto} onChange={(e) => setTexto(e.target.value)} aria-describedby="llamar-mozo-contador" />
+            <input className={campo} value={texto} maxLength={TEXTO_MAX * 2} onChange={(e) => setTexto(e.target.value)} aria-describedby="llamar-mozo-contador" />
           </label>
           <p id="llamar-mozo-contador" className={`text-sm ${v.restantes < 0 ? "text-danger" : "text-text-muted"}`}>
             {v.usados}/{TEXTO_MAX}
@@ -130,7 +138,7 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
                 <span className={insigniaAcento}>{textoEstado(l.estado as EstadoLlamado)}</span>
               </div>
               {l.estado === "activo" && (
-                <button type="button" className={botonPeligro} onClick={() => void quitar(l._id)}>
+                <button type="button" className={botonPeligro} disabled={quitando} onClick={() => void quitar(l._id)}>
                   Cancelar
                 </button>
               )}

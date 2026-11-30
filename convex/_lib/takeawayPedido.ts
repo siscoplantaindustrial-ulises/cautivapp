@@ -18,6 +18,7 @@ export const MENSAJES_PEDIDO_TAKE_AWAY = {
   nombre: `Ingresá un nombre de ${NOMBRE_MIN} a ${NOMBRE_MAX} caracteres.`,
   telefono: "Ingresá un teléfono argentino válido, con código de área.",
   limite: `Ya hay ${LIMITE_SIN_PAGAR} pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.`,
+  yaCancelado: "Este pedido ya está cancelado.",
   noCancelable: "El bar ya aceptó tu pedido. Para cancelarlo, comunicate con el bar.",
   canceladoPorCliente: "Cancelado por el cliente",
 } as const;
@@ -65,6 +66,42 @@ export function normalizarTelefono(telefono: string): string | null {
   }
   // Area codes start with 1, 2 or 3; 0800 and similar are not personal numbers.
   return /^[1-3]\d{9}$/.test(d) ? `+54${d}` : null;
+}
+
+/** How long an identical order from the same phone counts as a double tap (C2). */
+const REPETIDO_MS = 30_000;
+
+/** Order of a line, ignoring ids: the same cart always yields the same signature. */
+function firmaDeItems(items: ReadonlyArray<{ productId: unknown; variantes: ReadonlyArray<{ opcionId: unknown }>; cantidad: number; notas?: string }>): string {
+  return items
+    .map((i) => JSON.stringify([i.productId, i.variantes.map((x) => x.opcionId), i.cantidad, i.notas ?? null]))
+    .sort()
+    .join("|");
+}
+
+/**
+ * C2: the order this same phone just confirmed with the same cart and pickup (a double tap
+ * or a retry), or null. Only a recent, still-pending order counts, so reordering later works.
+ */
+export async function pedidoRepetido(
+  ctx: { db: DatabaseReader },
+  now: number,
+  nuevo: { telefono: string; pago: "al_retirar" | "online"; loAntesPosible: boolean; retiroEn: number; items: Parameters<typeof firmaDeItems>[0] },
+) {
+  const firma = firmaDeItems(nuevo.items);
+  const orders = await ctx.db
+    .query("orders")
+    .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", nuevo.telefono))
+    .collect();
+  for (const o of orders) {
+    const t = o.takeAway;
+    if (t === undefined || o.estado !== "pendiente" || now - o._creationTime > REPETIDO_MS) continue;
+    if (t.pago !== nuevo.pago || t.loAntesPosible !== nuevo.loAntesPosible) continue;
+    if (!nuevo.loAntesPosible && t.retiroEn !== nuevo.retiroEn) continue;
+    const items = await ctx.db.query("orderItems").withIndex("by_order", (q) => q.eq("orderId", o._id)).collect();
+    if (firmaDeItems(items) === firma) return o;
+  }
+  return null;
 }
 
 /** R4: an unguessable tracking token (128 random bits, hex). */
