@@ -102,9 +102,14 @@ async function devolverUsos(ctx: Ctx, promoId: Id<"promos">, unidades: number) {
 }
 
 /**
- * S6 (L3c): pairs of the 2x1 promos of the session, recomputed from the live items. Every live unit that a 2x1 counted is
- * numbered in load order (`_creationTime`) per product; the even-numbered ones are free. An item that is paid, covered by
- * a payment by items, or won by another promo keeps what it has (it still counts as a unit). `usosUsados` follows the change.
+ * S6 (L3c) R4: pairs of the 2x1 promos of the session, recomputed from the live items after a void. Every live unit that a
+ * 2x1 counted (`promosDosPorUno`) is numbered in load order (`_creationTime`) per product; the even-numbered ones are free.
+ * Only the PARITY is recomputed, among units that were loaded under that promo, and with the values stored in the snapshots
+ * (`nombre`, `tipo` "dosPorUno", `valor` 0): the promo as it is today is never read for `tipo`/`valor`/`alcance`/`estado`/window,
+ * so editing, pausing or expiring it later changes nothing. A promo that is no longer `activa` still recomputes the parity
+ * (it reflects what was loaded). An item that is paid, covered by a payment by items, or won by another promo keeps what it has
+ * (it still counts as a unit). The snapshot values come from any item of the session that carries one (a voided one too); with
+ * none, the unit cannot become free. `usosUsados` follows the change and stays within 0..`limiteUsos`.
  */
 export async function recontarDosPorUno(ctx: Ctx, sessionId: Id<"tableSessions">): Promise<void> {
   const filas = await itemsDeSesion(ctx.db, sessionId);
@@ -114,8 +119,9 @@ export async function recontarDosPorUno(ctx: Ctx, sessionId: Id<"tableSessions">
   const cobrados = await pedidosCobrados(ctx.db, filas);
   const cubiertos = new Set((await coberturasActivas(ctx.db, sessionId)).map((c) => c.itemId));
   for (const promoId of promoIds) {
-    const p = await ctx.db.get(promoId);
-    if (p === null) continue;
+    // The stored values of this promo (R4), from the snapshots loaded under it.
+    const base = filas.map((f) => f.item.promo).find((p) => p?.promoId === promoId && p.tipo === "dosPorUno");
+    if ((await ctx.db.get(promoId)) === null) continue;
     const grupos = new Map<Id<"products">, Doc<"orderItems">[]>();
     for (const i of vivos) if (i.promosDosPorUno?.includes(promoId) === true) grupos.set(i.productId, [...(grupos.get(i.productId) ?? []), i]);
     for (const grupo of grupos.values()) {
@@ -123,15 +129,19 @@ export async function recontarDosPorUno(ctx: Ctx, sessionId: Id<"tableSessions">
       let previas = 0;
       for (const item of grupo) {
         const propio = item.promo?.promoId === promoId;
-        if ((item.promo === undefined || propio) && !cobrados.has(item.orderId) && !cubiertos.has(item._id)) {
+        const guardado = propio ? item.promo! : base;
+        if (guardado !== undefined && (item.promo === undefined || propio) && !cobrados.has(item.orderId) && !cubiertos.has(item._id)) {
           const actual = (await ctx.db.get(promoId))!;
           const propias = propio ? item.promo!.unidadesBonificadas : 0;
           const restantes = actual.limiteUsos === undefined ? Infinity : Math.max(0, actual.limiteUsos - actual.usosUsados + propias);
-          const nuevo = descuentosPorUnidad(p, item.precioUnitario, item.cantidad, previas, restantes);
+          const nuevo = descuentosPorUnidad({ tipo: "dosPorUno", valor: 0 }, item.precioUnitario, item.cantidad, previas, restantes);
           const antes = propio ? item.promo!.descuentoPorUnidad : [];
           if (nuevo.length !== antes.length || nuevo.some((d, k) => d !== antes[k])) {
             const bonificadas = nuevo.filter((d) => d > 0).length;
-            await ctx.db.patch(item._id, { promo: suma(nuevo) > 0 ? snapshot(p, nuevo) : undefined });
+            const total = suma(nuevo);
+            await ctx.db.patch(item._id, {
+              promo: total > 0 ? { ...guardado, descuentoPorUnidad: nuevo, descuentoTotal: total, unidadesBonificadas: bonificadas } : undefined,
+            });
             await ctx.db.patch(promoId, { usosUsados: Math.max(0, actual.usosUsados - propias + bonificadas) });
           }
         }
