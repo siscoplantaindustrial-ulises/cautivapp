@@ -18,3 +18,4 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 | 010 | Pagos de mesa a nivel sesión y reservas de saldo | Aceptada |
 | 011 | Pago por personas e ítems: cobertura por ítem | Aceptada |
 | 012 | Reservas: cupo por franja, token y no presentada automática | Aceptada |
+| 013 | Promos: motor puro, sin acumulación, 2x1 por unidades | Aceptada |

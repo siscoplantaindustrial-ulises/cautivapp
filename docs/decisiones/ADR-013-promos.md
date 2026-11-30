@@ -1,0 +1,40 @@
+# ADR-013: Promos, motor puro, sin acumulación y 2x1 por unidades
+
+Estado: aceptada, 30/11/2026. Decisiones del dueño: L2 de `odd/tasks/promos.md`; del agente: L3 (el dueño puede cambiarlas). Alcance de esta etapa (T1): modelo, motor y panel de datos. Aplicar promos a los pedidos es T2.
+
+## Contexto
+promos (docs/features/promos.md) aplica descuentos automáticos por día, horario y producto, solo en mesa (pedido del comensal y comanda del mozo). El riesgo es regalar producto sin verlo (dinero mal calculado sin error visible), así que la regla de precio tiene que ser una función pura y testeable (R1).
+
+## Problema
+1. Dónde y cómo se decide qué promo gana, con qué reloj.
+2. Qué pasa cuando hay varias promos, y cuando además hay un descuento puntual del personal.
+3. Cómo se aparea un 2x1 y cómo se cuenta el tope de usos.
+4. Cómo evitar que un mal armado regale producto.
+
+## Decisión
+**Motor puro (`convex/_lib/promos.ts`).** `evaluarPromo` no lee la base: recibe las promos candidatas, el ítem (producto, categoría, precio unitario, cantidad), el instante de carga, la zona horaria del bar y las unidades previas de ese producto que un 2x1 ya contó. Devuelve la promo ganadora con el descuento de cada unidad, o `null`. Los pedidos (T2) leen y escriben; el motor decide.
+
+**Hora del bar.** Día de la semana, ventana horaria y vigencia se evalúan en `configuracion.zonaHoraria` con `wallClock` de `_lib/tiempo.ts`, al momento de cargar el ítem (R3). El día es el día calendario del bar (no se corre con `cierreDia`). La vigencia es `AAAA-MM-DD` desde/hasta, ambos días incluidos. La ventana es por minuto y el extremo final es inclusivo (L3e): 20:00–23:00 aplica de 20:00:00 a 23:00:59, a las 22:59 aplica y a las 23:01 no. La ventana no cruza la medianoche (`horaDesde` < `horaHasta`); una promo de madrugada se carga como dos.
+
+**Sin acumulación (S3, L3a/b).** Nunca se combinan dos promos; no existe `acumulable`. Entre las aplicables gana la de mayor beneficio en dinero sobre ese ítem (suma del descuento de todas sus unidades, ya con el tope de usos). Empate: la más antigua (`creadoEn`) y, si coincide, el id menor, así el resultado no depende del orden de lectura. Solo compiten las `activa`, dentro de su franja, con usos disponibles y con beneficio mayor a 0.
+
+**Con el descuento del personal (S4).** La promo se aplica primero; el descuento puntual va sobre el precio con promo. `componerConDescuento` calcula el descuento del personal con `montoDescuento` (`_lib/totales.ts`, redondeo al centavo más cercano) sobre el subtotal ya promocionado, topeado en lo que queda. Así se reusa el redondeo de descuentos-puntuales. Un ítem con la bonificación 100 % del anfitrión no recibe promo (S10): `itemSinPromo` lo detecta en los descuentos `aplicado` de origen `anfitrion` y el motor acepta `bonificadoAnfitrion` (L3f: el ítem devuelve su uso).
+
+**2x1 (S6, L3c).** Mismo producto: de cada 2 unidades, la segunda es gratis. Dentro de un ítem de `cantidad` n, con `previas` unidades ya contadas en la sesión, es gratis la unidad cuyo número (previas + k + 1) es par. Una sola unidad sin par no tiene promo. Anular una unidad y recontar el par es responsabilidad de T2, que ya tiene la sesión.
+
+**Tope en unidades (S8, L3d).** `limiteUsos` cuenta unidades bonificadas en toda la vigencia (una unidad con descuento o una gratis cuenta 1). `usosUsados` es un contador guardado en la promo (T2 lo incrementa de forma atómica en la misma mutation que crea el ítem). Con tope alcanzado no aplica; con tope parcial se bonifican solo las unidades que quedan, las primeras primero, y el beneficio comparado es el real.
+
+**Dinero.** Centavos enteros, igual que los precios. `porcentaje` 1–100 (redondeo al centavo más cercano, por unidad), `monto` es lo que se descuenta de cada unidad (nunca más que su precio), `dosPorUno` guarda `valor` 0.
+
+**Panel (`convex/promos.ts`, permiso `promos.manage`).** Crear deja `borrador`. Transiciones (S11): `borrador` → `activa` → `pausada` ↔ `activa`; `activa` → `vencida`; el resto devuelve `INVALID_TRANSITION`. No se activa ni reanuda una promo cuya vigencia ya terminó (`CONFLICT`) y una `vencida` no se edita. Validaciones: nombre, porcentaje 1–100, monto entero positivo, productos/categorías existentes, fechas válidas con vigencia coherente, días 0–6, horario coherente y tope entero positivo. **Aviso al guardar**: `superpuesta` (otra promo no vencida comparte producto, día, horario y vigencia) y `regala` (una unidad queda en 0); se devuelven pero no bloquean. **Vista previa** (`vistaPreviaPromo`): precio de una y de dos unidades con y sin promo por cada producto alcanzado, y los mismos avisos, sin guardar.
+
+**Vencida automática.** Al activar (o al cambiar `vigenciaHasta` de una activa) se programa `promos:vencer` para la medianoche del bar posterior al último día, como `reservas:vencer`; si la vigencia se extendió, espera al nuevo fin. El motor ignora una promo fuera de vigencia, así que el cron solo mantiene verdadero el estado guardado. Una promo vencida no altera pedidos donde ya se aplicó (R4): T2 guarda un snapshot en el ítem.
+
+## Alternativas descartadas
+- Acumular promos o con el descuento del personal sobre el precio de lista: el dueño pidió que nunca se acumulen entre sí y que el descuento vaya sobre el precio con promo (L2).
+- Beneficio por porcentaje en vez de dinero: un monto fijo puede ganarle a un porcentaje con otro precio; se compara dinero (L3b).
+- Cron que barre vencidas: se prefirió una función programada por promo, exacta y sin barrer filas.
+
+## Consecuencias
+- T2 evalúa el motor en cada carga de ítem de mesa, guarda el snapshot y suma `usosUsados` en la misma transacción.
+- Auditoría: crear, editar y cada cambio de estado escriben una fila en `auditLog` en la misma transacción (`promos.create`, `promos.update`, `promos.activate`, `promos.pause`, `promos.resume`, `promos.expire`, entidad `promos`, con `antes` y `después`). El vencimiento automático escribe `promos.expire` sin actor.
