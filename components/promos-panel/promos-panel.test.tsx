@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import { laCautiva } from "@/bars/la-cautiva";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
+import type { EstadoPromo } from "@/convex/_lib/promos";
+import { textoGuardar } from "@/lib/promos-panel/etiquetas";
 import { EtiquetaPromo } from "./etiqueta-promo";
 import { AvisosPromo, VistaPrevia } from "./formulario-promo";
+import { AccionesPromo, type Confirmacion } from "./pantalla-promos";
 
 const t = laCautiva.copy.promosPanel;
 
@@ -89,5 +92,57 @@ describe("la promo en la cuenta (RF2, S12)", () => {
   it("la etiqueta suelta", () => {
     expect(renderToStaticMarkup(<EtiquetaPromo promo={{ nombre: "X", descuento: 5000 }} texto={t.etiqueta} />)).toContain("Promo X −$ 50");
     expect(renderToStaticMarkup(<EtiquetaPromo texto={t.etiqueta} />)).toBe("");
+  });
+});
+
+describe("acciones de la promo (S11 L10, S14)", () => {
+  const render = (estado: EstadoPromo, confirmando: Confirmacion = null) =>
+    renderToStaticMarkup(
+      <AccionesPromo estado={estado} t={t} pendiente={false} confirmando={confirmando} onPedir={() => {}} onPausarReanudar={() => {}} onVencer={() => {}} onBorrar={() => {}} onEditar={() => {}} />,
+    );
+
+  it.each(["borrador", "activa", "pausada", "vencida"] as const)("la acción Borrar aparece en el estado %s", (estado) => {
+    expect(render(estado)).toContain(`>${t.acciones.borrar}<`);
+  });
+
+  it("no hay ninguna acción Activar, en ningún estado", () => {
+    for (const estado of ["borrador", "activa", "pausada", "vencida"] as const) expect(render(estado)).not.toMatch(/Activar/);
+    expect(Object.keys(t.acciones)).not.toContain("activar");
+  });
+
+  it("conserva pausar, vencer, reanudar y editar según el estado", () => {
+    const activa = render("activa");
+    expect(activa).toContain(`>${t.acciones.pausar}<`);
+    expect(activa).toContain(`>${t.acciones.vencer}<`);
+    expect(activa).toContain(`>${t.acciones.editar}<`);
+    const pausada = render("pausada");
+    expect(pausada).toContain(`>${t.acciones.reanudar}<`);
+    expect(pausada).not.toContain(`>${t.acciones.pausar}<`);
+    const vencida = render("vencida");
+    expect(vencida).not.toContain(`>${t.acciones.editar}<`);
+    expect(vencida).not.toContain(`>${t.acciones.reanudar}<`);
+  });
+
+  it("borrar pide confirmación en español antes de borrar; vencer sigue con la suya", () => {
+    const borrar = render("pausada", "borrar");
+    expect(borrar).toContain(t.acciones.confirmarBorrar);
+    expect(borrar).toContain(`>${t.acciones.siBorrar}<`);
+    expect(borrar).toContain(`>${t.acciones.volver}<`);
+    expect(borrar).not.toContain(`>${t.acciones.borrar}<`);
+    const vencer = render("activa", "vencer");
+    expect(vencer).toContain(t.acciones.confirmarVencer);
+    expect(vencer).toContain(`>${t.acciones.si}<`);
+    expect(vencer).not.toContain(t.acciones.confirmarBorrar);
+  });
+});
+
+describe("el botón de guardar dice que la promo sale activa (L10)", () => {
+  it("alta o borrador heredado: Guardar y activar; editar activa o pausada: solo guarda los cambios", () => {
+    expect(t.formulario.guardar).toBe("Guardar y activar");
+    expect(textoGuardar(t.formulario, null)).toBe("Guardar y activar");
+    expect(textoGuardar(t.formulario, "borrador")).toBe("Guardar y activar");
+    expect(textoGuardar(t.formulario, "activa")).toBe(t.formulario.guardarCambios);
+    expect(textoGuardar(t.formulario, "pausada")).toBe(t.formulario.guardarCambios);
+    expect(t.formulario.guardada).toContain("activa");
   });
 });

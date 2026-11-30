@@ -21,6 +21,7 @@ export const vigentes = publicQuery({
       .withIndex("by_estado", (q) => q.eq("estado", "activa"))
       .collect();
     const deHoy = activas
+      .filter((p) => p.eliminada !== true)
       .filter((p) => esDiaDePromo(p, ahora, zonaHoraria))
       .filter((p) => p.limiteUsos === undefined || p.usosUsados < p.limiteUsos)
       .sort((a, b) => a.horaDesde.localeCompare(b.horaDesde) || a.creadoEn - b.creadoEn);

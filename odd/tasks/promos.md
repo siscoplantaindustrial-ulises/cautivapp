@@ -15,8 +15,9 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
 - S8. Usage limit. Owner (L2): "Unidades bonificadas en toda la vigencia; al llegar al tope deja de aplicar".
 - S9. Stored result and expiry. R4: "Una promo vencida no altera pedidos donde ya se aplicó." RF2: "Ver qué promo se aplicó en cada ítem."
 - S10. Anfitrión. R5: "Ítems del anfitrión bonificados no reciben promos. El beneficio del anfitrión ya existe (reservas, descuento del 100 % por ítem con `origen: anfitrion`)."
-- S11. Validation, states and errors. Validaciones: "Vigencia coherente; porcentaje 1–100." Estados: "`borrador` → `activa` → `pausada` ↔ `activa`; `activa` → `vencida`." Errores: "Promos en conflicto mal configuradas: aviso al guardar." Riesgos: "Configuración errónea que regala producto: vista previa al guardar."
+- S11. Validation, states and errors. Validaciones: "Vigencia coherente; porcentaje 1–100." Estados (rewritten by L10): saving a new promo activates it at once. Owner (L10): "una vez que se le da guardar quiero que se active automaticamente, no me sirve meter un paso mas para activarlas". Resulting flow: `activa` → `pausada` ↔ `activa`; `activa` → `vencida`. Editing keeps the current state (L11a). Superseded: "`borrador` → `activa` → `pausada` ↔ `activa`; `activa` → `vencida`." Errores: "Promos en conflicto mal configuradas: aviso al guardar." Riesgos: "Configuración errónea que regala producto: vista previa al guardar."
 - S12. What the diner sees. Owner (L2): "Promos vigentes en la sección de Hoy, que ya existe vacía". The diner sees nothing else: no Promos screen, no label in the carta, and no per-item promo in the diner's bill. Existing Hoy copy: "Hoy no hay promos cargadas."
+- S14. Deleting a promo (L10). Owner: "no se pueden borrar las promos, no esta esa opcion". A promo can be deleted from the panel in any state. After that it disappears from the panel and from Hoy and never applies again. Items that already have it keep their snapshot (R4), and the deletion is audited (L11b).
 - S13. Out of scope: "Cupones de código público." Take-away, viandas, a separate diner Promos screen, and promo labels in the carta (L2).
 
 ## Tasks
@@ -24,10 +25,11 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1-S4, S6-S8, S10, S11 | Backend core: `promos` schema; a pure engine (`convex/_lib/promos.ts`) that picks the winning promo per item in the bar's time zone (percent, amount, 2x1, scopes producto/categoría/cuenta, days, window, validity, usage limit); CRUD and state mutations behind `promos.manage` with validation, a conflict warning and a save preview; automatic `vencida`. ADR-013. gentle-ai-worker. Risk: item 6 (wrong money with no visible error) | T1 commit (verified, L5) |
-| T2 | S2-S10 | Apply at load: diner orders and waiter comandas in the mesa channel evaluate the engine when an item is created; store a promo snapshot on the item; count usage atomically; discounts apply on the promo price; anfitrión items lose the promo; bill, payment by items and receipt totals stay consistent. gentle-ai-worker. Risk: item 3 (shared cuenta and descuentos totals), item 4 (usage counter) | T2 commit (independent verify pending: verifier network failure, L6) |
+| T2 | S2-S10 | Apply at load: diner orders and waiter comandas in the mesa channel evaluate the engine when an item is created; store a promo snapshot on the item; count usage atomically; discounts apply on the promo price; anfitrión items lose the promo; bill, payment by items and receipt totals stay consistent. gentle-ai-worker. Risk: item 3 (shared cuenta and descuentos totals), item 4 (usage counter) | 35e2968 + F1 fix commit (verified, L6, L9) |
 | T3 | S1, S9, S11 | Panel UI `/panel/promos`: list by state, create and edit form, save preview and conflict warning, state actions, nav enabled; staff see the applied promo per item in the waiter and panel bill (RF2). gentle-ai-worker | T3 commit (L7) |
 | T4 | S12 | Diner Hoy: the promos section lists the active promos for today, with the existing empty state. gentle-ai-worker | T4 commit (L8) |
-| T5 | S1-S13 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker | |
+| T6 | S11, S14 | Owner feedback (L10): save activates, and promos can be deleted in any state. Backend, panel UI, Hoy, engine exclusion, audit, tests and ADR-013 together. gentle-ai-worker | T6 commit (L12) |
+| T5 | S1-S14 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker |T5 close commit (L14) |
 
 ## Log
 
@@ -100,3 +102,27 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
     - `npx vitest run`: 152 files, 2427 tests passed. `npx tsc --noEmit` exits 0.
     - Playwright webServer build OK. `npx playwright test e2e/entradas.spec.ts`: 18 passed, with the spec unchanged.
     - Parent spot check: 84 tests passed.
+- L9. T2 independent verify, rerun after the owner chose "Sí, correlo de nuevo".
+  - Passes S2–S10 and S12, with no blockers. It confirmed the writer's S5 claim: the four `orderItems` inserts are `comandas.ts:123`, `orders.ts:53/72` and `takeaway.ts:135`, and no diner mutation creates table items.
+  - F1 (major): the 2x1 recount used the promo's current definition, which broke R4.
+    - Fix: the recount only recomputes parity among the units loaded under that promo, using their snapshot values. It never adds a promo, never refreshes `nombre`/`valor`, and still runs when the promo is paused, expired or edited (ADR-013). 9 tests were added.
+    - Evidence: RED 1 failed, 28 passed; GREEN 29 passed. `npx vitest run`: 152 files, 2436 tests passed. `npx tsc --noEmit` is clean. Parent spot check: 64 tests passed.
+  - F2 and F3 were accepted and documented in ADR-013:
+    - Items covered by a payment by items keep their promo (pre-existing).
+    - Voiding the anfitrión discount does not restore the promo.
+- L10. Owner feedback after the phone test (30/11/2026):
+  - "1- no se pueden borrar las promos, no esta esa opcion"
+  - "2- una vez que se le da guardar quiero que se active automaticamente, no me sirve meter un paso mas para activarlas"
+- L11. Agent decisions on L10:
+  - (a) `crear` stores the promo as `activa` and schedules its expiry. `actualizar` keeps the current state: a promo the owner paused stays paused. A legacy `borrador`, if any exists, becomes `activa` when saved.
+  - (b) Delete is a soft delete. The promo is marked deleted, hidden from every list and from Hoy, ignored by the engine and by voids and recounts, and audited as `promos.delete`. This keeps item snapshots and usage history intact.
+- L12. T6 done.
+  - Save activates: `crear` stores `activa` and schedules `vencer`. `crear` now rejects a promo whose validity already ended, with CONFLICT `vigenciaTerminada` (a writer addition, so a promo is never born expired). `actualizar` keeps the current state, except a legacy `borrador`, which becomes `activa`. The panel has no Activar step. The save button reads "Guardar y activar" for a new promo and "Guardar cambios" when editing.
+  - Delete: `promos:eliminar` soft-deletes a promo in any state and writes `promos.delete`. A deleted promo is excluded from listar, obtener (NOT_FOUND), the warnings, the preview, the engine and Hoy. `vencer` ignores it, and voids still work from snapshots. Each card has "Borrar" with a "¿Seguro?" confirmation.
+  - Evidence:
+    - No RED was observed for the new tests; they were written after the implementation. 44 existing tests went red because they assumed `crear` → `borrador`; they were updated as described in the writer's report.
+    - `npx vitest run`: 152 files, 2470 tests passed. `npx tsc --noEmit` is clean.
+    - Playwright webServer build OK. `e2e/promos.spec.ts`: 4 passed.
+    - Parent spot check: 189 tests passed, tsc=0.
+- L13. Owner phone retest and delivery authorization (30/11/2026): "todo anda 10 puntos, hace commits, push, pr, merge. etc". Delivery plan: T5 docs close, then chained PRs (1 T1, 2 T2 plus F1, 3 T3, 4 T4, 5 T6 plus T5 docs), each targeting main and merged in order with merge commits once CI `checks` passes.
+- L14. T5 docs close: docs/features/promos.md rewritten to built behavior with "Cómo probar (dueño)" (S1-S14); notes updated in descuentos-puntuales, cuenta-en-vivo, pago-por-items, comandas-mozo, carta-publica, reservas (anfitrión), producto (decision recorded, pending row removed) and modelo-datos (`promos`, `orderItems.promo`, `promosDosPorUno`). README: promos Hecho, queue note leaves only carta-admin, Mermaid node `:::hecho`, dependencias.svg re-rendered with mermaid-cli. UI strings taken from `bars/la-cautiva/copy.ts` and the log.

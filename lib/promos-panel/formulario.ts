@@ -153,10 +153,11 @@ export const alternar = <T>(xs: readonly T[], x: T): T[] => (xs.includes(x) ? xs
 // ------------------------------------------------------------------ estados (S11)
 
 /** Acción del panel sobre el estado de una promo: a qué estado lleva. */
-export type AccionEstado = "activar" | "pausar" | "reanudar" | "vencer";
+export type AccionEstado = "pausar" | "reanudar" | "vencer";
 
 const ACCIONES: Record<EstadoPromo, readonly { accion: AccionEstado; destino: EstadoPromo }[]> = {
-  borrador: [{ accion: "activar", destino: "activa" }],
+  // Legacy only (L10): nothing creates a `borrador` any more; saving it from the form activates it, so it has no action here.
+  borrador: [],
   activa: [
     { accion: "pausar", destino: "pausada" },
     { accion: "vencer", destino: "vencida" },
@@ -165,7 +166,7 @@ const ACCIONES: Record<EstadoPromo, readonly { accion: AccionEstado; destino: Es
   vencida: [],
 };
 
-/** S11: solo las transiciones que el servidor permite (`borrador`→`activa`→`pausada`↔`activa`; `activa`→`vencida`). */
+/** S11: las acciones de estado del panel: `activa`→`pausada`↔`activa`, `activa`→`vencida`. No hay "activar": guardar activa (L10). */
 export const accionesDeEstado = (estado: EstadoPromo) => ACCIONES[estado];
 
 /** Una `vencida` no se edita (el servidor devuelve CONFLICT). */

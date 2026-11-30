@@ -117,3 +117,21 @@ describe("S12: promosPublicas:vigentes", () => {
     expect(await listar(f)).toHaveLength(cantidad);
   });
 });
+
+describe("S14: una promo borrada no aparece en Hoy", () => {
+  it("activa y de hoy, pero borrada: no se lista; la otra sí", async () => {
+    const { f, ipa } = await conCarta();
+    await insertar(f, ipa, { nombre: "Borrada", eliminada: true, eliminadaEn: 5, eliminadaPor: f.users.dueno });
+    await insertar(f, ipa, { nombre: "Viva", creadoEn: 2 });
+    reloj(ar("2026-11-17T12:00"));
+    expect((await listar(f)).map((p) => p.nombre)).toEqual(["Viva"]);
+  });
+  it("borrada con la mutación pública del panel deja de listarse", async () => {
+    const { f, ipa } = await conCarta();
+    const id = await insertar(f, ipa);
+    reloj(ar("2026-11-17T12:00"));
+    expect(await listar(f)).toHaveLength(1);
+    await f.as("dueno").mutation(makeFunctionReference<"mutation">("promos:eliminar"), { promoId: id });
+    expect(await listar(f)).toEqual([]);
+  });
+});

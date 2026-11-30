@@ -59,6 +59,6 @@ Ninguna.
 - **Pantallas**:
   - `/carta`: salto rápido por categoría. Un agotado se ve tachado con la marca "Agotado" y no abre el plato (S13).
   - `/carta/[id]`: variantes (radio si el máximo es 1, casillas si no) y total pedido al servidor. Con el plato agotado, las opciones quedan deshabilitadas. Exporta `instant = false` porque la navegación del comensal lee la URL y una ruta con id variable no tiene página prerenderizada.
-  - `/` (Hoy): secciones de vianda del día y promos en estado vacío. La sección de próximo show no aparece hasta que shows cargue uno; viandas y promos llenan las suyas.
+  - `/` (Hoy): secciones de vianda del día y promos. Promos (promos T4) lista las vigentes de hoy con su beneficio, a qué aplican, la franja y "solo en el salón" (`promosPublicas:vigentes`, sin sesión); sin ninguna muestra "Hoy no hay promos cargadas." La sección de próximo show no aparece hasta que shows cargue uno; viandas llena la suya. La carta no lleva rótulos de promo.
 - **Sin conexión (§9)**: si no se cargó nada, aparece el mensaje "Sin conexión" con el botón "Reintentar", que recarga la página. Si ya se cargó, aparece un aviso de que los precios pueden no estar al día. El aviso usa la misma regla de gracia que el banner del personal (`useAvisoConexion`).
 - **QR**: `/panel/qr` (`products.read`) muestra un QR imprimible de `<origen>/carta`. El origen se toma del navegador. Al imprimir queda solo la tarjeta, en negro sobre blanco. Usa la dependencia `qrcode`.

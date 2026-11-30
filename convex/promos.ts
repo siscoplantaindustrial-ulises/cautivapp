@@ -21,7 +21,9 @@ import { authMutation, authQuery, internalRecordMutation } from "./_lib/wrappers
 /**
  * promos, panel side (docs/features/promos.md S1 S11, ADR-013). Everything needs `promos.manage`.
  * The engine lives in `_lib/promos.ts`; T2 applies promos to orders. Every create, edit and state change
- * writes an audit row (`promos.*` in `_lib/auditCatalog.ts`), in the same transaction.
+ * writes an audit row (`promos.*` in `_lib/auditCatalog.ts`), in the same transaction. A promo is created `activa`
+ * (L10/L11a: saving activates). Deleting is a soft delete (`eliminada`, S14/L11b): the row stays for the snapshots and the
+ * usage counts of the items that hold it, but every list, the engine and Hoy ignore it and nothing can change it.
  */
 
 const tipoV = v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"));
@@ -80,6 +82,12 @@ const vista = (p: Doc<"promos">) => ({
   actualizadoEn: p.actualizadoEn,
 });
 
+/** S14: a deleted promo does not exist for the panel, the engine or Hoy. */
+const viva = (p: Doc<"promos"> | null): Doc<"promos"> => {
+  if (p === null || p.eliminada === true) throw accessError("NOT_FOUND");
+  return p;
+};
+
 const unicos = <T extends string>(xs: readonly T[] | undefined) => (xs === undefined ? undefined : [...new Set(xs)]);
 
 /**
@@ -117,7 +125,7 @@ async function productosDelBar(ctx: QueryCtx): Promise<ProductoPromo[]> {
 
 /** The warnings (never blocking) of a promo about to be saved against the others still alive. */
 async function avisosDe(ctx: QueryCtx, entrada: EntradaPromo, excluir?: Id<"promos">) {
-  const otras = (await ctx.db.query("promos").collect()).filter((p) => p._id !== excluir && p.estado !== "vencida");
+  const otras = (await ctx.db.query("promos").collect()).filter((p) => p._id !== excluir && p.estado !== "vencida" && p.eliminada !== true);
   return avisosPromo(
     entrada,
     otras.map((p) => ({ ...p, id: p._id })),
@@ -150,7 +158,10 @@ export const listar = authQuery({
   permission: "promos.manage",
   handler: async (ctx, args) => {
     const todas = args.estado === undefined ? await ctx.db.query("promos").collect() : await ctx.db.query("promos").withIndex("by_estado", (q) => q.eq("estado", args.estado!)).collect();
-    return todas.sort((a, b) => b._creationTime - a._creationTime).map(vista);
+    return todas
+      .filter((p) => p.eliminada !== true)
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .map(vista);
   },
 });
 
@@ -158,59 +169,70 @@ export const obtener = authQuery({
   args: { promoId: v.id("promos") },
   permission: "promos.manage",
   handler: async (ctx, args) => {
-    const p = await ctx.db.get(args.promoId);
-    if (p === null) throw accessError("NOT_FOUND");
-    return vista(p);
+    return vista(viva(await ctx.db.get(args.promoId)));
   },
 });
 
-/** S1 S11: creates a `borrador`. Returns the id and the (non-blocking) warnings. */
+/**
+ * S1 S11 (L10, L11a): saving activates: the promo is stored `activa` and its automatic `vencida` is scheduled. One whose
+ * last day has already passed is rejected (it would be born expired). Returns the id and the (non-blocking) warnings.
+ */
 export const crear = authMutation({
   args: campos,
   permission: "promos.manage",
   handler: async (ctx, args) => {
     const n = await normalizar(ctx, args);
-    const avisos = await avisosDe(ctx, n);
+    const { zonaHoraria } = await getConfiguracion(ctx);
     const now = Date.now();
+    if (now >= finDeVigencia(n.vigenciaHasta, zonaHoraria)) throw accessError("CONFLICT", MENSAJES_PROMO.vigenciaTerminada);
+    const avisos = await avisosDe(ctx, n);
     const id = await ctx.db.insert("promos", {
       ...n,
       usosUsados: 0,
-      estado: "borrador",
+      estado: "activa",
       creadoPor: ctx.user._id,
       creadoEn: now,
       actualizadoPor: ctx.user._id,
       actualizadoEn: now,
     });
     await audit(ctx, { accion: "promos.create", entidad: "promos", id, antes: null, despues: vista((await ctx.db.get(id))!) });
+    await programarVencimiento(ctx, (await ctx.db.get(id))!);
     return { id, avisos };
   },
 });
 
-/** S11: edits the fields (not the state nor the uses). A `vencida` promo is not edited. */
+/**
+ * S11: edits the fields (not the uses) and keeps the state: a `pausada` promo stays `pausada`. A legacy `borrador` (no
+ * longer produced) becomes `activa` when saved (L11a). A `vencida` promo is not edited; a deleted one is NOT_FOUND.
+ */
 export const actualizar = authMutation({
   args: { promoId: v.id("promos"), ...campos },
   permission: "promos.manage",
   handler: async (ctx, { promoId, ...args }) => {
-    const p = await ctx.db.get(promoId);
-    if (p === null) throw accessError("NOT_FOUND");
+    const p = viva(await ctx.db.get(promoId));
     if (p.estado === "vencida") throw accessError("CONFLICT", MENSAJES_PROMO.vencidaNoSeEdita);
     const n = await normalizar(ctx, args);
+    const { zonaHoraria } = await getConfiguracion(ctx);
+    const activaAhora = p.estado === "borrador";
+    if (activaAhora && Date.now() >= finDeVigencia(n.vigenciaHasta, zonaHoraria)) throw accessError("CONFLICT", MENSAJES_PROMO.vigenciaTerminada);
     const avisos = await avisosDe(ctx, n, promoId);
-    await ctx.db.patch(promoId, { ...n, actualizadoPor: ctx.user._id, actualizadoEn: Date.now() });
+    await ctx.db.patch(promoId, { ...n, ...(activaAhora ? { estado: "activa" as const } : {}), actualizadoPor: ctx.user._id, actualizadoEn: Date.now() });
     const despues = (await ctx.db.get(promoId))!;
     await audit(ctx, { accion: "promos.update", entidad: "promos", id: promoId, antes: vista(p), despues: vista(despues) });
-    if (p.estado === "activa" && p.vigenciaHasta !== n.vigenciaHasta) await programarVencimiento(ctx, despues);
+    if (despues.estado === "activa" && (activaAhora || p.vigenciaHasta !== n.vigenciaHasta)) await programarVencimiento(ctx, despues);
     return { id: promoId, avisos };
   },
 });
 
-/** S11: `borrador` -> `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`. Any other change is rejected. */
+/**
+ * S11: `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`. Any other change is rejected. `borrador` -> `activa`
+ * stays allowed only for legacy rows (nothing creates a `borrador` any more). A deleted promo is NOT_FOUND.
+ */
 export const cambiarEstado = authMutation({
   args: { promoId: v.id("promos"), estado: estadoV },
   permission: "promos.manage",
   handler: async (ctx, args) => {
-    const p = await ctx.db.get(args.promoId);
-    if (p === null) throw accessError("NOT_FOUND");
+    const p = viva(await ctx.db.get(args.promoId));
     if (!transicionPermitida(p.estado, args.estado)) throw accessError("INVALID_TRANSITION", MENSAJES_PROMO.transicion);
     if (args.estado === "activa") {
       const { zonaHoraria } = await getConfiguracion(ctx);
@@ -221,6 +243,22 @@ export const cambiarEstado = authMutation({
     await audit(ctx, { accion: ACCION_ESTADO[`${p.estado}>${args.estado}`], entidad: "promos", id: p._id, antes: vista(p), despues: vista(despues) });
     if (args.estado === "activa") await programarVencimiento(ctx, despues);
     return vista(despues);
+  },
+});
+
+/**
+ * S14 (L10, L11b): soft delete, in any state. Marks the promo `eliminada` (who and when), keeps the row so the snapshots
+ * and usage counts of the items that hold it stay valid, and writes `promos.delete` with the promo as it was in `antes`.
+ * The already scheduled `vencer` is neutralized there (it ignores a deleted promo). Deleting twice is NOT_FOUND.
+ */
+export const eliminar = authMutation({
+  args: { promoId: v.id("promos") },
+  permission: "promos.manage",
+  handler: async (ctx, args) => {
+    const p = viva(await ctx.db.get(args.promoId));
+    await ctx.db.patch(p._id, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
+    await audit(ctx, { accion: "promos.delete", entidad: "promos", id: p._id, antes: vista(p), despues: null });
+    return null;
   },
 });
 
@@ -244,7 +282,7 @@ export const vencer = internalRecordMutation({
   table: "promos",
   handler: async (ctx) => {
     const p = await ctx.db.get(ctx.record._id as Id<"promos">);
-    if (p === null || p.estado !== "activa") return null;
+    if (p === null || p.eliminada === true || p.estado !== "activa") return null;
     const { zonaHoraria } = await getConfiguracion(ctx);
     const fin = finDeVigencia(p.vigenciaHasta, zonaHoraria);
     const now = Date.now();

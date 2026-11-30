@@ -109,19 +109,26 @@ describe("S11: transiciones de estado", () => {
     await expect(c.f.as("encargado").mutation(promos.cambiarEstado, { promoId: id, estado: "activa" })).rejects.toMatchObject({ data: { code: "FORBIDDEN" } });
     expect((await auditoria(c.f)).map((x) => x.accion)).toEqual(["promos.create"]);
   });
-  it("activar una promo cuya vigencia ya terminó se rechaza (también al reanudar)", async () => {
+  it("reanudar una promo cuya vigencia ya terminó se rechaza (y un legacy borrador también)", async () => {
     const c = await conCarta();
-    const { id } = await crear(c, { vigenciaDesde: "2026-10-01", vigenciaHasta: "2026-11-16" });
+    const { id } = await crear(c);
+    await c.f.t.run((ctx) => ctx.db.patch(id, { estado: "pausada", vigenciaDesde: "2026-10-01", vigenciaHasta: "2026-11-16" }));
     await rechazada(c.f, () => cambiar(c, id, "activa"), "CONFLICT", MENSAJES_PROMO.vigenciaTerminada);
-    await c.f.t.run((ctx) => ctx.db.patch(id, { estado: "pausada" }));
+    await c.f.t.run((ctx) => ctx.db.patch(id, { estado: "borrador" }));
     await rechazada(c.f, () => cambiar(c, id, "activa"), "CONFLICT", MENSAJES_PROMO.vigenciaTerminada);
   });
-  it("el último día de la vigencia todavía se puede activar", async () => {
+  it("L10: crear una promo cuya vigencia ya terminó se rechaza y no guarda nada", async () => {
+    const c = await conCarta();
+    await rechazada(c.f, () => c.f.as("dueno").mutation(promos.crear, entrada(c, { vigenciaDesde: "2026-10-01", vigenciaHasta: "2026-11-16" })), "CONFLICT", MENSAJES_PROMO.vigenciaTerminada);
+    expect(await auditoria(c.f)).toEqual([]);
+  });
+  it("el último día de la vigencia todavía se puede crear (y queda activa)", async () => {
     const c = await conCarta();
     const { id } = await crear(c, { vigenciaDesde: "2026-11-01", vigenciaHasta: "2026-11-17" });
+    expect((await filas(c.f))[0]).toMatchObject({ _id: id, estado: "activa" });
     vi.setSystemTime(ar("2026-11-17T23:59"));
-    await cambiar(c, id, "activa");
-    expect((await filas(c.f))[0].estado).toBe("activa");
+    const otra = await crear(c, { nombre: "Otra", vigenciaDesde: "2026-11-01", vigenciaHasta: "2026-11-17" });
+    expect((await filas(c.f)).find((x) => x._id === otra.id)).toMatchObject({ estado: "activa" });
   });
 });
 
@@ -129,7 +136,7 @@ describe("S11: vencida automática al terminar la vigencia (en la hora del bar)"
   const activa = async (over: Record<string, unknown> = {}) => {
     const c = await conCarta();
     const { id } = await crear(c, { vigenciaDesde: "2026-11-01", vigenciaHasta: "2026-11-17", ...over });
-    await cambiar(c, id, "activa");
+    // L10: saving already activates; nothing to switch on.
     return { c, id };
   };
   const correr = (c: Carta, id: Id<"promos">) => c.f.t.mutation(promos.vencer, { recordId: id });

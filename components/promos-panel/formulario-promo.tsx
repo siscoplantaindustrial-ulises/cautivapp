@@ -11,7 +11,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { alternar, convertirPromo, formDePromo, formVacio, type FormPromo, type ValorPromo } from "@/lib/promos-panel/formulario";
-import { textoEjemplo } from "@/lib/promos-panel/etiquetas";
+import { textoEjemplo, textoGuardar } from "@/lib/promos-panel/etiquetas";
 import type { PromoFila } from "./pantalla-promos";
 
 type Textos = BarCopy["promosPanel"];
@@ -95,7 +95,7 @@ export function FormularioPromo({
       await cargarVista(r.valor);
       const res = promo === null ? await crear(conIds(r.valor)) : await actualizar({ promoId: promo.id, ...conIds(r.valor) });
       setAvisos(res.avisos);
-      setHecho(promo === null ? f.guardada : f.actualizada);
+      setHecho(promo === null || promo.estado === "borrador" ? f.guardada : f.actualizada);
     } catch (err) {
       setError(mensajeDeError(err, mensajes));
     } finally {
@@ -202,7 +202,7 @@ export function FormularioPromo({
       <AvisosPromo avisos={avisos} t={t} />
       <div className="flex flex-wrap gap-3">
         <button type="submit" className={botonPrincipal} disabled={pendiente}>
-          {pendiente ? f.guardando : f.guardar}
+          {pendiente ? f.guardando : textoGuardar(f, promo?.estado ?? null)}
         </button>
         <button type="button" className={botonSecundario} disabled={pendiente} onClick={verVista}>
           {f.verVistaPrevia}

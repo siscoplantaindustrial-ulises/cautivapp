@@ -62,6 +62,7 @@ describe("S9: closed catalog", () => {
         "products.priceChange",
         "promos.activate",
         "promos.create",
+        "promos.delete",
         "promos.expire",
         "promos.pause",
         "promos.resume",

@@ -37,6 +37,7 @@ Un solo modelo de pedido con tres canales:
 | Viandas | Solo retiro por ahora. Pago online o al retirar. | Dueño |
 | Take away | Pago online o al retirar. | Dueño |
 | Descuentos puntuales | El dueño le dice al mozo cuánto; el mozo lo carga con motivo y "autorizado por". Sin tope por defecto; límite por rol configurable, apagado. El dueño recibe aviso de cada uno. | Dueño + revisión |
+| Promos | Automáticas por día, horario y producto, solo en mesa (comanda del mozo y pedido del comensal). Nunca se acumulan entre sí (gana la mayor); con un descuento puntual sí: primero la promo. 2x1 del mismo producto; límite de usos en unidades bonificadas; guardar activa al instante; se pueden borrar. El comensal las ve en Hoy. | Dueño, 30/11/2026 |
 | Propina | Opcional al pagar, registrada aparte de la venta. | Dueño |
 | Fotos | La carta arranca sin fotos; se suman con el trabajo de 3D. | Dueño |
 | Facturación | La app no emite facturas. El recibo es un comprobante interno de pago. | Dueño |
@@ -52,7 +53,6 @@ Ninguna se resuelve con supuestos durante la implementación. Mientras estén ab
 | Viandas | Hora de cierre de pedidos, cupos, franjas de retiro | viandas |
 | Take away | Tiempo de preparación y anticipación mínima | take-away |
 | Puntos | Tasa de suma, premios, vencimiento | puntos |
-| Promos | Si se acumulan entre sí y con descuentos | promos |
 | Sectores | Sectores del salón y de producción (cocina, barra, otros) | mesas-y-sesiones, cocina-y-barra |
 | Caja | Turnos reales | caja-diaria |
 | Efectivo | Quién puede registrar y corregir cobros | pago-en-mesa, caja-diaria |
