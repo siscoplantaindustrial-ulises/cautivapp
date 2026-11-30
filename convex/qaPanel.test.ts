@@ -907,7 +907,7 @@ describe("PANEL pedidos take away", () => {
     await expectRejectedUnchanged(f, () => dueno(f).mutation(fn.taGuardarConfig, args), "INVALID_INPUT");
   });
 
-  it("BUG: el horario de take away acepta miles de franjas repetidas (sin tope) y revienta el tamaño del documento de configuración", async () => {
+  it("el horario de take away rechaza miles de franjas repetidas (tope) para no reventar el documento de configuración", async () => {
     const f = await setup();
     const horario = Array.from({ length: 5000 }, () => ({ dia: 1, desde: "10:00", hasta: "11:00" }));
     await expect(dueno(f).mutation(fn.taGuardarConfig, { horario, preparacionMinutos: 10, anticipacionMinutos: 10 })).rejects.toMatchObject({
@@ -1256,13 +1256,13 @@ describe("PANEL reservas", () => {
     }
   });
 
-  it("BUG: bajar las mesas de la noche por debajo de lo ya reservado se acepta y deja la agenda con más mesas ocupadas que totales", async () => {
+  it("bajar las mesas de la noche por debajo de lo ya reservado se rechaza (la agenda no queda con más mesas ocupadas que totales)", async () => {
     const f = await listo();
     for (let i = 0; i < 6; i += 1) await crear(f, { personas: 2, nombre: `Cliente ${i}`, telefono: `11 5555-${2000 + i}` });
     await expectRejectedUnchanged(f, () => f.as("encargado").mutation(rp.guardarConfiguracion, { ...CONFIG, mesas: 2 }), "CONFLICT");
   });
 
-  it("BUG: achicar la ventana horaria deja reservas confirmadas fuera del nuevo horario sin avisar ni rechazar", async () => {
+  it("achicar la ventana horaria con reservas confirmadas fuera del nuevo horario se rechaza", async () => {
     const f = await listo();
     await crear(f, { hora: "21:30" });
     await expectRejectedUnchanged(f, () => f.as("encargado").mutation(rp.guardarConfiguracion, { ...CONFIG, desde: "20:00", hasta: "21:00" }), "CONFLICT");

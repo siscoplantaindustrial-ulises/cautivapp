@@ -16,7 +16,7 @@ import { authMutation, authQuery } from "./_lib/wrappers";
 const CLAVE = /^[a-z][a-z0-9_-]{1,31}$/;
 
 /** Case- and whitespace-insensitive key of a display name. */
-const claveNombre = (nombre: string) => nombre.trim().replace(/s+/g, " ").toLocaleLowerCase("es");
+const claveNombre = (nombre: string) => nombre.trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
 
 /** Roles share one display name per bar (system roles included): the role picker must not repeat options. */
 async function assertNombreLibre(ctx: { db: DatabaseReader }, nombre: string, excluir?: Id<"roles">) {

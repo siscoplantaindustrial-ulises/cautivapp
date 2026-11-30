@@ -413,7 +413,9 @@ describe("S1 S2 Mis mesas: listing, opening and closing", () => {
   it("closing a table with balance needs a motivo; with it, the table closes and the diner access dies", async () => {
     const s = await escena();
     const { f, mesa3, sessionId, qr } = s;
-    await con10000(s);
+    const { items } = await con10000(s);
+    // Consumed (listo) items are real balance; unprepared ones are voided on close (S7).
+    for (const it of items) await f.as("cocina").mutation(api.prepararItem, { itemId: it._id, estado: "listo" });
     const diner = await unirse(f, qr, sessionId, "dispositivo-a-0001");
     expect(await f.t.query(api.estadoAcceso, diner)).toEqual({ estado: "activo" });
     await rechazado(f, () => f.as("mozo").mutation(api.cerrar, { sessionId }), "INVALID_INPUT", MSG.saldo);
@@ -479,6 +481,23 @@ describe("S1 S2 Mis mesas: listing, opening and closing", () => {
     expect((await s.f.as("cocina").query(api.cola, {})).pedidos.map((p) => p._id)).toContain(o);
     await cerrarConMotivo(s);
     expect((await s.f.as("cocina").query(api.cola, {})).pedidos.map((p) => p._id)).not.toContain(o);
+  });
+
+  it("a table whose only balance is unprepared items closes without motivo: they are voided first (S7)", async () => {
+    const s = await escena();
+    const { orden } = await con10000(s);
+    await s.f.as("mozo").mutation(api.cerrar, { sessionId: s.sessionId });
+    expect((await sesionDe(s.f, s.sessionId))!.estado).toBe("cerrada");
+    expect((await itemsDe(s.f, orden)).map((i) => i.anulado)).toEqual([true, true]);
+  });
+
+  it("real consumed balance still needs a motivo even when other items would be voided", async () => {
+    const s = await escena();
+    const { orden, items } = await con10000(s);
+    await s.f.as("cocina").mutation(api.prepararItem, { itemId: items[1]._id, estado: "listo" });
+    await rechazado(s.f, () => s.f.as("mozo").mutation(api.cerrar, { sessionId: s.sessionId }), "INVALID_INPUT", MSG.saldo);
+    expect((await sesionDe(s.f, s.sessionId))!.estado).toBe("abierta");
+    expect((await itemsDe(s.f, orden)).map((i) => i.anulado)).toEqual([false, false]);
   });
 
   it("closing a table voids its unprepared items with motivo 'mesa cerrada' and an audit row; prepared ones stay and the total follows (S7)", async () => {

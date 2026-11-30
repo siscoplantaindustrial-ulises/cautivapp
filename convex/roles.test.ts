@@ -29,6 +29,15 @@ describe("roles:create (S15, R3)", () => {
     expect(row).toMatchObject({ nombre: "Barista", permisos: ["orders.read"], sistema: false });
   });
 
+  it("name uniqueness ignores case and collapses whitespace, but not the letter s", async () => {
+    const f = await setup();
+    const d = f.as("dueno");
+    await d.mutation(create, { clave: "casa", nombre: "Casa", permisos: [] });
+    await d.mutation(create, { clave: "cassa", nombre: "Cassa", permisos: [] });
+    await d.mutation(create, { clave: "extra", nombre: "Mozo extra", permisos: [] });
+    await expectRejectedUnchanged(f, d.mutation(create, { clave: "extra2", nombre: "Mozo  extra", permisos: [] }), "CONFLICT", "Ya existe un rol con ese nombre.");
+  });
+
   it("INVALID_INPUT: key format, empty name, permission outside the catalog", async () => {
     const f = await setup();
     const d = f.as("dueno");

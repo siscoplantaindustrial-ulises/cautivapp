@@ -117,9 +117,6 @@ export const cerrar = authMutation({
     if (antes.estado !== "abierta") throw accessError("INVALID_TRANSITION", MESAS_MSG.cerrada);
     // pago-en-mesa (L4): never close with an active hold or a payment in progress.
     await asegurarSinPagoEnCurso(ctx.db, antes._id, PAGOS_MESA_MSG.cierre);
-    if (motivo === "" && (await tieneSaldoPendiente(ctx.db, antes._id))) {
-      throw accessError("INVALID_INPUT", MESAS_MSG.saldo);
-    }
     // mesas-y-sesiones S7: what the kitchen has not prepared yet is voided by itself (same path and
     // audit as a manual void, so totals and promo uses stay right) and leaves the queue. Items of an
     // already paid order stay: voiding them needs a refund first.
@@ -128,6 +125,10 @@ export const cerrar = authMutation({
       if (await itemCobrado(ctx, item._id)) continue;
       // re-read: an earlier void of the same order may have moved it.
       await anularItemVivo(ctx, (await ctx.db.get(order._id)) ?? order, item, MESAS_MSG.motivoAutomatico);
+    }
+    // The motivo is demanded only for balance that survives the auto-void (same transaction: a rejection rolls the voids back).
+    if (motivo === "" && (await tieneSaldoPendiente(ctx.db, antes._id))) {
+      throw accessError("INVALID_INPUT", MESAS_MSG.saldo);
     }
     const ahora = Date.now();
     await ctx.db.patch(antes._id, {
