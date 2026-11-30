@@ -351,6 +351,8 @@ export const anular = authMutation({
     if (d === null) throw accessError("NOT_FOUND");
     if (d.estado !== "aplicado") throw accessError("INVALID_TRANSITION");
     const motivo = args.motivo === undefined || args.motivo.trim() === "" ? undefined : motivoValido(args.motivo);
+    // blindaje-qa M2: a closed table has a closed bill; its discounts stay as they were.
+    if ((await ctx.db.get(d.sessionId))?.estado !== "abierta") throw accessError("CONFLICT", MESAS_MSG.sinSesion);
     await asegurarSinPagoEnCurso(ctx.db, d.sessionId, PAGOS_MESA_MSG.descuento);
     const filas = await itemsDeSesion(ctx.db, d.sessionId);
     const cobrados = await pedidosCobrados(ctx.db, filas);

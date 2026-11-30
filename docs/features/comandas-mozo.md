@@ -69,3 +69,5 @@ Ver `odd/tasks/comandas-mozo.md`.
   - La comanda se guarda en el celular. Un envío sin confirmar conserva su clave, así que el reintento no duplica (§9).
 - Promos (promos T2): al enviar, `comandas:enviar` aplica las promos activas del momento a cada ítem (`aplicarPromosMesa`) y guarda la foto en el ítem. El mozo ve "Promo {nombre} −{monto}" en el ticket de la cuenta y en la cuenta por persona. Un reintento con la misma `claveEnvio` no duplica promos ni usos.
 - Pendiente: la prueba del dueño con 5 ítems en menos de 30 segundos en un celular (§10).
+- Cuenta con importes (blindaje-qa S8): `comandas:cuenta` exige `orders.create` (mozo, encargado, dueño); cocina (`orders.read` + `orders.prepare`) recibe FORBIDDEN y no ve plata. La vista de la mesa sin importes (`comandas:mesa`) sigue con `orders.read`.
+- Mesa cerrada (blindaje-qa M1 M3): anular o entregar ítems de una mesa cerrada se rechaza con CONFLICT "La mesa no está abierta."; el motivo de anulación pasado de 500 caracteres se rechaza con "El motivo no puede superar los 500 caracteres." y los campos de motivo limitan a 500. Entregar un pedido completo desde "Listos" pasa sus ítems `listo` a `entregado`.

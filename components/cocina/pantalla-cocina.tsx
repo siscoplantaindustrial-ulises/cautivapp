@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { botonPrincipal, botonSecundario, insigniaAcento } from "@/components/acceso/estilos";
@@ -13,6 +14,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { useAlmacenado } from "@/lib/cocina/almacen";
 import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
+import { LimiteError } from "./limite-error";
 import { TEXTOS_COCINA_EXTRA as extra } from "./textos";
 
 type Textos = BarCopy["cocina"];
@@ -55,8 +57,30 @@ const formatoHora = new Intl.DateTimeFormat("es-AR", {
   minute: "2-digit",
 });
 
+/**
+ * K11: a second device already moved the item (or the order): the server answers INVALID_TRANSITION
+ * and the live queue is about to show it. It is not an error for the cook, so it is ignored.
+ */
+async function ignorandoYaMovido(accion: () => Promise<unknown>) {
+  try {
+    await accion();
+  } catch (e) {
+    const data: unknown = e instanceof ConvexError ? e.data : null;
+    if (typeof data === "object" && data !== null && (data as { code?: unknown }).code === "INVALID_TRANSITION") return;
+    throw e;
+  }
+}
+
 /** `/cocina`: cola de trabajo por sector, sin importes (R1) y sin anular ni borrar (R2). */
-export function PantallaCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy; foto?: string }) {
+export function PantallaCocina(props: { textos: Textos; copy: BarCopy; foto?: string }) {
+  return (
+    <LimiteError mensaje={extra.errorCola.mensaje} reintentar={extra.errorCola.reintentar}>
+      <ContenidoCocina {...props} />
+    </LimiteError>
+  );
+}
+
+function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy; foto?: string }) {
   const ahora = useAhora();
   const [guardado, guardarSector] = useAlmacenado(CLAVE_SECTOR);
   const [sonidoGuardado, guardarSonido] = useAlmacenado(CLAVE_SONIDO);
@@ -190,17 +214,19 @@ function TarjetaPedido({
   const empezarTodo = useMutation(api.cocina.empezarTodo);
   const todoListo = useMutation(api.cocina.todoListo);
   const accion = useAccion(copy.erroresApi);
+  const [confirmando, setConfirmando] = useState(false);
   const vivos = pedido.items.filter((i) => !i.anulado);
   const hayPendientes = vivos.some((i) => i.estadoPreparacion === "pendiente");
   const hayPorHacer = vivos.some((i) => i.estadoPreparacion === "pendiente" || i.estadoPreparacion === "en_preparacion");
   const args = { orderId: pedido._id, ...(sectorId === null ? {} : { sectorId }) };
+  const titulo = pedido.cliente ?? (pedido.mesa === null ? null : `${textos.canales.mesa} ${pedido.mesa}`);
   return (
     <li data-clima="dia" className={`papel flex flex-col gap-3 p-5 ${demorado ? "border-2 border-danger" : ""}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <div>
-          {/* S5: the data model has no table number; take-away and vianda show the customer's name. */}
-          {pedido.cliente && <p className="cartel text-3xl">{pedido.cliente}</p>}
-          <p className={pedido.cliente ? "rotulo text-text-muted" : "cartel text-3xl"}>{textos.canales[pedido.canal]}</p>
+          {/* K2: a mesa order shows its table number; take-away and vianda show the customer's name. */}
+          {titulo && <p className="cartel text-3xl break-words [overflow-wrap:anywhere]">{titulo}</p>}
+          <p className={titulo ? "rotulo text-text-muted" : "cartel text-3xl"}>{textos.canales[pedido.canal]}</p>
         </div>
         <p className="rotulo text-text-muted">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
       </div>
@@ -219,19 +245,44 @@ function TarjetaPedido({
               type="button"
               className={`${botonSecundario} min-h-14 flex-1 text-lg`}
               disabled={accion.pendiente}
-              onClick={() => accion.correr(() => empezarTodo(args), "")}
+              onClick={() => accion.correr(() => ignorandoYaMovido(() => empezarTodo(args)), "")}
             >
               {extra.acciones.empezarTodo}
             </button>
           )}
-          <button
-            type="button"
-            className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
-            disabled={accion.pendiente}
-            onClick={() => accion.correr(() => todoListo(args), "")}
-          >
-            {extra.acciones.todoListo}
-          </button>
+          {!confirmando && (
+            <button
+              type="button"
+              className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
+              disabled={accion.pendiente}
+              onClick={() => setConfirmando(true)}
+            >
+              {extra.acciones.todoListo}
+            </button>
+          )}
+        </div>
+      )}
+      {hayPorHacer && confirmando && (
+        // K7 K8: the bulk action asks first; in "todos" it says it reaches every sector.
+        <div role="group" aria-label={extra.confirmarTodo.pregunta} className="flex flex-col gap-2 rounded border border-ornament p-3">
+          <p className="font-semibold">{extra.confirmarTodo.pregunta}</p>
+          <p className="text-sm">{sectorId === null ? extra.confirmarTodo.todosLosSectores : extra.confirmarTodo.unSector}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
+              disabled={accion.pendiente}
+              onClick={async () => {
+                setConfirmando(false);
+                await accion.correr(() => ignorandoYaMovido(() => todoListo(args)), "");
+              }}
+            >
+              {extra.confirmarTodo.confirmar}
+            </button>
+            <button type="button" className={`${botonSecundario} min-h-14 flex-1 text-lg`} onClick={() => setConfirmando(false)}>
+              {extra.confirmarTodo.cancelar}
+            </button>
+          </div>
         </div>
       )}
       <Avisos error={accion.error} hecho={null} />
@@ -261,7 +312,7 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
 
   return (
     <li className={`flex flex-col gap-2 py-3 ${demorado ? "text-danger" : ""}`}>
-      <div className={item.anulado ? "line-through" : ""}>
+      <div className={`break-words [overflow-wrap:anywhere] ${item.anulado ? "line-through" : ""}`}>
         <p className="text-lg font-semibold">
           {item.cantidad} × {item.nombre}
         </p>
@@ -297,7 +348,7 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
               type="button"
               className={`${a.principal ? botonPrincipal : botonSecundario} min-h-14 flex-1 text-lg`}
               disabled={accion.pendiente}
-              onClick={() => accion.correr(() => preparar({ itemId: item._id, estado: a.estado }), "")}
+              onClick={() => accion.correr(() => ignorandoYaMovido(() => preparar({ itemId: item._id, estado: a.estado })), "")}
             >
               {a.texto}
             </button>
