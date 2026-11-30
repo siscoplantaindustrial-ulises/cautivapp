@@ -54,7 +54,8 @@ const snapshot = (p: Promo, descuentoPorUnidad: number[]): NonNullable<Doc<"orde
  * pair a 2x1. `usosUsados` of the promos that bonified is increased here: call it in the mutation that inserts the items.
  */
 export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">, items: NuevoItem[], ahora: number): Promise<NuevoItem[]> {
-  const activas = await ctx.db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect();
+  // S14: a deleted promo never applies again (the snapshots on loaded items stay).
+  const activas = (await ctx.db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect()).filter((p) => p.eliminada !== true);
   if (activas.length === 0) return items;
   const { zonaHoraria } = await getConfiguracion(ctx);
   const usos = new Map(activas.map((p) => [p._id, p.usosUsados]));

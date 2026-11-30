@@ -68,7 +68,7 @@ async function promo(e: E, over: Args = {}) {
     horaHasta: "23:00",
     ...over,
   });
-  await e.f.as("dueno").mutation(api.estadoPromo, { promoId: id, estado: "activa" });
+  // L10: `crear` already leaves it active.
   return id;
 }
 const promoDe = (f: Fixture, id: Id<"promos">) => f.t.run((ctx) => ctx.db.get(id)) as Promise<Doc<"promos">>;
@@ -547,5 +547,103 @@ describe("S12: la cuenta del comensal con personas", () => {
     expect(c.items.every((i) => !("promo" in i))).toBe(true);
     expect(JSON.stringify(c)).not.toContain('"promo"');
     expect(c.descuentos).toBe(60000);
+  });
+});
+
+describe("L10 S11: guardar activa la promo, sin pasar por cambiarEstado", () => {
+  it("la promo recién creada aplica en la comanda del mozo dentro de su franja", async () => {
+    const e = await escena();
+    const { id } = await e.f.as("dueno").mutation(api.crearPromo, {
+      nombre: "Recién guardada",
+      tipo: "porcentaje",
+      valor: 20,
+      alcance: "producto",
+      productIds: [e.c.flan],
+      vigenciaDesde: "2026-11-01",
+      vigenciaHasta: "2026-11-30",
+      dias: [4],
+      horaDesde: "20:00",
+      horaHasta: "23:00",
+    });
+    expect((await promoDe(e.f, id)).estado).toBe("activa");
+    const o = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await itemsOrden(e.f, o))[0].promo).toMatchObject({ promoId: id, descuentoTotal: 60000 });
+    expect(await usos(e.f, id)).toBe(1);
+  });
+});
+
+describe("S14: una promo borrada no aplica más, pero lo ya cargado se queda", () => {
+  const borrar = (e: E, id: Id<"promos">) => e.f.as("dueno").mutation(mut("promos:eliminar"), { promoId: id });
+
+  it("un ítem cargado antes conserva su promo y los totales; uno nuevo ya no la recibe", async () => {
+    const e = await escena();
+    const id = await promo(e);
+    const o = await enviar(e.f, e.mesa3, [flanX(e)]);
+    const antes = await bill(e);
+    expect(antes).toMatchObject({ consumo: 300000, descuentos: 60000 });
+    await borrar(e, id);
+    expect(await bill(e)).toEqual(antes);
+    expect((await itemsOrden(e.f, o))[0].promo).toMatchObject({ promoId: id, nombre: "Promo de flan", descuentoTotal: 60000 });
+    const o2 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await itemsOrden(e.f, o2))[0].promo).toBeUndefined();
+    expect(await usos(e.f, id)).toBe(1);
+    expect(await bill(e)).toMatchObject({ consumo: 600000, descuentos: 60000 });
+  });
+
+  it("también por orders:agregarItems no aplica", async () => {
+    const e = await escena();
+    const id = await promo(e);
+    const o = await enviar(e.f, e.mesa3, [agua(e.c)]);
+    await borrar(e, id);
+    await e.f.as("mozo").mutation(api.agregarItems, { orderId: o, items: [flanX(e)] });
+    expect((await itemsOrden(e.f, o)).find((i) => i.nombre === "Flan")!.promo).toBeUndefined();
+    expect(await usos(e.f, id)).toBe(0);
+  });
+
+  it("si hay otra promo viva, el ítem nuevo recibe esa y no la borrada", async () => {
+    const e = await escena();
+    const grande = await promo(e, { valor: 50, nombre: "Grande" });
+    const chica = await promo(e, { valor: 10, nombre: "Chica" });
+    await borrar(e, grande);
+    const o = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await itemsOrden(e.f, o))[0].promo).toMatchObject({ promoId: chica, descuentoTotal: 30000 });
+  });
+
+  it("anular después de borrar recalcula el 2x1 con los snapshots, sin error y sin tocar el resto", async () => {
+    const e = await escena();
+    const id = await promo(e, { tipo: "dosPorUno", valor: 0 });
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    const o2 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    const o3 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect(await usos(e.f, id)).toBe(1);
+    await borrar(e, id);
+    expect(await bill(e)).toMatchObject({ consumo: 900000, descuentos: 300000 });
+    await anular(e, (await itemsOrden(e.f, o2))[0]._id);
+    // The free unit moves to the third one, as it would with a live promo.
+    expect((await itemsOrden(e.f, o3))[0].promo).toMatchObject({ promoId: id, descuentoPorUnidad: [300000] });
+    expect(await bill(e)).toMatchObject({ consumo: 600000, descuentos: 300000, saldo: 300000 });
+    expect(await usos(e.f, id)).toBe(1);
+    expect((await promoDe(e.f, id)).eliminada).toBe(true);
+  });
+
+  it("anular el único ítem bonificado de una promo borrada devuelve el uso sin romper", async () => {
+    const e = await escena();
+    const id = await promo(e);
+    const o = await enviar(e.f, e.mesa3, [flanX(e)]);
+    await borrar(e, id);
+    await anular(e, (await itemsOrden(e.f, o))[0]._id);
+    expect(await usos(e.f, id)).toBe(0);
+    expect(await bill(e)).toMatchObject({ consumo: 0, descuentos: 0 });
+  });
+
+  it("cancelar el pedido con la unidad gratis de una promo borrada la recalcula sin error", async () => {
+    const e = await escena();
+    const id = await promo(e, { tipo: "dosPorUno", valor: 0 });
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    const o2 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    await borrar(e, id);
+    await e.f.as("encargado").mutation(mut("orders:cancelar"), { orderId: o2, motivo: "error" });
+    expect(await usos(e.f, id)).toBe(0);
+    expect(await bill(e)).toMatchObject({ consumo: 300000, descuentos: 0 });
   });
 });

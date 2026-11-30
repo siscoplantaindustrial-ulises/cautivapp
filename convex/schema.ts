@@ -331,7 +331,10 @@ export default defineSchema({
    * `vigenciaHasta` are "YYYY-MM-DD" in the bar's `zonaHoraria`, both days inclusive; `dias` are weekdays
    * (0 = domingo); `horaDesde`/`horaHasta` are "HH:MM" in the same zone, the end minute inclusive.
    * `limiteUsos` (optional) caps the bonified UNITS over the whole validity; `usosUsados` counts them (T2).
-   * `estado` (S11): `borrador` -> `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`.
+   * `estado` (S11): created `activa` (saving activates, L10); `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`.
+   * `borrador` stays in the union only for legacy rows: nothing produces it any more.
+   * `eliminada` (S14, L11b): soft delete in any state; the row stays for the snapshots and usage counts of the items that
+   * hold it, and the panel, the engine and Hoy ignore it.
    */
   promos: defineTable({
     nombre: v.string(),
@@ -348,6 +351,9 @@ export default defineSchema({
     limiteUsos: v.optional(v.number()),
     usosUsados: v.number(),
     estado: v.union(v.literal("borrador"), v.literal("activa"), v.literal("pausada"), v.literal("vencida")),
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
     creadoPor: v.id("users"),
     creadoEn: v.number(),
     actualizadoPor: v.id("users"),

@@ -28,3 +28,10 @@ export function textoEtiquetaPromo(plantilla: string, promo: { nombre: string; d
 export function textoEjemplo(plantilla: string, lista: number, promo: number): string {
   return plantilla.replace("{lista}", formatearPesos(lista)).replace("{promo}", formatearPesos(promo));
 }
+
+/**
+ * S11 (L10): what the save button says. A new promo, or a legacy `borrador`, goes live when saved ("Guardar y activar");
+ * editing one that is already `activa` or `pausada` keeps its state, so it only says it saves the changes.
+ */
+export const textoGuardar = (f: { guardar: string; guardarCambios: string }, estado: string | null) =>
+  estado === null || estado === "borrador" ? f.guardar : f.guardarCambios;

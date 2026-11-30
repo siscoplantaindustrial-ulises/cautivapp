@@ -594,8 +594,15 @@ export interface TextosPromosPanel {
   usosSinTope: string;
   /** `{n}` productos o categorías incluidos. */
   cubre: { cuenta: string; productos: string; categorias: string };
-  acciones: Record<"activar" | "pausar" | "reanudar" | "vencer" | "editar", string> & { confirmarVencer: string; si: string; volver: string };
-  hecho: { activar: string; pausar: string; reanudar: string; vencer: string };
+  acciones: Record<"pausar" | "reanudar" | "vencer" | "editar" | "borrar", string> & {
+    confirmarVencer: string;
+    /** S14: se borra en cualquier estado. */
+    confirmarBorrar: string;
+    si: string;
+    siBorrar: string;
+    volver: string;
+  };
+  hecho: { pausar: string; reanudar: string; vencer: string; borrar: string };
   formulario: {
     tituloNueva: string;
     tituloEditar: string;
@@ -619,7 +626,10 @@ export interface TextosPromosPanel {
     limite: string;
     limiteAyuda: string;
     verVistaPrevia: string;
+    /** Alta: la promo sale activa al guardar (L10). */
     guardar: string;
+    /** Edición de una promo que ya estaba activa o pausada: conserva su estado. */
+    guardarCambios: string;
     guardando: string;
     cancelar: string;
     guardada: string;

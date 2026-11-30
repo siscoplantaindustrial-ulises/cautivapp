@@ -11,6 +11,8 @@ const promos = {
   crear: makeFunctionReference<"mutation">("promos:crear"),
   actualizar: makeFunctionReference<"mutation">("promos:actualizar"),
   cambiarEstado: makeFunctionReference<"mutation">("promos:cambiarEstado"),
+  eliminar: makeFunctionReference<"mutation">("promos:eliminar"),
+  vencer: makeFunctionReference<"mutation">("promos:vencer"),
   vistaPreviaPromo: makeFunctionReference<"query">("promos:vistaPreviaPromo"),
 };
 
@@ -80,7 +82,7 @@ describe("S1: permisos", () => {
 });
 
 describe("S1 S11: crear, leer, listar", () => {
-  it("crea un borrador con todos los campos, sin usos, y guarda quién y cuándo", async () => {
+  it("crea una promo activa (L10) con todos los campos, sin usos, y guarda quién y cuándo", async () => {
     const c = await conCarta();
     const { id, avisos } = await crear(c, { limiteUsos: 50, dias: [5, 2, 2], productIds: [c.ipa, c.ipa] });
     expect(avisos).toEqual([]);
@@ -99,7 +101,7 @@ describe("S1 S11: crear, leer, listar", () => {
       horaHasta: "23:00",
       limiteUsos: 50,
       usosUsados: 0,
-      estado: "borrador",
+      estado: "activa",
     });
     expect((await filas(c.f))[0]).toMatchObject({ creadoPor: c.f.users.dueno, actualizadoPor: c.f.users.dueno, creadoEn: expect.closeTo(AHORA, -1), actualizadoEn: expect.closeTo(AHORA, -1) });
   });
@@ -117,10 +119,12 @@ describe("S1 S11: crear, leer, listar", () => {
     const c = await conCarta();
     const a = await crear(c);
     const b = await crear(c, { nombre: "Otra", dias: [3] });
-    await dueno(c).mutation(promos.cambiarEstado, { promoId: b.id, estado: "activa" });
+    await dueno(c).mutation(promos.cambiarEstado, { promoId: b.id, estado: "pausada" });
     expect((await dueno(c).query(promos.listar, {})) as unknown[]).toHaveLength(2);
-    const borradores = (await dueno(c).query(promos.listar, { estado: "borrador" })) as { id: string }[];
-    expect(borradores.map((p) => p.id)).toEqual([a.id]);
+    const activas = (await dueno(c).query(promos.listar, { estado: "activa" })) as { id: string }[];
+    expect(activas.map((p) => p.id)).toEqual([a.id]);
+    const pausadas = (await dueno(c).query(promos.listar, { estado: "pausada" })) as { id: string }[];
+    expect(pausadas.map((p) => p.id)).toEqual([b.id]);
   });
   it("obtener de una promo que no existe es NOT_FOUND", async () => {
     const c = await conCarta();
@@ -188,7 +192,7 @@ describe("auditoría", () => {
     const log = await auditoria(c.f);
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ accion: "promos.create", entidad: "promos", entidadId: id, userId: c.f.users.dueno, antes: null });
-    expect(log[0].despues).toMatchObject({ nombre: "Martes de IPA", tipo: "porcentaje", valor: 20, estado: "borrador" });
+    expect(log[0].despues).toMatchObject({ nombre: "Martes de IPA", tipo: "porcentaje", valor: 20, estado: "activa" });
   });
   it("actualizar escribe promos.update con antes y después", async () => {
     const c = await conCarta();
@@ -220,7 +224,7 @@ describe("actualizar", () => {
     await c.f.t.run((ctx) => ctx.db.patch(id, { usosUsados: 4 }));
     vi.setSystemTime(AHORA + 60_000);
     await dueno(c).mutation(promos.actualizar, { promoId: id, ...entrada(c, { nombre: "Nuevo", valor: 30, limiteUsos: 10 }) });
-    expect((await filas(c.f))[0]).toMatchObject({ nombre: "Nuevo", valor: 30, limiteUsos: 10, usosUsados: 4, estado: "borrador", creadoEn: expect.closeTo(AHORA, -1), actualizadoEn: AHORA + 60_000 });
+    expect((await filas(c.f))[0]).toMatchObject({ nombre: "Nuevo", valor: 30, limiteUsos: 10, usosUsados: 4, estado: "activa", creadoEn: expect.closeTo(AHORA, -1), actualizadoEn: AHORA + 60_000 });
   });
   it("sacar el límite lo elimina", async () => {
     const c = await conCarta();
@@ -303,5 +307,130 @@ describe("S11: vista previa al guardar", () => {
     await crear(c);
     expect((await previa(c)).avisos).toHaveLength(1);
     await expectError(dueno(c).query(promos.vistaPreviaPromo, entrada(c, { valor: 0 })), "INVALID_INPUT", MENSAJES_PROMO.porcentaje);
+  });
+});
+
+const programadas = (c: Carta) => c.f.t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+type Estado = "borrador" | "activa" | "pausada" | "vencida";
+/** A promo left in `estado` (a legacy borrador or a vencida cannot be reached through the API any more). */
+const enEstado = async (c: Carta, estado: Estado, over: Record<string, unknown> = {}) => {
+  const { id } = await crear(c, over);
+  if (estado !== "activa") await c.f.t.run((ctx) => ctx.db.patch(id, { estado }));
+  return id;
+};
+const log = (f: Fixture) => f.t.run((ctx) => ctx.db.query("auditLog").collect());
+
+describe("L10 S11: guardar activa la promo", () => {
+  it("crear la deja activa, programa su vencimiento al fin de la vigencia y la auditoría la refleja activa", async () => {
+    const c = await conCarta();
+    const { id, avisos } = await crear(c);
+    expect(avisos).toEqual([]);
+    expect((await filas(c.f))[0]).toMatchObject({ _id: id, estado: "activa" });
+    const prog = await programadas(c);
+    expect(prog).toHaveLength(1);
+    // 2026-12-01T00:00 in the bar (UTC-3).
+    expect(prog[0].scheduledTime).toBe(Date.parse("2026-12-01T03:00:00Z"));
+    const filasLog = await log(c.f);
+    expect(filasLog.map((a) => a.accion)).toEqual(["promos.create"]);
+    expect(filasLog[0].antes).toBeNull();
+    expect(filasLog[0].despues).toMatchObject({ estado: "activa" });
+  });
+  it("crear sigue devolviendo los avisos", async () => {
+    const c = await conCarta();
+    await crear(c);
+    expect((await crear(c, { nombre: "Otra" })).avisos.map((a) => a.codigo)).toEqual(["superpuesta"]);
+  });
+  it("actualizar una pausada la deja pausada", async () => {
+    const c = await conCarta();
+    const id = await enEstado(c, "pausada");
+    await dueno(c).mutation(promos.actualizar, { promoId: id, ...entrada(c, { valor: 30 }) });
+    expect((await filas(c.f))[0]).toMatchObject({ estado: "pausada", valor: 30 });
+  });
+  it("actualizar una activa la deja activa", async () => {
+    const c = await conCarta();
+    const { id } = await crear(c);
+    await dueno(c).mutation(promos.actualizar, { promoId: id, ...entrada(c, { valor: 30 }) });
+    expect((await filas(c.f))[0]).toMatchObject({ estado: "activa", valor: 30 });
+  });
+  it("un borrador heredado pasa a activa al guardarlo y programa su vencimiento", async () => {
+    const c = await conCarta();
+    const id = await enEstado(c, "borrador");
+    const antes = (await programadas(c)).length;
+    await dueno(c).mutation(promos.actualizar, { promoId: id, ...entrada(c, { valor: 30 }) });
+    expect((await filas(c.f))[0]).toMatchObject({ estado: "activa", valor: 30 });
+    expect(await programadas(c)).toHaveLength(antes + 1);
+    const ultima = (await log(c.f)).at(-1)!;
+    expect(ultima.accion).toBe("promos.update");
+    expect(ultima.antes).toMatchObject({ estado: "borrador" });
+    expect(ultima.despues).toMatchObject({ estado: "activa" });
+  });
+});
+
+describe("S14: eliminar (borrado lógico)", () => {
+  const eliminar = (c: Carta, id: Id<"promos">) => dueno(c).mutation(promos.eliminar, { promoId: id });
+  for (const estado of ["activa", "pausada", "vencida", "borrador"] as const) {
+    it(`se puede borrar desde ${estado}: queda marcada, con quién y cuándo, y se audita con antes`, async () => {
+      const c = await conCarta();
+      const id = await enEstado(c, estado);
+      vi.setSystemTime(AHORA + 5000);
+      await eliminar(c, id);
+      expect((await filas(c.f))[0]).toMatchObject({ _id: id, estado, eliminada: true, eliminadaEn: AHORA + 5000, eliminadaPor: c.f.users.dueno });
+      const ultima = (await log(c.f)).at(-1)!;
+      expect(ultima).toMatchObject({ accion: "promos.delete", entidad: "promos", entidadId: id, userId: c.f.users.dueno });
+      expect(ultima.antes).toMatchObject({ id, estado, nombre: "Martes de IPA" });
+    });
+  }
+  it("sin promos.manage se rechaza y no cambia nada", async () => {
+    const c = await conCarta();
+    const { id } = await crear(c);
+    const antesLog = await log(c.f);
+    await rechazada(c.f, () => c.f.as("encargado").mutation(promos.eliminar, { promoId: id }), "FORBIDDEN", MSG.noPermission);
+    await rechazada(c.f, () => c.f.t.mutation(promos.eliminar, { promoId: id }), "UNAUTHENTICATED");
+    expect(await log(c.f)).toEqual(antesLog);
+  });
+  it("desaparece de listar (con y sin filtro de estado) y obtener es NOT_FOUND", async () => {
+    const c = await conCarta();
+    const a = await crear(c);
+    const b = await crear(c, { nombre: "Otra", dias: [3] });
+    await eliminar(c, a.id);
+    expect(((await dueno(c).query(promos.listar, {})) as { id: string }[]).map((p) => p.id)).toEqual([b.id]);
+    expect((await dueno(c).query(promos.listar, { estado: "activa" })) as unknown[]).toHaveLength(1);
+    await expectError(dueno(c).query(promos.obtener, { promoId: a.id }), "NOT_FOUND");
+  });
+  it("ya no cuenta en los avisos de superposición, ni al guardar ni en la vista previa", async () => {
+    const c = await conCarta();
+    const a = await crear(c);
+    await eliminar(c, a.id);
+    expect((await crear(c, { nombre: "Nueva" })).avisos).toEqual([]);
+    const previa = (await dueno(c).query(promos.vistaPreviaPromo, entrada(c, { nombre: "Otra" }))) as { avisos: unknown[] };
+    // Only "Nueva" warns; the deleted one does not.
+    expect(previa.avisos).toEqual([expect.objectContaining({ mensaje: expect.stringContaining("Nueva") })]);
+  });
+  it("editar, cambiar de estado o borrar de nuevo una borrada se rechaza y no cambia nada", async () => {
+    const c = await conCarta();
+    const { id } = await crear(c);
+    await eliminar(c, id);
+    const antesLog = await log(c.f);
+    await rechazada(c.f, () => dueno(c).mutation(promos.actualizar, { promoId: id, ...entrada(c, { nombre: "X" }) }), "NOT_FOUND");
+    for (const estado of ["pausada", "activa", "vencida"] as const) await rechazada(c.f, () => dueno(c).mutation(promos.cambiarEstado, { promoId: id, estado }), "NOT_FOUND");
+    await rechazada(c.f, () => eliminar(c, id), "NOT_FOUND");
+    expect(await log(c.f)).toEqual(antesLog);
+  });
+  it("el vencimiento programado de una borrada no hace nada (ni la vence ni audita)", async () => {
+    const c = await conCarta();
+    const { id } = await crear(c, { vigenciaHasta: "2026-11-17" });
+    await eliminar(c, id);
+    vi.setSystemTime(ar("2026-11-19T10:00"));
+    await c.f.t.mutation(promos.vencer, { recordId: id });
+    expect((await filas(c.f))[0]).toMatchObject({ estado: "activa", eliminada: true });
+    expect((await log(c.f)).map((a) => a.accion)).toEqual(["promos.create", "promos.delete"]);
+  });
+  it("borrar una no toca a las otras", async () => {
+    const c = await conCarta();
+    const a = await crear(c);
+    const b = await crear(c, { nombre: "Otra", dias: [3] });
+    await eliminar(c, a.id);
+    expect((await filas(c.f)).find((p) => p._id === b.id)).toMatchObject({ estado: "activa" });
+    expect((await filas(c.f)).find((p) => p._id === b.id)!.eliminada).toBeUndefined();
   });
 });

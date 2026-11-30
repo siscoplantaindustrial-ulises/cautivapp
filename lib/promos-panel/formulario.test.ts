@@ -94,13 +94,13 @@ describe("formDePromo", () => {
 
 describe("estados (S11)", () => {
   it("solo ofrece las transiciones permitidas por estado", () => {
-    expect(accionesDeEstado("borrador").map((a) => a.accion)).toEqual(["activar"]);
+    // L10: no "activar" step; a legacy borrador is activated by saving it.
+    expect(accionesDeEstado("borrador")).toEqual([]);
     expect(accionesDeEstado("activa").map((a) => a.accion)).toEqual(["pausar", "vencer"]);
     expect(accionesDeEstado("pausada").map((a) => a.accion)).toEqual(["reanudar"]);
     expect(accionesDeEstado("vencida")).toEqual([]);
   });
   it("cada acción lleva al estado correcto", () => {
-    expect(accionesDeEstado("borrador")[0].destino).toBe("activa");
     expect(accionesDeEstado("activa").map((a) => a.destino)).toEqual(["pausada", "vencida"]);
     expect(accionesDeEstado("pausada")[0].destino).toBe("activa");
   });
