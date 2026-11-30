@@ -572,6 +572,75 @@ export interface TextosReservasMesa {
   };
 }
 
+/** `/panel/promos` (promos S1 S9 S11 RF2): lista por estado, formulario, vista previa, avisos y la etiqueta que ve el personal en la cuenta. */
+export interface TextosPromosPanel {
+  titulo: string;
+  intro: string;
+  cargando: string;
+  sinAcceso: string;
+  vacio: string;
+  nueva: string;
+  /** Títulos de cada grupo de la lista. */
+  estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
+  tipos: Record<"porcentaje" | "monto" | "dosPorUno", string>;
+  alcances: Record<"producto" | "categoria" | "cuenta", string>;
+  /** Índice 0 = domingo, como el servidor. */
+  dias: string[];
+  /** `{desde}`, `{hasta}`. */
+  vigencia: string;
+  horario: string;
+  /** `{usados}`, `{tope}`: unidades bonificadas contra el límite. */
+  usosConTope: string;
+  usosSinTope: string;
+  /** `{n}` productos o categorías incluidos. */
+  cubre: { cuenta: string; productos: string; categorias: string };
+  acciones: Record<"activar" | "pausar" | "reanudar" | "vencer" | "editar", string> & { confirmarVencer: string; si: string; volver: string };
+  hecho: { activar: string; pausar: string; reanudar: string; vencer: string };
+  formulario: {
+    tituloNueva: string;
+    tituloEditar: string;
+    nombre: string;
+    nombreEjemplo: string;
+    tipo: string;
+    valorPorcentaje: string;
+    valorMonto: string;
+    dosPorUnoAyuda: string;
+    alcance: string;
+    productos: string;
+    categorias: string;
+    cuentaAyuda: string;
+    sinPermisoCarta: string;
+    sinProductos: string;
+    desde: string;
+    hasta: string;
+    dias: string;
+    horaDesde: string;
+    horaHasta: string;
+    limite: string;
+    limiteAyuda: string;
+    verVistaPrevia: string;
+    guardar: string;
+    guardando: string;
+    cancelar: string;
+    guardada: string;
+    actualizada: string;
+  };
+  vistaPrevia: {
+    titulo: string;
+    ayuda: string;
+    vacio: string;
+    /** `{lista}`, `{promo}`. */
+    unaUnidad: string;
+    /** `{lista}`, `{promo}`. */
+    dosUnidades: string;
+    gratis: string;
+  };
+  /** Los avisos que no bloquean vienen del servidor, ya en español. */
+  avisos: { titulo: string };
+  /** RF2: lo que ve el personal bajo un ítem de la cuenta. `{nombre}`, `{monto}`. */
+  etiqueta: string;
+}
+
 /** `/panel/reservas` (reservas S2 S6 S7): agenda, reserva telefónica y configuración. */
 export interface TextosReservasPanel {
   titulo: string;
@@ -663,6 +732,7 @@ export interface BarCopy {
     /** panel-mobile-y-pagos S1: the "Más" button and sheet of the phone bottom bar. */
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
+  promosPanel: TextosPromosPanel;
   reservasPanel: TextosReservasPanel;
   reservasMesa: TextosReservasMesa;
   reservas: TextosReservas;

@@ -175,7 +175,7 @@ function CuentaMesa({ mesaId, sessionId, copy }: { mesaId: string; sessionId: st
       <PedidosDePagoMesa pedidos={pedidos} permisos={permisos} copy={copy} alCobrar={setCobrado} />
       <PagosMpDeMesa pagos={estado?.pagosMp} permisos={permisos} copy={copy} />
       {cobrado !== null && <Avisos error={null} hecho={TEXTOS_COBRO_MESA.cobrar.hecho(formatearPesos(cobrado))} />}
-      <TicketCuenta cuenta={cuenta} />
+      <TicketCuenta cuenta={cuenta} textoPromo={copy.promosPanel.etiqueta} />
       {permisos.includes("orders.create") && <AsignarMesa mesaId={mesaId} cuenta={cuenta} copy={copy} />}
       {resumen && <EstadoCobroMesa resumen={resumen} pagado={cuenta.pagado} />}
       {resumen?.puedeCobrar && estado && <CobrarMesa mesaId={mesaId} estado={estado} copy={copy} alCobrar={setCobrado} cuenta={cuenta} />}
