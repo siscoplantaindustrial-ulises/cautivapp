@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
 import { insignia, insigniaAcento } from "@/components/acceso/estilos";
 import { formatearPesos } from "@/lib/carta/dinero";
+import { EtiquetaPromo } from "@/components/promos-panel/etiqueta-promo";
 import type { EstadoItemCuenta, VistaPorPersona } from "@/lib/cuenta/cuenta";
 
 /** What a row hands to the actions slot: enough for a claim / share / pick button, never who paid. */
@@ -28,6 +29,8 @@ function Fila({
   detalle,
   estado,
   accion,
+  promo,
+  textoPromo,
 }: {
   nombre: string;
   opciones: string[];
@@ -36,6 +39,8 @@ function Fila({
   detalle: string | null;
   estado: EstadoItemCuenta;
   accion?: ReactNode;
+  promo?: { nombre: string; descuento: number };
+  textoPromo?: string;
 }) {
   return (
     <li className="flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0">
@@ -46,6 +51,7 @@ function Fila({
           </span>
           {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
           {detalle && <span className="text-sm text-text-muted">{detalle}</span>}
+          <EtiquetaPromo promo={promo} texto={textoPromo} />
         </div>
         <span className="cifras shrink-0 whitespace-nowrap">{formatearPesos(monto)}</span>
       </div>
@@ -77,7 +83,18 @@ function Grupo({ nombre, resumen, abierto, children }: { nombre: string; resumen
  * 4 groups only the ones that still owe something start open). Each item shows its share and whether it is paid, in process
  * or pending. T4 adds its diner actions through `acciones` and does not touch the layout.
  */
-export function CuentaPorPersona({ vista, acciones }: { vista: VistaPorPersona; acciones?: AccionesCuentaPorPersona }) {
+export function CuentaPorPersona({
+  vista,
+  acciones,
+  promos,
+  textoPromo,
+}: {
+  vista: VistaPorPersona;
+  acciones?: AccionesCuentaPorPersona;
+  /** promos RF2 (solo personal): la promo de cada ítem por id y el texto de su etiqueta. */
+  promos?: Record<string, { nombre: string; descuento: number }>;
+  textoPromo?: string;
+}) {
   const pocos = vista.personas.length + 1 <= 4;
   return (
     <div className="flex flex-col gap-3" aria-label={t.porPersona.titulo}>
@@ -111,6 +128,8 @@ export function CuentaPorPersona({ vista, acciones }: { vista: VistaPorPersona; 
                   monto={i.monto}
                   detalle={i.bonificado ? t.porPersona.bonificado : i.compartido ? `${t.porPersona.compartido} · ${t.porPersona.suParte(formatearPesos(i.monto))}` : null}
                   estado={i.estado}
+                  promo={promos?.[i.itemId]}
+                  textoPromo={textoPromo}
                   accion={acciones?.item?.({ itemId: i.itemId, personaId: p.id, estado: i.estado, compartido: i.compartido })}
                 />
               ))}
@@ -136,6 +155,8 @@ export function CuentaPorPersona({ vista, acciones }: { vista: VistaPorPersona; 
                 monto={i.neto}
                 detalle={i.bonificado ? t.porPersona.bonificado : null}
                 estado={i.estado}
+                promo={promos?.[i.itemId]}
+                textoPromo={textoPromo}
                 accion={acciones?.item?.({ itemId: i.itemId, personaId: null, estado: i.estado, compartido: true })}
               />
             ))}
