@@ -18,7 +18,8 @@ import {
 import { accessError } from "./_lib/errors";
 import { COMENSALES_MAX, MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
-import { subtotal } from "./_lib/pedidos";
+import { subtotalConPromo } from "./_lib/pedidos";
+import { quitarPromosAnfitrion } from "./_lib/promosPedido";
 import { descuentosAnfitrion, PRESENTES_MIN, RESERVAS_MESA_MSG, vistaReservaDeMesa } from "./_lib/reservasMesa";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -177,8 +178,8 @@ export const aplicar = authMutation({
     const yaDescontado = descuentoPorItem(await descuentosAplicados(ctx.db, sesion._id), filas);
     // reservas S12: a whole-bill discount leaves out the items already at 100 % (net 0: the anfitrión's, or any
     // 100 % item discount): they are not in its base nor in its split. Partially discounted items stay.
-    if (args.alcance === "sesion") afectados = afectados.filter((i) => subtotal(filas[i].item) - yaDescontado[i] > 0);
-    const disponible = afectados.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
+    if (args.alcance === "sesion") afectados = afectados.filter((i) => subtotalConPromo(filas[i].item) - yaDescontado[i] > 0);
+    const disponible = afectados.reduce((a, i) => a + subtotalConPromo(filas[i].item) - yaDescontado[i], 0);
     if (disponible <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
     if (args.tipo === "monto" && args.valor > disponible) throw accessError("INVALID_INPUT", DESCUENTOS_MSG.montoExcede);
 
@@ -246,7 +247,7 @@ export const anfitrion = authQuery({
       aplicado: (await descuentosAnfitrion(ctx.db, sesion._id)).length > 0,
       items: filas.flatMap((f, i) => {
         if (f.anulado) return [];
-        const neto = subtotal(f.item) - descontado[i];
+        const neto = subtotalConPromo(f.item) - descontado[i];
         return [{ itemId: f.item._id, nombre: f.item.nombre, cantidad: f.item.cantidad, neto, elegible: neto > 0 && !cobrados.has(f.order._id) }];
       }),
     };
@@ -300,7 +301,7 @@ export const aplicarAnfitrion = authMutation({
       if (i < 0) throw accessError("NOT_FOUND");
       if (filas[i].anulado) throw accessError("CONFLICT", DESCUENTOS_MSG.itemAnulado);
       if (cobrados.has(filas[i].order._id)) throw accessError("CONFLICT", DESCUENTOS_MSG.itemPagado);
-      if (subtotal(filas[i].item) - descontado[i] <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
+      if (subtotalConPromo(filas[i].item) - descontado[i] <= 0) throw accessError("CONFLICT", DESCUENTOS_MSG.nadaPendiente);
     }
 
     const motivo = `Anfitrión: reserva de ${reserva.nombre} · ${args.presentes} presentes`;
@@ -332,6 +333,8 @@ export const aplicarAnfitrion = authMutation({
         autorizadoPor: ctx.user._id,
       });
     }
+    // promos S10 (L3f): the host's items drop their promo, give its uses back and the 2x1 pairs of the table are recomputed.
+    await quitarPromosAnfitrion(ctx, sesion._id, itemIds);
     return { ids };
   },
 });

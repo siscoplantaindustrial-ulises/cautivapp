@@ -6,7 +6,7 @@ import { pedidoCobrado } from "./cobros";
 import type { itemsDeSesion } from "./comandas";
 import type { LimiteRol } from "./configuracion";
 import { effectivePermissions } from "./permissions";
-import { subtotal } from "./pedidos";
+import { subtotalConPromo } from "./pedidos";
 import { repartirDescuentos, type DescuentoSobreItems } from "./totales";
 
 /**
@@ -51,11 +51,11 @@ const sobreItems = (d: Afectados, posicion: Map<Id<"orderItems">, number>, filas
   }),
 });
 
-/** S4 S5: the discount of each row of `filas` (same positions), whole cents, never above its subtotal. */
+/** S4 S5: the discount of each row of `filas` (same positions), whole cents, never above its subtotal. promos S4: the base is the price WITH promo (the staff discount goes over it). */
 export function descuentoPorItem(descuentos: readonly Afectados[], filas: Filas): number[] {
   const posicion = new Map(filas.map((f, i) => [f.item._id, i]));
   return repartirDescuentos(
-    filas.map((f) => (f.anulado ? 0 : subtotal(f.item))),
+    filas.map((f) => (f.anulado ? 0 : subtotalConPromo(f.item))),
     descuentos.map((d) => sobreItems(d, posicion, filas)),
   );
 }
@@ -88,9 +88,9 @@ export function evaluarDescuento(
 ): { monto: number; disponible: number; conflicto: string | null; itemsAfectados: Id<"orderItems">[] } {
   const yaDescontado = descuentoPorItem(aplicados, filas);
   const vivos = filas.flatMap((f, i) =>
-    !f.anulado && d.itemsAfectados.includes(f.item._id) && !(d.alcance === "sesion" && subtotal(f.item) - yaDescontado[i] <= 0) ? [i] : [],
+    !f.anulado && d.itemsAfectados.includes(f.item._id) && !(d.alcance === "sesion" && subtotalConPromo(f.item) - yaDescontado[i] <= 0) ? [i] : [],
   );
-  const disponible = vivos.reduce((a, i) => a + subtotal(filas[i].item) - yaDescontado[i], 0);
+  const disponible = vivos.reduce((a, i) => a + subtotalConPromo(filas[i].item) - yaDescontado[i], 0);
   let conflicto: string | null = null;
   if (vivos.some((i) => cobrados.has(filas[i].order._id))) conflicto = DESCUENTOS_MSG.aprobarPagado;
   else if (disponible <= 0) conflicto = DESCUENTOS_MSG.nadaPendiente;

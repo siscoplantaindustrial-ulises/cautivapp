@@ -24,7 +24,7 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1-S4, S6-S8, S10, S11 | Backend core: `promos` schema; a pure engine (`convex/_lib/promos.ts`) that picks the winning promo per item in the bar's time zone (percent, amount, 2x1, scopes producto/categoría/cuenta, days, window, validity, usage limit); CRUD and state mutations behind `promos.manage` with validation, a conflict warning and a save preview; automatic `vencida`. ADR-013. gentle-ai-worker. Risk: item 6 (wrong money with no visible error) | T1 commit (verified, L5) |
-| T2 | S2-S10 | Apply at load: diner orders and waiter comandas in the mesa channel evaluate the engine when an item is created; store a promo snapshot on the item; count usage atomically; discounts apply on the promo price; anfitrión items lose the promo; bill, payment by items and receipt totals stay consistent. gentle-ai-worker. Risk: item 3 (shared cuenta and descuentos totals), item 4 (usage counter) | |
+| T2 | S2-S10 | Apply at load: diner orders and waiter comandas in the mesa channel evaluate the engine when an item is created; store a promo snapshot on the item; count usage atomically; discounts apply on the promo price; anfitrión items lose the promo; bill, payment by items and receipt totals stay consistent. gentle-ai-worker. Risk: item 3 (shared cuenta and descuentos totals), item 4 (usage counter) | T2 commit (independent verify pending: verifier network failure, L6) |
 | T3 | S1, S9, S11 | Panel UI `/panel/promos`: list by state, create and edit form, save preview and conflict warning, state actions, nav enabled; staff see the applied promo per item in the waiter and panel bill (RF2). gentle-ai-worker | |
 | T4 | S12 | Diner Hoy: the promos section lists the active promos for today, with the existing empty state. gentle-ai-worker | |
 | T5 | S1-S13 | Docs close: feature spec to built behavior, modelo-datos, related features (descuentos-puntuales, cuenta-en-vivo, pago-por-items), features README status and SVG after the owner test. gentle-ai-worker | |
@@ -64,3 +64,17 @@ Branch `feature/promos` from main 51eee82 (reservas landed through PR #44). Prod
     - `npx vitest run`: 146 files, 2366 tests passed. `npx tsc --noEmit` is clean.
   - Independent verify: S1–S4, S6–S8, S10 and S11 pass, with no blockers. Its five suggested tests were added.
   - `npx convex codegen` uploaded the functions to the dev deployment set up in the local env.
+- L6. T2 written; independent verify pending.
+  - Where promos apply: `convex/_lib/promosPedido.ts` (`aplicarPromosMesa`) runs from `comandas:enviar` and from `orders:agregarItems` when the order has a session. Writer's claim, not yet verified: "the diner cannot place a table order today", so there is no diner path to wire.
+  - Snapshot: each item stores `orderItems.promo`, and `orderItems.promosDosPorUno` records the 2x1 promos that counted it.
+  - Usage count: `usosUsados` is updated in the same mutation that creates, voids or cancels the item, or applies the anfitrión benefit. Voiding recomputes the 2x1 pairs.
+  - Totals: the promo price is the base for staff and whole-bill discounts in the bill, payment by items, table and MP payments, `orders:obtener` and receipt lines. Mesa payments issue no receipt today. Staff bill items carry `promo` (RF2), and the diner's `mesas:cuenta` strips it (S12).
+  - Evidence:
+    - RED: 17 of 20 failing. GREEN: `npx vitest run` 147 files, 2386 tests passed; `npx tsc --noEmit` exits 0.
+    - No existing test changed.
+    - Parent spot check: promosMesa, cuenta and pagosMesaItems, 106 tests passed.
+  - Open writer risks:
+    - A paid item keeps its promo when the item is voided.
+    - Voiding the anfitrión discount does not restore the promo.
+    - A 2x1 recount refreshes the snapshot's name and value.
+  - Independent verify (gentle-ai-verify) failed with a network error before any review. It was not retried.

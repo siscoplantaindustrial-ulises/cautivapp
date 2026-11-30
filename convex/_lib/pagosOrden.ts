@@ -9,7 +9,7 @@ import { accessError } from "./errors";
 import { assertMonto, type CodigoRevision, type MedioPago } from "./pagos";
 import { programarReciboPago } from "./recibos";
 import { liberarReservaDePago } from "./pagosMesa";
-import { itemsDelPedido, subtotal } from "./pedidos";
+import { itemsDelPedido, subtotalConPromo } from "./pedidos";
 
 /**
  * pagos-mercadopago T4 (S3, S5, S8, S9; L11): online payment of take-away and vianda orders.
@@ -81,7 +81,7 @@ export async function assertCancelableSinProcesando(ctx: QueryCtx, o: Doc<"order
 /** S3: the amount of the order, from the server's own data (items or vianda price). */
 export async function montoDelPedido(ctx: QueryCtx, o: Doc<"orders">): Promise<number> {
   if (o.vianda !== undefined) return o.vianda.precioUnitario * o.vianda.cantidad;
-  return (await itemsDelPedido(ctx, o._id)).filter((i) => !i.anulado).reduce((a, i) => a + subtotal(i), 0);
+  return (await itemsDelPedido(ctx, o._id)).filter((i) => !i.anulado).reduce((a, i) => a + subtotalConPromo(i), 0);
 }
 
 export const nuevaClave = () => {
