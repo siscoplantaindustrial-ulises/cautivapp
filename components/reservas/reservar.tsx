@@ -1,11 +1,13 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import type { BarCopy } from "@/bars";
 import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { api } from "@/convex/_generated/api";
+import { PERSONAS_MAX, PERSONAS_MIN } from "@/convex/_lib/reservas";
 import { rellenar } from "@/lib/acceso/personal";
 import { useAhora } from "@/lib/viandas/ahora";
 import { alternativasDeError, type Alternativa } from "@/lib/reservas-panel/formulario";
@@ -33,6 +35,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
   const [error, setError] = useState<string | null>(null);
   const [sinCupo, setSinCupo] = useState<Alternativa[] | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [creada, setCreada] = useState<string | null>(null);
   const cantidad = personasDeTexto(personas);
   const disponibilidad = useQuery(api.reservas.disponibilidad, fecha === "" || cantidad === null ? "skip" : { fecha, personas: cantidad });
   const ventana = disponibilidad === undefined ? null : { desde: disponibilidad.desde, hasta: disponibilidad.hasta };
@@ -50,7 +53,13 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
     setEnviando(true);
     try {
       const { token } = await crear(r.valor);
-      router.push(`${rutaReserva(token)}?nueva=1`);
+      // The reservation exists now: from here a failure must never reopen the form (a retry would book twice).
+      setCreada(token);
+      try {
+        router.push(`${rutaReserva(token)}?nueva=1`);
+      } catch {
+        // The link below still takes the diner to the reservation.
+      }
     } catch (err) {
       if (esSinCupo(err)) setSinCupo(alternativasDeError(err));
       else setError(mensajeDeReserva(err, t.errorGenerico));
@@ -121,7 +130,17 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
 
         <label className={etiqueta}>
           {t.form.personas}
-          <input className={campo} inputMode="numeric" autoComplete="off" value={personas} onChange={(e) => setPersonas(e.target.value)} />
+          <input
+            className={campo}
+            type="number"
+            inputMode="numeric"
+            min={PERSONAS_MIN}
+            max={PERSONAS_MAX}
+            step={1}
+            autoComplete="off"
+            value={personas}
+            onChange={(e) => setPersonas(e.target.value)}
+          />
           <span className="text-xs font-normal">{t.form.personasAyuda}</span>
         </label>
         <label className={etiqueta}>
@@ -130,7 +149,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
         </label>
         <label className={etiqueta}>
           {t.form.telefono}
-          <input className={campo} type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+          <input className={campo} type="tel" inputMode="tel" maxLength={30} autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
           <span className="text-xs font-normal">{t.form.telefonoAyuda}</span>
         </label>
         <label className={etiqueta}>
@@ -163,6 +182,15 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
             ))}
           </ul>
         </div>
+      )}
+
+      {creada !== null && (
+        <p role="status" className="font-semibold">
+          Tu reserva está hecha.{" "}
+          <Link className="underline" href={`${rutaReserva(creada)}?nueva=1`}>
+            Abrila acá
+          </Link>
+        </p>
       )}
 
       <button type="submit" className={`${botonPrincipal} min-h-14 text-lg`} disabled={enviando || rango === null}>

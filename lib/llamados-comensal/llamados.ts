@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { largoVisible } from "@/convex/_lib/texto";
 import { MOTIVOS, MOTIVO_ROTULO, TEXTO_MAX, type Motivo } from "@/convex/_lib/llamados";
 
 /** llamar-mozo (S1 S2 S4 S5), diner side: pure logic of the temporary on-screen button. */
@@ -27,7 +28,8 @@ export function textoEstado(estado: EstadoLlamado): string {
 /** S1: "otro" needs 1 to 80 characters; counted trimmed, like the server. */
 export function validarTextoOtro(crudo: string) {
   const texto = crudo.trim();
-  return { valido: texto !== "" && texto.length <= TEXTO_MAX, texto, usados: texto.length, restantes: TEXTO_MAX - texto.length };
+  const usados = largoVisible(texto);
+  return { valido: texto !== "" && usados <= TEXTO_MAX, texto, usados, restantes: TEXTO_MAX - usados };
 }
 
 /**

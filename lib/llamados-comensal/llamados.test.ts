@@ -27,6 +27,10 @@ describe("validarTextoOtro", () => {
     expect(validarTextoOtro("a".repeat(80))).toMatchObject({ valido: true, restantes: 0 });
     expect(validarTextoOtro("a".repeat(81))).toMatchObject({ valido: false, restantes: -1 });
   });
+  it("cuenta caracteres visibles: un emoji cuenta 1, como el servidor", () => {
+    expect(validarTextoOtro("😀".repeat(80))).toMatchObject({ valido: true, usados: 80, restantes: 0 });
+    expect(validarTextoOtro("😀".repeat(81)).valido).toBe(false);
+  });
   it("cuenta el texto recortado, como el servidor", () => {
     expect(validarTextoOtro("  hola  ")).toEqual({ valido: true, texto: "hola", usados: 4, restantes: 76 });
   });

@@ -935,10 +935,15 @@ describe("reservas", () => {
     expect((await todas(f)).filter((r) => r.estado === "confirmada")).toHaveLength(2);
   });
 
-  it("BUG: a double tap on 'Reservar' (same phone, date, hour and party) books the table twice", async () => {
+  it("a double tap on 'Reservar' (same phone, date, hour and party) books the table once and says why", async () => {
     const f = await listo();
     await Promise.allSettled([reservar(f), reservar(f)]);
     expect((await todas(f)).filter((r) => r.estado === "confirmada")).toHaveLength(1);
+    await expectRejectedUnchanged(f, () => reservar(f), "CONFLICT", MENSAJES_RESERVA.duplicada);
+    // another hour or party of the same phone is a different booking, and a cancelled one frees the slot
+    await reservar(f, { hora: "21:00" });
+    await reservar(f, { telefono: tel(7) });
+    expect((await todas(f)).filter((r) => r.estado === "confirmada")).toHaveLength(3);
   });
 
   it("a full night refuses another party and lists up to 3 nearby nights with room (no table counts)", async () => {
@@ -1013,9 +1018,29 @@ describe("reservas", () => {
     }
   });
 
-  it("BUG: an anonymous diner can register ANY https host as push endpoint (server-side request to an internal address)", async () => {
+  it("push endpoint: only real Web Push service hosts are accepted; internal or lookalike hosts are INVALID_INPUT", async () => {
     const f = await listo();
     const { token } = await reservar(f);
+    const keys = { p256dh: "BPk_abc-123", auth: "au_th-1" };
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+      "https://web.push.apple.com/abc",
+      "https://api.push.apple.com/3/device/abc",
+    ]) {
+      await f.t.mutation(avisosReserva.suscribir, { token, endpoint, ...keys });
+      expect(await f.t.query(avisosReserva.estado, { token })).toMatchObject({ activo: true });
+    }
+    for (const endpoint of [
+      "https://fcm.googleapis.com.evil.test/x",
+      "https://evilnotify.windows.com/x",
+      "https://notify.windows.com/x",
+      "https://fcm.googleapis.com@evil.test/x",
+      "https://fcm.googleapis.com:8443/x",
+    ]) {
+      await expectRejectedUnchanged(f, () => f.t.mutation(avisosReserva.suscribir, { token, endpoint, ...keys }), "INVALID_INPUT");
+    }
     for (const endpoint of ["https://169.254.169.254/latest/meta-data", "https://localhost:8443/admin", "https://10.0.0.5/internal"]) {
       await expectRejectedUnchanged(
         f,

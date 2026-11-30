@@ -232,6 +232,33 @@ describe("S2: configuración de la ventana nocturna y ajustes", () => {
     await rechazo({ limitePorTelefono: 0 }, MENSAJES_RESERVA.ajustesInvalidos);
   });
 
+  it("S10: bajar las mesas por debajo de lo reservado se rechaza con la noche y la cuenta; igualarlo se acepta", async () => {
+    const f = await listo();
+    for (let i = 0; i < 3; i += 1) await staffCrea(f, { personas: 2, nombre: `Cliente ${i}`, telefono: `11 5555-${3000 + i}` });
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("encargado").mutation(panel.guardarConfiguracion, { ...CONFIG, mesas: 2 }),
+      "CONFLICT",
+      MENSAJES_RESERVA.mesasBajoReservado(2, "Jue 19/11", 3),
+    );
+    expect((await auditoria(f)).filter((a) => a.accion === "configuracion.reservas")).toHaveLength(0);
+    const c = { ...CONFIG, mesas: 3 };
+    expect(await f.as("encargado").mutation(panel.guardarConfiguracion, c)).toEqual(c);
+  });
+
+  it("S10: achicar el horario deja afuera reservas vigentes: se rechaza con la cuenta; las canceladas y las pasadas no cuentan", async () => {
+    const f = await listo();
+    await staffCrea(f, { hora: "21:30", telefono: "11 5555-4001" });
+    await staffCrea(f, { hora: "21:45", telefono: "11 5555-4002" });
+    const [cancelada] = await todas(f);
+    await f.as("encargado").mutation(panel.cancelar, { reservationId: cancelada._id });
+    const nueva = { ...CONFIG, desde: "20:00", hasta: "21:00" };
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(panel.guardarConfiguracion, nueva), "CONFLICT", MENSAJES_RESERVA.ventanaConReservas(1, "20:00", "21:00"));
+    expect(await f.as("encargado").query(panel.configuracion, {})).toEqual(CONFIG);
+    const ampliada = { ...CONFIG, hasta: "23:00" };
+    expect(await f.as("encargado").mutation(panel.guardarConfiguracion, ampliada)).toEqual(ampliada);
+  });
+
   it("acepta los extremos: de 00:00 a 23:59, 1 mesa de 1 persona y 200 mesas de 20", async () => {
     const f = await setup();
     const c = { ...CONFIG, desde: "00:00", hasta: "23:59", mesas: 1, personasPorMesa: 1 };

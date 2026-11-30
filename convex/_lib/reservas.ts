@@ -4,8 +4,9 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
 import { getConfiguracion } from "./configuracion";
 import { accessError } from "./errors";
-import { avisarReservaNueva, programarRecordatorio } from "./reservasAvisos";
+import { avisarReservaNueva, programarRecordatorio, rotuloCorto } from "./reservasAvisos";
 import { normalizarNombre, normalizarTelefono, nuevoToken } from "./takeawayPedido";
+import { largoVisible } from "./texto";
 import { wallClock, wallToUtc } from "./tiempo";
 
 /**
@@ -56,6 +57,11 @@ export const MENSAJES_RESERVA = {
   configInvalida: "Revisá el horario: desde y hasta se escriben como HH:MM y desde tiene que ser anterior a hasta.",
   mesasInvalidas: `Las mesas para reservas son un número entero, de 1 a ${MESAS_MAX}.`,
   personasPorMesaInvalidas: `Personas por mesa es un número entero, de 1 a ${PERSONAS_POR_MESA_MAX}.`,
+  duplicada: "Ya tenés una reserva igual (misma fecha, hora y cantidad de personas) con este teléfono. Revisá el enlace que te llegó.",
+  mesasBajoReservado: (mesas: number, rotulo: string, ocupadas: number) =>
+    `No se puede bajar a ${mesas} ${mesas === 1 ? "mesa" : "mesas"}: la noche del ${rotulo} ya tiene ${ocupadas} ${ocupadas === 1 ? "mesa reservada" : "mesas reservadas"}. Cancelá reservas o elegí un número mayor.`,
+  ventanaConReservas: (n: number, desde: string, hasta: string) =>
+    `No se puede achicar el horario a ${desde}–${hasta}: ${n} ${n === 1 ? "reserva vigente queda" : "reservas vigentes quedan"} fuera de ese horario. Cancelalas primero o ampliá el horario.`,
   ajustesInvalidos: "Revisá los ajustes: tolerancia 1 a 240 minutos, ventana 1 a 365 días y límite por teléfono 1 a 20.",
 } as const;
 
@@ -247,6 +253,34 @@ async function activasDelTelefono(ctx: { db: DatabaseReader }, telefono: string,
   return rows.filter((r) => ACTIVAS.includes(r.estado) && r.inicioMs > nowMs).length;
 }
 
+/** C1: an active reservation of the same phone, date, hour and party already exists (a double tap on "Reservar"). */
+async function esDuplicada(ctx: { db: DatabaseReader }, telefono: string, args: DatosReserva, nowMs: number): Promise<boolean> {
+  const rows = await ctx.db
+    .query("reservations")
+    .withIndex("by_telefono", (q) => q.eq("telefono", telefono))
+    .collect();
+  return rows.some((r) => ACTIVAS.includes(r.estado) && r.inicioMs > nowMs && r.fecha === args.fecha && r.hora === args.hora && r.personas === args.personas);
+}
+
+/**
+ * S10 (P6 P7): why saving `nueva` would break what is already booked, or null. From today on, no night may hold more
+ * tables than the new total, and no active reservation still to come may fall outside the new window.
+ */
+export async function conflictoDeConfig(ctx: { db: DatabaseReader }, nueva: ConfigReservas, zona: string, nowMs: number): Promise<string | null> {
+  const rows = await ctx.db
+    .query("reservations")
+    .withIndex("by_fecha_hora", (q) => q.gte("fecha", hoy(nowMs, zona)))
+    .collect();
+  const fuera = rows.filter((r) => ACTIVAS.includes(r.estado) && r.inicioMs > nowMs && !enVentana(nueva, r.hora)).length;
+  if (fuera > 0) return MENSAJES_RESERVA.ventanaConReservas(fuera, nueva.desde, nueva.hasta);
+  const porNoche = new Map<string, number>();
+  for (const r of rows) if (OCUPAN.includes(r.estado)) porNoche.set(r.fecha, (porNoche.get(r.fecha) ?? 0) + mesasDeReserva(r, nueva));
+  for (const [fecha, ocupadas] of [...porNoche].sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (ocupadas > nueva.mesas) return MENSAJES_RESERVA.mesasBajoReservado(nueva.mesas, rotuloCorto(fecha), ocupadas);
+  }
+  return null;
+}
+
 /**
  * S1 S3 S5 R2: validates and stores a reservation as `confirmada` (L3: always automatic), or
  * throws and stores nothing. Used by the public booking and the staff phone booking; the latter
@@ -265,7 +299,7 @@ export async function crearReserva(
   const telefono = normalizarTelefono(args.telefono);
   if (telefono === null) throw accessError("INVALID_INPUT", MENSAJES_RESERVA.telefono);
   const observaciones = args.observaciones?.trim();
-  if (observaciones !== undefined && [...observaciones].length > OBSERVACIONES_MAX) {
+  if (observaciones !== undefined && largoVisible(observaciones) > OBSERVACIONES_MAX) {
     throw accessError("INVALID_INPUT", `Las observaciones admiten hasta ${OBSERVACIONES_MAX} caracteres.`);
   }
   if (parseFecha(args.fecha) === null) throw accessError("INVALID_INPUT", MENSAJES_RESERVA.fecha);
@@ -281,6 +315,9 @@ export async function crearReserva(
 
   if (opciones.origen === "publico" && (await activasDelTelefono(ctx, telefono, nowMs)) >= cfg.limitePorTelefono) {
     throw accessError("CONFLICT", MENSAJES_RESERVA.limite(cfg.limitePorTelefono));
+  }
+  if (opciones.origen === "publico" && (await esDuplicada(ctx, telefono, args, nowMs))) {
+    throw accessError("CONFLICT", MENSAJES_RESERVA.duplicada);
   }
   const mesas = mesasDe(args.personas, cfg.personasPorMesa);
   if (mesas > cfg.mesas - (await mesasOcupadas(ctx, cfg, args.fecha))) {
