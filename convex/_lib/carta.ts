@@ -74,6 +74,14 @@ export function validMinMax(minimo: number, maximo: number): void {
   }
 }
 
+/** S11: a new product must say where it is prepared. */
+export const SECTOR_OBLIGATORIO_MSG = "Elegí en qué sector se prepara el plato.";
+
+/** S11: at least one sector (the panel and `products.crear` both require it). */
+export function assertConSector(ids: readonly unknown[]): void {
+  if (ids.length === 0) throw accessError("INVALID_INPUT", SECTOR_OBLIGATORIO_MSG);
+}
+
 /** S3: every sector must exist; duplicates collapse. */
 export async function validSectores(
   ctx: { db: DatabaseReader },
