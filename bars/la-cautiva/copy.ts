@@ -2,7 +2,7 @@ import type { BarCopy } from "../types";
 
 export const copy = {
   marca: {
-    lema: "Viandas al mediodía, peñas de noche",
+    lema: "Especialistas en comidas tradicionales",
     descripcion: "Bar de estética folklórica argentina con viandas al mediodía y peñas de noche.",
   },
   comensal: {
