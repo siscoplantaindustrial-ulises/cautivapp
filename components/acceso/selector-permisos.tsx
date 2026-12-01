@@ -1,12 +1,13 @@
 "use client";
 
 import { PERMISSIONS } from "@/convex/_lib/catalog";
-import { alternarPermiso } from "@/lib/acceso/personal";
+import { alternarPermisoVisible, permisosVisibles } from "@/lib/acceso/permisos-visibles";
 import { useAcceso } from "./contexto";
 
 /**
  * Lista de permisos del catálogo con casillas. Nadie otorga lo que no tiene
  * (R3): lo que el usuario no tiene se muestra apagado; igual decide el servidor.
+ * No lista permisos de funciones sin construir (S12); los que el rol ya tiene se conservan al guardar.
  */
 export function SelectorPermisos({
   valor,
@@ -26,7 +27,7 @@ export function SelectorPermisos({
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-1 text-sm font-semibold text-text-muted">{legend}</legend>
       <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
-        {PERMISSIONS.map((permiso) => {
+        {permisosVisibles(PERMISSIONS).map((permiso) => {
           const marcado = valor.includes(permiso);
           const apagado = soloLectura || (!marcado && !propios.includes(permiso));
           return (
@@ -39,7 +40,7 @@ export function SelectorPermisos({
                 className="size-5 accent-primary"
                 checked={marcado}
                 disabled={apagado}
-                onChange={() => onCambio?.(alternarPermiso(valor, permiso, PERMISSIONS))}
+                onChange={() => onCambio?.(alternarPermisoVisible(valor, permiso))}
               />
               <span>{etiquetas[permiso] ?? permiso}</span>
             </label>
