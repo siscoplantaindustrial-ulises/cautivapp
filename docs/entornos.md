@@ -67,6 +67,54 @@ Para probar: entrar a Mercado Pago con un **comprador de prueba** (Cuentas de pr
 
 `vercel.json` cambia el build a `npx convex deploy --cmd 'npm run build'`: cada deploy publica primero las funciones de Convex en el deployment de la clave `CONVEX_DEPLOY_KEY` y después compila Next. La clave se genera en el dashboard de Convex (Settings → Deploy keys) de cada deployment y se carga en Vercel como variable sensible: la de producción en Production, la de staging en Preview. Sin ella el build de Vercel falla.
 
+## Salida a producción
+
+### A) Ahora: producción en `*.vercel.app` (sin dominio)
+
+Clerk no acepta `*.vercel.app` en una instancia de producción, así que por ahora Producción usa la instancia de **desarrollo** de Clerk (`pk_test`/`sk_test`). Reemplazar `<proyecto>` por el nombre del proyecto en Vercel.
+
+1. **Vercel**: pasar a plan Pro (Hobby no permite uso comercial, ADR-002); confirmar que Production sigue a la rama `main`; configurar Spend Management.
+2. **Convex de producción** (`adorable-dogfish-541`):
+   1. Generar la deploy key de producción (Settings → Deploy keys) y cargarla en Vercel como `CONVEX_DEPLOY_KEY` (sensible, scope Production).
+   2. Cargar las variables con `--prod` (`npx convex env set --prod NOMBRE valor`; sin valor lo pide por stdin y no queda en el historial):
+
+      | Variable | Valor |
+      | --- | --- |
+      | `SITE_URL` | `https://<proyecto>.vercel.app`, sin `/` final. Sin ella el pago online queda deshabilitado |
+      | `MP_ACCESS_TOKEN` | Access Token productivo de la cuenta del bar |
+      | `MP_WEBHOOK_SECRET` | Firma secreta del webhook de producción (paso 5) |
+      | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Un par nuevo: `npx web-push generate-vapid-keys` (una sola vez; `web-push` es dependencia del proyecto) |
+      | `VAPID_SUBJECT` | `mailto:avisos@<dominio o mail del bar>` |
+      | `CLERK_JWT_ISSUER_DOMAIN` | Confirmar con `npx convex env list --prod` que está y es el issuer de la instancia de desarrollo de Clerk |
+3. **Vercel, variables de entorno (scope Production)**:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `BAR_ID` | Carpeta de marca, p. ej. `la-cautiva` |
+   | `APP_ENV` | `production` |
+   | `NEXT_PUBLIC_CONVEX_URL` | URL `.convex.cloud` del deployment de producción |
+   | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_test` por ahora |
+   | `CLERK_SECRET_KEY` | `sk_test` por ahora (sensible) |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | El mismo valor que `VAPID_PUBLIC_KEY` de Convex |
+   | `CONVEX_DEPLOY_KEY` | La del paso 2 (sensible) |
+
+   `lib/env.ts` exige las dos variables de Clerk cuando `APP_ENV` no es `development`: sin ellas el build falla.
+4. **Clerk (instancia de desarrollo)**: verificar que existe la integración / JWT template "convex". Tener presente que esta instancia muestra el banner de desarrollo, tiene tope de usuarios y que sus usuarios **no migran** a la instancia de producción.
+5. **Mercado Pago**: usar credenciales productivas de la cuenta del bar. En Webhooks, URL de producción `https://adorable-dogfish-541.convex.site/mercadopago/webhook` con solo el evento **Order (Mercado Pago)**. Copiar la firma secreta a `MP_WEBHOOK_SECRET` (sin ella todo webhook responde 401). Validar con un pago real chico.
+6. **GitHub**: completar el Environment `production` con las variables `BAR_ID`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y el secreto `CLERK_SECRET_KEY` que usa `ci.yml`, para que el job `build` quede verde.
+7. **Deploy**: PR de la rama de trabajo a `main`; Vercel despliega Production. Smoke test: ingresar con un usuario del personal, carta pública, pedido, pago de prueba, aviso push. El deployment de producción de Convex es nuevo: crear ahí los usuarios y roles del personal.
+
+### B) Cuando haya dominio
+
+1. Conectar el dominio en Vercel.
+2. Crear la instancia de producción de Clerk con ese dominio y cargar los CNAME que pida.
+3. Si hay login social, configurar credenciales OAuth propias en Clerk.
+4. En Vercel cambiar `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y `CLERK_SECRET_KEY` a `pk_live`/`sk_live` (y las del Environment `production` de GitHub).
+5. Actualizar `CLERK_JWT_ISSUER_DOMAIN` en Convex de producción al issuer de la instancia de producción.
+6. Actualizar `SITE_URL` en Convex de producción al dominio.
+7. Volver a crear los usuarios del personal (no migran).
+8. El webhook de Mercado Pago no cambia: apunta a `convex.site`.
+
 ## Cuentas (estado al 17/11/2026)
 
 | Pieza | Desarrollo | Staging | Producción |
@@ -80,8 +128,10 @@ Para probar: entrar a Mercado Pago con un **comprador de prueba** (Cuentas de pr
 
 Pendiente:
 
-- Secretos `CLERK_SECRET_KEY` (GitHub y Vercel) y `CONVEX_DEPLOY_KEY` (Vercel), cargados por una persona, nunca en el repositorio.
-- Instancia de producción de Clerk y su `pk_live`/`sk_live`.
-- Plan pago de Vercel antes de uso comercial (ADR-002).
-- Mercado Pago: cargado solo en desarrollo (`hidden-elk-811`, credenciales de prueba, webhook de prueba). Staging y producción necesitan sus tres variables y la URL de producción del webhook, con la cuenta del dueño.
+- Secretos `CLERK_SECRET_KEY` (GitHub y Vercel) y `CONVEX_DEPLOY_KEY` (Vercel), cargados por una persona, nunca en el repositorio (ver "Salida a producción", A.2, A.3 y A.6).
+- Instancia de producción de Clerk y su `pk_live`/`sk_live`: requiere dominio propio (ver B). Hasta entonces, Producción usa la instancia de desarrollo.
+- Plan Pro de Vercel antes de uso comercial (ADR-002): es el primer paso de A.
+- Mercado Pago: cargado solo en desarrollo (`hidden-elk-811`, credenciales de prueba, webhook de prueba). Staging y producción necesitan `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `SITE_URL`, y la URL de producción del webhook, con la cuenta del dueño (A.2 y A.5).
+- Variables VAPID de producción y `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en Vercel: verificar si ya están cargadas (A.2 y A.3).
+- Usuarios y roles del personal en el Convex de producción (A.7).
 - Las cuentas se crearon a nombre del desarrollador; deben pasar al dueño del bar (ver `docs/producto.md`).
