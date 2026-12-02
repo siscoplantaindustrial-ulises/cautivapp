@@ -16,7 +16,7 @@ Manual para cuando algo sale mal en La Cautiva. Cada entrada tiene tres partes f
 | --- | --- |
 | 🧑‍🍳 **Personal del bar** | Mozo, cocina, barra: se arregla desde su pantalla |
 | 👤 **Dueño desde el panel** | Quien tiene los permisos de gestión en `/panel` |
-| 🛠️ **Quien mantiene la app** | Quien accede a Vercel, Convex, Clerk y Mercado Pago (variables, deploys) |
+| 🛠️ **Quien mantiene la app** | Quien accede a Netlify, Convex, Clerk y Mercado Pago (variables, deploys) |
 
 ### Mensajes genéricos (cuando la app no da un detalle)
 
@@ -1057,13 +1057,13 @@ Cada deployment (desarrollo, staging, producción) tiene sus propias credenciale
 <a id="quien-mantiene-la-app"></a>
 ## Quien mantiene la app
 
-Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las variables se cargan en `.env.local`, en Vercel o en `npx convex env set`; **nunca** se pegan valores en chats ni documentos.
+Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las variables se cargan en `.env.local`, en Netlify o en `npx convex env set`; **nunca** se pegan valores en chats ni documentos.
 
 <a id="dv-1"></a>
 ### DV-1 · `dev`, `build` o `start` fallan con "Configuración inválida"
 - **Problema:** la terminal muestra `Configuración inválida:` y una lista con el nombre de la variable, por ejemplo `BAR_ID: falta la variable. Bares disponibles: …`.
 - **Causa:** `lib/env.ts` valida las variables al arrancar (desde `next.config.ts`) y frena si falta o es inválida. Nunca imprime valores.
-- **Solución:** 1. Leer qué variable nombra. 2. Cargarla en `.env.local` (o en Vercel). 3. Volver a correr. Plantilla: `.env.example`; referencia completa: `docs/entornos.md`.
+- **Solución:** 1. Leer qué variable nombra. 2. Cargarla en `.env.local` (o en Netlify). 3. Volver a correr. Plantilla: `.env.example`; referencia completa: `docs/entornos.md`.
 
 <a id="dv-2"></a>
 ### DV-2 · `BAR_ID` inexistente
@@ -1087,7 +1087,7 @@ Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las v
 ### DV-5 · Staging o producción piden claves de Clerk
 - **Problema:** `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: obligatoria en staging` (o `CLERK_SECRET_KEY: obligatoria en production`), o la pantalla dice "El ingreso no está habilitado en este entorno."
 - **Causa:** en `staging` y `production` las dos claves son obligatorias; en desarrollo, sin clave, Clerk usa modo keyless.
-- **Solución:** cargar ambas en Vercel (o en el Environment de GitHub para CI) para ese entorno. Pendiente conocido: instancia de producción de Clerk (requiere dominio propio); por ahora producción usa la instancia de desarrollo.
+- **Solución:** cargar ambas en Netlify (en el contexto que corresponda) o en el Environment de GitHub para CI. Producción usa la instancia de producción de Clerk (`pk_live`/`sk_live`) y staging la de desarrollo.
 
 <a id="dv-6"></a>
 ### DV-6 · `CLERK_JWT_ISSUER_DOMAIN` y el push de Convex
@@ -1096,10 +1096,10 @@ Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las v
 - **Solución:** 1. En Clerk activar la integración con Convex. 2. `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<instancia>.clerk.accounts.dev` (en cada deployment). 3. Repetir el push.
 
 <a id="dv-7"></a>
-### DV-7 · El deploy de Vercel falla por `CONVEX_DEPLOY_KEY`
-- **Problema:** el build de Vercel falla antes de compilar Next.
-- **Causa:** `vercel.json` corre `npx convex deploy --cmd 'npm run build'`: sin `CONVEX_DEPLOY_KEY` no puede publicar las funciones.
-- **Solución:** generar la clave en Convex (Settings → Deploy keys) del deployment correspondiente y cargarla en Vercel como variable sensible: la de producción en **Production**, la de staging en **Preview**. Redeployar.
+### DV-7 · El deploy de Netlify falla por `CONVEX_DEPLOY_KEY`
+- **Problema:** el build de Netlify falla antes de compilar Next.
+- **Causa:** `netlify.toml` corre `npx convex deploy --cmd 'npm run build'`: sin `CONVEX_DEPLOY_KEY` no puede publicar las funciones.
+- **Solución:** generar la clave en Convex (Settings → Deploy keys) del deployment correspondiente y cargarla en Netlify (Site configuration → Environment variables) como variable secreta, con un valor por contexto: la de producción en **Production**, la de staging en **Branch deploys** (rama `staging`). Los Deploy Previews no la usan. Redeployar.
 
 <a id="dv-8"></a>
 ### DV-8 · Convex caído, o la app llama funciones que no existen
@@ -1108,7 +1108,7 @@ Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las v
 - **Solución:**
   1. Mirar el estado de Convex y el dashboard del deployment (Logs).
   2. Desarrollo: `npx convex dev --once` publica las funciones al deployment de desarrollo.
-  3. Staging/producción: `npx convex deploy` (con la `CONVEX_DEPLOY_KEY` del deployment correcto; **verificar el destino antes**), o redeployar desde Vercel ([DV-7](#dv-7)).
+  3. Staging/producción: `npx convex deploy` (con la `CONVEX_DEPLOY_KEY` del deployment correcto; **verificar el destino antes**), o redeployar desde Netlify ([DV-7](#dv-7)).
   4. Verificar que la versión del front y las funciones sean la misma.
 
 <a id="dv-9"></a>

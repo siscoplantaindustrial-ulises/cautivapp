@@ -71,8 +71,8 @@ Prioridad: **A** = antes o justo después del lanzamiento, **B** = próxima etap
 
 ## Infra y plataforma
 
-- **V2-19 Dominio y Clerk.** Producción usa hoy la instancia de **desarrollo** de Clerk (banner, tope de usuarios, usuarios que no migran). Pasos B.1–B.8 de `docs/entornos.md`: dominio en Vercel, instancia de producción, `pk_live`/`sk_live`, `CLERK_JWT_ISSUER_DOMAIN`, `SITE_URL`, recrear usuarios.
-- **V2-20 Pendientes de producción.** Secretos cargados por una persona, Vercel Pro (ADR-002), Mercado Pago en staging y producción, VAPID de producción, usuarios y roles en el Convex de producción, y pasar las cuentas al nombre del dueño.
+- **V2-19 Dominio y Clerk.** Producción usa hoy la instancia de **desarrollo** de Clerk (banner, tope de usuarios, usuarios que no migran). Pasos B.1–B.8 de `docs/entornos.md`: dominio en Netlify, instancia de producción, `pk_live`/`sk_live`, `CLERK_JWT_ISSUER_DOMAIN`, `SITE_URL`, recrear usuarios.
+- **V2-20 Pendientes de producción.** Secretos cargados por una persona, plan pago de Netlify (ADR-014), Mercado Pago en staging y producción, VAPID de producción, usuarios y roles en el Convex de producción, y pasar las cuentas al nombre del dueño.
 - **V2-21 Caídas de internet.** La contingencia está descrita (papel, pagos manuales, conciliación) pero el procedimiento operativo sigue como decisión pendiente.
 - **V2-22 Logo.** Hoy hay logotipo tipográfico; falta el logo en buena calidad.
 
@@ -104,7 +104,7 @@ Prioridad: **A** = antes o justo después del lanzamiento, **B** = próxima etap
 
 Descartado como base: three.js / react-three-fiber. Dan control total de escenas, pero la AR hay que armarla a mano y no hace falta para este alcance.
 
-**A verificar antes de construir (no confirmado en el repo):** soporte de AR por navegador y modelo de celular que usan los clientes del bar; compatibilidad de `<model-viewer>` con Next.js 16 / React (se carga solo en cliente); si WebXR exige HTTPS (los previews de Vercel ya lo son); licencias, versiones y costos de herramientas. No se citan precios ni versiones.
+**A verificar antes de construir (no confirmado en el repo):** soporte de AR por navegador y modelo de celular que usan los clientes del bar; compatibilidad de `<model-viewer>` con Next.js 16 / React (se carga solo en cliente); si WebXR exige HTTPS (los previews de Netlify ya lo son); licencias, versiones y costos de herramientas. No se citan precios ni versiones.
 
 **Escala real.** La AR solo sirve si el plato mide lo que mide. El GLB debe exportarse en metros y a escala 1:1 (un plato de 26 cm mide 0,26 en el modelo); `<model-viewer>` permite fijar la escala en AR, y conviene **bloquear el zoom en AR** para que no se agrande. Cada modelo se revisa contra el plato real. A verificar: cómo se comporta la escala del USDZ en Quick Look con un modelo bien dimensionado.
 

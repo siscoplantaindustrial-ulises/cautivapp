@@ -11,7 +11,7 @@
 | Identidad | Clerk | Inicio de sesión, recuperación de acceso. Los permisos los resuelve la app, no Clerk. |
 | Pagos | Mercado Pago Checkout Pro (API de Orders) | Crear órdenes de cobro, procesar pagos, notificar por webhook, devoluciones |
 | Email | Resend | Recibos, confirmaciones, recordatorios |
-| Hosting | Vercel (plan pago: el uso es comercial) | Despliegue de Next.js |
+| Hosting | Netlify (plan pago, ADR-014) | Despliegue de Next.js |
 
 Decisión y alternativas en `docs/decisiones/ADR-002-stack.md`. Antes de los módulos de pago se hace una prueba técnica de Checkout Pro + webhook en Convex.
 
@@ -108,7 +108,7 @@ Ley 25.326. Datos mínimos por operación (take away: nombre y teléfono; cuenta
 | Internet del bar | Indicador visible de "sin conexión" en mozo, cocina y panel. Procedimiento en papel. Al volver: conciliación manual asistida que detecta pedidos y pagos ya cargados. |
 | Mercado Pago | Se ofrece pago en efectivo o transferencia registrada por el personal. Los pagos en curso se reconsultan al volver. |
 | Resend o push | El pago y el pedido siguen; los avisos se reintentan. |
-| Convex o Vercel | El salón pasa a papel. Se monitorea y se alerta. |
+| Convex o Netlify | El salón pasa a papel. Se monitorea y se alerta. |
 
 ## Entornos y despliegue
 
