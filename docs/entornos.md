@@ -87,6 +87,8 @@ Los Deploy Previews nunca publican funciones, así que un PR no puede pisar el b
 | `CLERK_SECRET_KEY` (secreta) | `sk_live` | `sk_test` | `sk_test` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Igual a `VAPID_PUBLIC_KEY` de ese deployment | Ídem | Ídem (staging) |
 
+En Production y en el branch deploy de `staging`, `npx convex deploy` define `NEXT_PUBLIC_CONVEX_URL` por su cuenta para el build (pisa el valor de Netlify): ahí es redundante pero inofensiva. Los Deploy Previews sí la necesitan.
+
 Las claves se generan en el dashboard de Convex (Settings → Deploy keys), una por deployment. Sin `CONVEX_DEPLOY_KEY` el build de Production y de staging falla (ver DV-7 en `docs/solucion-de-problemas.md`).
 
 **Créditos.** El plan pago de Netlify es por créditos: cada deploy de producción cuesta 15, así que conviene juntar los merges a `main`. Los branch deploys y los previews no se miden (ADR-014).

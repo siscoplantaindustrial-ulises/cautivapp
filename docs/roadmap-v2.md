@@ -71,8 +71,8 @@ Prioridad: **A** = antes o justo después del lanzamiento, **B** = próxima etap
 
 ## Infra y plataforma
 
-- **V2-19 Dominio y Clerk.** Producción usa hoy la instancia de **desarrollo** de Clerk (banner, tope de usuarios, usuarios que no migran). Pasos B.1–B.8 de `docs/entornos.md`: dominio en Netlify, instancia de producción, `pk_live`/`sk_live`, `CLERK_JWT_ISSUER_DOMAIN`, `SITE_URL`, recrear usuarios.
-- **V2-20 Pendientes de producción.** Secretos cargados por una persona, plan pago de Netlify (ADR-014), Mercado Pago en staging y producción, VAPID de producción, usuarios y roles en el Convex de producción, y pasar las cuentas al nombre del dueño.
+- **V2-19 Dominio y Clerk.** Ya hay dominio propio: producción pasa a una instancia de **producción** de Clerk (`pk_live`/`sk_live`) con el DNS en el dominio; staging sigue con la de desarrollo. Ver "Salida a producción", paso 1, de `docs/entornos.md`; después `CLERK_JWT_ISSUER_DOMAIN`, `SITE_URL`, dominio en Netlify y recrear usuarios.
+- **V2-20 Pendientes de producción.** Secretos cargados por una persona, plan pago de Netlify (ADR-014), Mercado Pago en staging y producción, VAPID de producción, usuarios y roles en el Convex de producción. Las cuentas (Clerk, Convex, Netlify y GitHub `siscoplantaindustrial-ulises/cautivapp`) ya son de la empresa: ese punto quedó resuelto.
 - **V2-21 Caídas de internet.** La contingencia está descrita (papel, pagos manuales, conciliación) pero el procedimiento operativo sigue como decisión pendiente.
 - **V2-22 Logo.** Hoy hay logotipo tipográfico; falta el logo en buena calidad.
 
