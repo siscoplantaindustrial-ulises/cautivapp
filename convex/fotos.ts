@@ -9,7 +9,8 @@ import { authAction, authMutation, internalAuthMutation } from "./_lib/wrappers"
  */
 
 const TIPOS = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BYTES = 5 * 1024 * 1024;
+/** The browser resizes before uploading (max 1280 px WebP/JPEG), so a stored photo never needs more than 1 MB. */
+const MAX_BYTES_FOTO = 1024 * 1024;
 /** Only an upload this recent is treated as "the bad file just uploaded" and deleted when rejected. */
 const SUBIDA_RECIENTE_MS = 10 * 60 * 1000;
 
@@ -45,7 +46,7 @@ export const aplicarFoto = internalAuthMutation({
     if (product === null) return { ok: false, code: "NOT_FOUND", borrar };
     if (enUso) return { ok: false, code: "INVALID_INPUT", borrar: false };
     if (product.fotoId === storageId) return { ok: true };
-    if (meta.contentType === undefined || !TIPOS.includes(meta.contentType) || meta.size > MAX_BYTES) {
+    if (meta.contentType === undefined || !TIPOS.includes(meta.contentType) || meta.size > MAX_BYTES_FOTO) {
       return { ok: false, code: "INVALID_INPUT", borrar };
     }
     const previa = product.fotoId;
@@ -56,7 +57,7 @@ export const aplicarFoto = internalAuthMutation({
 });
 
 /**
- * jpg/png/webp up to 5 MB, else INVALID_INPUT and the uploaded file is deleted. It is an
+ * jpg/png/webp up to 1 MB (the client resizes first), else INVALID_INPUT and the uploaded file is deleted. It is an
  * action because deleting the bad upload and rejecting cannot happen in one mutation
  * (the rejection would roll the deletion back).
  */

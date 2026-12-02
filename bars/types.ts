@@ -319,6 +319,7 @@ export interface TextosCarta {
     alt: string;
     tipoInvalido: string;
     muyGrande: string;
+    noProcesada: string;
     hecho: string;
   };
   aumento: {

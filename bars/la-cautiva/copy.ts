@@ -906,6 +906,7 @@ export const copy = {
       alt: "Foto de {nombre}",
       tipoInvalido: "La foto tiene que ser JPG, PNG o WebP.",
       muyGrande: "La foto pesa más de 5 MB. Probá con una más liviana.",
+      noProcesada: "No pudimos procesar la foto. Probá con otra.",
       hecho: "Foto actualizada.",
     },
     aumento: {
