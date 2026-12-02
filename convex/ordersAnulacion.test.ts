@@ -73,7 +73,7 @@ describe("S5/S13: anular un ítem con motivo y auditoría", () => {
     const c = await cartaDePrueba(f);
     const [item] = await itemsOf(f, await nuevo(f, c));
     await expectRejectedUnchanged(f, () => anular(f, item._id, "   "), "INVALID_INPUT", MOTIVO);
-    await expectRejectedUnchanged(f, () => anular(f, item._id, "x".repeat(501)), "INVALID_INPUT");
+    await expectRejectedUnchanged(f, () => anular(f, item._id, "x".repeat(501)), "INVALID_INPUT", "El motivo no puede superar los 500 caracteres.");
   });
 
   it("an item already voided cannot be voided again", async () => {

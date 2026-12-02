@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MSG, expectRejectedUnchanged, setup } from "./_test/access.fixture";
 import { auditRows, carta, categoria, getDoc, producto, sectorIds } from "./_test/carta.helper";
+import { SECTOR_OBLIGATORIO_MSG } from "./_lib/carta";
 import { setVentasOverrideForTest } from "./_lib/ventas";
 
 afterEach(() => setVentasOverrideForTest(null));
@@ -59,13 +60,14 @@ describe("S3/S8/S12: create a product", () => {
     ["etiqueta outside the closed set", { etiquetas: ["picante"] }],
   ])("rejects %s with INVALID_INPUT and changes nothing", async (_n, extra) => {
     const f = await setup();
+    const s = await sectorIds(f);
     const cat = await categoria(f);
     await expectRejectedUnchanged(
       f,
       () =>
         f
           .as("dueno")
-          .mutation(carta.products.crear, { categoryId: cat, nombre: "X", precio: 1000, etiquetas: [], sectores: [], ...extra }),
+          .mutation(carta.products.crear, { categoryId: cat, nombre: "X", precio: 1000, etiquetas: [], sectores: [s.barra], ...extra }),
       "INVALID_INPUT",
     );
   });
@@ -244,5 +246,47 @@ describe("S13: permissions and listing", () => {
     expect((await f.as("mozo").query(carta.products.listar, {})).map((p) => p.nombre)).toEqual(["a1", "b1"]);
     const onlyB = await f.as("cocina").query(carta.products.listar, { categoryId: b });
     expect(onlyB.map((p) => [p.nombre, p.disponible, p.agotadoHasta, p.fotoUrl])).toEqual([["b1", true, null, null]]);
+  });
+});
+
+describe("S11: a new product needs a sector", () => {
+  const nuevo = (f: Awaited<ReturnType<typeof setup>>, cat: Awaited<ReturnType<typeof categoria>>, sectores: unknown[]) => () =>
+    f.as("dueno").mutation(carta.products.crear, { categoryId: cat, nombre: "X", precio: 1000, etiquetas: [], sectores });
+
+  it("rejects creating without sectors with the exact message and stores nothing", async () => {
+    const f = await setup();
+    const cat = await categoria(f);
+    expect(SECTOR_OBLIGATORIO_MSG).toBe("Elegí en qué sector se prepara el plato.");
+    await expectRejectedUnchanged(f, nuevo(f, cat, []), "INVALID_INPUT", "Elegí en qué sector se prepara el plato.");
+  });
+
+  it("creates with one sector", async () => {
+    const f = await setup();
+    const s = await sectorIds(f);
+    const cat = await categoria(f);
+    const r = await nuevo(f, cat, [s.cocina])();
+    expect((await getDoc(f, "products", r.id))?.sectores).toEqual([s.cocina]);
+  });
+
+  it("editing a legacy product without sector does not require one", async () => {
+    const f = await setup();
+    const cat = await categoria(f);
+    const id = await f.t.run((ctx) =>
+      ctx.db.insert("products", { categoryId: cat, nombre: "Viejo", precio: 1000, etiquetas: [], sectores: [], controlaStock: false, activo: true, orden: 1, version: 1 }),
+    );
+    await f.as("dueno").mutation(carta.products.actualizar, { productId: id, versionVista: 1, precio: 2000, sectores: [] });
+    expect(await getDoc(f, "products", id)).toMatchObject({ precio: 2000, sectores: [] });
+  });
+
+  it("removing every sector of a product that has one is rejected and changes nothing", async () => {
+    const f = await setup();
+    const s = await sectorIds(f);
+    const id = await producto(f, await categoria(f), { sectores: [s.barra] });
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("dueno").mutation(carta.products.actualizar, { productId: id, versionVista: 1, sectores: [] }),
+      "INVALID_INPUT",
+      "Elegí en qué sector se prepara el plato.",
+    );
   });
 });

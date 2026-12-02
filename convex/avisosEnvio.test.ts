@@ -133,6 +133,36 @@ describe("S10, S14 (R4, §8, §11): servicio push caído → se reintenta hasta 
   });
 });
 
+describe("C3, T5f: endpoints guardados se revalidan al enviar", () => {
+  it("a stored subscription with a foreign host is never fetched and is deleted; allowed ones still get the aviso", async () => {
+    const f = await setup();
+    stubFetch({ [PUSH]: [201], "https://evil.example/": [201] });
+    await f.t.run((ctx) =>
+      ctx.db.insert("pushSubscriptions", { userId: f.users.mozo, endpoint: "https://evil.example/x", ...deviceKeys(), creadoEn: 0 }),
+    );
+    await subscribe(f, f.users.mozo, 2);
+    await enqueue(f, [f.users.mozo]);
+    await runAll(f);
+    expect(calls.map((c) => c.url)).toEqual([`${PUSH}2`]);
+    const subs = await f.t.run((ctx) => ctx.db.query("pushSubscriptions").collect());
+    expect(subs.map((s) => s.endpoint)).toEqual([`${PUSH}2`]);
+    expect(await deliveries(f)).toEqual([{ userId: f.users.mozo, estado: "enviado", intentos: 1 }]);
+  });
+
+  it("only a foreign subscription → nothing fetched, deleted, fallido without retries", async () => {
+    const f = await setup();
+    stubFetch({});
+    await f.t.run((ctx) =>
+      ctx.db.insert("pushSubscriptions", { userId: f.users.mozo, endpoint: "http://169.254.169.254/x", ...deviceKeys(), creadoEn: 0 }),
+    );
+    await enqueue(f, [f.users.mozo]);
+    await runAll(f);
+    expect(calls).toEqual([]);
+    expect(await f.t.run((ctx) => ctx.db.query("pushSubscriptions").collect())).toEqual([]);
+    expect(await deliveries(f)).toEqual([{ userId: f.users.mozo, estado: "fallido", intentos: 1 }]);
+  });
+});
+
 describe("S15 (§9): suscripción vencida se elimina", () => {
   it("one live device is enough: only the expired one is deleted", async () => {
     const f = await setup();

@@ -231,6 +231,10 @@ describe("S11 R10: a motivo is asked only when the session saldo is > 0", () => 
   it("saldo > 0 still needs a motivo", async () => {
     const { f, c, mesa3, sessionId } = await salon();
     await enviar(f, mesa3, [flan(c)]);
+    // Consumed (listo) items are real balance; unprepared ones are voided on close (S7).
+    await f.t.run(async (ctx) => {
+      for (const i of await ctx.db.query("orderItems").collect()) await ctx.db.patch(i._id, { estadoPreparacion: "listo" });
+    });
     await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cerrar, { sessionId }), "INVALID_INPUT", MSG_MOTIVO);
     await f.as("mozo").mutation(api.cerrar, { sessionId, motivo: "Se fueron sin pagar" });
     expect((await auditDe(f, "tables.close"))[0].motivo).toBe("Se fueron sin pagar");

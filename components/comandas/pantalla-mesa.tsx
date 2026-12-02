@@ -253,7 +253,7 @@ function ItemsMesa({ mesaId, items, copy }: { mesaId: string; items: DatosMesa["
               >
                 <label className={etiqueta}>
                   {t.items.motivo}
-                  <input className={campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+                  <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
                 </label>
                 <div className="flex gap-3">
                   <button type="submit" className={botonPeligro} disabled={motivo.trim() === "" || accion.pendiente}>

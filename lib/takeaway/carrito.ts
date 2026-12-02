@@ -20,9 +20,19 @@ export interface Linea {
 export type Carrito = Linea[];
 export type NuevaLinea = Omit<Linea, "id">;
 
+/** Visible characters (an emoji is 1), like the server's `largoVisible`. */
+export function largoNotas(notas: string): number {
+  return [...notas].length;
+}
+
+/** Cuts to NOTAS_MAX visible characters without splitting an emoji. */
+export function recortarNotas(notas: string): string {
+  return [...notas].slice(0, NOTAS_MAX).join("");
+}
+
 /** Trimmed and cut to the server limit. */
 export function normalizarNotas(notas: string): string {
-  return notas.trim().slice(0, NOTAS_MAX);
+  return recortarNotas(notas.trim());
 }
 
 const clave = (l: Pick<Linea, "productId" | "opciones" | "notas">) =>

@@ -34,6 +34,7 @@ Pago en mesa y reservas de saldo (pago-en-mesa). Propina (pago-en-mesa). Checkou
   - Quien tiene `payments.refund` la marca como solucionada, con un motivo obligatorio. Queda en la auditoría (`payments.revisionResolve`) y baja el contador de la pestaña Pagos.
   - Un "canceled" de Mercado Pago sobre un pago que ya estaba vencido se ignora: no hay plata en juego (panel-mobile-y-pagos S4).
 - R6. Un pago aprobado no vuelve a pendiente.
+- Rechazar un pedido take-away pagado online (blindaje-qa S9) crea una devolución por lo no devuelto del pago de Mercado Pago, con el mismo envío que una devolución del panel. Si Mercado Pago la rechaza o no responde, el pago queda marcado para revisión (auditoría `payments.revision`) en lugar de quedar aprobado en silencio; el pedido ya está cancelado.
 - R7. La suma devuelta nunca supera lo cobrado; la devolución referencia el pago y no lo borra.
 - R8. Un pago manual registra quién lo cargó y el medio; no es una confirmación externa.
 

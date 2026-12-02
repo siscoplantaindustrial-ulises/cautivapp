@@ -8,6 +8,11 @@ import { accessError } from "./errors";
 export const ETIQUETAS = ["sin TACC", "vegetariano", "clásico de la casa"] as const;
 export type Etiqueta = (typeof ETIQUETAS)[number];
 
+export const MENSAJES_CARTA = {
+  productoEnPromo: (promo: string) => `Este producto está en la promo "${promo}". Sacalo de la promo o eliminá la promo antes de borrarlo.`,
+  categoriaEnPromo: (promo: string) => `Esta categoría está en la promo "${promo}". Sacala de la promo o eliminá la promo antes de borrarla.`,
+} as const;
+
 const NOMBRE_MAX = 100;
 const DESCRIPCION_MAX = 1000;
 const MODELO_MAX = 200;
@@ -69,6 +74,14 @@ export function validMinMax(minimo: number, maximo: number): void {
   }
 }
 
+/** S11: a new product must say where it is prepared. */
+export const SECTOR_OBLIGATORIO_MSG = "Elegí en qué sector se prepara el plato.";
+
+/** S11: at least one sector (the panel and `products.crear` both require it). */
+export function assertConSector(ids: readonly unknown[]): void {
+  if (ids.length === 0) throw accessError("INVALID_INPUT", SECTOR_OBLIGATORIO_MSG);
+}
+
 /** S3: every sector must exist; duplicates collapse. */
 export async function validSectores(
   ctx: { db: DatabaseReader },
@@ -123,4 +136,22 @@ export async function ordenAlFinalDeCategoria(ctx: { db: DatabaseReader }, categ
     .order("desc")
     .first();
   return (last?.orden ?? 0) + 1;
+}
+
+/** The first promo not deleted (any state) that `pick` says uses the product or category, or `null`. */
+async function promoQueUsa(ctx: { db: DatabaseReader }, pick: (p: Doc<"promos">) => readonly string[] | undefined, id: string) {
+  const promos = await ctx.db.query("promos").collect();
+  return promos.find((p) => p.eliminada !== true && (pick(p) ?? []).includes(id)) ?? null;
+}
+
+/** Deleting a product a live promo covers would leave a ghost reference: block it with a clear message. */
+export async function assertProductoSinPromo(ctx: { db: DatabaseReader }, productId: Id<"products">): Promise<void> {
+  const promo = await promoQueUsa(ctx, (p) => p.productIds, productId);
+  if (promo !== null) throw accessError("CONFLICT", MENSAJES_CARTA.productoEnPromo(promo.nombre));
+}
+
+/** Same for a category covered by a live promo. */
+export async function assertCategoriaSinPromo(ctx: { db: DatabaseReader }, categoryId: Id<"categories">): Promise<void> {
+  const promo = await promoQueUsa(ctx, (p) => p.categoryIds, categoryId);
+  if (promo !== null) throw accessError("CONFLICT", MENSAJES_CARTA.categoriaEnPromo(promo.nombre));
 }

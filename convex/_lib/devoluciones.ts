@@ -1,8 +1,10 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
+import { internal } from "../_generated/api";
 import { audit } from "./audit";
 import { cancelarPedidoImpago } from "./pagosOrden";
 import { ABIERTOS } from "./takeawayPedido";
+import type { AuthMutationCtx } from "./wrappers";
 import { camino, assertTransicion, estadoTrasDevolucion } from "./pagos";
 
 /**
@@ -69,6 +71,70 @@ export async function cancelarPedidoPorDevolucionTotal(ctx: MutationCtx, payment
     id: o._id,
     antes: { estado: o.estado },
     despues: { estado: "cancelado" },
+    motivo,
+  });
+}
+
+/**
+ * blindaje-qa S9 (P1): rejecting a take away order refunds what was paid online. Every
+ * collected Mercado Pago payment of the order gets a `pending` refund for what is still
+ * unreturned (pending refunds reserve their amount, so a replay refunds nothing twice), sent
+ * by the same `devoluciones:enviar` action as a refund from Pagos, and audited as
+ * `payments.refund`. Unpaid and manual payments are left alone.
+ */
+export async function devolverPagosPorRechazo(ctx: AuthMutationCtx, orderId: Id<"orders">, motivoRechazo: string): Promise<void> {
+  const pagos = await ctx.db.query("payments").withIndex("by_order", (q) => q.eq("orderId", orderId)).collect();
+  const motivo = `Rechazo del pedido: ${motivoRechazo}`.slice(0, MOTIVO_MAX);
+  for (const pago of pagos) {
+    if (pago.medio !== "mercadopago" || (pago.estado !== "approved" && pago.estado !== "partially_refunded")) continue;
+    const devuelto = await devueltoReservado(ctx, pago._id);
+    const restante = pago.monto - devuelto;
+    if (restante <= 0) continue;
+    const now = Date.now();
+    const refundId = await ctx.db.insert("refunds", {
+      paymentId: pago._id,
+      monto: restante,
+      motivo,
+      estado: "pending",
+      idempotencyKey: nuevaClaveDevolucion(),
+      registradoPor: ctx.user._id,
+      intentos: 0,
+      creadoEn: now,
+      actualizadoEn: now,
+    });
+    await audit(ctx, {
+      accion: "payments.refund",
+      entidad: "payments",
+      id: pago._id,
+      antes: { estado: pago.estado, devuelto },
+      despues: { refundId, monto: restante, estadoDevolucion: "pending", estado: pago.estado, medio: pago.medio },
+      motivo,
+    });
+    await ctx.scheduler.runAfter(0, internal.devoluciones.enviar, { recordId: refundId });
+  }
+}
+
+/**
+ * blindaje-qa S9: the refund of a rejected (cancelled) take away order could not be completed
+ * (Mercado Pago refused it or is unreachable). The payment stays `approved`, so it is flagged
+ * for review in Pagos (audited, no user: the system did it) instead of staying silently
+ * approved. Refunds of anything else are left to the existing flow. Idempotent by motivo.
+ */
+export async function marcarDevolucionPendiente(ctx: MutationCtx, paymentId: Id<"payments">, error: string): Promise<void> {
+  const pago = await ctx.db.get(paymentId);
+  if (pago === null) return;
+  const order = await ctx.db.get(pago.orderId);
+  if (order === null || order.takeAway === undefined || order.estado !== "cancelado") return;
+  const motivo = `No se pudo devolver el pago del pedido rechazado: ${error}`.slice(0, MOTIVO_MAX);
+  if (pago.revision?.motivo === motivo) return;
+  const en = Date.now();
+  await ctx.db.patch(pago._id, { revision: { motivo, en }, actualizadoEn: en });
+  await audit(ctx, {
+    accion: "payments.revision",
+    entidad: "payments",
+    id: pago._id,
+    antes: { estado: pago.estado, revision: pago.revision ?? null },
+    despues: { estado: pago.estado, revision: { motivo, en } },
     motivo,
   });
 }

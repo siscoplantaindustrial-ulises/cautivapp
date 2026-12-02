@@ -325,16 +325,17 @@ describe("S7 R4: consumo − descuentos = pagado + en proceso + saldo", () => {
   });
 });
 
-describe("S9: el personal con orders.read ve la misma cuenta", () => {
-  it("returns the same bill for the table to every member with orders.read", async () => {
+describe("S9: el personal que vende ve la misma cuenta", () => {
+  it("returns the same bill for the table to mozo, encargado and dueño; the kitchen is denied (roles-y-acceso S8)", async () => {
     const { f, c, mesa3, qr3, sessionId } = await salon();
     const o = await enviar(f, mesa3, [flan(c), agua(c)]);
     await pago(f, o, 450000);
     const { token } = await comensal(f, qr3, sessionId);
     const dinner = await f.t.query(api.cuenta, { qrId: qr3, token });
-    for (const rol of ["mozo", "cocina", "encargado", "dueno"] as const) {
+    for (const rol of ["mozo", "encargado", "dueno"] as const) {
       expect(await f.as(rol).query(api.cuentaMozo, { mesaId: mesa3 })).toEqual(dinner);
     }
+    await expectRejectedUnchanged(f, () => f.as("cocina").query(api.cuentaMozo, { mesaId: mesa3 }), "FORBIDDEN", "No tenés permiso para esto");
   });
 
   it("returns null for a table without an open session, a foreign id or a malformed id", async () => {

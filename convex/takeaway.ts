@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
+import { audit } from "./_lib/audit";
 import { avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
@@ -32,6 +33,7 @@ import {
   normalizarNombre,
   normalizarTelefono,
   nuevoToken,
+  pedidoRepetido,
   pedidoPorToken,
   sinPagarAbiertos,
 } from "./_lib/takeawayPedido";
@@ -70,9 +72,15 @@ export const configuracion = authQuery({
 /** Writes the take away settings, creating the settings row with the bar defaults if missing. */
 async function escribir(ctx: MutationCtx, cambios: Partial<TakeAway>) {
   const row = await ctx.db.query("configuracion").first();
-  const takeAway = { ...(await getTakeAway(ctx)), ...cambios };
-  if (row === null) await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, takeAway });
-  else await ctx.db.patch(row._id, { takeAway });
+  const antes = await getTakeAway(ctx);
+  const takeAway = { ...antes, ...cambios };
+  let id;
+  if (row === null) id = await ctx.db.insert("configuracion", { ...DEFAULT_CONFIGURACION, takeAway });
+  else {
+    await ctx.db.patch(row._id, { takeAway });
+    id = row._id;
+  }
+  return { id, antes, despues: takeAway };
 }
 
 export const guardarConfiguracion = authMutation({
@@ -85,11 +93,12 @@ export const guardarConfiguracion = authMutation({
   handler: async (ctx, args) => {
     const error = validarConfigTakeAway(args);
     if (error !== null) throw accessError("INVALID_INPUT", error);
-    await escribir(ctx, {
+    const { id, antes, despues } = await escribir(ctx, {
       horario: args.horario.map(({ dia, desde, hasta }) => ({ dia, desde, hasta })),
       preparacionMinutos: args.preparacionMinutos,
       anticipacionMinutos: args.anticipacionMinutos,
     });
+    await audit(ctx, { accion: "configuracion.takeAway", entidad: "configuracion", id, antes, despues });
   },
 });
 
@@ -123,9 +132,19 @@ export const confirmar = publicMutation({
     if (!retiro.ok) {
       throw accessError(retiro.mensaje === MENSAJES_TAKE_AWAY.franjaInvalida ? "INVALID_INPUT" : "CONFLICT", retiro.mensaje);
     }
+    const armados = await armarItems(ctx, args.items, now);
+    // C2: a double tap returns the order just created instead of a second one.
+    const repetido = await pedidoRepetido(ctx, now, {
+      telefono,
+      pago,
+      loAntesPosible: args.retiro.tipo === "lo_antes_posible",
+      retiroEn: retiro.retiroEn,
+      items: armados,
+    });
+    if (repetido?.takeAway !== undefined) return { token: repetido.takeAway.token };
     if ((await sinPagarAbiertos(ctx, telefono)) >= LIMITE_SIN_PAGAR) throw accessError("CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
 
-    const items = await rutearItems(ctx, await armarItems(ctx, args.items, now));
+    const items = await rutearItems(ctx, armados);
     const token = nuevoToken();
     const id = await ctx.db.insert("orders", {
       canal: "takeaway",
@@ -192,6 +211,7 @@ export const cancelarPorCliente = publicMutation({
     if (order === null) throw accessError("NOT_FOUND");
     // pagos-mercadopago L11 (e): a paid order is cancelled by the bar (refund, T6).
     if (pagadoOnline(order) && order.estado !== "cancelado") throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.yaPagado);
+    if (order.estado === "cancelado") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.yaCancelado);
     await assertCancelableSinProcesando(ctx, order);
     if (order.estado !== "pendiente") throw accessError("INVALID_TRANSITION", MENSAJES_PEDIDO_TAKE_AWAY.noCancelable);
     await cancelarPedidoImpago(ctx, order, MENSAJES_PEDIDO_TAKE_AWAY.canceladoPorCliente);
@@ -226,6 +246,13 @@ export const cambiarPausa = authMutation({
   args: { pausado: v.boolean() },
   permission: "orders.cancel",
   handler: async (ctx, args) => {
-    await escribir(ctx, { pausado: args.pausado });
+    const { id, antes, despues } = await escribir(ctx, { pausado: args.pausado });
+    await audit(ctx, {
+      accion: "configuracion.takeAwayPausa",
+      entidad: "configuracion",
+      id,
+      antes: { pausado: antes.pausado },
+      despues: { pausado: despues.pausado },
+    });
   },
 });

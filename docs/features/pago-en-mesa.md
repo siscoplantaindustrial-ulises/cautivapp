@@ -26,6 +26,7 @@ Existía (cuenta-en-vivo, ADR-009): el cobro manual de mesa por el saldo complet
 ## 5. Reglas de negocio
 - R1. El monto lo calcula el servidor según la forma elegida; el cliente solo elige forma, partes o monto.
 - R2. Partes iguales: saldo dividido por participantes con `allocate`; cada parte pagada se descuenta del saldo. La mesa guarda solo cuántas partes son y cuántas se pagaron; cada parte es `allocate(saldo disponible, partes que faltan)`, así las comandas nuevas las absorben las partes restantes. La fija el primero que elige partes iguales ("dividida en 3", "faltan 2 de 3") y se puede cambiar mientras no haya una parte pagada ni en curso. Nunca hay más partes que comensales de la mesa (pago-por-items S12): con 2 comensales solo se divide en 2, y con 1 no hay división ni se ofrece la opción. Si llega más gente, el mozo sube los comensales (mesas-y-sesiones R11) y el límite sube con ellos.
+- Sin Mercado Pago configurado, el comensal de la mesa lee "El pago online no está disponible por ahora. Pedile al mozo para pagar en la mesa." (no el texto de take-away "pagar al retirar").
 - R3. Un monto libre debe ser > 0 y ≤ saldo disponible (saldo − reservas activas).
 - R4. Iniciar un pago crea una reserva de saldo; dos pagos simultáneos nunca reservan más que el saldo.
 - R5. Una reserva no se libera por tiempo sin consultar antes el estado real del pago (ADR-004). En una mesa, un pago de Mercado Pago sin terminar dura 15 minutos (take-away y viandas siguen con 30).

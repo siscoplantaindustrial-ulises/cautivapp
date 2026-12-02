@@ -582,6 +582,10 @@ describe("guards: discounts and closing with a payment in progress", () => {
 
   it("R10 is unchanged: saldo > 0 still asks for a motivo; a table paid at saldo 0 closes without one", async () => {
     const s = await mesaDe10000();
+    // Consumed (listo) items are real balance; unprepared ones are voided on close (S7).
+    await s.f.t.run(async (ctx) => {
+      for (const i of await ctx.db.query("orderItems").collect()) await ctx.db.patch(i._id, { estadoPreparacion: "listo" });
+    });
     await rechazado(s.f, () => s.f.as("mozo").mutation(api.cerrar, { sessionId: s.sessionId }), "INVALID_INPUT", MSG.saldoMotivo);
     const r = await reservarOk(s, { forma: "todo" });
     await pagoSesion(s.f, s.sessionId, s.orden, 1000000, "approved", { balanceHoldId: r.holdId });

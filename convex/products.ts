@@ -3,6 +3,8 @@ import type { Doc } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
 import {
   aplicarOrden,
+  assertConSector,
+  assertProductoSinPromo,
   getOrNotFound,
   ordenAlFinalDeCategoria,
   sobrescribio,
@@ -68,6 +70,7 @@ export const crear = authMutation({
   permission: "products.write",
   handler: async (ctx, args) => {
     await getOrNotFound(ctx, args.categoryId);
+    assertConSector(args.sectores);
     const id = await ctx.db.insert("products", {
       categoryId: args.categoryId,
       nombre: validNombre(args.nombre),
@@ -111,6 +114,8 @@ export const actualizar = authMutation({
     if (args.descripcion !== undefined) patch.descripcion = validDescripcion(args.descripcion);
     if (args.precio !== undefined) patch.precio = validPrecio(args.precio);
     if (args.etiquetas !== undefined) patch.etiquetas = validEtiquetas(args.etiquetas);
+    // S11: an edit never leaves a product without sector, but a legacy sectorless one may keep saving.
+    if (args.sectores !== undefined && product.sectores.length > 0) assertConSector(args.sectores);
     if (args.sectores !== undefined) patch.sectores = await validSectores(ctx, args.sectores);
     if (args.modelo3dId !== undefined) patch.modelo3dId = validModelo3d(args.modelo3dId);
     if (args.categoryId !== undefined && args.categoryId !== product.categoryId) {
@@ -168,6 +173,7 @@ export const eliminar = authMutation({
   handler: async (ctx, { productId }) => {
     const product = await getOrNotFound(ctx, productId);
     if (await productoTieneVentas(ctx, productId)) throw accessError("CONFLICT");
+    await assertProductoSinPromo(ctx, productId);
     const groups = await ctx.db
       .query("modifierGroups")
       .withIndex("by_product", (q) => q.eq("productId", productId))

@@ -111,6 +111,7 @@ function FilaPlato({ plato, editable, mensajes }: { plato: Plato; editable: bool
   const quitar = useMutation(api.viandasMenu.quitarPlato);
   const accion = useAccion(mensajes);
   const [editando, setEditando] = useState(false);
+  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
   const id: Id<"viandaPlatos"> = plato._id;
 
   if (editando) {
@@ -154,10 +155,31 @@ function FilaPlato({ plato, editable, mensajes }: { plato: Plato; editable: bool
             className={botonPeligro}
             disabled={plato.reservados > 0 || accion.pendiente}
             title={plato.reservados > 0 ? "Ese plato ya tiene pedidos: no se puede quitar." : undefined}
-            onClick={() => accion.correr(() => quitar({ platoId: id }), "")}
+            onClick={() => setConfirmandoQuitar(true)}
           >
             Quitar
           </button>
+        </div>
+      )}
+      {editable && confirmandoQuitar && (
+        <div role="alertdialog" aria-label={`¿Quitar ${plato.nombre} del menú?`} className={`${tarjeta} flex flex-col gap-3`}>
+          <p className="font-bold">¿Quitar {plato.nombre} del menú de este día?</p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className={botonPeligro}
+              disabled={accion.pendiente}
+              onClick={async () => {
+                await accion.correr(() => quitar({ platoId: id }), "");
+                setConfirmandoQuitar(false);
+              }}
+            >
+              Quitar
+            </button>
+            <button type="button" className={botonSecundario} onClick={() => setConfirmandoQuitar(false)}>
+              Cancelar
+            </button>
+          </div>
         </div>
       )}
       <Avisos error={accion.error} hecho={accion.hecho} />
@@ -256,11 +278,11 @@ function FormularioPlato({
       <div className="flex flex-wrap gap-4">
         <label className={`${etiqueta} w-full sm:w-48`}>
           Precio (en pesos)
-          <input className={campo} inputMode="decimal" value={precio} placeholder="Ej: 6500" onChange={(e) => setPrecio(e.target.value)} required />
+          <input className={campo} inputMode="decimal" maxLength={12} value={precio} placeholder="Ej: 6500" onChange={(e) => setPrecio(e.target.value)} required />
         </label>
         <label className={`${etiqueta} w-full sm:w-48`}>
           Cupo (viandas)
-          <input className={campo} inputMode="numeric" value={cupo} onChange={(e) => setCupo(e.target.value)} required />
+          <input className={campo} inputMode="numeric" maxLength={3} value={cupo} onChange={(e) => setCupo(e.target.value)} required />
         </label>
       </div>
       <fieldset className="flex flex-col gap-3">

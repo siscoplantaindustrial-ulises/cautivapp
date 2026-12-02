@@ -30,7 +30,7 @@ Cobro (pagos-mercadopago, pago-en-mesa). Interfaces de cada canal.
 - R7. No se pueden pedir productos inactivos o agotados.
 
 ## 6. Validaciones
-Cantidad entera 1–99; variantes según mínimo y máximo del grupo; notas hasta 140 caracteres.
+Cantidad entera 1–99; variantes según mínimo y máximo del grupo; notas hasta 140 caracteres (contados como los ve la persona: un emoji es 1); hasta 50 líneas por pedido (`LINEAS_MAX`, `INVALID_INPUT` con mensaje claro; vale también para comandas y viandas que usan `armarItems`).
 
 ## 7. Permisos
 `orders.create`, `orders.cancel`. Cocina: `orders.prepare` sin montos.

@@ -13,7 +13,7 @@ Elegir el stack del proyecto.
 2. Django + DRF + PostgreSQL + React.
 
 ## Decisión
-Next.js + Convex + Clerk, con Tailwind, Mercado Pago Checkout Pro, Resend y Vercel.
+Next.js + Convex + Clerk, con Tailwind, Mercado Pago Checkout Pro, Resend y Vercel. *(La parte de hosting fue reemplazada por Netlify en ADR-014.)*
 
 ## Justificación
 - El desarrollador ya lo tiene en producción en otro proyecto.
@@ -24,4 +24,4 @@ Next.js + Convex + Clerk, con Tailwind, Mercado Pago Checkout Pro, Resend y Verc
 ## Consecuencias
 - Los reportes pesados se resuelven con agregados mantenidos en mutaciones o exportando datos.
 - Prueba técnica previa obligatoria: Checkout Pro + webhook en una HTTP action de Convex + verificación del pago.
-- El plan gratuito de Vercel no admite uso comercial: el bar usa un plan pago.
+- El plan gratuito de Vercel no admite uso comercial: el bar usa un plan pago. *Superado por ADR-014: el hosting pasa a Netlify (plan pago).*

@@ -21,13 +21,15 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
   const [pago, setPago] = useState<MedioPago>("al_retirar");
   const nombre = useId();
   const [guarnicion, setGuarnicion] = useState("");
-  const [cantidad, setCantidad] = useState(1);
+  // Text, so an emptied field is "no quantity yet" (not 0 or NaN) while the person types.
+  const [cantidadTexto, setCantidadTexto] = useState("1");
   const [telefono, setTelefono] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [hecho, setHecho] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   const maxima = cantidadMaxima(plato.disponibles);
+  const cantidad = cantidadTexto === "" ? 0 : Number(cantidadTexto);
   const necesitaTelefono = telefonoPerfil === null || telefonoPerfil.trim() === "";
   const online = pagoDisponible && pago === "online";
   const bloqueado = !dia.abierto || plato.disponibles === 0;
@@ -100,8 +102,13 @@ export function FormPedido({ dia, plato, telefonoPerfil }: { dia: Dia; plato: Pl
           max={maxima}
           step={1}
           inputMode="numeric"
-          value={cantidad}
-          onChange={(e) => setCantidad(Number(e.target.value))}
+          value={cantidadTexto}
+          onChange={(e) => {
+            const crudo = e.target.value;
+            if (crudo === "") return setCantidadTexto("");
+            const n = Math.floor(Number(crudo));
+            if (Number.isFinite(n) && n >= 0) setCantidadTexto(String(Math.min(n, maxima)));
+          }}
           className={campo}
         />
       </label>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { RUTA_CARRITO } from "@/lib/takeaway/rutas";
-import { NOTAS_MAX, CANTIDAD_MAX } from "@/lib/takeaway/carrito";
+import { NOTAS_MAX, CANTIDAD_MAX, largoNotas, recortarNotas } from "@/lib/takeaway/carrito";
 import { campo } from "@/components/acceso/estilos";
 import { botonAgregar, botonCantidad } from "./estilos";
 import { useCarrito } from "./use-carrito";
@@ -35,14 +35,13 @@ export function AgregarAlCarrito({
         <span className="font-sans font-semibold">Notas para la cocina</span>
         <textarea
           value={notas}
-          maxLength={NOTAS_MAX}
           rows={2}
-          onChange={(e) => setNotas(e.target.value)}
+          onChange={(e) => setNotas(recortarNotas(e.target.value))}
           placeholder="Ej.: sin cebolla"
           className={`${campo} py-2`}
         />
         <span className="cifras self-end text-xs text-text-muted">
-          {notas.length}/{NOTAS_MAX}
+          {largoNotas(notas)}/{NOTAS_MAX}
         </span>
       </label>
       <div className="flex items-center gap-3">

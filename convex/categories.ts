@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { accessError } from "./_lib/errors";
-import { aplicarOrden, getOrNotFound, sobrescribio, validNombre } from "./_lib/carta";
+import { aplicarOrden, assertCategoriaSinPromo, getOrNotFound, sobrescribio, validNombre } from "./_lib/carta";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /** Categories of the carta (S2, S12, S13, S14). Edit = `products.write`. */
@@ -66,6 +66,7 @@ export const eliminar = authMutation({
       .withIndex("by_category_orden", (q) => q.eq("categoryId", categoryId))
       .first();
     if (anyProduct !== null) throw accessError("CONFLICT");
+    await assertCategoriaSinPromo(ctx, categoryId);
     await ctx.db.delete(categoryId);
     return null;
   },

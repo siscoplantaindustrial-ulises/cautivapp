@@ -23,6 +23,7 @@ Exportación a sistemas externos.
 - R1. No existe mutation para editar ni borrar registros de auditoría.
 - R2. El registro se escribe en la misma transacción que la acción auditada.
 - R3. Las acciones que la spec marca con motivo obligatorio fallan sin motivo.
+- Blindaje QA: también se auditan la configuración de take away (`configuracion.takeAway`), su pausa (`configuracion.takeAwayPausa`), la franja y cierre de viandas (`configuracion.viandas`) y el cambio de precio de un plato de vianda (`viandas.priceChange`, entidad `viandaPlatos`), con `antes` y `despues`.
 
 ## 6. Validaciones
 Acción y entidad dentro de un catálogo cerrado.

@@ -2,11 +2,12 @@ import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { audit } from "./_lib/audit";
-import { DEFAULT_CONFIGURACION } from "./_lib/configuracion";
+import { DEFAULT_CONFIGURACION, getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import {
   MENSAJES_RESERVA,
   assertTransicion,
+  conflictoDeConfig,
   crearReserva,
   OCUPAN,
   getReservas,
@@ -157,6 +158,8 @@ export const guardarConfiguracion = authMutation({
     };
     const error = validarConfigReservas(nueva);
     if (error !== null) throw accessError("INVALID_INPUT", error);
+    const conflicto = await conflictoDeConfig(ctx, nueva, (await getConfiguracion(ctx)).zonaHoraria, Date.now());
+    if (conflicto !== null) throw accessError("CONFLICT", conflicto);
     const antes = await getReservas(ctx);
     const id = await escribir(ctx, nueva);
     await audit(ctx, { accion: "configuracion.reservas", entidad: "configuracion", id, antes, despues: nueva });

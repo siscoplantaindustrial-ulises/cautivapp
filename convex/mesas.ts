@@ -3,6 +3,8 @@ import type { Id } from "./_generated/dataModel";
 import type { DatabaseReader } from "./_generated/server";
 import { audit } from "./_lib/audit";
 import { encolarAviso } from "./_lib/avisos";
+import { itemCobrado } from "./_lib/cobros";
+import { itemsDeSesion } from "./_lib/comandas";
 import { accessError } from "./_lib/errors";
 import {
   AVISO_VENTANA_MS,
@@ -30,6 +32,7 @@ import { personasDeSesion } from "./_lib/personas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { cancelarLlamadosDeSesion } from "./_lib/llamados";
 import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wrappers";
+import { anularItemVivo } from "./orders";
 
 /**
  * mesas-y-sesiones S2-S6, S8-S19 (L11: no code): table sessions; a diner's device requests
@@ -106,12 +109,24 @@ export const cerrar = authMutation({
   args: { sessionId: v.id("tableSessions"), motivo: v.optional(v.string()) },
   permission: "tables.close",
   handler: async (ctx, args) => {
+    // The audit rejects a motivo over 500 characters without a message: say it here, before any write.
+    const motivo = args.motivo?.trim() ?? "";
+    if (motivo.length > 500) throw accessError("INVALID_INPUT", MESAS_MSG.motivoLargo);
     const antes = await ctx.db.get(args.sessionId);
     if (antes === null) throw accessError("NOT_FOUND");
     if (antes.estado !== "abierta") throw accessError("INVALID_TRANSITION", MESAS_MSG.cerrada);
     // pago-en-mesa (L4): never close with an active hold or a payment in progress.
     await asegurarSinPagoEnCurso(ctx.db, antes._id, PAGOS_MESA_MSG.cierre);
-    const motivo = args.motivo?.trim() ?? "";
+    // mesas-y-sesiones S7: what the kitchen has not prepared yet is voided by itself (same path and
+    // audit as a manual void, so totals and promo uses stay right) and leaves the queue. Items of an
+    // already paid order stay: voiding them needs a refund first.
+    for (const { order, item, anulado } of await itemsDeSesion(ctx.db, antes._id)) {
+      if (anulado || (item.estadoPreparacion !== "pendiente" && item.estadoPreparacion !== "en_preparacion")) continue;
+      if (await itemCobrado(ctx, item._id)) continue;
+      // re-read: an earlier void of the same order may have moved it.
+      await anularItemVivo(ctx, (await ctx.db.get(order._id)) ?? order, item, MESAS_MSG.motivoAutomatico);
+    }
+    // The motivo is demanded only for balance that survives the auto-void (same transaction: a rejection rolls the voids back).
     if (motivo === "" && (await tieneSaldoPendiente(ctx.db, antes._id))) {
       throw accessError("INVALID_INPUT", MESAS_MSG.saldo);
     }

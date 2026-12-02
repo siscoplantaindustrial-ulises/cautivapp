@@ -2,7 +2,7 @@ import type { BarCopy } from "../types";
 
 export const copy = {
   marca: {
-    lema: "Viandas al mediodía, peñas de noche",
+    lema: "Especialistas en comidas tradicionales",
     descripcion: "Bar de estética folklórica argentina con viandas al mediodía y peñas de noche.",
   },
   comensal: {
@@ -705,6 +705,7 @@ export const copy = {
       "users.delete": "Eliminó una cuenta",
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
+      "orders.accept": "Aceptó un pedido take away",
       "payments.revision": "Marcó un pago para revisión",
       "payments.revisionResolve": "Marcó como solucionada la revisión de un pago",
       "payments.register": "Registró un pago manual",
@@ -737,6 +738,10 @@ export const copy = {
       "promos.resume": "Reanudó una promo",
       "promos.expire": "Venció una promo",
       "promos.delete": "Borró una promo",
+      "configuracion.takeAway": "Cambió la configuración de take away",
+      "configuracion.takeAwayPausa": "Pausó o reanudó take away",
+      "configuracion.viandas": "Cambió la franja y el cierre de viandas",
+      "viandas.priceChange": "Cambió el precio de un plato de vianda",
     },
     entidades: {
       memberships: "Personal",
@@ -756,6 +761,7 @@ export const copy = {
       configuracion: "Configuración",
       reservations: "Reservas",
       promos: "Promos",
+      viandaPlatos: "Platos de viandas",
     },
     claves: {
       email: "Email",

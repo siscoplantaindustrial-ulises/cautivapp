@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
+import { devolverPagosPorRechazo } from "./_lib/devoluciones";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, cobrarAlEntregar, esperaPago, medioManualValidator } from "./_lib/pagosOrden";
@@ -32,6 +33,13 @@ export const aceptar = authMutation({
     const { order } = await pedidoTakeAway(ctx, args.orderId);
     if (!transicionValida(order.canal, order.estado, "aceptado")) throw accessError("INVALID_TRANSITION");
     await ctx.db.patch(order._id, { estado: "aceptado" });
+    await audit(ctx, {
+      accion: "orders.accept",
+      entidad: "orders",
+      id: order._id,
+      antes: { estado: order.estado },
+      despues: { estado: "aceptado" },
+    });
     return null;
   },
 });
@@ -39,6 +47,8 @@ export const aceptar = authMutation({
 /**
  * S7 S10: the bar rejects with a motivo, only from `pendiente`; an order flagged for review
  * (R5) can be rejected from any open state. Live items are voided; audited like `orders:cancelar`.
+ * Paid online (S9, blindaje-qa): the payment is refunded in full by Mercado Pago through the
+ * same refund path as Pagos (`devolverPagosPorRechazo`), and audited.
  */
 export const rechazar = authMutation({
   args: { orderId: v.id("orders"), motivo: v.string() },
@@ -60,6 +70,7 @@ export const rechazar = authMutation({
       despues: { estado: "cancelado" },
       motivo,
     });
+    await devolverPagosPorRechazo(ctx, order._id, motivo);
     return null;
   },
 });

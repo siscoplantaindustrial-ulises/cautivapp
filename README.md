@@ -37,4 +37,4 @@ No component may hard-code the bar's name, colors or texts; tests enforce it (br
 
 ## Docs
 
-Product, design, decisions and specs are in [docs/](docs/).
+Product, design, decisions and specs are in [docs/](docs/). When something goes wrong in production, use the troubleshooting manual (Spanish): [docs/solucion-de-problemas.md](docs/solucion-de-problemas.md).

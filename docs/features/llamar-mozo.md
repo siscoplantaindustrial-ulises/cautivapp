@@ -24,7 +24,7 @@ Asignación de mesas por mozo.
 - R4. Se guarda el tiempo hasta "Voy" (quién y cuándo) para reportes. "Voy" es también la hora de atendido: no hay un "Atendido" aparte.
 
 ## 6. Validaciones
-Texto de "otro" hasta 80 caracteres; rate limit de 1 llamado cada 30 segundos por acceso.
+Texto de "otro" hasta 80 caracteres (un emoji cuenta 1; el contador del botón cuenta igual); rate limit de 1 llamado cada 30 segundos por acceso.
 
 ## 7. Permisos
 Comensal con acceso; `calls.attend` para el personal.

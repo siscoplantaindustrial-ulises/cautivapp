@@ -29,6 +29,7 @@ Promos automáticas (promos, hecha): se aplican solas al cargar el ítem y se ac
 
 ## 6. Validaciones
 Porcentaje 1–100; monto ≤ lo afectado.
+- Blindaje QA: el porcentaje máximo por rol admite hasta 2 decimales (como el resto del panel); más decimales se rechaza con `INVALID_INPUT`.
 
 ## 7. Permisos
 `discounts.apply`.

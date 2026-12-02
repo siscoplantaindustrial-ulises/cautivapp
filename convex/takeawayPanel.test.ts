@@ -195,7 +195,7 @@ describe("S7 S10: rechazar", () => {
     expect(order.motivoCancelacion).toBe("Sin stock de milanesa");
     const items = await itemsOf(f, id);
     expect(items.every((i) => i.anulado && i.motivoAnulacion === "Sin stock de milanesa")).toBe(true);
-    const rows = await auditRows(f);
+    const rows = (await auditRows(f)).filter((r) => r.accion === "orders.cancel");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       accion: "orders.cancel",
@@ -232,7 +232,7 @@ describe("S7 S10: rechazar", () => {
     await f.as("encargado").mutation(panel.rechazar, { orderId: id, motivo: "No vino" });
     expect((await tomar(f, id)).estado).toBe("cancelado");
     expect((await itemsOf(f, id)).every((i) => i.anulado)).toBe(true);
-    expect((await auditRows(f))[0]).toMatchObject({ accion: "orders.cancel", antes: { estado: "listo" }, motivo: "No vino" });
+    expect((await auditRows(f)).filter((r) => r.accion === "orders.cancel")[0]).toMatchObject({ accion: "orders.cancel", antes: { estado: "listo" }, motivo: "No vino" });
   });
 
   it("never reopens a delivered or cancelled order, even flagged", async () => {

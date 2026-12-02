@@ -9,7 +9,8 @@ import { Avisos } from "@/components/acceso/use-accion";
 import { Chips } from "@/components/cuenta/chips";
 import { api } from "@/convex/_generated/api";
 import { mensajeDeError } from "@/lib/acceso/errores";
-import { nombreDePersona } from "@/lib/mesa-comensal/soy";
+import { NOMBRE_MAX } from "@/convex/_lib/personas";
+import { largoVisible } from "@/convex/_lib/texto";
 
 type Persona = { id: string; nombre: string };
 
@@ -39,8 +40,8 @@ export function NombresMesa({
 
   async function agregar(e: React.FormEvent) {
     e.preventDefault();
-    const n = nombreDePersona(nombre);
-    if (n === null) return setError(t.personas.invalido);
+    const n = nombre.trim();
+    if (n === "" || largoVisible(n) > NOMBRE_MAX) return setError(t.personas.invalido);
     setOcupado(true);
     setError(null);
     try {
@@ -75,15 +76,18 @@ export function NombresMesa({
           {soy === null ? t.personas.nuevoPrimero : t.personas.nuevoOtro}
           <input
             type="text"
-            maxLength={30}
             autoComplete="off"
             className={`${campo} min-h-12`}
             placeholder={t.personas.ejemplo}
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
+            aria-describedby="nombre-mesa-contador"
           />
+          <span id="nombre-mesa-contador" className="text-xs font-normal tabular-nums" aria-live="polite">
+            {largoVisible(nombre.trim())}/{NOMBRE_MAX}
+          </span>
         </label>
-        <button type="submit" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || nombre.trim() === ""}>
+        <button type="submit" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || nombre.trim() === "" || largoVisible(nombre.trim()) > NOMBRE_MAX}>
           {ocupado ? t.personas.agregando : t.personas.agregar}
         </button>
         <Avisos error={error} hecho={null} />

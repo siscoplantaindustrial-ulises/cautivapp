@@ -1,4 +1,5 @@
 import type { Cuenta } from "@/convex/_lib/cuenta";
+import { largoVisible } from "@/convex/_lib/texto";
 import { itemsAsignables } from "@/lib/cuenta/cuenta";
 
 /**
@@ -51,8 +52,8 @@ export function vistaDeReclamo(c: Cuenta, itemId: string, soy: string | null): V
   return { puedeCambiar: !i.bloqueado, esMio: soy !== null && i.personaIds.includes(soy), personaIds: i.personaIds };
 }
 
-/** Same bound as the server (`NOMBRE_MAX`): trimmed, not empty, at most 30 characters. Null if it is not valid. */
+/** Same bound as the server (`NOMBRE_MAX`): trimmed, not empty, at most 30 visible characters (an emoji counts as 1). Null if it is not valid. */
 export function nombreDePersona(texto: string): string | null {
   const n = texto.trim();
-  return n === "" || n.length > 30 ? null : n;
+  return n === "" || largoVisible(n) > 30 ? null : n;
 }
