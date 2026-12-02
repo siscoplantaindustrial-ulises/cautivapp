@@ -1100,6 +1100,9 @@ Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las v
 - **Problema:** el build de Netlify falla antes de compilar Next.
 - **Causa:** `netlify.toml` corre `npx convex deploy --cmd 'npm run build'`: sin `CONVEX_DEPLOY_KEY` no puede publicar las funciones.
 - **Solución:** generar la clave en Convex (Settings → Deploy keys) del deployment correspondiente y cargarla en Netlify (Site configuration → Environment variables) como variable secreta, con un valor por contexto: la de producción en **Production**, la de staging en **Branch deploys** (rama `staging`). Los Deploy Previews no la usan. Redeployar.
+- **Síntoma (branch deploy de `staging`):** `✖ Detected a non-production build environment and "CONVEX_DEPLOY_KEY" for a production Convex deployment.`
+  - **Causa:** staging es el deployment de Production del proyecto de Convex `cautivapp-staging`, así que su clave es de producción, y Convex la rechaza fuera del contexto Production de Netlify.
+  - **Solución:** el contexto `[context.branch-deploy]` de `netlify.toml` debe correr `npx convex deploy --check-build-environment disable --cmd 'npm run build'`. No quitar la verificación del build de Production.
 
 <a id="dv-8"></a>
 ### DV-8 · Convex caído, o la app llama funciones que no existen

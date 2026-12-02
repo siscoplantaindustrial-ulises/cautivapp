@@ -70,8 +70,10 @@ Para probar: entrar a Mercado Pago con un **comprador de prueba** (Cuentas de pr
 | Contexto de Netlify | Qué lo dispara | Build | Convex |
 | --- | --- | --- | --- |
 | Production | Push a `main` | `convex deploy` + build | Deployment de producción |
-| Branch deploy | Push a `staging` | `convex deploy` + build | Deployment de staging |
+| Branch deploy | Push a `staging` | `convex deploy --check-build-environment disable` + build | Deployment de staging |
 | Deploy Preview | Pull request | Solo `npm run build` (sin `convex deploy`) | Usa las funciones que ya están en staging |
+
+Staging es el deployment de Production del proyecto de Convex `cautivapp-staging` (un proyecto aparte del de producción), así que su deploy key es una clave de producción. Convex se niega a usarla fuera del contexto Production de Netlify, por eso el branch deploy desactiva esa verificación con `--check-build-environment disable` (ver DV-7 en `docs/solucion-de-problemas.md`); el build de Production la mantiene activa.
 
 Los Deploy Previews nunca publican funciones, así que un PR no puede pisar el backend de staging. Si el PR cambia `convex/`, el preview corre contra las funciones actuales de staging, no contra las del PR.
 
