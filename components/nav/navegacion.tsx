@@ -1,0 +1,121 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { NavItem } from "@/bars";
+import { etiquetaContador, textoContador } from "@/lib/panel/contador";
+import { useContadores } from "./contadores";
+import { IconoNav } from "./iconos";
+
+type Variante = "inferior" | "pestanas" | "lateral";
+
+const estilos: Record<Variante, { lista: string; item: string; activo: string }> = {
+  // Diner bottom bar: big targets, icon over label; the active icon sits in a wine pill.
+  inferior: {
+    lista: "grid grid-flow-col auto-cols-fr",
+    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.72rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
+    activo: "text-primary [&>svg]:bg-primary/12",
+  },
+  // Staff pill tabs under the header.
+  pestanas: {
+    lista: "flex gap-2 overflow-x-auto py-2",
+    item: "flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-rule px-4 font-semibold text-text-muted [&>svg]:size-5",
+    activo: "border-accion bg-accion text-on-accion shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] hover:text-on-accion",
+  },
+  // Owner panel sidebar (dark): icon + label, the active item lifted.
+  lateral: {
+    lista: "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible",
+    item: "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.95rem] whitespace-nowrap font-medium text-text-muted hover:bg-surface/60 [&>svg]:size-5 [&>svg]:shrink-0",
+    activo: "bg-surface text-text shadow-sm ring-1 ring-rule [&>svg]:text-accent",
+  },
+};
+
+function esActivo(pathname: string, href: string, raiz: string) {
+  return href === raiz ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Círculo con la cantidad a revisar; no dibuja nada para 0. El número visible es decorativo: lo leído es la etiqueta. */
+export function Contador({
+  cantidad,
+  plantilla,
+  className = "ml-auto",
+}: {
+  cantidad: number | undefined;
+  plantilla: string;
+  className?: string;
+}) {
+  const texto = textoContador(cantidad);
+  if (texto === null || cantidad === undefined) return null;
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        data-contador
+        className={`${className} inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1 text-xs leading-none font-bold text-white ring-2 ring-white/80`}
+      >
+        {texto}
+      </span>
+      <span className="sr-only">{etiquetaContador(cantidad, plantilla)}</span>
+    </>
+  );
+}
+
+export function Navegacion({
+  items,
+  variante,
+  etiqueta,
+  contadores,
+  etiquetaContador: plantillaContador,
+}: {
+  items: NavItem[];
+  variante: Variante;
+  etiqueta: string;
+  /** Cantidad a revisar por href. Sin esto (mozo, cocina, comensal) no hay círculos. */
+  contadores?: Readonly<Record<string, number>>;
+  /** Plantilla de la etiqueta accesible, con `{n}`. */
+  etiquetaContador?: string;
+}) {
+  const pathname = usePathname();
+  const delPanel = useContadores();
+  const cantidades = contadores ?? delPanel?.cantidades;
+  const plantilla = plantillaContador ?? delPanel?.plantilla ?? "{n}";
+  const raiz = items[0]?.href ?? "/";
+  const e = estilos[variante];
+
+  return (
+    <nav aria-label={etiqueta}>
+      <ul className={e.lista}>
+        {items.map((item) => {
+          const contenido = (
+            <>
+              {item.icono && <IconoNav nombre={item.icono} className="size-6" />}
+              <span>{item.label}</span>
+              <Contador cantidad={cantidades?.[item.href]} plantilla={plantilla} />
+            </>
+          );
+          if (!item.disponible) {
+            return (
+              <li key={item.href}>
+                <span aria-disabled="true" className={`${e.item} cursor-not-allowed opacity-45`}>
+                  {contenido}
+                </span>
+              </li>
+            );
+          }
+          const activo = esActivo(pathname, item.href, raiz);
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={activo ? "page" : undefined}
+                className={`${e.item} transition-colors hover:text-text ${activo ? e.activo : ""}`}
+              >
+                {contenido}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

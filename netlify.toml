@@ -1,0 +1,23 @@
+# Netlify build configuration. Next.js runs through the OpenNext adapter that
+# Netlify installs automatically, which also sets the publish directory, so no
+# `publish` or plugin is declared here.
+#
+# Variables declared in this file exist at BUILD time only. Runtime variables
+# (APP_ENV, BAR_ID, Clerk keys, ...) and CONVEX_DEPLOY_KEY must be set in the
+# Netlify UI, per deploy context. Never put keys in this file.
+
+[build]
+  # Publishes the Convex functions to the deployment of CONVEX_DEPLOY_KEY, then builds Next.
+  # Used by Production (branch `main`) and by the `staging` branch deploy; each
+  # context has its own CONVEX_DEPLOY_KEY in the Netlify UI.
+  command = "npx convex deploy --cmd 'npm run build'"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Pull request previews build the frontend only, against the staging Convex URL
+# set for this context in the Netlify UI. They never push functions, so a PR can
+# not overwrite staging's backend. A preview whose PR changes `convex/` runs
+# against staging's current functions, not the PR's.
+[context.deploy-preview]
+  command = "npm run build"

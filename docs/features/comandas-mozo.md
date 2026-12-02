@@ -49,4 +49,25 @@ mesas-y-sesiones, pedidos-core, cocina-y-barra.
 Adopción del personal: probar en el piloto.
 
 ## 14. Decisiones pendientes
-Ninguna.
+Resueltas (25/11/2026):
+- Cada "Enviar" crea un pedido nuevo ligado a la sesión abierta. El pedido de la mesa es la sesión entera, y la cuenta suma sus pedidos. Así cocina ve cada comanda aparte y la máquina de estados de pedidos-core no cambia.
+- El indicador de llamados de RF2 queda para llamar-mozo. Por ahora solo está el de ítems listos.
+- El mozo con `orders.cancel` anula ítems en cualquier estado no cobrado, como ya permite pedidos-core. R3 avisa a los preparadores del sector solo si el ítem está en preparación, nunca a quien anula.
+
+## 15. Estado de implementación (25/11/2026)
+Ver `odd/tasks/comandas-mozo.md`.
+- Backend:
+  - `comandas:enviar` exige una sesión abierta (R1) y es idempotente por `claveEnvio` (R2).
+  - `comandas:mesa` devuelve los ítems de la sesión con su estado, sin montos.
+  - `salon:mesas` suma la cantidad de ítems listos por mesa.
+  - `orders:anularItem` avisa al sector (R3).
+- Mozo:
+  - Mis mesas muestra cuántos ítems listos tiene cada mesa y un link "Pedidos de la mesa".
+  - `/mozo/mesa/[id]` tiene dos pestañas:
+    - Cargar pedido: buscar, elegir variantes, cantidad y nota, y enviar.
+    - Ítems de la mesa: entregar y anular con motivo.
+  - La comanda se guarda en el celular. Un envío sin confirmar conserva su clave, así que el reintento no duplica (§9).
+- Promos (promos T2): al enviar, `comandas:enviar` aplica las promos activas del momento a cada ítem (`aplicarPromosMesa`) y guarda la foto en el ítem. El mozo ve "Promo {nombre} −{monto}" en el ticket de la cuenta y en la cuenta por persona. Un reintento con la misma `claveEnvio` no duplica promos ni usos.
+- Pendiente: la prueba del dueño con 5 ítems en menos de 30 segundos en un celular (§10).
+- Cuenta con importes (blindaje-qa S8): `comandas:cuenta` exige `orders.create` (mozo, encargado, dueño); cocina (`orders.read` + `orders.prepare`) recibe FORBIDDEN y no ve plata. La vista de la mesa sin importes (`comandas:mesa`) sigue con `orders.read`.
+- Mesa cerrada (blindaje-qa M1 M3): anular o entregar ítems de una mesa cerrada se rechaza con CONFLICT "La mesa no está abierta."; el motivo de anulación pasado de 500 caracteres se rechaza con "El motivo no puede superar los 500 caracteres." y los campos de motivo limitan a 500. Entregar un pedido completo desde "Listos" pasa sus ítems `listo` a `entregado`.

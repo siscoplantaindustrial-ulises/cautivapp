@@ -1,6 +1,6 @@
 # ADR-006: Decisiones técnicas de tenancy
 
-Estado: aceptada, 16/11/2026
+Estado: reemplazada por ADR-008 (17/11/2026)
 
 ## Contexto
 La spec `tenancy` implementa ADR-001: tenant resuelto en el servidor, wrappers obligatorios, tablas con `tenantId` y un control que impida funciones de negocio sin wrapper. La propuesta (riesgo alto) fue aprobada por el desarrollador.

@@ -1,0 +1,18 @@
+/**
+ * Copy of the kitchen screen added by usabilidad-personal (S4, S5, S6) and blindaje-qa (K7, K8, K10).
+ * Kept here because the bar copy (`bars/<bar>/copy.ts`) is owned by another task; move it there
+ * if the convention requires it.
+ */
+export const TEXTOS_COCINA_EXTRA = {
+  sectorTodos: "Todos",
+  sectorGrupo: "Sector",
+  acciones: { empezarTodo: "Empezar todo", todoListo: "Todo listo", empezar: "Empezar" },
+  confirmarTodo: {
+    pregunta: "¿Marcar todo como listo?",
+    todosLosSectores: "Se marcan listos los ítems de todos los sectores de este pedido (cocina, barra y el resto), no solo los de uno.",
+    unSector: "Se marcan listos los ítems de este sector que todavía no lo están.",
+    confirmar: "Sí, todo listo",
+    cancelar: "No, volver",
+  },
+  errorCola: { mensaje: "No pudimos cargar la cola. Revisá la conexión e intentá de nuevo.", reintentar: "Reintentar" },
+} as const;

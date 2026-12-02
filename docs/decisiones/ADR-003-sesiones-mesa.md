@@ -27,3 +27,16 @@ Alternativa 4, con código de 6 dígitos.
 - Cinco intentos fallidos por sesión bloquean el ingreso 10 minutos y avisan al mozo.
 - Cada dispositivo recibe un acceso propio, revocable, que vence con la sesión. El código nunca se usa como credencial permanente.
 - Regenerar el código invalida el anterior; cerrar la mesa revoca todos los accesos.
+
+## Enmienda (24/11/2026): ingreso habilitado por el mozo, sin código
+
+Decisión del dueño, después de probar con dos celulares. Tipear el código es una fricción alta para gente mayor, así que el código de 6 dígitos se eliminó.
+
+- El QR impreso sigue fijo y aleatorio (R1). Escanearlo con la mesa abierta crea un pedido de ingreso para ese dispositivo, con un token aleatorio guardado hasheado.
+- Cualquier miembro con `tables.open` acepta o rechaza el pedido. Recién al aceptarlo el token da acceso a la sesión (R5, R8).
+- El mozo que abrió la mesa recibe un push, como máximo uno por minuto por mesa, y la mesa se marca en Mis mesas.
+- Límites: un pendiente por dispositivo y sesión, 10 pendientes por sesión y vencimiento a los 10 minutos.
+- Riesgo residual: alguien con una foto del QR puede llenar los pendientes de una mesa abierta. Los comensales reales ven "llamá al mozo", y el mozo rechaza lo que no reconoce. No puede entrar sin que un mozo acepte.
+- Ya no se usan: el código hasheado, regenerar el código (R6), el bloqueo por 5 códigos incorrectos (R4) y el límite por dispositivo de intentos.
+
+Detalle: `odd/tasks/mesas-y-sesiones.md` (L10–L12).

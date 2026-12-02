@@ -19,6 +19,7 @@ Pedidos, cobros y llamados (otras specs).
 - RF1. Escanear QR sin sesión abierta lleva a la carta.
 - RF2. Con sesión abierta, pide el código y une el dispositivo.
 - RF3. El mozo ve dispositivos unidos y puede revocarlos.
+- RF4. Con la mesa abierta, el mozo puede cambiar la cantidad de comensales (pago-por-items S12).
 
 ## 5. Reglas de negocio
 - R1. El QR lleva un identificador aleatorio, nunca el número de mesa.
@@ -30,7 +31,8 @@ Pedidos, cobros y llamados (otras specs).
 - R7. Cerrar la mesa revoca todos los accesos.
 - R8. Ninguna consulta devuelve datos de una sesión sin un acceso válido de esa sesión o permiso de personal.
 - R9. Una mesa no puede tener dos sesiones abiertas.
-- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo.
+- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0 después de anular los ítems sin preparar que el cierre anula (S7), así que una mesa cuyo único saldo son ítems sin preparar también se cierra sin motivo, y una mesa cobrada por completo se cierra sin motivo.
+- R11. Cambiar los comensales (`mesas:cambiarComensales`, con `tables.open` como abrir): un entero de 1 a 50, solo con la mesa abierta, queda auditado como la apertura (`tables.open`, con el estado anterior). No se puede bajar por debajo de las partes ya fijadas ni de los nombres cargados (CONFLICT, no cambia nada). Los comensales limitan las partes iguales y los nombres de la mesa (pago-en-mesa R2, pago-por-items R7); subirlos sube esos límites.
 
 ## 6. Validaciones
 Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso.
@@ -56,10 +58,34 @@ Reglas con test; probado con dos celulares en dos mesas.
 - Acceso de la mesa 3 usado para leer la mesa 5 → no encontrado.
 
 ## 12. Dependencias
-roles-y-acceso, tenancy, avisos.
+roles-y-acceso, avisos.
 
 ## 13. Riesgos conocidos
 Comensal que comparte el código con alguien fuera del bar: mitigado con revocación y cierre.
 
 ## 14. Decisiones pendientes
-Sectores del salón.
+Resueltas (24/11/2026):
+- Sectores del salón: es una lista que se administra en el panel. Cada mesa elige uno opcional.
+- Ingreso sin código (enmienda de ADR-003): el código de 6 dígitos se eliminó. El comensal escanea el QR impreso y pide ingreso, y cualquier mozo con `tables.open` lo acepta o lo rechaza. El mozo que abrió la mesa recibe un push, como máximo uno por minuto por mesa. Reemplaza R2 (código), R3 (código vigente), R4 (bloqueo por códigos) y R6 (regenerar).
+- Límites: un pedido pendiente por dispositivo y sesión, 10 pendientes por sesión y vencimiento a los 10 minutos. El límite por IP queda pendiente, porque Convex no ve la IP del cliente.
+
+## 15. Estado de implementación (24/11/2026)
+Ver `odd/tasks/mesas-y-sesiones.md`.
+- Panel → Salón:
+  - alta y edición de sectores y mesas, con `settings.manage`;
+  - listado para quien tiene `tables.open`;
+  - hoja de QR para imprimir (`/m/<qrId>`).
+- Mozo → Mis mesas:
+  - abrir con cantidad de comensales, y cambiarla con la mesa abierta (control con botones grandes en la pantalla de la mesa; muestra el mensaje del servidor si no se puede bajar);
+  - aceptar o rechazar pedidos de ingreso, desde una franja arriba de todo o desde el detalle de la mesa;
+  - ver los dispositivos y revocarlos;
+  - cerrar la mesa, con motivo si tiene saldo pendiente (R10).
+- Comensal:
+  - el QR sin sesión lleva a la carta; con sesión, un botón "Pedir ingreso a la mesa N" y la espera "Esperando que el mozo te habilite", que pasa sola a `/mesa` cuando el mozo acepta;
+  - cada dispositivo tiene su propio acceso;
+  - `/mesa` muestra la mesa unida.
+- Pendiente:
+  - la reserva asociada: hecha con reservas (`tableSessions.reservaId`; `mesas:abrir` acepta `reservaId` opcional y `reservasMesa:delDia|asociar|desasociar`; ver `docs/features/reservas.md`);
+  - el límite por IP;
+  - los pedidos de la mesa (comandas-mozo) y la cuenta (cuenta-en-vivo).
+- Cierre con ítems sin preparar (blindaje-qa S7, K1/M4/M5): al cerrar, `mesas:cerrar` anula todos los ítems `pendiente` o `en_preparacion` de la sesión con motivo "mesa cerrada", por el mismo camino que una anulación manual (`orders.anularItemVivo`: totales, usos de promo, aviso a cocina y auditoría `orderItems.void`). Los ítems ya pagados no se anulan (hace falta devolución). La cola de cocina y "Listos para entregar" no muestran pedidos de sesiones cerradas, y `prepararItem`, `todoListo`, `empezarTodo`, `entregarItem` y `atenderPedido` los rechazan. Un motivo de cierre de más de 500 caracteres se rechaza con "El motivo no puede superar los 500 caracteres." (el campo limita a 500). "Cerrar mesa" siempre pide confirmación e informa cuántos ítems sin preparar se anularán; si hay saldo sigue pidiendo el motivo.

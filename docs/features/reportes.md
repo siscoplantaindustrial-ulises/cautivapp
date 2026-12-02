@@ -16,7 +16,7 @@ Que el dueño vea cómo va el negocio con números que cuadran con la caja.
 Contabilidad. Comparación entre establecimientos.
 
 ## 4. Requisitos funcionales
-- RF1. Filtros por rango de fechas del tenant.
+- RF1. Filtros por rango de fechas según la zona horaria del bar.
 - RF2. Exportar cada reporte.
 
 ## 5. Reglas de negocio

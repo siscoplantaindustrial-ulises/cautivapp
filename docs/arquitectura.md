@@ -9,9 +9,9 @@
 | Estilos | Tailwind CSS | Tokens de `docs/diseno.md` como tema |
 | Backend y datos | Convex | Datos, reglas de negocio, validaciones, tiempo real, tareas programadas, archivos, webhooks (HTTP actions) |
 | Identidad | Clerk | Inicio de sesión, recuperación de acceso. Los permisos los resuelve la app, no Clerk. |
-| Pagos | Mercado Pago Checkout Pro | Crear cobros, procesar pagos, notificar por webhook, devoluciones |
+| Pagos | Mercado Pago Checkout Pro (API de Orders) | Crear órdenes de cobro, procesar pagos, notificar por webhook, devoluciones |
 | Email | Resend | Recibos, confirmaciones, recordatorios |
-| Hosting | Vercel (plan pago: el uso es comercial) | Despliegue de Next.js |
+| Hosting | Netlify (plan pago, ADR-014) | Despliegue de Next.js |
 
 Decisión y alternativas en `docs/decisiones/ADR-002-stack.md`. Antes de los módulos de pago se hace una prueba técnica de Checkout Pro + webhook en Convex.
 
@@ -19,7 +19,7 @@ Decisión y alternativas en `docs/decisiones/ADR-002-stack.md`. Antes de los mó
 
 ```text
 convex/
-  _lib/          tenancy, permisos, auditoría, dinero, idempotencia
+  _lib/          wrappers de identidad y permisos, auditoría, dinero, idempotencia
   catalogo/      schema, queries, mutations, dominio, tests
   pedidos/
   mesas/
@@ -36,22 +36,21 @@ bars/<bar>/      marca del establecimiento
 
 Cada módulo separa esquema y validaciones, queries, mutations, lógica de dominio (funciones puras), tipos y tests. Los componentes visuales no calculan importes, permisos ni estados.
 
-## Tenancy
+## Un bar por repo
 
-Detalle en `docs/decisiones/ADR-001-multi-tenancy.md`.
+Detalle en `docs/decisiones/ADR-008-un-bar-por-repo.md`.
 
-- Toda tabla de negocio tiene `tenantId` e índices que lo encabezan.
-- El tenant se resuelve en el servidor desde la identidad: membresía del usuario, o acceso de mesa del invitado. Nunca desde un parámetro del cliente.
-- Todas las funciones pasan por wrappers que resuelven tenant y permiso antes del handler: `tenantQuery`, `tenantMutation`, `tenantAction` y sus versiones `internal*`; `internalRecord*` para procesadores de registros; `publicTenantQuery` para la carta pública por slug o host. El tenant activo lo fija `selectTenant`. Un lint y un test fallan si una función exportada no usa wrapper (ADR-006).
-- Al relacionar registros se valida que sean del mismo tenant.
-- Tareas programadas y webhooks resuelven el tenant desde el registro que procesan.
-- Despliegue: una instancia por establecimiento, con sus cuentas a nombre del dueño. El código ya soporta varios tenants en una instancia si más adelante conviene.
+- Cada bar tiene su propio repo (fork del repo base), su propia base y sus cuentas a nombre del dueño. Los datos no distinguen establecimientos.
+- La marca del bar vive en `bars/<bar>/` y se elige con `BAR_ID`; las credenciales son del despliegue.
+- La identidad y los permisos se resuelven siempre en el servidor, nunca desde un parámetro del cliente (ver Permisos y ADR-007).
+- Tareas programadas y webhooks resuelven sus datos desde el registro que procesan.
+- Los arreglos del repo base se portan a mano a cada fork.
 
 ## Permisos
 
-Granulares. Un rol es un conjunto de permisos configurable por tenant.
+Granulares. Un rol es un conjunto de permisos configurable.
 
-- El código pregunta por un permiso concreto, nunca por el nombre de un rol. Los wrappers (`tenantQuery`, `tenantMutation`, `tenantAction` y sus `internal*`) exigen declarar `permission`: un permiso del catálogo o `"member"` (cualquier miembro activo; lista fijada por un test). Los procesadores de registros y `publicTenantQuery` declaran `"none"` porque no tienen miembro.
+- El código pregunta por un permiso concreto, nunca por el nombre de un rol. Todas las funciones pasan por wrappers que resuelven el usuario y sus permisos antes del handler: `authQuery`, `authMutation`, `authAction` y sus versiones `internal*`; `internalRecord*` para procesadores de registros; `publicQuery` para la carta pública. Exigen declarar `permission`: un permiso del catálogo o `"member"` (cualquier miembro activo; lista fijada por un test). Los procesadores de registros y `publicQuery` declaran `"none"` porque no tienen miembro. Un lint y un test fallan si una función exportada no usa wrapper (ADR-007, E7).
 - Helpers `can(ctx, permiso)` y `requirePermission(ctx, permiso)` (rechaza con `FORBIDDEN`, "No tenés permiso para esto", y registra el intento). Permisos efectivos = permisos del rol ∪ permisos extra de la membresía, resueltos en cada llamada: una membresía desactivada pierde el acceso en la siguiente.
 - Gestión del personal y de los roles: permiso `users.manage`. Nadie otorga un permiso que no tiene, nadie modifica su propia membresía y siempre queda un dueño activo (ADR-007).
 
@@ -67,8 +66,10 @@ Granulares. Un rol es un conjunto de permisos configurable por tenant.
 | `tables.open` / `tables.close` | sí | sí | | sí |
 | `calls.attend` | sí | sí | | sí |
 | `payments.register` | sí | sí | | sí |
+| `payments.void` (anular un cobro manual de mesa, pago-en-mesa) | | sí | | sí |
 | `payments.refund` | | sí | | sí |
 | `discounts.apply` | sí | sí | | sí |
+| `discounts.approve` | | sí | | sí |
 | `coupons.redeem` | sí | sí | | sí |
 | `cash.open` / `cash.close` | | sí | | sí |
 | `reservations.manage` | | sí | | sí |
@@ -79,7 +80,7 @@ Granulares. Un rol es un conjunto de permisos configurable por tenant.
 
 ## Dinero
 
-- Centavos enteros (`number` entero validado). Moneda del tenant (ARS).
+- Centavos enteros (`number` entero validado). Moneda del bar (ARS).
 - Repartos (partes iguales, descuentos proporcionales, ítems compartidos) con un único helper `allocate(total, pesos)` que asigna los centavos sobrantes de forma determinista: por mayor resto, y en empate por orden de ítem o participante. La suma siempre es exacta.
 - Venta, cobro, devolución, propina y movimiento de caja son entidades distintas.
 
@@ -87,8 +88,8 @@ Granulares. Un rol es un conjunto de permisos configurable por tenant.
 
 Detalle en `docs/decisiones/ADR-004-pagos.md` y en la spec `pagos-mercadopago`.
 
-- El backend crea la preferencia con el monto calculado en el servidor y una `external_reference` propia.
-- Confirmación solo por webhook: validar firma, consultar el pago en la API, verificar monto, moneda, referencia y tenant.
+- Un intento de pago = una orden de Mercado Pago (API de Orders, `POST /v1/orders`, `type: online`, `processing_mode: manual`): el backend la crea con el monto calculado en el servidor y una `external_reference` propia, y redirige al `checkout_url`. La API de Preferencias dejó de usarse.
+- Confirmación solo por webhook (evento "Order (Mercado Pago)"): validar firma, consultar la orden en la API (`GET /v1/orders/{id}`), verificar monto, moneda y referencia.
 - Idempotencia por clave en toda operación sensible: crear pago, confirmar pago, aplicar descuento, acreditar puntos, devolver, descontar stock.
 - Una reserva de saldo en curso no se libera por tiempo sin antes consultar el estado real del pago. Un pago aprobado tarde se concilia, nunca se pierde.
 
@@ -107,7 +108,7 @@ Ley 25.326. Datos mínimos por operación (take away: nombre y teléfono; cuenta
 | Internet del bar | Indicador visible de "sin conexión" en mozo, cocina y panel. Procedimiento en papel. Al volver: conciliación manual asistida que detecta pedidos y pagos ya cargados. |
 | Mercado Pago | Se ofrece pago en efectivo o transferencia registrada por el personal. Los pagos en curso se reconsultan al volver. |
 | Resend o push | El pago y el pedido siguen; los avisos se reintentan. |
-| Convex o Vercel | El salón pasa a papel. Se monitorea y se alerta. |
+| Convex o Netlify | El salón pasa a papel. Se monitorea y se alerta. |
 
 ## Entornos y despliegue
 
@@ -115,4 +116,4 @@ Desarrollo, staging y producción, cada uno con su Convex y sus credenciales (Me
 
 ## Preparación para otros bares
 
-Sin sistema de suscripciones todavía. Sí: tenant en todo, configuración y marca por establecimiento, módulos habilitables por tenant, credenciales de integraciones por tenant y registro de uso.
+Sin sistema de suscripciones todavía. Cada bar nuevo es un fork del repo (ADR-008): se cambian la marca (`bars/<bar>/`) y las credenciales de integraciones. Sí: configuración del bar en una tabla de una sola fila, módulos habilitables desde esa configuración y registro de uso.

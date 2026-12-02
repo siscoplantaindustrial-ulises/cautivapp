@@ -1,0 +1,89 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { NavItem } from "@/bars";
+import { CerrarSesion } from "./acceso/cerrar-sesion";
+import { CuerpoStaff } from "./acceso/cuerpo-staff";
+import { ConnectionBanner } from "./conexion/connection-banner";
+import { PreferenciasAvisos } from "./avisos/preferencias-avisos";
+import { Logotipo } from "./logotipo";
+import { currentBar } from "@/lib/brand/current";
+import { clerkConfigurado } from "@/lib/acceso/clerk";
+
+/**
+ * Shared frame for staff entries: connection banner always on top,
+ * a compact header (with sign-out) and the entry's own navigation,
+ * filtered by the user's permissions (RF2).
+ */
+export function StaffShell({
+  titulo,
+  inicio,
+  nav,
+  requiere,
+  lateral = false,
+  noche = false,
+  children,
+}: {
+  titulo: string;
+  inicio: string;
+  nav?: NavItem[];
+  /** Permission the whole entry needs (mozo, cocina). */
+  requiere?: string;
+  /** Owner panel: dark sidebar on wide screens, paper content. */
+  lateral?: boolean;
+  /** The whole entry on the dark palette (kitchen). */
+  noche?: boolean;
+  children: ReactNode;
+}) {
+  const { bar, copy } = currentBar();
+  const activo = clerkConfigurado();
+
+  const cabecera = (
+    <Link href={inicio} className="flex flex-col items-center gap-2 border-b border-ornament/50 pb-4 text-center">
+      <Logotipo nombre={bar.nombre} tamano="sm" />
+      <span className="rotulo text-accent">{titulo}</span>
+    </Link>
+  );
+  // panel-contadores S1: the push preferences live with the account controls (sidebar foot on desktop, "Más" sheet on phones).
+  const avisos = lateral ? <PreferenciasAvisos compacto copy={copy.avisos} erroresApi={copy.erroresApi} /> : null;
+  const salir = activo ? (
+    <>
+      {avisos}
+      <CerrarSesion etiqueta={copy.acceso.cerrarSesion} className="w-full" />
+    </>
+  ) : null;
+
+  return (
+    <div
+      data-clima={noche ? "noche" : undefined}
+      className={`flex min-h-dvh flex-col ${lateral ? "bg-bg" : ""}`}
+    >
+      <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={copy.conexion.detalle} />
+      <header
+        data-clima={lateral ? "noche" : undefined}
+        className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "md:hidden" : "flex-wrap"}`}
+      >
+        <Link href={inicio} className="flex min-w-0 items-baseline gap-3">
+          <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
+          <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
+          <span className="cartel truncate text-2xl text-text">{titulo}</span>
+        </Link>
+        {activo && !lateral && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
+      </header>
+      <CuerpoStaff
+        activo={activo}
+        titulo={titulo}
+        nav={nav}
+        lateral={lateral}
+        requiere={requiere}
+        textos={copy.acceso}
+        erroresApi={copy.erroresApi}
+        cabecera={cabecera}
+        salir={salir}
+        paraRevisar={copy.panel.paraRevisar}
+        textosMas={lateral ? copy.panel.mas : undefined}
+      >
+        {children}
+      </CuerpoStaff>
+    </div>
+  );
+}
