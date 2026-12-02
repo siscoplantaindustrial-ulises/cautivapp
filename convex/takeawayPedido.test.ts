@@ -48,6 +48,9 @@ const pedido = (c: Awaited<ReturnType<typeof cartaDePrueba>>, extra: Record<stri
   retiro: { tipo: "lo_antes_posible" },
   ...extra,
 });
+/** A cart that differs per `n`: the same cart within seconds is a double tap (one order), not a new one. */
+const pedidoN = (c: Awaited<ReturnType<typeof cartaDePrueba>>, n: number, extra: Record<string, unknown> = {}) =>
+  pedido(c, { items: [{ productId: c.agua, opciones: [], cantidad: 1, notas: `pedido ${n}` }], ...extra });
 
 /** Anonymous caller: take away is public (§7). */
 const confirmar = (f: Fixture, args: Record<string, unknown>) => f.t.mutation(takeaway.confirmar, args);
@@ -167,49 +170,49 @@ describe("S1 S3 S4 S5: takeaway:confirmar", () => {
 describe("S12 R6: límite de pedidos sin pagar por teléfono", () => {
   it("§11: third unpaid order with the same phone (in any format) → rejected", async () => {
     const { f, c } = await abierto();
-    await confirmar(f, pedido(c, { telefono: "11 1234-5678" }));
-    await confirmar(f, pedido(c, { telefono: "+54 9 11 1234 5678" }));
+    await confirmar(f, pedidoN(c, 1, { telefono: "11 1234-5678" }));
+    await confirmar(f, pedidoN(c, 2, { telefono: "+54 9 11 1234 5678" }));
     await expectRejectedUnchanged(
       f,
-      () => confirmar(f, pedido(c, { telefono: "011 15 1234-5678" })),
+      () => confirmar(f, pedidoN(c, 3, { telefono: "011 15 1234-5678" })),
       "CONFLICT",
       MENSAJES_PEDIDO_TAKE_AWAY.limite,
     );
-    await confirmar(f, pedido(c, { telefono: "351 1234567" }));
+    await confirmar(f, pedidoN(c, 4, { telefono: "351 1234567" }));
   });
 
   it("S14: open orders paid online do not count; the exact message and nothing stored for orders waiting for their payment", async () => {
     const { f, c } = await abierto();
-    await confirmar(f, pedido(c));
-    await confirmar(f, pedido(c));
+    await confirmar(f, pedidoN(c, 5));
+    await confirmar(f, pedidoN(c, 6));
     const ids = (await ordersOf(f)).orders.map((o) => o._id as Id<"orders">);
     const marcar = (id: Id<"orders">, extra: Record<string, unknown>) =>
       f.t.run(async (ctx) => ctx.db.patch(id, { takeAway: { ...(await ctx.db.get(id))!.takeAway!, pago: "online", ...extra } }));
     // Waiting for their online payment: still counted.
     for (const id of ids) await marcar(id, {});
-    await expectRejectedUnchanged(f, () => confirmar(f, pedido(c)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
+    await expectRejectedUnchanged(f, () => confirmar(f, pedidoN(c, 7)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
     expect(MENSAJES_PEDIDO_TAKE_AWAY.limite).toBe(
       "Ya hay 2 pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.",
     );
     // Paid online: no longer counted.
     for (const id of ids) await marcar(id, { pagoAprobadoEn: AHORA });
-    await confirmar(f, pedido(c));
-    await confirmar(f, pedido(c));
+    await confirmar(f, pedidoN(c, 8));
+    await confirmar(f, pedidoN(c, 9));
     expect((await ordersOf(f)).orders).toHaveLength(4);
-    await expectRejectedUnchanged(f, () => confirmar(f, pedido(c)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
+    await expectRejectedUnchanged(f, () => confirmar(f, pedidoN(c, 10)), "CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
   });
 
   it("a delivered or cancelled order no longer counts", async () => {
     const { f, c } = await abierto();
-    await confirmar(f, pedido(c));
-    await confirmar(f, pedido(c));
+    await confirmar(f, pedidoN(c, 11));
+    await confirmar(f, pedidoN(c, 12));
     const [primero, segundo] = (await ordersOf(f)).orders.map((o) => o._id as Id<"orders">);
     await f.as("dueno").mutation(pedidos.cancelar, { orderId: primero, motivo: "Rechazado por el bar" });
-    await confirmar(f, pedido(c));
+    await confirmar(f, pedidoN(c, 13));
     await f.t.run((ctx) => ctx.db.patch(segundo, { estado: "entregado" }));
-    await confirmar(f, pedido(c));
+    await confirmar(f, pedidoN(c, 14));
     expect((await getOrder(f, primero))?.estado).toBe("cancelado");
-    expect(await itemsOf(f, segundo)).toHaveLength(2);
+    expect(await itemsOf(f, segundo)).toHaveLength(1);
   });
 });
 

@@ -31,7 +31,7 @@ Pedidos, cobros y llamados (otras specs).
 - R7. Cerrar la mesa revoca todos los accesos.
 - R8. Ninguna consulta devuelve datos de una sesión sin un acceso válido de esa sesión o permiso de personal.
 - R9. Una mesa no puede tener dos sesiones abiertas.
-- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0, así que una mesa cobrada por completo se cierra sin motivo.
+- R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0 después de anular los ítems sin preparar que el cierre anula (S7), así que una mesa cuyo único saldo son ítems sin preparar también se cierra sin motivo, y una mesa cobrada por completo se cierra sin motivo.
 - R11. Cambiar los comensales (`mesas:cambiarComensales`, con `tables.open` como abrir): un entero de 1 a 50, solo con la mesa abierta, queda auditado como la apertura (`tables.open`, con el estado anterior). No se puede bajar por debajo de las partes ya fijadas ni de los nombres cargados (CONFLICT, no cambia nada). Los comensales limitan las partes iguales y los nombres de la mesa (pago-en-mesa R2, pago-por-items R7); subirlos sube esos límites.
 
 ## 6. Validaciones
@@ -88,3 +88,4 @@ Ver `odd/tasks/mesas-y-sesiones.md`.
   - la reserva asociada: hecha con reservas (`tableSessions.reservaId`; `mesas:abrir` acepta `reservaId` opcional y `reservasMesa:delDia|asociar|desasociar`; ver `docs/features/reservas.md`);
   - el límite por IP;
   - los pedidos de la mesa (comandas-mozo) y la cuenta (cuenta-en-vivo).
+- Cierre con ítems sin preparar (blindaje-qa S7, K1/M4/M5): al cerrar, `mesas:cerrar` anula todos los ítems `pendiente` o `en_preparacion` de la sesión con motivo "mesa cerrada", por el mismo camino que una anulación manual (`orders.anularItemVivo`: totales, usos de promo, aviso a cocina y auditoría `orderItems.void`). Los ítems ya pagados no se anulan (hace falta devolución). La cola de cocina y "Listos para entregar" no muestran pedidos de sesiones cerradas, y `prepararItem`, `todoListo`, `empezarTodo`, `entregarItem` y `atenderPedido` los rechazan. Un motivo de cierre de más de 500 caracteres se rechaza con "El motivo no puede superar los 500 caracteres." (el campo limita a 500). "Cerrar mesa" siempre pide confirmación e informa cuántos ítems sin preparar se anularán; si hay saldo sigue pidiendo el motivo.

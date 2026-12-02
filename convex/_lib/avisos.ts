@@ -108,24 +108,36 @@ export async function encolarAvisoReserva(ctx: MutationCtx, aviso: Aviso, reserv
   return true;
 }
 
+const PUSH_HOSTS = ["fcm.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
+const PUSH_SUFFIXES = [".notify.windows.com", ".push.apple.com"];
+
+/**
+ * C3, T5f: whether `endpoint` is https on a real Web Push service (FCM, Mozilla autopush, WNS, Apple), never an
+ * arbitrary or internal host: the server posts to this URL to deliver the aviso.
+ */
+export function endpointPushPermitido(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  const hostOk = PUSH_HOSTS.includes(host) || PUSH_SUFFIXES.some((s) => host.endsWith(s) && host.length > s.length);
+  return url.protocol === "https:" && hostOk && url.username === "" && url.password === "" && (url.port === "" || url.port === "443");
+}
+
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 const MAX_LEN = 2048;
 
 /**
  * avisos §6: "Suscripciones push válidas". A Web Push subscription is an https
- * endpoint plus the `p256dh` and `auth` keys in base64url.
+ * endpoint on an allowed push service plus the `p256dh` and `auth` keys in base64url.
  */
 export function validSubscription(args: Pick<Doc<"pushSubscriptions">, "endpoint" | "p256dh" | "auth">) {
-  let url: URL | undefined;
-  try {
-    url = new URL(args.endpoint);
-  } catch {
-    url = undefined;
-  }
   const keyOk = (k: string) => k.length > 0 && k.length <= MAX_LEN && BASE64URL.test(k);
   if (
-    url === undefined ||
-    url.protocol !== "https:" ||
+    !endpointPushPermitido(args.endpoint) ||
     args.endpoint.length > MAX_LEN ||
     !keyOk(args.p256dh) ||
     !keyOk(args.auth)

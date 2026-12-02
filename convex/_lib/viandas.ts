@@ -1,4 +1,5 @@
 import type { DatabaseReader } from "../_generated/server";
+import { PRECIO_MAX } from "./carta";
 import { wallClock, wallToUtc } from "./tiempo";
 
 /**
@@ -28,7 +29,10 @@ export const MENSAJES_VIANDAS = {
   nombreInvalido: "El nombre del plato tiene que tener entre 2 y 60 caracteres.",
   descripcionLarga: "La descripción puede tener hasta 300 caracteres.",
   precioInvalido: "El precio tiene que ser un monto mayor a cero.",
+  precioAlto: "El precio es demasiado alto.",
   cupoInvalido: "El cupo tiene que ser un número entero mayor o igual a 1.",
+  cupoAlto: "El cupo no puede superar las 500 viandas por plato.",
+  platoRepetido: "Ya cargaste un plato con ese nombre ese día.",
   guarnicionInvalida: "Cada guarnición tiene que tener entre 2 y 40 caracteres.",
   cupoMenorAPedidos: (n: number) => `El cupo no puede ser menor a las viandas ya pedidas (${n}).`,
   platoConPedidos: "Ese plato ya tiene pedidos: no se puede quitar.",
@@ -48,6 +52,9 @@ export const MENSAJES_VIANDAS = {
   gestionarDesdeViandas: "Los pedidos de viandas se gestionan desde Viandas.",
   motivoCliente: "Cancelado por el cliente",
 } as const;
+
+/** Sanity cap of the daily cupo of a plato. */
+export const CUPO_MAX = 500;
 
 /** S11: viandas per order. */
 export const CANTIDAD_MAX = 10;
@@ -120,6 +127,9 @@ export async function getViandas(ctx: { db: DatabaseReader }): Promise<ConfigVia
 
 const limpiar = (s: string) => s.trim().replace(/\s+/g, " ");
 
+/** Case- and whitespace-insensitive key of a plato name, to spot a repeated plato in a day. */
+export const claveNombrePlato = (nombre: string) => limpiar(nombre).toLocaleLowerCase("es");
+
 /** S2 S11: the plato trimmed (repeated guarniciones dropped, case-insensitive), or the error. */
 export function prepararPlato(input: PlatoInput): { plato: Plato } | { error: string } {
   const nombre = limpiar(input.nombre);
@@ -127,7 +137,9 @@ export function prepararPlato(input: PlatoInput): { plato: Plato } | { error: st
   const descripcion = input.descripcion === undefined ? "" : limpiar(input.descripcion);
   if (descripcion.length > 300) return { error: MENSAJES_VIANDAS.descripcionLarga };
   if (!Number.isSafeInteger(input.precio) || input.precio <= 0) return { error: MENSAJES_VIANDAS.precioInvalido };
+  if (input.precio > PRECIO_MAX) return { error: MENSAJES_VIANDAS.precioAlto };
   if (!Number.isSafeInteger(input.cupo) || input.cupo < 1) return { error: MENSAJES_VIANDAS.cupoInvalido };
+  if (input.cupo > CUPO_MAX) return { error: MENSAJES_VIANDAS.cupoAlto };
   const guarniciones: string[] = [];
   const vistas = new Set<string>();
   for (const g of input.guarniciones.map(limpiar)) {

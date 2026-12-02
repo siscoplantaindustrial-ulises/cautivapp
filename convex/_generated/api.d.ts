@@ -59,6 +59,7 @@ import type * as _lib_sectores from "../_lib/sectores.js";
 import type * as _lib_self from "../_lib/self.js";
 import type * as _lib_takeaway from "../_lib/takeaway.js";
 import type * as _lib_takeawayPedido from "../_lib/takeawayPedido.js";
+import type * as _lib_texto from "../_lib/texto.js";
 import type * as _lib_tiempo from "../_lib/tiempo.js";
 import type * as _lib_totales from "../_lib/totales.js";
 import type * as _lib_ventas from "../_lib/ventas.js";
@@ -171,6 +172,7 @@ declare const fullApi: ApiFromModules<{
   "_lib/self": typeof _lib_self;
   "_lib/takeaway": typeof _lib_takeaway;
   "_lib/takeawayPedido": typeof _lib_takeawayPedido;
+  "_lib/texto": typeof _lib_texto;
   "_lib/tiempo": typeof _lib_tiempo;
   "_lib/totales": typeof _lib_totales;
   "_lib/ventas": typeof _lib_ventas;

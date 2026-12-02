@@ -36,6 +36,7 @@ Cupones de código público. Take-away y viandas (nunca reciben promo). Una pant
 - Vigencia coherente (desde ≤ hasta) y que no haya terminado: crear una promo cuya vigencia ya terminó devuelve CONFLICT, así nunca nace vencida.
 - Días de 0 a 6 y horario con "desde" antes de "hasta".
 - Antes de guardar, el formulario valida en el celular con la misma regla y muestra la vista previa.
+- Blindaje QA: el nombre admite hasta 80 caracteres y el límite de usos es un entero entre 1 y 1.000.000. Un producto o categoría que usa una promo no eliminada no se puede borrar (`CONFLICT`, con el nombre de la promo): hay que sacarlo de la promo o eliminar la promo antes.
 
 ## 7. Permisos
 `promos.manage` (solo el dueño por defecto). Los ítems con promo los ve el personal que ya ve la cuenta. La consulta pública de Hoy no pide sesión.

@@ -65,19 +65,27 @@ export async function categoria(f: Fixture, nombre = "Platos") {
   return (await f.as("dueno").mutation(carta.categories.crear, { nombre })).id;
 }
 
+/**
+ * Creates a product through `products.crear`. S11: a new product needs a sector, so without
+ * `sectores` it gets barra. `sectores: []` stands for a legacy product saved before S11: it is
+ * created with a sector and then emptied directly in the database (the API refuses it).
+ */
 export async function producto(
   f: Fixture,
   categoryId: Id<"categories">,
   extra: Record<string, unknown> = {},
 ) {
+  const legacy = Array.isArray(extra.sectores) && extra.sectores.length === 0;
+  const sectores = extra.sectores === undefined || legacy ? [(await sectorIds(f)).barra] : extra.sectores;
   const r = await f.as("dueno").mutation(carta.products.crear, {
     categoryId,
     nombre: "Milanesa",
     precio: 85000,
     etiquetas: [],
-    sectores: [],
     ...extra,
+    sectores,
   });
+  if (legacy) await f.t.run((ctx) => ctx.db.patch(r.id, { sectores: [] }));
   return r.id;
 }
 

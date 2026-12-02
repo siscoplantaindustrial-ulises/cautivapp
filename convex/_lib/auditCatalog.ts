@@ -28,6 +28,7 @@ export const AUDIT_ENTIDADES = [
   "configuracion",
   "reservations",
   "promos",
+  "viandaPlatos",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -54,6 +55,8 @@ export const AUDIT_CATALOG = {
   // pedidos-core (R5): voiding and cancelling always carry a motivo.
   "orderItems.void": { entidad: "orderItems", motivoObligatorio: true },
   "orders.cancel": { entidad: "orders", motivoObligatorio: true },
+  // blindaje-qa P19: the take away panel accepts a pending order.
+  "orders.accept": { entidad: "orders", motivoObligatorio: false },
   // pagos-mercadopago (R5, L4 D3): a payment flagged for review; no user (the system did it).
   "payments.revision": { entidad: "payments", motivoObligatorio: false },
   // pagos-mercadopago (S6, R8): a manual payment (efectivo/transferencia) loaded by staff.
@@ -103,6 +106,11 @@ export const AUDIT_CATALOG = {
   "promos.expire": { entidad: "promos", motivoObligatorio: false },
   // promos S14 (L10, L11b): a soft delete, with the promo as it was in `antes`.
   "promos.delete": { entidad: "promos", motivoObligatorio: false },
+  // panel QA (P15-P18): take away settings and pause, viandas franja/cierre, and a vianda plato price change.
+  "configuracion.takeAway": { entidad: "configuracion", motivoObligatorio: false },
+  "configuracion.takeAwayPausa": { entidad: "configuracion", motivoObligatorio: false },
+  "configuracion.viandas": { entidad: "configuracion", motivoObligatorio: false },
+  "viandas.priceChange": { entidad: "viandaPlatos", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

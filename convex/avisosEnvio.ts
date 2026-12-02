@@ -2,6 +2,7 @@
 
 import webpush from "web-push";
 import { internal } from "./_generated/api";
+import { endpointPushPermitido } from "./_lib/avisos";
 import { internalRecordAction } from "./_lib/wrappers";
 
 /**
@@ -17,6 +18,8 @@ async function sendPush(
   sub: { endpoint: string; p256dh: string; auth: string },
   payload: string,
 ): Promise<PushResult> {
+  // C3, T5f: rows stored before the allowlist may hold a foreign host: never fetch it, expire it like a dead device.
+  if (!endpointPushPermitido(sub.endpoint)) return "expired";
   try {
     const req = webpush.generateRequestDetails(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

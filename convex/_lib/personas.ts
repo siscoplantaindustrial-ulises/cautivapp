@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import { allocate } from "./allocate";
 import { accessError } from "./errors";
+import { largoVisible } from "./texto";
 
 /**
  * pago-por-items S2 S3 S4 S8 (L4): the people of a table session are labels, not accounts, and the
@@ -35,7 +36,7 @@ export type PersonaRef = typeof personaRef.type;
 export function nombreValido(raw: string): string {
   const nombre = raw.trim();
   if (nombre === "") throw accessError("INVALID_INPUT", PERSONAS_MSG.vacio);
-  if (nombre.length > NOMBRE_MAX) throw accessError("INVALID_INPUT", PERSONAS_MSG.largo);
+  if (largoVisible(nombre) > NOMBRE_MAX) throw accessError("INVALID_INPUT", PERSONAS_MSG.largo);
   return nombre;
 }
 

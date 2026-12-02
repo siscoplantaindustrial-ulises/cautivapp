@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 import { cuentaDeSesion } from "./cuenta";
+import { accessError } from "./errors";
 
 /** mesas-y-sesiones: tokens and limits of table sessions (ADR-003, L11: no code). */
 
@@ -24,6 +25,9 @@ export const MESAS_MSG = {
   saldo: "La mesa tiene saldo pendiente: indicá el motivo para cerrarla.",
   accesoInactivo: "Ese acceso ya no está activo.",
   sinSesion: "La mesa no está abierta.",
+  motivoLargo: "El motivo no puede superar los 500 caracteres.",
+  /** S7: the motivo of the items voided when a table closes. */
+  motivoAutomatico: "mesa cerrada",
   muchos: "Hay muchos pedidos de ingreso; llamá al mozo.",
   noPendiente: "Ese pedido ya no está pendiente.",
 } as const;
@@ -137,4 +141,14 @@ export async function sesionDelAcceso(db: DatabaseReader, qrId: string, token: s
   const r = await accesoDelToken(db, qrId, token, Date.now());
   if (r === null || r.estado !== "activo" || r.sesion.estado !== "abierta") return null;
   return { mesa: r.mesa, sesion: r.sesion, acceso: r.acceso };
+}
+
+/**
+ * blindaje-qa M1 M3: an order of a table whose session is closed is frozen (its bill is closed
+ * and the kitchen does not cook for it). Orders without a session (take-away, viandas) pass.
+ */
+export async function asegurarSesionAbierta(db: DatabaseReader, order: { sessionId?: Id<"tableSessions"> }) {
+  if (order.sessionId === undefined) return;
+  const sesion = await db.get(order.sessionId);
+  if (sesion === null || sesion.estado !== "abierta") throw accessError("CONFLICT", MESAS_MSG.sinSesion);
 }

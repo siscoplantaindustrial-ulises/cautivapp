@@ -7,6 +7,8 @@ import {
   cantidadTotal,
   lineasNoDisponibles,
   normalizarNotas,
+  largoNotas,
+  recortarNotas,
   quitar,
   totalCarrito,
   type Linea,
@@ -60,6 +62,14 @@ describe("S2: pure cart logic", () => {
     expect(normalizarNotas("  sin sal ")).toBe("sin sal");
     expect(normalizarNotas("x".repeat(200))).toHaveLength(NOTAS_MAX);
     expect(NOTAS_MAX).toBe(140);
+  });
+
+  it("notes count visible characters: 140 emoji are kept whole, 141 are cut to 140", () => {
+    expect(normalizarNotas("😀".repeat(140))).toBe("😀".repeat(140));
+    expect(normalizarNotas("😀".repeat(141))).toBe("😀".repeat(140));
+    expect(largoNotas("😀".repeat(150))).toBe(150);
+    expect(recortarNotas("😀".repeat(150))).toBe("😀".repeat(140));
+    expect(recortarNotas("hola")).toBe("hola");
   });
 
   it("S13: flags lines whose product is gone or sold out in the live carta", () => {

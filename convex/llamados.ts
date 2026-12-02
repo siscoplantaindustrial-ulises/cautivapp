@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { accessError } from "./_lib/errors";
+import { largoVisible } from "./_lib/texto";
 import {
   LLAMADOS_MSG,
   LLAMADO_ESPERA_MS,
@@ -45,7 +46,7 @@ export const crear = publicMutation({
     if (r === null) throw accessError("NOT_FOUND");
     const texto = args.texto?.trim();
     if (args.motivo === "otro") {
-      if (texto === undefined || texto === "" || texto.length > TEXTO_MAX) {
+      if (texto === undefined || texto === "" || largoVisible(texto) > TEXTO_MAX) {
         throw accessError("INVALID_INPUT", LLAMADOS_MSG.texto);
       }
     } else if (args.texto !== undefined) {

@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { getConfiguracion } from "./_lib/configuracion";
+import { getConfiguracion, SECTOR_POR_DEFECTO } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
+import { asegurarSesionAbierta } from "./_lib/mesas";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import { type EstadoItem, estadoPorItems, itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
 import { SECTOR_AJENO_MSG, sectoresAsignados } from "./_lib/sectores";
@@ -60,17 +61,34 @@ export const cola = authQuery({
     }
     orders.sort(porAntiguedad);
 
+    // K5 K6: an item whose sectors are gone (or that has none, a legacy order) goes to the default
+    // sector; with no default either it is still shown to whoever sees every sector.
+    const existentes = new Set<string>((await ctx.db.query("productionSectors").collect()).map((s) => s._id));
+    const porDefecto =
+      (await ctx.db.query("productionSectors").withIndex("by_nombre", (q) => q.eq("nombre", SECTOR_POR_DEFECTO)).first())?._id ?? null;
+    const veTodo = args.sectorId === undefined && asignados === null;
+    const enSector = (i: Doc<"orderItems">) => {
+      const propios = i.sectores.filter((s) => existentes.has(s));
+      if (propios.length > 0) return propios.some((s) => visibles.has(s));
+      return porDefecto === null ? veTodo : visibles.has(porDefecto);
+    };
+
     const pedidos = [];
     // pagos-mercadopago L11: an online order waits out of the queue until it is paid.
     for (const order of orders.filter((o) => !esperaPago(o))) {
-      const items = (await itemsDelPedido(ctx, order._id)).filter((i) => i.sectores.some((s) => visibles.has(s)));
+      // S7 (blindaje-qa): the orders of a closed table are not cooked; closing voids what was unprepared.
+      if (order.sessionId !== undefined && (await ctx.db.get(order.sessionId))?.estado !== "abierta") continue;
+      const items = (await itemsDelPedido(ctx, order._id)).filter(enSector);
       if (!items.some(porHacer)) continue;
+      const sesion = order.sessionId === undefined ? null : await ctx.db.get(order.sessionId);
+      const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);
       pedidos.push({
         _id: order._id,
         canal: order.canal,
         estado: order.estado,
         creadoEn: order._creationTime,
-        // usabilidad-personal S5: only the name (never phone or amounts); the data model has no table number.
+        // The table number of a mesa order (K2); usabilidad-personal S5: the customer's name only (never phone or amounts).
+        mesa: mesa?.numero ?? null,
         cliente: order.takeAway?.nombre ?? order.vianda?.nombre ?? null,
         items: items.map(itemDeCola),
       });
@@ -91,12 +109,18 @@ export const listosParaEntregar = authQuery({
       .collect();
     // Viandas have no items and are handed over from the viandas panel.
     const delPiso = orders.filter((o) => o.vianda === undefined && !esperaPago(o)).sort(porAntiguedad);
+    // M5: a table that already closed has nothing left to hand over.
+    const abiertas: typeof delPiso = [];
+    for (const o of delPiso) {
+      if (o.sessionId === undefined || (await ctx.db.get(o.sessionId))?.estado === "abierta") abiertas.push(o);
+    }
     return Promise.all(
-      delPiso.map(async (order) => ({
+      abiertas.map(async (order) => ({
         _id: order._id,
         canal: order.canal,
         creadoEn: order._creationTime,
-        items: (await itemsDelPedido(ctx, order._id)).map((i) => ({
+        // K4: what was already delivered is not offered again.
+        items: (await itemsDelPedido(ctx, order._id)).filter((i) => i.estadoPreparacion !== "entregado").map((i) => ({
           _id: i._id,
           nombre: i.nombre,
           cantidad: i.cantidad,
@@ -126,6 +150,7 @@ async function moverTodo(
   const order = await ctx.db.get(args.orderId);
   if (order === null) throw accessError("NOT_FOUND");
   if (esperaPago(order)) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.esperandoPago);
+  await asegurarSesionAbierta(ctx.db, order);
   if (order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
   const items = await itemsDelPedido(ctx, order._id);
   const alcance = (i: Doc<"orderItems">) =>

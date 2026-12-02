@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
 import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "./estilos";
+import { contarPermisosVisibles } from "@/lib/acceso/permisos-visibles";
 import { SelectorPermisos } from "./selector-permisos";
 import { Avisos, useAccion } from "./use-accion";
 
@@ -115,7 +116,7 @@ function FilaRol({ rol, textos, copy }: { rol: Rol; textos: Textos; copy: BarCop
     <li className="flex flex-col gap-3 border-b border-rule py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="flex-1 font-semibold">{rol.nombre}</p>
-        <p className="text-sm text-text-muted">{rellenar(textos.cantidadPermisos, { cantidad: rol.permisos.length })}</p>
+        <p className="text-sm text-text-muted">{rellenar(textos.cantidadPermisos, { cantidad: contarPermisosVisibles(rol.permisos) })}</p>
         {rol.sistema && <p className="rounded-full border border-rule px-3 py-1 text-sm">{textos.sistema}</p>}
         {!rol.sistema && !editando && (
           <button type="button" className={botonSecundario} onClick={() => setEditando(true)}>

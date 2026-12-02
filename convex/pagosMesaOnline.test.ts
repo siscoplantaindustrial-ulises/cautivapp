@@ -5,7 +5,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { pedidoCobradoDirecto, enProcesoDelPedido } from "./_lib/cobros";
 import { onPagoAprobado, VENCE_MS } from "./_lib/pagosOrden";
-import { MENSAJES_PAGO_ONLINE } from "./_lib/pagosOrden";
+import { PAGOS_MESA_ONLINE_MSG } from "./_lib/pagosMesaPago";
 import { expectError, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, type Carta } from "./_test/orders.helper";
 
@@ -319,7 +319,7 @@ describe("S1 S5: the diner starts a payment (hold + session payment + MP intent)
     await rechazado(s.f, () => pagarRaw(s, { forma: "todo", clave: "corta" }), "INVALID_INPUT", MSG.clave);
     await rechazado(s.f, () => s.f.t.mutation(api.pagar, { qrId: s.qr3, token: "x", clave: clave(), forma: "todo" }), "NOT_FOUND");
     vi.stubEnv("MP_ACCESS_TOKEN", "");
-    await rechazado(s.f, () => pagarRaw(s, { forma: "todo" }), "CONFLICT", MENSAJES_PAGO_ONLINE.noDisponible);
+    await rechazado(s.f, () => pagarRaw(s, { forma: "todo" }), "CONFLICT", PAGOS_MESA_ONLINE_MSG.sinMercadoPago);
   });
 
   it("with nothing to pay (saldo 0) the start is rejected", async () => {

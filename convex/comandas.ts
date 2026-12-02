@@ -68,7 +68,8 @@ export const mesa = authQuery({
  */
 export const cuenta = authQuery({
   args: { mesaId: v.string() },
-  permission: "orders.read",
+  // roles-y-acceso S8 (blindaje-qa): the bill with amounts is for who sells (mozo, encargado, dueño), not the kitchen.
+  permission: "orders.create",
   handler: async (ctx, args) => {
     const mesaId = ctx.db.normalizeId("tables", args.mesaId);
     if (mesaId === null) return null;

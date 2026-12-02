@@ -26,13 +26,15 @@ Seña o pago anticipado. Venta de entradas para shows.
 - R3. El beneficio del anfitrión requiere una reserva asociada a la sesión (ver descuentos-puntuales).
   - Hecho. El anfitrión es quien reservó: el mozo confirma 5 o más presentes y marca los ítems del anfitrión; quedan bonificados al 100 %, sin tope, también en noches de show, una vez por sesión.
 - R4. Una reserva no presentada pasada la tolerancia queda como `no_presentada` y libera cupo. Es automático: a la hora elegida más 15 minutos.
-- R5. El cupo es uno por noche, en mesas: la suma de las mesas de las reservas de esa fecha que ocupan cupo, más las que necesita la nueva, no supera las mesas configuradas. Con 15 mesas, si ya se reservaron 14, entra una reserva de 1 o 2 personas pero no una de 3. Las mesas de una reserva se calculan al reservar y quedan guardadas: cambiar "Personas por mesa", las mesas o la ventana no toca reservas ya hechas (una reserva anterior a este cambio, sin mesas guardadas, se calcula con el valor vigente). Cancelar y no presentada liberan sus mesas.
+- R5. El cupo es uno por noche, en mesas: la suma de las mesas de las reservas de esa fecha que ocupan cupo, más las que necesita la nueva, no supera las mesas configuradas. Con 15 mesas, si ya se reservaron 14, entra una reserva de 1 o 2 personas pero no una de 3. Las mesas de una reserva se calculan al reservar y quedan guardadas: cambiar "Personas por mesa" no toca reservas ya hechas (una reserva anterior a este cambio, sin mesas guardadas, se calcula con el valor vigente). Cancelar y no presentada liberan sus mesas.
 - R6. Máximo 2 reservas activas por teléfono (`confirmada` cuya hora elegida no llegó). El mismo número escrito distinto cuenta una vez. La reserva telefónica del encargado omite este límite, nunca el cupo.
+- R9. Doble toque en "Reservar": una reserva activa con el mismo teléfono, fecha, hora y cantidad de personas se rechaza ("Ya tenés una reserva igual…") y queda una sola. Otra hora u otra cantidad es otra reserva. (La reserva telefónica del encargado no aplica este chequeo.)
+- R10. No se puede bajar las mesas por debajo de lo ya reservado ni achicar el horario dejando afuera reservas vigentes (decisión del dueño: "no se puede hacer eso"). Desde hoy en adelante, si alguna noche ya tiene más mesas ocupadas que las nuevas, o hay reservas `pendiente`/`confirmada` por venir fuera de la nueva ventana, el guardado se rechaza con CONFLICT y un mensaje con la noche o la cantidad; la configuración no cambia. Cancelar esas reservas primero lo permite.
 - R7. Se puede cancelar con el enlace hasta la hora elegida.
 - R8. Fechas y horas se leen en la zona horaria del bar. Todos los días de la semana reciben reservas (no hay días cerrados); sin configurar, rige 20:00–22:00 con 15 mesas de 2 personas.
 
 ## 6. Validaciones
-Personas 1–40 (un grupo que necesita más mesas que las libres no entra: "Sin lugar"); fecha desde hoy hasta hoy + ventana configurada (por defecto 30 días), con una hora "HH:MM" entre "desde" y "hasta" (inclusive) que todavía no pasó; teléfono válido (normalizado como take away); observaciones hasta 300 caracteres.
+Personas 1–40 (un grupo que necesita más mesas que las libres no entra: "Sin lugar"); fecha desde hoy hasta hoy + ventana configurada (por defecto 30 días), con una hora "HH:MM" entre "desde" y "hasta" (inclusive) que todavía no pasó; teléfono válido (normalizado como take away); observaciones hasta 300 caracteres visibles (un emoji cuenta 1).
 
 Fuera de la ventana el error es "Solo se puede reservar entre 20:00 y 22:00, ni antes ni después." (con la ventana configurada).
 
@@ -77,6 +79,7 @@ Límites conocidos:
 - Quien rota números de teléfono evita el límite por teléfono. Es un límite del producto, no un error.
 - El selector de fecha del cliente usa siempre la ventana de 30 días por defecto: no hay una consulta pública de la ventana. El servidor sí aplica la ventana configurada y rechaza lo que la excede.
 - El push necesita una compilación de producción con HTTPS y claves VAPID; no se puede probar en desarrollo local.
+- El endpoint push del recordatorio solo se acepta en servicios Web Push reales (https en fcm.googleapis.com, updates.push.services.mozilla.com, web.push.apple.com, *.push.apple.com y *.notify.windows.com, sin usuario ni puerto raro); cualquier otro host es INVALID_INPUT.
 - Sin push no hay recordatorio, y una reserva hecha desde las 12:00 del mismo día tampoco lo recibe.
 
 ## 14. Decisiones pendientes
@@ -105,7 +108,7 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 ## 15. Comportamiento implementado
 
 ### Cliente
-- `/reservar`: fecha, una entrada de hora limitada a la ventana (grande, pensada para el celular) con "Hay lugar" o "Sin lugar para N esa noche" según las personas elegidas (sin contar mesas), personas, nombre, teléfono y observaciones. Al reservar lleva a `/reserva/<token>` con "¡Reserva confirmada!" y Copiar/Compartir del enlace. "Reservar" está en la barra inferior del comensal, que ahora tiene 6 ítems.
+- `/reservar`: fecha, una entrada de hora limitada a la ventana (grande, pensada para el celular) con "Hay lugar" o "Sin lugar para N esa noche" según las personas elegidas (sin contar mesas), personas, nombre, teléfono y observaciones. Personas es un número de 1 a 40 y el teléfono admite hasta 30 caracteres. Si la navegación falla tras reservar, se muestra un enlace "Abrila acá" a la reserva (no se vuelve a habilitar el formulario). Al reservar lleva a `/reserva/<token>` con "¡Reserva confirmada!" y Copiar/Compartir del enlace. "Reservar" está en la barra inferior del comensal, que ahora tiene 6 ítems.
 - `/reserva/<token>`: estado en español y "Cancelar reserva" mientras se pueda. Un token mal formado o desconocido muestra "no encontrada", sin distinguir. La vista no muestra teléfono ni token de otras reservas.
 - El token es aleatorio de 128 bits y es la única clave de acceso.
 - "Avisarme el día de la reserva" en esa página activa el push del recordatorio (un dispositivo por reserva).

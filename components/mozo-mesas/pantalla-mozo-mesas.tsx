@@ -10,6 +10,7 @@ import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { ReservaDeMesa, SelectorReserva } from "@/components/mozo-mesas/reserva-mesa";
+import { TEXTOS_CIERRE as tcierre } from "@/components/mozo-mesas/textos";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -307,7 +308,11 @@ function MesaOcupada({ mesaId, sesion, confirmacion, copy, ahora, puedeCerrar, a
   const cerrar = useMutation(api.mesas.cerrar);
   const accion = useAccion(copy.erroresApi);
   const [pidiendoMotivo, setPidiendoMotivo] = useState(false);
+  const [confirmandoCierre, setConfirmandoCierre] = useState(false);
   const [motivo, setMotivo] = useState("");
+  // U3 / S7: closing voids what the kitchen has not prepared yet; the waiter is told how many.
+  const vista = useQuery(api.comandas.mesa, { mesaId });
+  const sinPreparar = (vista?.items ?? []).filter((i) => !i.anulado && (i.estado === "pendiente" || i.estado === "en_preparacion")).length;
 
   async function hacerCerrar(conMotivo: string | undefined) {
     await accion.correr(async () => {
@@ -380,7 +385,7 @@ function MesaOcupada({ mesaId, sesion, confirmacion, copy, ahora, puedeCerrar, a
           >
             <label className={etiqueta}>
               {t.cerrar.motivo}
-              <input className={campo} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
               <span className="font-normal">{t.cerrar.motivoAyuda}</span>
             </label>
             <div className="flex gap-3">
@@ -392,8 +397,29 @@ function MesaOcupada({ mesaId, sesion, confirmacion, copy, ahora, puedeCerrar, a
               </button>
             </div>
           </form>
+        ) : confirmandoCierre ? (
+          <div role="group" aria-label={tcierre.pregunta} className={`${tarjeta} flex flex-col gap-3`}>
+            <p className="font-semibold">{tcierre.pregunta}</p>
+            <p className="text-text-muted">{sinPreparar > 0 ? tcierre.anulan(sinPreparar) : tcierre.sinPendientes}</p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                className={botonPeligro}
+                disabled={accion.pendiente}
+                onClick={async () => {
+                  setConfirmandoCierre(false);
+                  await hacerCerrar(undefined);
+                }}
+              >
+                {tcierre.confirmar}
+              </button>
+              <button type="button" className={botonSecundario} onClick={() => setConfirmandoCierre(false)}>
+                {tcierre.cancelar}
+              </button>
+            </div>
+          </div>
         ) : (
-          <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => hacerCerrar(undefined)}>
+          <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => setConfirmandoCierre(true)}>
             {t.cerrar.boton}
           </button>
         ))}

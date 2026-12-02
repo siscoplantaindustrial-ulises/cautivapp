@@ -182,8 +182,13 @@ export function componerConDescuento(
 
 // ---------------------------------------------------------------- S11: validation, warnings, preview
 
+/** Sanity caps of a promo: name length and usage limit. */
+export const NOMBRE_PROMO_MAX = 80;
+export const LIMITE_USOS_MAX = 1_000_000;
+
 export const MENSAJES_PROMO = {
   nombre: "Poné un nombre para la promo.",
+  nombreLargo: "El nombre de la promo puede tener hasta 80 caracteres.",
   porcentaje: "El porcentaje tiene que estar entre 1 y 100.",
   monto: "El monto tiene que ser un importe entero mayor a 0.",
   alcanceProductos: "Elegí al menos un producto.",
@@ -196,6 +201,7 @@ export const MENSAJES_PROMO = {
   hora: "El horario tiene que ser HH:MM.",
   horario: "El horario tiene que empezar antes de terminar (no cruza la medianoche).",
   limite: "El límite de usos tiene que ser un número entero mayor a 0.",
+  limiteAlto: "El límite de usos no puede superar 1.000.000.",
   noEncontrada: "La promo no existe.",
   vencidaNoSeEdita: "Una promo vencida no se puede editar.",
   vigenciaTerminada: "La vigencia de la promo ya terminó.",
@@ -218,6 +224,7 @@ const fechaValida = (f: string) => {
 /** S11: the first problem of a promo's own fields (ids existing is checked by the caller), or `null`. */
 export function validarPromo(e: EntradaPromo): string | null {
   if (e.nombre.trim() === "") return MENSAJES_PROMO.nombre;
+  if (e.nombre.trim().length > NOMBRE_PROMO_MAX) return MENSAJES_PROMO.nombreLargo;
   if (e.tipo === "porcentaje" && !(e.valor >= 1 && e.valor <= 100)) return MENSAJES_PROMO.porcentaje;
   if (e.tipo === "monto" && !(Number.isSafeInteger(e.valor) && e.valor > 0)) return MENSAJES_PROMO.monto;
   if (e.alcance === "producto" && (e.productIds ?? []).length === 0) return MENSAJES_PROMO.alcanceProductos;
@@ -228,6 +235,7 @@ export function validarPromo(e: EntradaPromo): string | null {
   if (!MIN_RE.test(e.horaDesde) || !MIN_RE.test(e.horaHasta)) return MENSAJES_PROMO.hora;
   if (minutos(e.horaDesde) >= minutos(e.horaHasta)) return MENSAJES_PROMO.horario;
   if (e.limiteUsos !== undefined && !(Number.isSafeInteger(e.limiteUsos) && e.limiteUsos > 0)) return MENSAJES_PROMO.limite;
+  if (e.limiteUsos !== undefined && e.limiteUsos > LIMITE_USOS_MAX) return MENSAJES_PROMO.limiteAlto;
   return null;
 }
 

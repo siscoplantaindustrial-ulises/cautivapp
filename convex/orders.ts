@@ -4,6 +4,7 @@ import { audit } from "./_lib/audit";
 import { avisarItemAnulado, avisarPedidoNuevo } from "./_lib/avisosPedido";
 import { cobrosDelPedido, itemCobrado } from "./_lib/cobros";
 import { itemsDeSesion } from "./_lib/comandas";
+import { asegurarSesionAbierta, MESAS_MSG } from "./_lib/mesas";
 import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
@@ -89,7 +90,19 @@ function noEsVianda(order: Doc<"orders">) {
 async function moverPedido(ctx: AuthMutationCtx, orderId: Id<"orders">, estado: EstadoPedido) {
   const order = await getOrder(ctx, orderId);
   noEsVianda(order);
+  await asegurarSesionAbierta(ctx.db, order);
   if (!transicionValida(order.canal, order.estado, estado)) throw accessError("INVALID_TRANSITION");
+  // The items follow the whole order: marked ready its unfinished items are ready (K3), delivered
+  // its ready items are delivered (M6), so the table screens never offer a stale action.
+  const desde: readonly EstadoItem[] | null =
+    estado === "listo" ? ["pendiente", "en_preparacion"] : estado === "entregado" ? ["listo"] : null;
+  if (desde !== null) {
+    for (const item of await itemsDelPedido(ctx, order._id)) {
+      if (!item.anulado && desde.includes(item.estadoPreparacion)) {
+        await ctx.db.patch(item._id, { estadoPreparacion: estado === "listo" ? "listo" : "entregado" });
+      }
+    }
+  }
   await ctx.db.patch(order._id, { estado });
   return null;
 }
@@ -121,6 +134,7 @@ async function moverItem(ctx: AuthMutationCtx, itemId: Id<"orderItems">, estado:
   const item = await ctx.db.get(itemId);
   if (item === null) throw accessError("NOT_FOUND");
   const order = await getOrder(ctx, item.orderId);
+  await asegurarSesionAbierta(ctx.db, order);
   if (item.anulado || order.estado === "cancelado" || !transicionItemValida(item.estadoPreparacion, estado)) {
     throw accessError("INVALID_TRANSITION");
   }
@@ -218,7 +232,7 @@ const CANCELABLES: readonly EstadoPedido[] = ["pendiente", "aceptado", "en_prepa
 function motivoValido(motivo: string): string {
   const limpio = motivo.trim();
   if (limpio === "") throw accessError("INVALID_INPUT", MOTIVO_MSG);
-  if (limpio.length > MOTIVO_MAX) throw accessError("INVALID_INPUT");
+  if (limpio.length > MOTIVO_MAX) throw accessError("INVALID_INPUT", MESAS_MSG.motivoLargo);
   return limpio;
 }
 
@@ -230,6 +244,27 @@ const vistaItem = (i: Doc<"orderItems">, anulado: boolean) => ({
   estadoPreparacion: i.estadoPreparacion,
 });
 
+/**
+ * Voids one live item: marks it, gives back its promo uses, moves the order with its items, enqueues
+ * the aviso and audits (RF3/R5/R6). The one path of a manual void and of the auto-void on table close.
+ */
+export async function anularItemVivo(ctx: AuthMutationCtx, order: Doc<"orders">, item: Doc<"orderItems">, motivo: string) {
+  await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+  // promos S6 S8: its bonified units come back and the 2x1 pairs of the session are recomputed.
+  await liberarPromosDeItems(ctx, [item]);
+  await seguirItems(ctx, order);
+  // comandas-mozo R3: enqueued only; the aviso never reverts the void.
+  await avisarItemAnulado(ctx, order, item, ctx.user._id);
+  await audit(ctx, {
+    accion: "orderItems.void",
+    entidad: "orderItems",
+    id: item._id,
+    antes: vistaItem(item, false),
+    despues: vistaItem(item, true),
+    motivo,
+  });
+}
+
 /** RF3/R5/R6: void one item (any preparation state) with motivo and audit; never deleted. */
 export const anularItem = authMutation({
   args: { itemId: v.id("orderItems"), motivo: v.string() },
@@ -239,22 +274,10 @@ export const anularItem = authMutation({
     const item = await ctx.db.get(args.itemId);
     if (item === null) throw accessError("NOT_FOUND");
     const order = await getOrder(ctx, item.orderId);
+    await asegurarSesionAbierta(ctx.db, order);
     if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
     if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
-    await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
-    // promos S6 S8: its bonified units come back and the 2x1 pairs of the session are recomputed.
-    await liberarPromosDeItems(ctx, [item]);
-    await seguirItems(ctx, order);
-    // comandas-mozo R3: enqueued only; the aviso never reverts the void.
-    await avisarItemAnulado(ctx, order, item, ctx.user._id);
-    await audit(ctx, {
-      accion: "orderItems.void",
-      entidad: "orderItems",
-      id: item._id,
-      antes: vistaItem(item, false),
-      despues: vistaItem(item, true),
-      motivo,
-    });
+    await anularItemVivo(ctx, order, item, motivo);
     return null;
   },
 });

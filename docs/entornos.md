@@ -2,11 +2,11 @@
 
 Tres entornos, cada uno con su deployment de Convex, su instancia de Clerk y sus variables. Sin datos reales fuera de producción.
 
-| Entorno | Rama | `APP_ENV` | Convex | Clerk | Vercel |
+| Entorno | Rama | `APP_ENV` | Convex | Clerk | Netlify |
 | --- | --- | --- | --- | --- | --- |
 | Desarrollo | `feature/*` (local) | `development` | Local (`npx convex dev`) | Instancia de desarrollo o modo keyless | — |
-| Staging | `staging` | `staging` | Deployment de staging | Instancia de desarrollo | Preview de la rama `staging` |
-| Producción | `main` | `production` | Deployment de producción | Instancia de producción | Producción |
+| Staging | `staging` | `staging` | Deployment de staging | Instancia de desarrollo | Branch deploy de la rama `staging` |
+| Producción | `main` | `production` | Deployment de producción | Instancia de producción (dominio propio) | Production |
 
 ## Variables
 
@@ -29,7 +29,7 @@ Se validan al arrancar (`lib/env.ts`, llamado desde `next.config.ts`): `next dev
 | `MP_WEBHOOK_SECRET` | Convex | Para pago online | Firma secreta del webhook (panel de Mercado Pago → Tu aplicación → Webhooks). Sin ella todo aviso se rechaza (401) y queda registrado. Solo como secreto. |
 | `SITE_URL` | Convex | Para pago online | URL pública de la app (sin `/` final), a la que Mercado Pago devuelve al cliente después de pagar. En desarrollo `http://localhost:3000`. |
 
-Los valores van en `.env.local` (ignorado por git), en las variables de Vercel o en los Environments de GitHub. Nunca en el repositorio.
+Los valores van en `.env.local` (ignorado por git), en las variables de Netlify (por contexto) o en los Environments de GitHub. Nunca en el repositorio.
 
 ## Desarrollo local
 
@@ -63,25 +63,88 @@ Para probar: entrar a Mercado Pago con un **comprador de prueba** (Cuentas de pr
 
 `.github/workflows/ci.yml` corre en cada PR y en cada push a `staging` y `main`: lint, typecheck, Vitest + convex-test, un build con `BAR_ID` inexistente que debe fallar y Playwright. En `staging` y `main` además compila con las variables del Environment de GitHub correspondiente (`staging`, `production`): `BAR_ID`, `NEXT_PUBLIC_CONVEX_URL` y `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` como variables, `CLERK_SECRET_KEY` como secreto. Hasta cargarlos, ese job falla a propósito.
 
-## Deploy (Vercel)
+## Deploy (Netlify)
 
-`vercel.json` cambia el build a `npx convex deploy --cmd 'npm run build'`: cada deploy publica primero las funciones de Convex en el deployment de la clave `CONVEX_DEPLOY_KEY` y después compila Next. La clave se genera en el dashboard de Convex (Settings → Deploy keys) de cada deployment y se carga en Vercel como variable sensible: la de producción en Production, la de staging en Preview. Sin ella el build de Vercel falla.
+`netlify.toml` define el build: `npx convex deploy --cmd 'npm run build'`. Cada deploy publica primero las funciones de Convex en el deployment de la `CONVEX_DEPLOY_KEY` y después compila Next. Next corre con el adaptador OpenNext que Netlify instala solo (no se agrega ningún plugin).
 
-## Cuentas (estado al 17/11/2026)
+| Contexto de Netlify | Qué lo dispara | Build | Convex |
+| --- | --- | --- | --- |
+| Production | Push a `main` | `convex deploy` + build | Deployment de producción |
+| Branch deploy | Push a `staging` | `convex deploy` + build | Deployment de staging |
+| Deploy Preview | Pull request | Solo `npm run build` (sin `convex deploy`) | Usa las funciones que ya están en staging |
+
+Los Deploy Previews nunca publican funciones, así que un PR no puede pisar el backend de staging. Si el PR cambia `convex/`, el preview corre contra las funciones actuales de staging, no contra las del PR.
+
+**Variables por contexto.** En Netlify (Site configuration → Environment variables) cada variable admite un valor distinto por contexto (Production, Branch deploys, Deploy Previews). Las de `netlify.toml` solo existen durante el build; las de runtime (`APP_ENV`, `BAR_ID`, claves de Clerk, etc.) y las claves se cargan en esa pantalla, nunca en el repositorio.
+
+| Variable | Production | Branch deploys (`staging`) | Deploy Previews |
+| --- | --- | --- | --- |
+| `CONVEX_DEPLOY_KEY` (secreta) | Deploy key de producción | Deploy key de staging | No se carga (no hay `convex deploy`) |
+| `NEXT_PUBLIC_CONVEX_URL` | URL `.convex.cloud` de producción | La de staging | La de staging |
+| `APP_ENV` | `production` | `staging` | `staging` |
+| `BAR_ID` | Carpeta de marca | Igual | Igual |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | `pk_live` | `pk_test` | `pk_test` |
+| `CLERK_SECRET_KEY` (secreta) | `sk_live` | `sk_test` | `sk_test` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Igual a `VAPID_PUBLIC_KEY` de ese deployment | Ídem | Ídem (staging) |
+
+En Production y en el branch deploy de `staging`, `npx convex deploy` define `NEXT_PUBLIC_CONVEX_URL` por su cuenta para el build (pisa el valor de Netlify): ahí es redundante pero inofensiva. Los Deploy Previews sí la necesitan.
+
+Las claves se generan en el dashboard de Convex (Settings → Deploy keys), una por deployment. Sin `CONVEX_DEPLOY_KEY` el build de Production y de staging falla (ver DV-7 en `docs/solucion-de-problemas.md`).
+
+**Créditos.** El plan pago de Netlify es por créditos: cada deploy de producción cuesta 15, así que conviene juntar los merges a `main`. Los branch deploys y los previews no se miden (ADR-014).
+
+## Salida a producción
+
+Hay dominio propio, así que producción usa una instancia de **producción** de Clerk. Todo se carga desde cero en cuentas de la empresa. Reemplazar `<dominio>` y `<deployment>` por los valores reales (ver "Cuentas").
+
+1. **Clerk**:
+   1. Crear la instancia de producción con el dominio y cargar en el DNS los registros que pida Clerk.
+   2. Si hay login social, configurar credenciales OAuth propias.
+   3. Activar la integración con Convex (template JWT "convex"). El issuer es `https://clerk.<dominio>`.
+   4. Anotar `pk_live` y `sk_live`. Staging sigue con la instancia de desarrollo (`pk_test`/`sk_test`).
+2. **Convex** (equipo de la empresa, plan Starter):
+   1. Cargar las variables en cada deployment (`npx convex env set --prod NOMBRE valor` para producción; sin valor lo pide por stdin y no queda en el historial). `CLERK_JWT_ISSUER_DOMAIN` tiene que estar **antes del primer `convex deploy`**: sin ella Convex rechaza el push de `convex/auth.config.ts`.
+
+      | Variable | Valor |
+      | --- | --- |
+      | `CLERK_JWT_ISSUER_DOMAIN` | Producción: `https://clerk.<dominio>`. Staging: el issuer de la instancia de desarrollo |
+      | `SITE_URL` | Producción: `https://<dominio>`, sin `/` final. Sin ella el pago online queda deshabilitado |
+      | `MP_ACCESS_TOKEN` | Access Token productivo de la cuenta del bar (de prueba en staging) |
+      | `MP_WEBHOOK_SECRET` | Firma secreta del webhook (paso 3) |
+      | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Un par nuevo por deployment: `npx web-push generate-vapid-keys`. Invalida las suscripciones push anteriores |
+      | `VAPID_SUBJECT` | `mailto:avisos@<dominio>` |
+   2. Generar la deploy key de cada deployment (Settings → Deploy keys) para el paso 4.
+3. **Mercado Pago**: credenciales productivas de la cuenta del bar. En Webhooks, URL de producción `https://<deployment>.convex.site/mercadopago/webhook` (el deployment de producción nuevo) con solo el evento **Order (Mercado Pago)**. Copiar la firma secreta a `MP_WEBHOOK_SECRET` (sin ella todo webhook responde 401). Detalle en "Mercado Pago (por deployment)".
+4. **Netlify**:
+   1. Conectar el repositorio de GitHub; Production sigue a `main`, branch deploy para `staging`.
+   2. Cargar las variables por contexto según la tabla de "Deploy (Netlify)".
+   3. Conectar el dominio propio y apuntar el DNS a Netlify.
+   4. Confirmar que `SITE_URL` en Convex de producción es `https://<dominio>`.
+   5. `NEXT_PUBLIC_*` se incrustan en el build: cambiarlas exige un nuevo deploy.
+   6. `lib/env.ts` exige las dos variables de Clerk cuando `APP_ENV` no es `development`: sin ellas el build falla.
+5. **GitHub** (`siscoplantaindustrial-ulises/cautivapp`): recrear los Environments `staging` y `production`, cada uno con las variables `BAR_ID`, `NEXT_PUBLIC_CONVEX_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` y el secreto `CLERK_SECRET_KEY` que usa `ci.yml`, para que el job `build` quede verde.
+6. **Deploy y prueba**: PR de la rama de trabajo a `main`; Netlify despliega Production. Smoke test: ingresar con un usuario del personal, carta pública, pedido, pago de prueba, aviso push. El deployment de producción de Convex es nuevo: crear ahí los usuarios y roles del personal.
+
+**Backups.** El plan Starter de Convex no hace backups automáticos: programar un `npx convex export` periódico (ADR-014).
+
+## Cuentas (estado al 02/12/2026)
+
+Todas las cuentas son de la empresa. Los nombres de deployment se completan al crearlos.
 
 | Pieza | Desarrollo | Staging | Producción |
 | --- | --- | --- | --- |
-| Convex (proyecto `cautivapp`) | `hidden-elk-811` | `sleek-warbler-625` | `adorable-dogfish-541` (default prod) |
-| Clerk | instancia de desarrollo `unique-goose-2184` | la misma | **pendiente**: instancia de producción (requiere dominio propio) |
-| Vercel (proyecto `cautivapp`, conectado a GitHub) | Development | Preview (todas las ramas) | Production |
-| GitHub (`ulisao/cautivapp`) | — | Environment `staging` | Environment `production` |
+| Convex (equipo de la empresa, plan Starter, proyecto `cautivapp`) | `<completar>` | `<completar>` | `<completar>` |
+| Clerk (aplicación de la empresa, plan Hobby) | Instancia de desarrollo `<completar>` | La misma | Instancia de producción en `<dominio>` (`<completar>`) |
+| Netlify (plan pago Personal, conectado a GitHub) | — | Branch deploy `staging` | Production (`main`) |
+| GitHub (`siscoplantaindustrial-ulises/cautivapp`) | — | Environment `staging` | Environment `production` |
 
-`CLERK_JWT_ISSUER_DOMAIN` está cargada en los tres deployments de Convex. Producción usa por ahora la instancia de desarrollo de Clerk.
+Pendiente (todo se carga desde cero):
 
-Pendiente:
-
-- Secretos `CLERK_SECRET_KEY` (GitHub y Vercel) y `CONVEX_DEPLOY_KEY` (Vercel), cargados por una persona, nunca en el repositorio.
-- Instancia de producción de Clerk y su `pk_live`/`sk_live`.
-- Plan pago de Vercel antes de uso comercial (ADR-002).
-- Mercado Pago: cargado solo en desarrollo (`hidden-elk-811`, credenciales de prueba, webhook de prueba). Staging y producción necesitan sus tres variables y la URL de producción del webhook, con la cuenta del dueño.
-- Las cuentas se crearon a nombre del desarrollador; deben pasar al dueño del bar (ver `docs/producto.md`).
+- Crear los deployments de Convex y completar sus nombres arriba.
+- Instancia de producción de Clerk con su DNS, `pk_live`/`sk_live` y el template JWT "convex" (paso 1 de "Salida a producción").
+- Variables de Convex en cada deployment, con `CLERK_JWT_ISSUER_DOMAIN` antes del primer deploy (paso 2).
+- Mercado Pago: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `SITE_URL` y webhook apuntando al nuevo deployment de producción (paso 3).
+- Variables por contexto en Netlify, deploy keys y dominio (paso 4); VAPID nuevo en Convex y `NEXT_PUBLIC_VAPID_PUBLIC_KEY` en Netlify.
+- Recrear los Environments de GitHub con sus variables y secreto (paso 5).
+- Usuarios y roles del personal en el Convex de producción (paso 6).
+- Programar el `npx convex export` periódico (sin backups automáticos en Starter).

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { audit } from "./_lib/audit";
-import { cancelarPedidoPorDevolucionTotal, devueltoReservado, nuevaClaveDevolucion, sincronizarEstadoDelPago } from "./_lib/devoluciones";
+import { cancelarPedidoPorDevolucionTotal, devueltoReservado, marcarDevolucionPendiente, nuevaClaveDevolucion, sincronizarEstadoDelPago } from "./_lib/devoluciones";
 import { accessError } from "./_lib/errors";
 import { consultarOrden, devolverOrden, MpApiError } from "./_lib/mpApi";
 import { assertDevolucion } from "./_lib/pagos";
@@ -239,6 +239,7 @@ export const rechazada = internalWebhookMutation({
     const r = await ctx.db.get(refundId);
     if (r === null || r.estado !== "pending") return;
     await ctx.db.patch(refundId, { estado: "rejected", error, actualizadoEn: Date.now() });
+    await marcarDevolucionPendiente(ctx, r.paymentId, error);
   },
 });
 
@@ -249,5 +250,6 @@ export const fallida = internalWebhookMutation({
     const r = await ctx.db.get(refundId);
     if (r === null || r.estado !== "pending") return;
     await ctx.db.patch(refundId, { error, intentos: (r.intentos ?? 0) + 1, actualizadoEn: Date.now() });
+    await marcarDevolucionPendiente(ctx, r.paymentId, error);
   },
 });

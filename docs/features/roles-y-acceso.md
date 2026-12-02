@@ -36,6 +36,7 @@ Acceso de mesa del invitado (mesas-y-sesiones).
 
 ## 6. Validaciones
 Email válido, rol existente, permisos dentro del catálogo.
+- Blindaje QA: el nombre visible de un rol es único en el bar sin importar mayúsculas ni espacios, y los nombres de los roles de sistema (p. ej. "Dueño") están reservados: crear o renombrar un rol con un nombre ya usado se rechaza con `CONFLICT`.
 
 ## 7. Permisos
 `users.manage` para personal; el cliente sobre sus propios datos. `payments.void` (pago-en-mesa) anula un cobro manual de mesa: lo tienen el encargado por defecto y el dueño (rol de sistema); el mozo no. Un rol `encargado` ya guardado no lo recibe solo: el dueño lo agrega editando el rol (R4b: solo `dueno` se sincroniza).
@@ -65,3 +66,4 @@ Escalamiento de privilegios por edición de roles.
 ## 14. Decisiones pendientes
 - Política de privacidad vigente (R6): los docs no dicen dónde viven el texto ni la versión. Por ahora la versión es la constante `PRIVACY_POLICY_VERSION` en `convex/_lib/privacy.ts` y no hay texto legal en el repo. Pendiente de decidir: ¿dónde se guarda el texto y su versión (por ejemplo en `configuracion`), quién lo redacta y cuándo se pide re-aceptar a clientes ya registrados?
 - Eliminación de cliente (R7): resuelta por el dueño (L6): se borran la fila de `users` y la cuenta de Clerk, salvo personal; pagos y auditoría se conservan.
+- Cuenta con importes (blindaje-qa S8, "No, cocina no ve plata"): la cuenta de la mesa (`comandas:cuenta`) queda solo para quien tiene `orders.create` (mozo, encargado, dueño). Cocina no la lee.

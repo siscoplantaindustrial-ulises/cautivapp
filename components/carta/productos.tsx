@@ -5,12 +5,13 @@ import { useState, type FormEvent } from "react";
 import type { BarCopy } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
-import { ETIQUETAS, type Etiqueta } from "@/convex/_lib/carta";
+import { ETIQUETAS, SECTOR_OBLIGATORIO_MSG, type Etiqueta } from "@/convex/_lib/carta";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { centavosATexto, formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 import { etiquetaDisponibilidad } from "@/lib/carta/disponibilidad";
 import { mover } from "@/lib/carta/orden";
+import { sinSector } from "@/lib/carta/sectores";
 import type { Producto } from "./tipos";
 import { FotoProducto } from "./foto";
 import { AvisosCarta, botonIcono, useAccionCarta } from "./use-accion-carta";
@@ -146,7 +147,11 @@ function FilaProducto({
           <p className="text-sm text-text-muted">
             {producto.etiquetas.map((e) => t.etiquetas[e as Etiqueta] ?? e).join(" · ")}
             {producto.etiquetas.length > 0 && " · "}
-            {nombresSectores.length > 0 ? nombresSectores.join(", ") : t.sinSectores}
+            {sinSector(producto) ? (
+              <span className="font-semibold text-danger">⚠ {t.sinSectores}</span>
+            ) : (
+              nombresSectores.join(", ")
+            )}
           </p>
         </div>
         <p className="cifras text-lg font-bold">{formatearPesos(producto.precio)}</p>
@@ -310,6 +315,11 @@ function FormularioProducto({
       return;
     }
     setPrecioMal(false);
+    // S11: un plato nuevo no se guarda sin sector; uno viejo sin sector puede seguir guardándose igual.
+    if (sectoresElegidos.length === 0 && (!producto || !sinSector(producto))) {
+      accion.fallar(SECTOR_OBLIGATORIO_MSG);
+      return;
+    }
     const base = { nombre, descripcion, precio: centavos, etiquetas, sectores: sectoresElegidos };
     const r = producto
       ? await accion.correr(async () => {

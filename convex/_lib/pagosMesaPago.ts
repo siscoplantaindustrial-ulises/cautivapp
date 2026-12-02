@@ -5,7 +5,7 @@ import { cuentaDeSesion } from "./cuenta";
 import { accessError } from "./errors";
 import { assertMonto, camino, type CodigoRevision } from "./pagos";
 import { consumirReserva, type FormaPago, liberarReservaDePago, reservarPago, vincularPagoAReserva } from "./pagosMesa";
-import { MENSAJES_PAGO_ONLINE, nuevaClave, pagoOnlineDisponible, VENCE_MESA_MS } from "./pagosOrden";
+import { nuevaClave, pagoOnlineDisponible, VENCE_MESA_MS } from "./pagosOrden";
 import { pagosDeSesion } from "./pagosSesion";
 
 /**
@@ -22,6 +22,7 @@ export const PAGOS_MESA_ONLINE_MSG = {
   cobrado: "Mercado Pago ya cobró este pago: no se puede cancelar. Se aplica a la mesa.",
   procesando: "El pago se está procesando en Mercado Pago. Esperá el resultado antes de cancelar.",
   noDisponible: "Ese pago ya no está disponible.",
+  sinMercadoPago: "El pago online no está disponible por ahora. Pedile al mozo para pagar en la mesa.",
   ajeno: "Solo quien inició el pago puede cancelarlo: avisale al mozo.",
   noConfirmado: "No pudimos cancelar el pago en Mercado Pago. Probá de nuevo en unos minutos.",
 } as const;
@@ -95,7 +96,7 @@ export async function iniciarPagoMesa(
     return resultado(propio);
   }
   if (await pedidoAbiertoDe(ctx.db, sesion._id, r.acceso._id)) throw accessError("CONFLICT", PAGOS_MESA_ONLINE_MSG.tienePedido);
-  if (!pagoOnlineDisponible()) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noDisponible);
+  if (!pagoOnlineDisponible()) throw accessError("CONFLICT", PAGOS_MESA_ONLINE_MSG.sinMercadoPago);
 
   const now = Date.now();
   const q = await reservarPago(ctx, {

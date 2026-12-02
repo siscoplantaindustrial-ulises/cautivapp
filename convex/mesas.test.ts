@@ -484,6 +484,10 @@ describe("S12 R7 + S14 R10: closing", () => {
       (await f.as("mozo").mutation(pedidos.crear, { canal: "mesa", items: [{ productId: c.flan, opciones: [], cantidad: 1 }] })).id;
     const orderId = await nuevoPedido();
     await f.t.run((ctx) => ctx.db.patch(orderId, { sessionId }));
+    // Consumed (listo) items are real balance; unprepared ones are voided on close (S7).
+    await f.t.run(async (ctx) => {
+      for (const i of await ctx.db.query("orderItems").collect()) await ctx.db.patch(i._id, { estadoPreparacion: "listo" });
+    });
     const motivoMsg = "La mesa tiene saldo pendiente: indicá el motivo para cerrarla.";
     await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cerrar, { sessionId }), "INVALID_INPUT", motivoMsg);
     await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cerrar, { sessionId, motivo: "   " }), "INVALID_INPUT", motivoMsg);
