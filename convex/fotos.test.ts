@@ -7,7 +7,7 @@ import { carta, categoria, getDoc, producto } from "./_test/carta.helper";
 
 afterEach(() => vi.useRealTimers());
 
-const MB5 = 5 * 1024 * 1024;
+const MB1 = 1024 * 1024;
 const upload = (f: Fixture, type: string, size = 10) =>
   f.t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(size)], { type })));
 const exists = (f: Fixture, id: Id<"_storage">) => f.t.run(async (ctx) => (await ctx.db.system.get(id)) !== null);
@@ -30,10 +30,10 @@ describe("S7: photo upload", () => {
     expect(typeof row.fotoUrl).toBe("string");
   });
 
-  it("accepts exactly 5 MB", async () => {
+  it("accepts exactly 1 MB", async () => {
     const f = await setup();
     const id = await producto(f, await categoria(f));
-    const file = await upload(f, "image/png", MB5);
+    const file = await upload(f, "image/png", MB1);
     await asignar(f, "dueno", id, file);
     expect((await getDoc(f, "products", id))?.fotoId).toBe(file);
   });
@@ -53,7 +53,8 @@ describe("S7: photo upload", () => {
   it.each([
     ["a non-image type", "application/pdf", 10],
     ["gif", "image/gif", 10],
-    ["more than 5 MB", "image/png", MB5 + 1],
+    ["more than 1 MB", "image/png", MB1 + 1],
+    ["an un-resized 5 MB photo", "image/webp", 5 * MB1],
   ])("rejects %s with INVALID_INPUT, deletes the bad upload and keeps the current photo", async (_n, type, size) => {
     const f = await setup();
     const id = await producto(f, await categoria(f));
