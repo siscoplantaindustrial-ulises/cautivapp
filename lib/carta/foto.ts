@@ -31,7 +31,7 @@ export function elegirFormato(tipoObtenido: string): "ok" | "reintentar-jpeg" {
 
 /** JPEG no tiene transparencia: ahí el fondo va blanco (si no, lo transparente queda negro). WebP conserva el alfa. */
 export function fondoParaFormato(tipo: "image/webp" | "image/jpeg"): string | null {
-  return tipo === "image/jpeg" ? "#fff" : null;
+  return tipo === "image/jpeg" ? "white" : null;
 }
 
 /** Se sube el original solo si ya entra en medidas y peso y re-codificar no lo achica. */
