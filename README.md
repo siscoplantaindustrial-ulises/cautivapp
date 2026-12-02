@@ -11,8 +11,7 @@ Requires Node 24 and npm. Full details in [docs/entornos.md](docs/entornos.md), 
    (no account: `CONVEX_AGENT_MODE=anonymous npx convex dev`).
 3. Create a Clerk development app, enable its Convex integration and set the issuer:
    `npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<instance>.clerk.accounts.dev`
-4. Set `BAR_ID` in `.env.local` (for example `BAR_ID=la-cautiva`).
-5. `npm run dev`
+4. `npm run dev`
 
 Environment variables are validated on startup; a missing or invalid one stops `dev`, `build` and `start` with a message naming it.
 
