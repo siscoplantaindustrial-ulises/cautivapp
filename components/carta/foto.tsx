@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { botonSecundario } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { TIPOS_FOTO, validarFoto } from "@/lib/carta/foto";
+import { reducirFoto } from "@/lib/carta/reducir-foto";
 import type { Producto } from "./tipos";
 import { AvisosCarta, useAccionCarta } from "./use-accion-carta";
 
@@ -28,9 +29,16 @@ export function FotoProducto({ producto, copy }: { producto: Producto; copy: Bar
       accion.fallar(mal === "tipo" ? t.tipoInvalido : t.muyGrande);
       return;
     }
+    let aSubir: Blob;
+    try {
+      aSubir = await reducirFoto(archivo);
+    } catch {
+      accion.fallar(t.noProcesada);
+      return;
+    }
     await accion.correr(async () => {
       const url = await generarUrl({});
-      const respuesta = await fetch(url, { method: "POST", headers: { "Content-Type": archivo.type }, body: archivo });
+      const respuesta = await fetch(url, { method: "POST", headers: { "Content-Type": aSubir.type || archivo.type }, body: aSubir });
       if (!respuesta.ok) throw new Error("subida");
       const { storageId } = (await respuesta.json()) as { storageId: Id<"_storage"> };
       await asignar({ productId: producto._id, storageId });
