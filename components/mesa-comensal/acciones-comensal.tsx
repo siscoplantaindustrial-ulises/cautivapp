@@ -11,10 +11,42 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { mensajeDeError } from "@/lib/acceso/errores";
-import { accionDeReclamo, vistaDeReclamo } from "@/lib/mesa-comensal/soy";
+import { accionDeReclamo, accionDeSegmento, duenoDeItem, type Dueno, vistaDeReclamo } from "@/lib/mesa-comensal/soy";
 
-const boton =
-  "inline-flex min-h-12 items-center justify-center rounded-full border px-5 text-base font-semibold transition active:scale-[0.97] disabled:opacity-50";
+const segmento = "inline-flex min-h-12 flex-1 items-center justify-center border px-4 text-base font-semibold transition active:scale-[0.97] disabled:opacity-50";
+const segmentoActivo = "border-primary bg-primary text-on-primary";
+const segmentoInactivo = "border-rule bg-surface text-text";
+
+/**
+ * Two-option control under each item: exactly one is pressed (mine / the table's). Tapping the pressed one does nothing;
+ * tapping the other flips it through `alElegir` (the same claim/release toggle). If only other people have the item neither
+ * is pressed and «Es de la mesa» has nothing to release.
+ */
+export function SelectorDueno({ dueno, deshabilitado, alElegir }: { dueno: Dueno; deshabilitado: boolean; alElegir: (toque: "mio" | "mesa") => void }) {
+  const opcion = (toque: "mio" | "mesa", texto: string, redondeo: string) => {
+    const presionado = dueno === toque;
+    return (
+      <button
+        type="button"
+        aria-pressed={presionado}
+        disabled={deshabilitado || (toque === "mesa" && dueno === "otros")}
+        onClick={() => {
+          if (accionDeSegmento(dueno, toque) !== null) alElegir(toque);
+        }}
+        className={`${segmento} ${redondeo} ${presionado ? segmentoActivo : segmentoInactivo}`}
+      >
+        {presionado && <span aria-hidden>✓ </span>}
+        {texto}
+      </button>
+    );
+  };
+  return (
+    <div role="group" aria-label={t.reclamar.grupoDueno} className="flex w-full sm:w-auto sm:self-start">
+      {opcion("mio", t.reclamar.esMio, "rounded-l-full")}
+      {opcion("mesa", t.reclamar.esDeLaMesa, "-ml-px rounded-r-full")}
+    </div>
+  );
+}
 
 /**
  * pago-por-items T4 (S3 S6): the diner's actions under each item of the grouped bill: «Es mío» (with «Soy …») and
@@ -43,22 +75,24 @@ export function useAccionesComensal({ qrId, token, cuenta, soy, erroresApi }: { 
   }
 
   const acciones: AccionesCuentaPorPersona = {
+    tono: ({ itemId }) => {
+      const v = vistaDeReclamo(cuenta, itemId, soy);
+      if (!v.puedeCambiar) return undefined;
+      const d = duenoDeItem(v);
+      return d === "mesa" ? "atenuado" : d === "mio" ? "destacado" : undefined;
+    },
     item: ({ itemId }) => {
       const v = vistaDeReclamo(cuenta, itemId, soy);
       if (!v.puedeCambiar) return <span className="text-sm text-text-muted">🔒 {t.reclamar.bloqueado}</span>;
       const ocupado = ocupados.includes(itemId);
+      const dueno = duenoDeItem(v);
       return (
         <div className="flex w-full flex-col gap-2">
+          {soy !== null && dueno !== "otros" && (
+            <span className={`text-sm font-semibold ${dueno === "mio" ? "text-primary" : "text-text-muted"}`}>{dueno === "mio" ? t.reclamar.marcaMio : t.reclamar.marcaMesa}</span>
+          )}
           {soy !== null && (
-            <button
-              type="button"
-              aria-pressed={v.esMio}
-              disabled={ocupado}
-              onClick={() => alternar(itemId, soy, v.personaIds)}
-              className={`${boton} w-full sm:w-auto sm:self-start ${v.esMio ? "border-primary bg-primary text-on-primary" : "border-rule bg-surface text-text"}`}
-            >
-              {v.esMio ? t.reclamar.yaEsMio : t.reclamar.esMio}
-            </button>
+            <SelectorDueno dueno={dueno} deshabilitado={ocupado} alElegir={() => alternar(itemId, soy, v.personaIds)} />
           )}
           <details className="group">
             <summary className="flex min-h-12 cursor-pointer list-none items-center text-base font-semibold text-primary [&::-webkit-details-marker]:hidden">

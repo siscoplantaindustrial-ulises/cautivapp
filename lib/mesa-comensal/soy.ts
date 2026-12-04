@@ -52,6 +52,17 @@ export function vistaDeReclamo(c: Cuenta, itemId: string, soy: string | null): V
   return { puedeCambiar: !i.bloqueado, esMio: soy !== null && i.personaIds.includes(soy), personaIds: i.personaIds };
 }
 
+export type Dueno = "mio" | "mesa" | "otros";
+
+/** Who the item is for, from my side: mine (even if shared with others), nobody in particular (the table's), or only other people. */
+export const duenoDeItem = (v: Pick<VistaReclamo, "esMio" | "personaIds">): Dueno => (v.esMio ? "mio" : v.personaIds.length === 0 ? "mesa" : "otros");
+
+/** What tapping «Es mío» / «Es de la mesa» does: null when it is already the pressed option or does not apply (only others have it). */
+export function accionDeSegmento(dueno: Dueno, toque: "mio" | "mesa"): "sumar" | "quitar" | null {
+  if (toque === "mio") return dueno === "mio" ? null : "sumar";
+  return dueno === "mio" ? "quitar" : null;
+}
+
 /** Same bound as the server (`NOMBRE_MAX`): trimmed, not empty, at most 30 visible characters (an emoji counts as 1). Null if it is not valid. */
 export function nombreDePersona(texto: string): string | null {
   const n = texto.trim();
