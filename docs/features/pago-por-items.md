@@ -35,7 +35,7 @@ Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
 - R5. Ítems bonificados al anfitrión no se pueden elegir. Todo ítem con neto 0 cuenta como bonificado. El beneficio del anfitrión ya existe (reservas): sus ítems son descuentos del 100 % y caen en esta regla.
 - R6. Cada pago parcial tiene su recibo con solo lo que cubrió. **Postergada**: todavía no hay recibo, igual que en pago-en-mesa (S10).
 - R7. Personas: son etiquetas de la sesión, no cuentas de usuario. Un nombre sin espacios sobrantes, no vacío, de hasta 30 caracteres, único en la sesión sin distinguir mayúsculas. Hasta 30 personas por sesión y nunca más nombres que comensales de la mesa (S12): al pasarse, la mesa rechaza el nombre con un mensaje que pide subir la cantidad de comensales, y el mozo la cambia (mesas-y-sesiones R11); un nombre que ya existe se reutiliza aunque la mesa esté llena. Sin personas, la cuenta se ve igual que antes.
-- R8. Asignación: un ítem se asigna a cero o más personas de su sesión. Con varias, se reparte en partes iguales con `allocate` en un orden estable (los centavos suman exacto). Un ítem sin asignar ("de la mesa") se reparte en partes iguales entre todas las personas y se suma al subtotal de cada una.
+- R8. Asignación: un ítem se asigna a cero o más personas de su sesión. Con varias, se reparte en partes iguales con `allocate` en un orden estable (los centavos suman exacto). Un ítem sin asignar ("De todos") se reparte en partes iguales entre todas las personas y se suma al subtotal de cada una.
 - R9. No se puede reasignar un ítem con cobertura reservada o pagada, ni de un pedido ya cubierto: no cambia el monto de nadie a mitad de un pago. Un pago en curso que cubre otros ítems, o por monto, no bloquea.
 - R10. La cuenta agrupa por persona, con subtotal y cada ítem pagado o pendiente. No muestra quién pagó (cuenta-en-vivo R3).
 - R11. Se puede mezclar con las demás formas (`todo`, `partes`, `monto`): los pagos generales cubren lo que los ítems no cubrieron, del pedido más viejo al más nuevo. La mesa siempre puede volver a "dividir todo en partes iguales entre N".
@@ -93,7 +93,7 @@ Decididas por el equipo (ADR-011):
 
 Pantallas (26/11/2026):
 - Mozo: al cargar la comanda, chips "A nombre de" que quedan seleccionados para los ítems siguientes; en la pestaña Cuenta, la cuenta agrupada por persona, reasignar ítems y cobrar por persona o por ítems. Antes de cobrar se vuelve a cotizar y, ante un CONFLICT, se quitan los ítems tomados.
-- Comensal, Mi mesa: el ticket agrupado por persona; agregar un nombre, elegir "Soy …" (se guarda solo en el dispositivo, nunca se envía como identidad), "Es mío" y "¿De quién es?" para sumar o quitar personas de un ítem. Al pagar, "Lo de una persona" e "Ítems y fracciones", con aviso cuando el saldo recortó la selección.
+- Comensal, Mi mesa: el ticket agrupado por persona; agregar un nombre, elegir "Soy …" (se guarda solo en el dispositivo, nunca se envía como identidad), la sección "Pedidos" (antes de la cuenta) con todo lo pedido y, en cada ítem, un chip por nombre (se puede marcar más de uno: se divide entre ellos) y "De todos" (sin nombres) para fijar quién lo pidió; la cuenta queda de solo lectura. Al pagar, "Lo de una persona" e "Ítems y fracciones", con aviso cuando el saldo recortó la selección.
 
 API: `personas:crear` y `personas:asignar` (mozo); `personas:crearComensal` y `personas:asignarComensal` (comensal); `comandas:enviar` acepta `persona`; `pagosMesa:cotizar`, `pagar`, `pedirPago` y `cobrarManual` aceptan las formas `persona` e `items`; `pagosMesa:cotizarMesa` (mozo, `payments.register`).
 
@@ -101,6 +101,6 @@ Menores aceptados:
 - Un descuento sobre un ítem después de pagado por ítem puede dejar otros ítems mostrados como pagados con saldo 0. No hay cobro de más y la igualdad se cumple. Queda por decidir si ese descuento se bloquea.
 - Un remanente de un ítem que no se puede formar con fracciones de 1/2 a 1/10 (por ejemplo, 47/63) se paga con `todo`, `monto` o por persona.
 - Si se suma una persona después de pagada o reservada una parte de un ítem sin asignar, las partes restantes son lo que queda: nadie paga de más.
-- Un ítem compartido repite sus controles de reclamo en el grupo de cada persona que lo comparte.
+- Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Pedidos".
 
 Pendiente: probar en el celular (mesa de 10 personas: asignar, agrupar y pagar) y en la pantalla del mozo; recién ahí pasa a `Hecho` en el README de features. Recibo por pago parcial (R6): para cuando el dueño lo pida.

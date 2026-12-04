@@ -119,3 +119,23 @@ export const asignarComensal = publicMutation({
     return ajustarItem(ctx, r.sesion._id, args.itemId, args.personaId, args.accion);
   },
 });
+
+/**
+ * A diner sets the full list of people of an item at once (the «Pedidos» section: several names = shared, none = «De todos»).
+ * Same access and guards as `asignar` of the waiter; `esperado` is the list the phone showed, so a stale tap never overwrites
+ * a change made meanwhile by someone else (CONFLICT).
+ */
+export const asignarComensalConjunto = publicMutation({
+  args: {
+    qrId: v.string(),
+    token: v.string(),
+    itemId: v.id("orderItems"),
+    personaIds: v.array(v.id("sessionPersons")),
+    esperado: v.optional(v.array(v.id("sessionPersons"))),
+  },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) throw accessError("NOT_FOUND");
+    return asignarItem(ctx, r.sesion._id, args.itemId, args.personaIds, args.esperado);
+  },
+});

@@ -22,6 +22,7 @@ const api = {
   crearComensal: mut<{ id: Id<"sessionPersons"> }>("personas:crearComensal"),
   asignar: mut("personas:asignar"),
   asignarComensal: mut("personas:asignarComensal"),
+  asignarComensalConjunto: mut("personas:asignarComensalConjunto"),
   pedirPago: mut("pagosMesa:pedirPago"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
   aceptar: mut("mesas:aceptar"),
@@ -448,6 +449,66 @@ describe("S3: rechazos de la asignación", () => {
     const { f, c, mesa3 } = await mesa();
     const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
     await expectRejectedUnchanged(f, () => f.as("cocina").mutation(api.asignar, { mesaId: mesa3, itemId: it, personaIds: [] }), "FORBIDDEN", MSG.permiso);
+  });
+});
+
+describe("S2 S3: el comensal fija de una vez los nombres de un ítem (Pedidos)", () => {
+  const conjunto = (f: Fixture, qrId: string, token: string, id: Id<"orderItems">, personaIds: Id<"sessionPersons">[], esperado?: Id<"sessionPersons">[]) =>
+    f.t.mutation(api.asignarComensalConjunto, { qrId, token, itemId: id, personaIds, ...(esperado === undefined ? {} : { esperado }) });
+  const pago = (f: Fixture, orderId: Id<"orders">, monto: number, estado: "approved" | "pending") =>
+    f.t.run((ctx) => ctx.db.insert("payments", { orderId, monto, moneda: "ARS", medio: "efectivo", estado, idempotencyKey: `k-${Math.random()}`, creadoEn: 1, actualizadoEn: 1 }));
+
+  it("sets an arbitrary set, dedupes, and [] leaves it for everyone", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const [a, b] = [await persona(f, mesa3, "A"), await persona(f, mesa3, "B")];
+    const token = await comensal(f, qr3);
+    await conjunto(f, qr3, token, it, [a, b, a]);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([150000, 150000]);
+    await conjunto(f, qr3, token, it, [b]);
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([0, 300000]);
+    await conjunto(f, qr3, token, it, []);
+    expect((await cuentaDe(f, mesa3)).porPersona!.sinAsignar).toHaveLength(1);
+  });
+
+  it("rejects a wrong token, another session's item and person, changing nothing", async () => {
+    const { f, c, mesa3, mesa5, qr3 } = await mesa();
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa5, comensales: 2 });
+    const ajeno = await itemId(f, await enviar(f, mesa5, [flan(c)]));
+    const propio = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const a = await persona(f, mesa3, "A");
+    const ajena = await persona(f, mesa5, "Z");
+    const token = await comensal(f, qr3);
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, "x".repeat(40), propio, [a]), "NOT_FOUND");
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, ajeno, [a]), "NOT_FOUND");
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, propio, [ajena]), "INVALID_INPUT", MSG.persona);
+  });
+
+  it("rejects voided, paid and reserved (partly or whole) items", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const o1 = await enviar(f, mesa3, [flan(c)]);
+    const o2 = await enviar(f, mesa3, [flan(c)]);
+    const o4 = await enviar(f, mesa3, [flan(c)]);
+    const a = await persona(f, mesa3, "A");
+    const token = await comensal(f, qr3);
+    const [i1, i2, i4] = [await itemId(f, o1), await itemId(f, o2), await itemId(f, o4)];
+    await f.as("encargado").mutation(api.anularItem, { itemId: i2, motivo: "Error" });
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, i2, [a]), "CONFLICT", MSG.anulado);
+    await pago(f, o1, 300000, "approved");
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, i1, [a]), "CONFLICT", MSG.pagado);
+    await f.t.mutation(api.pedirPago, { qrId: qr3, token, clave: "reserva-item-0000009", medio: "efectivo", forma: "items", seleccion: [{ itemId: i4, numerador: 1, denominador: 1 }] });
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, i4, [a]), "CONFLICT", MSG.enPago);
+  });
+
+  it("esperado: matches as a set; a mismatch is a CONFLICT and writes nothing", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const it = await itemId(f, await enviar(f, mesa3, [flan(c)]));
+    const [a, b] = [await persona(f, mesa3, "A"), await persona(f, mesa3, "B")];
+    const token = await comensal(f, qr3);
+    await conjunto(f, qr3, token, it, [a, b], []);
+    await conjunto(f, qr3, token, it, [b], [b, a]);
+    await expectRejectedUnchanged(f, () => conjunto(f, qr3, token, it, [a], [a, b]), "CONFLICT", "Alguien cambió de quién es este ítem; revisalo.");
+    expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([0, 300000]);
   });
 });
 
