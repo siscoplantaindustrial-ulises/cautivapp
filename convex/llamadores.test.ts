@@ -2,7 +2,6 @@
 import { createHash } from "node:crypto";
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
-import type { Id } from "./_generated/dataModel";
 import { setup } from "./_test/access.fixture";
 
 type Args = { secreto: string; codigo: string };
