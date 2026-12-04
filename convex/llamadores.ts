@@ -7,12 +7,7 @@ import { MOTIVOS, avisarLlamado, llamadosActivosDe } from "./_lib/llamados";
 import { sesionAbierta } from "./_lib/mesas";
 import { authMutation, authQuery, internalWebhookMutation, webhookAction } from "./_lib/wrappers";
 
-const motivoValidator = v.union(...MOTIVOS.map((m) => v.literal(m)) as [
-  ReturnType<typeof v.literal<"pedir_cuenta">>,
-  ReturnType<typeof v.literal<"quiero_pedir">>,
-  ReturnType<typeof v.literal<"necesito_algo">>,
-  ReturnType<typeof v.literal<"otro">>,
-]);
+const motivoValidator = v.union(v.literal("pedir_cuenta"), v.literal("quiero_pedir"), v.literal("necesito_algo"), v.literal("otro"));
 const botonValidator = v.object({
   boton: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
   codigo: v.string(),
@@ -43,13 +38,6 @@ function codigoValido(codigo: string) {
   if (!CODIGO_RF.test(c)) throw accessError("INVALID_INPUT", "Cada código RF debe tener 6 caracteres hexadecimales.");
   return c;
 }
-async function validarBotones(
-  ctx: { db: { query: (...args: never[]) => never } },
-  _botones: unknown,
-): Promise<never> {
-  throw new Error("unreachable");
-}
-
 /** Admin: registered ESP32 gateways. The bearer secret is only returned at creation. */
 export const dispositivos = authQuery({
   args: {},
