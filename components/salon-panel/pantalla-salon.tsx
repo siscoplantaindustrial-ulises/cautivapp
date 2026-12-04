@@ -12,6 +12,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { agruparPorSector, parsearNumeros } from "@/lib/salon-panel/salon";
 import { HojaQr } from "./hoja-qr";
+import { LlamadorFisico } from "./llamador-fisico";
 
 type Sector = FunctionReturnType<typeof api.salon.sectores>[number];
 type Mesa = FunctionReturnType<typeof api.salon.mesas>[number];
@@ -40,6 +41,7 @@ export function PantallaSalon({ mensajes }: { mensajes: MensajesApi }) {
             <SeccionMesas mesas={mesas} sectores={sectores} puedeEditar={puedeEditar} mensajes={mensajes} />
           </div>
           <HojaQr mesas={mesas.filter((m) => m.activa)} />
+          {puedeEditar && <LlamadorFisico />}
         </>
       )}
     </div>
