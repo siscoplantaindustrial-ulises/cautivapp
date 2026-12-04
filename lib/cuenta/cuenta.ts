@@ -51,14 +51,17 @@ export type VistaPorPersona = {
 export function vistaPorPersona(c: Cuenta): VistaPorPersona | null {
   const r = c.porPersona;
   if (r === undefined) return null;
+  // An item of «De todos» is listed only in that group; its equal share still counts in each person's subtotal and falta.
+  const deTodos = new Set(r.sinAsignar.map((i) => i.itemId));
   return {
-    personas: r.personas.map((p) => ({
+    // A person whose card would have no own items (only a share of «De todos») gets no card.
+    personas: r.personas.filter((p) => p.items.some((i) => !deTodos.has(i.itemId))).map((p) => ({
       id: p.id,
       nombre: p.nombre,
       subtotal: p.subtotal,
       falta: p.falta,
       saldada: p.subtotal > 0 && p.falta === 0,
-      items: p.items.map(({ pagado, enProceso, ...i }) => ({ ...i, estado: estadoDeItem({ pagado, enProceso }) })),
+      items: p.items.filter((i) => !deTodos.has(i.itemId)).map(({ pagado, enProceso, ...i }) => ({ ...i, estado: estadoDeItem({ pagado, enProceso }) })),
     })),
     sinAsignar: {
       total: r.sinAsignar.reduce((a, i) => a + i.neto, 0),
@@ -78,6 +81,8 @@ export type ItemAsignable = {
   /** S3: covered by a payment (paid, in process or with a fraction taken): its people cannot change. */
   bloqueado: boolean;
   personaIds: string[];
+  /** L18: who ordered it (kept when reassigned); absent when unknown. */
+  pedidoPor?: string;
 };
 
 /** The people an item is assigned to; none when it is unassigned ("de la mesa") or unknown. */
@@ -102,6 +107,7 @@ export function itemsAsignables(c: Cuenta): ItemAsignable[] {
         estado: estadoDeItem(i),
         bloqueado: i.pagado || !!i.enProceso || parcial,
         personaIds: asignadasDe(c, i.itemId),
+        ...(i.pedidoPor === undefined ? {} : { pedidoPor: i.pedidoPor }),
       },
     ];
   });

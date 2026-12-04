@@ -54,6 +54,8 @@ export type ItemCuenta =
       descuento: number;
       /** promos RF2: the promo applied when the item was loaded, and what it took off (part of `descuento`). */
       promo?: { nombre: string; tipo: "porcentaje" | "monto" | "dosPorUno"; valor: number; descuento: number };
+      /** pago-por-items L18: the name of who ordered it (`orderItems.pedidoPor`); kept when the item is reassigned, absent when unknown. */
+      pedidoPor?: string;
       /** Fully paid: by item-level coverage, or because its order is covered by the table payments. */
       pagado: boolean;
       /**
@@ -256,6 +258,9 @@ export async function cuentaConPedidos(
     devuelto,
   });
 
+  const nombres = filas.some((f) => !f.anulado && f.item.pedidoPor !== undefined)
+    ? new Map((await personasDeSesion(db, sessionId)).map((p) => [p._id, p.nombre]))
+    : new Map<Id<"sessionPersons">, string>();
   const items = filas.map(({ order, item, anulado }, i): ItemCuenta => {
     const base = { nombre: item.nombre, opciones: item.variantes.map((x) => x.opcion), cantidad: item.cantidad };
     if (anulado) return { anulado: true, ...base };
@@ -265,6 +270,7 @@ export async function cuentaConPedidos(
       precioUnitario: item.precioUnitario,
       subtotal: subtotal(item),
       descuento: descuentoDe[i],
+      ...(item.pedidoPor !== undefined && nombres.has(item.pedidoPor) ? { pedidoPor: nombres.get(item.pedidoPor) } : {}),
       ...(promoDe[i] > 0 ? { promo: { nombre: item.promo!.nombre, tipo: item.promo!.tipo, valor: item.promo!.valor, descuento: promoDe[i] } } : {}),
       pagado: porItem.get(item._id)!.pagado,
       enProceso: porItem.get(item._id)!.reservadoU > 0,

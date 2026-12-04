@@ -539,6 +539,11 @@ export default defineSchema({
      */
     personaIds: v.optional(v.array(v.id("sessionPersons"))),
     /**
+     * pago-por-items L18: who ordered the item, set once when it is loaded "a nombre de" a person and never changed by
+     * reassigning (`personaIds`). Absent on older items and on items loaded without a name.
+     */
+    pedidoPor: v.optional(v.id("sessionPersons")),
+    /**
      * promos S9 (ADR-013): the promo applied when this item was loaded at a table (mesa channel only), as a
      * snapshot: the promo expiring, pausing or changing later never alters it (R4). `descuentoPorUnidad` is
      * the discount of each unit in cents (length = `cantidad`); the item's price with promo is its list

@@ -61,6 +61,7 @@ export const TEXTOS_CUENTA = {
     sinNombres: "Agregá los nombres de la mesa para marcar quién pidió cada cosa.",
     sinItems: "Todavía no hay nada pedido.",
     deTodos: "De todos",
+    pidio: (nombres: string) => `pidió ${nombres}`,
     grupo: (item: string) => `¿Quién pidió ${item}?`,
     bloqueado: "Ya tiene un pago: no se puede cambiar de quién es.",
   },
