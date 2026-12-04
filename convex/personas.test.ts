@@ -557,3 +557,34 @@ describe("S3: esperado (sin pisar un cambio de otro)", () => {
     expect(subtotales((await cuentaDe(f, mesa3)).porPersona!)).toEqual([300000, 0]);
   });
 });
+
+describe("L18: quién pidió un ítem (pedidoPor) sobrevive a reasignar", () => {
+  const pedidoPor = async (f: Fixture, mesaId: Id<"tables">, qrId?: string, token?: string) => {
+    const cu = qrId === undefined ? await cuentaDe(f, mesaId) : (await f.t.query(api.cuentaComensal, { qrId, token }))!;
+    return (cu.items as { pedidoPor?: string }[]).map((i) => i.pedidoPor);
+  };
+
+  it("un ítem cargado a nombre de alguien guarda su nombre, y reasignar (a todos o a otros) no lo cambia", async () => {
+    const { f, c, mesa3, qr3 } = await mesa();
+    const token = await comensal(f, qr3);
+    await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: "pedidopor-0001-abcdefgh", persona: { nombre: "Ana" }, items: [flan(c)] });
+    const otro = await persona(f, mesa3, "Beto");
+    const it = await itemId(f, (await f.t.run((ctx) => ctx.db.query("orders").collect())).at(-1)!._id);
+    expect(await pedidoPor(f, mesa3)).toEqual(["Ana"]);
+    await f.t.mutation(api.asignarComensalConjunto, { qrId: qr3, token, itemId: it, personaIds: [] });
+    expect((await cuentaDe(f, mesa3)).porPersona!.sinAsignar).toHaveLength(1);
+    expect(await pedidoPor(f, mesa3, qr3, token)).toEqual(["Ana"]);
+    await f.t.mutation(api.asignarComensalConjunto, { qrId: qr3, token, itemId: it, personaIds: [otro] });
+    expect(await pedidoPor(f, mesa3, qr3, token)).toEqual(["Ana"]);
+    await asignar(f, mesa3, it, []);
+    expect(await pedidoPor(f, mesa3)).toEqual(["Ana"]);
+  });
+
+  it("un ítem sin quien lo pidió no trae pedidoPor", async () => {
+    const { f, c, mesa3 } = await mesa();
+    await persona(f, mesa3, "Ana");
+    await enviar(f, mesa3, [flan(c)]);
+    const [i] = (await cuentaDe(f, mesa3)).items as object[];
+    expect("pedidoPor" in i).toBe(false);
+  });
+});

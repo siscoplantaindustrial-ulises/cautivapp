@@ -45,6 +45,19 @@ export function SelectorPedido({
   );
 }
 
+/** L16 L18: «1 × Gaseosa · pidió Ana»: who ordered it (kept when reassigned), muted and inline; nothing extra when unknown. */
+export function LineaPedido({ cantidad, nombre, opciones, pidio }: { cantidad: number; nombre: string; opciones: readonly string[]; pidio?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      <span className="font-semibold">
+        {cantidad} × {nombre}
+        {pidio !== undefined && <span className="font-normal text-text-muted"> · {t.pedidos.pidio(pidio)}</span>}
+      </span>
+      {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
+    </div>
+  );
+}
+
 /**
  * pago-por-items T4 (S2 S3 S11): the «Pedidos» section, before the bill: everything ordered and who ordered each thing.
  * One tap sends the item's full new set with the set the screen showed as `esperado`; if somebody else changed it meanwhile
@@ -90,12 +103,7 @@ export function PedidosComensal({ qrId, token, cuenta, personas, nombres, errore
               {items.map((i) => (
                 <li key={i.itemId} className="flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-col">
-                      <span className="font-semibold">
-                        {i.cantidad} × {i.nombre}
-                      </span>
-                      {i.opciones.length > 0 && <span className="text-sm text-text-muted">{i.opciones.join(" · ")}</span>}
-                    </div>
+                    <LineaPedido cantidad={i.cantidad} nombre={i.nombre} opciones={i.opciones} pidio={i.pedidoPor} />
                     <span className="cifras shrink-0">{formatearPesos(i.neto)}</span>
                   </div>
                   {i.bloqueado ? (

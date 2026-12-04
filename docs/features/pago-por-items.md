@@ -101,6 +101,7 @@ Menores aceptados:
 - Un descuento sobre un ítem después de pagado por ítem puede dejar otros ítems mostrados como pagados con saldo 0. No hay cobro de más y la igualdad se cumple. Queda por decidir si ese descuento se bloquea.
 - Un remanente de un ítem que no se puede formar con fracciones de 1/2 a 1/10 (por ejemplo, 47/63) se paga con `todo`, `monto` o por persona.
 - Si se suma una persona después de pagada o reservada una parte de un ítem sin asignar, las partes restantes son lo que queda: nadie paga de más.
-- Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Pedidos".
+- Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Pedidos", donde cada ítem dice "· pidió <nombre>" con quien lo pidió al cargarlo (`orderItems.pedidoPor`, opcional: no cambia al reasignar; los ítems viejos o cargados sin nombre no lo muestran).
+- Un ítem "De todos" aparece solo en el grupo "De todos", no en la tarjeta de cada persona; su parte igual sigue sumada al subtotal y a lo que falta de cada una. Una persona sin ítems propios (solo su parte de "De todos") no tiene tarjeta.
 
 Pendiente: probar en el celular (mesa de 10 personas: asignar, agrupar y pagar) y en la pantalla del mozo; recién ahí pasa a `Hecho` en el README de features. Recibo por pago parcial (R6): para cuando el dueño lo pida.
