@@ -10,7 +10,7 @@ const MESA = "__mesa";
 const idDe = (p: PersonaDeItem) => p.id ?? `n:${p.nombre.trim().toLowerCase()}`;
 
 /**
- * pago-por-items S2 S11: "A nombre de". The people of the table as big wrapping chips, "De la mesa" (nobody) and "+ nombre".
+ * pago-por-items S2 S11: "A nombre de". The people of the table as big wrapping chips, "De todos" (nobody) and "+ nombre".
  * The chosen one stays chosen while the waiter adds the next items: the parent keeps it. A new name is only a label until the
  * comanda is sent; the server creates it (or reuses the same name) then.
  */

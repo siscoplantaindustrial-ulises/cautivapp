@@ -742,6 +742,8 @@ export const copy = {
       "configuracion.takeAwayPausa": "Pausó o reanudó take away",
       "configuracion.viandas": "Cambió la franja y el cierre de viandas",
       "viandas.priceChange": "Cambió el precio de un plato de vianda",
+      "waiterDevices.configure": "Configuró un gateway de llamador físico",
+      "waiterRemotes.configure": "Configuró un control remoto físico",
     },
     entidades: {
       memberships: "Personal",
@@ -762,6 +764,8 @@ export const copy = {
       reservations: "Reservas",
       promos: "Promos",
       viandaPlatos: "Platos de viandas",
+      waiterDevices: "Gateways de llamadores",
+      waiterRemotes: "Controles remotos",
     },
     claves: {
       email: "Email",

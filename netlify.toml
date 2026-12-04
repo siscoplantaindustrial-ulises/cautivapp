@@ -19,9 +19,17 @@
 # Branch deploys (only `staging` is enabled) deploy to the Production deployment
 # of the separate Convex project `cautivapp-staging`, so its deploy key is a
 # production key. Convex's CLI refuses a production key outside Netlify's
-# production context unless the check is disabled.
+# production context unless the check is disabled. Disabling it also removes the
+# protection against a key of the REAL production deployment, so
+# scripts/check-staging-deploy-key.mjs runs first and fails the build if the key
+# targets CONVEX_PRODUCTION_DEPLOYMENT.
 [context.branch-deploy]
-  command = "npx convex deploy --check-build-environment disable --cmd 'npm run build'"
+  command = "node scripts/check-staging-deploy-key.mjs && npx convex deploy --check-build-environment disable --cmd 'npm run build'"
+
+[context.branch-deploy.environment]
+  # Name of the real production deployment (not a secret). The staging deploy key
+  # must NOT point to it.
+  CONVEX_PRODUCTION_DEPLOYMENT = "ideal-schnauzer-413"
 
 # Pull request previews build the frontend only, against the staging Convex URL
 # set for this context in the Netlify UI. They never push functions, so a PR can

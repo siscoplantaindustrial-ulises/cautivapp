@@ -159,6 +159,8 @@ export const PUBLIC_MUTATIONS = [
   // pago-por-items T1: the diner adds people to the table and assigns items, guarded by the access token.
   "personas:crearComensal",
   "personas:asignarComensal",
+  // pago-por-items: the diner sets the full list of people of an item («Pedidos»), guarded by the same access token.
+  "personas:asignarComensalConjunto",
   "takeaway:cancelarPorCliente",
   "takeaway:confirmar",
   "takeaway:pagarEnElLocal",
@@ -182,4 +184,6 @@ export const WEBHOOKS = [
   "pagosProceso:fallar",
   "pagosWebhook:mercadopago",
   "pagosWebhook:registrar",
+  "llamadores:evento",
+  "llamadores:registrarEvento",
 ];

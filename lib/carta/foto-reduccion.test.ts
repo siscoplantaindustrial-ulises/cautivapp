@@ -51,7 +51,7 @@ describe("decidirSalida", () => {
 
 describe("fondoParaFormato", () => {
   it("JPEG lleva fondo blanco; WebP conserva la transparencia", () => {
-    expect(fondoParaFormato("image/jpeg")).toBe("#fff");
+    expect(fondoParaFormato("image/jpeg")).toBe("white");
     expect(fondoParaFormato("image/webp")).toBeNull();
   });
 });

@@ -1103,6 +1103,9 @@ Todas las entradas de esta sección son 🛠️ **quien mantiene la app**. Las v
 - **Síntoma (branch deploy de `staging`):** `✖ Detected a non-production build environment and "CONVEX_DEPLOY_KEY" for a production Convex deployment.`
   - **Causa:** staging es el deployment de Production del proyecto de Convex `cautivapp-staging`, así que su clave es de producción, y Convex la rechaza fuera del contexto Production de Netlify.
   - **Solución:** el contexto `[context.branch-deploy]` de `netlify.toml` debe correr `npx convex deploy --check-build-environment disable --cmd 'npm run build'`. No quitar la verificación del build de Production.
+- **Síntoma (branch deploy de `staging`):** `✖ La CONVEX_DEPLOY_KEY del branch deploy apunta al deployment de PRODUCCIÓN (...)`
+  - **Causa:** la guardia `scripts/check-staging-deploy-key.mjs` (reemplaza la verificación de Convex desactivada) detectó que la clave cargada en Branch deploys es la del deployment real de producción (`CONVEX_PRODUCTION_DEPLOYMENT` en `netlify.toml`). El build se corta antes de publicar nada.
+  - **Solución:** cargar en Netlify, contexto **Branch deploys**, la DEPLOY KEY del proyecto de Convex `cautivapp-staging` (no la de producción) y redeployar.
 
 <a id="dv-8"></a>
 ### DV-8 · Convex caído, o la app llama funciones que no existen

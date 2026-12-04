@@ -54,7 +54,7 @@ export const TEXTOS_COMANDAS = {
     /** pago-por-items S2: a quién va lo que se carga. El nombre elegido queda para los próximos ítems. */
     aNombreDe: "A nombre de",
     aNombreDeAyuda: "El nombre queda elegido mientras cargás los próximos ítems.",
-    deLaMesa: "De la mesa",
+    deLaMesa: "De todos",
     nombreNuevo: "+ nombre",
     nombreCampo: "Nombre de la persona",
     nombreEjemplo: "Ej.: María",
@@ -62,7 +62,7 @@ export const TEXTOS_COMANDAS = {
     nombreCancelar: "Cancelar",
     nombreErrores: { vacio: "Escribí un nombre.", largo: "El nombre tiene hasta 30 caracteres." } as const,
     paraNombre: (nombre: string) => `Para ${nombre}`,
-    itemDeLaMesa: "De la mesa",
+    itemDeLaMesa: "De todos",
     comanda: "Comanda",
     comandaVacia: "Tocá un producto para sumarlo.",
     enviar: (n: number) => `Enviar a cocina (${n})`,

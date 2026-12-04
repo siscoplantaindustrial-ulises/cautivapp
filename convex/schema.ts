@@ -336,6 +336,26 @@ export default defineSchema({
    * `eliminada` (S14, L11b): soft delete in any state; the row stays for the snapshots and usage counts of the items that
    * hold it, and the panel, the engine and Hoy ignore it.
    */
+  /** Physical ESP32 gateways. Only a SHA-256 digest of the bearer secret is stored. */
+  waiterDevices: defineTable({
+    nombre: v.string(), secretoHash: v.string(), activo: v.boolean(),
+    creadoEn: v.number(), ultimoUsoEn: v.optional(v.number()),
+  }).index("by_secreto_hash", ["secretoHash"]),
+
+  /** One RF remote is assigned to one table. */
+  waiterRemotes: defineTable({
+    nombre: v.string(), tableId: v.id("tables"), activo: v.boolean(), creadoEn: v.number(),
+  }).index("by_table", ["tableId"]),
+
+  /** Full RF code -> remote button mapping. */
+  waiterRemoteButtons: defineTable({
+    remoteId: v.id("waiterRemotes"),
+    boton: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")),
+    codigo: v.string(),
+    motivo: v.union(v.literal("pedir_cuenta"), v.literal("quiero_pedir"), v.literal("necesito_algo"), v.literal("otro")),
+    activo: v.boolean(), ultimoEventoEn: v.optional(v.number()),
+  }).index("by_remote", ["remoteId"]).index("by_codigo", ["codigo"]),
+
   promos: defineTable({
     nombre: v.string(),
     tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno")),
@@ -538,6 +558,11 @@ export default defineSchema({
      * person's creation order, not this list's). Absent or empty = "sin asignar" / "de la mesa".
      */
     personaIds: v.optional(v.array(v.id("sessionPersons"))),
+    /**
+     * pago-por-items L18: who ordered the item, set once when it is loaded "a nombre de" a person and never changed by
+     * reassigning (`personaIds`). Absent on older items and on items loaded without a name.
+     */
+    pedidoPor: v.optional(v.id("sessionPersons")),
     /**
      * promos S9 (ADR-013): the promo applied when this item was loaded at a table (mesa channel only), as a
      * snapshot: the promo expiring, pausing or changing later never alters it (R4). `descuentoPorUnidad` is

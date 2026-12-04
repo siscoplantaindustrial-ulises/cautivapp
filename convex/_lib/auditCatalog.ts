@@ -29,6 +29,8 @@ export const AUDIT_ENTIDADES = [
   "reservations",
   "promos",
   "viandaPlatos",
+  "waiterDevices",
+  "waiterRemotes",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -111,6 +113,8 @@ export const AUDIT_CATALOG = {
   "configuracion.takeAwayPausa": { entidad: "configuracion", motivoObligatorio: false },
   "configuracion.viandas": { entidad: "configuracion", motivoObligatorio: false },
   "viandas.priceChange": { entidad: "viandaPlatos", motivoObligatorio: false },
+  "waiterDevices.configure": { entidad: "waiterDevices", motivoObligatorio: false },
+  "waiterRemotes.configure": { entidad: "waiterRemotes", motivoObligatorio: false },
 } as const satisfies Record<string, AuditActionDef>;
 
 export type AuditAccion = keyof typeof AUDIT_CATALOG;

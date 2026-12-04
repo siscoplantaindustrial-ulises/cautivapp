@@ -91,10 +91,20 @@ describe("S4: la cuenta agrupada por persona", () => {
 
   it("cada persona con su subtotal, lo que falta y el estado de cada ítem; sin quién pagó", () => {
     const v = vistaPorPersona({ ...base, items: [item()], porPersona } as never)!;
-    expect(v.personas.map((p) => [p.nombre, p.subtotal, p.falta, p.saldada])).toEqual([["Ana", 550, 450, false], ["Beto", 0, 0, false]]);
-    expect(v.personas[0].items.map((i) => [i.itemId, i.monto, i.compartido, i.estado])).toEqual([["i1", 450, true, "enProceso"], ["i3", 100, true, "pagado"]]);
+    expect(v.personas.map((p) => [p.nombre, p.subtotal, p.falta, p.saldada])).toEqual([["Ana", 550, 450, false]]);
+    // «De todos» (i3) is only in its own group: no person's card lists it, but its equal share stays in subtotal and falta.
+    expect(v.personas[0].items.map((i) => [i.itemId, i.monto, i.compartido, i.estado])).toEqual([["i1", 450, true, "enProceso"]]);
+    expect(v.personas.every((p) => p.items.every((i) => i.itemId !== "i3"))).toBe(true);
     expect(v.sinAsignar).toEqual({ total: 200, items: [expect.objectContaining({ itemId: "i3", neto: 200, estado: "pendiente" })] });
     expect(JSON.stringify(v)).not.toMatch(/pag[oó] /i);
+  });
+
+  it("L18: una persona sin ítems propios (solo su parte de «De todos», o nada) no tiene tarjeta, y los montos de los demás no cambian", () => {
+    const conParte = { id: "b", nombre: "Beto", subtotal: 100, falta: 100, items: [{ ...porPersona.personas[0].items[1], itemId: "i3", monto: 100, falta: 100 }] };
+    const v = vistaPorPersona({ ...base, items: [item()], porPersona: { ...porPersona, personas: [porPersona.personas[0], conParte, porPersona.personas[1]] } } as never)!;
+    expect(v.personas.map((p) => p.nombre)).toEqual(["Ana"]);
+    expect(v.personas[0].subtotal).toBe(550);
+    expect(v.sinAsignar.total).toBe(200);
   });
 
   it("una persona sin nada que pagar y con consumo está al día", () => {

@@ -121,7 +121,7 @@ export const enviar = authMutation({
     });
     for (const [i, item] of items.entries()) {
       const persona = personas[i];
-      await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona] }) });
+      await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona], pedidoPor: persona }) });
     }
     // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order.
     await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);

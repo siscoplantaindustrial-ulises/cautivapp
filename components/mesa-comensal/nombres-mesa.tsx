@@ -25,6 +25,7 @@ export function NombresMesa({
   soy,
   elegirSoy,
   erroresApi,
+  incrustada = false,
 }: {
   qrId: string;
   token: string;
@@ -32,6 +33,8 @@ export function NombresMesa({
   soy: string | null;
   elegirSoy: (id: string | null) => void;
   erroresApi: MensajesApi;
+  /** Inside another card (the «Pedidos» section): no card of its own and a smaller title. */
+  incrustada?: boolean;
 }) {
   const crear = useMutation(api.personas.crearComensal);
   const [nombre, setNombre] = useState("");
@@ -56,8 +59,8 @@ export function NombresMesa({
   }
 
   return (
-    <section aria-label={t.personas.titulo} className={`${tarjeta} flex flex-col gap-4`}>
-      <h2 className="cartel text-2xl">{t.personas.titulo}</h2>
+    <section aria-label={t.personas.titulo} className={`${incrustada ? "border-b border-dashed border-rule pb-4" : tarjeta} flex flex-col gap-4`}>
+      {incrustada ? <h3 className="cartel text-xl">{t.personas.titulo}</h3> : <h2 className="cartel text-2xl">{t.personas.titulo}</h2>}
       {personas.length === 0 && <p className="text-text-muted">{t.personas.ayuda}</p>}
       {personas.length > 0 && (
         <div className="flex flex-col gap-2">
