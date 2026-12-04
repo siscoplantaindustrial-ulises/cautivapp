@@ -15,6 +15,7 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <RCSwitch.h>
+#include <esp_crt_bundle.h>
 
 const char* WIFI_SSID = "TU_WIFI";
 const char* WIFI_PASSWORD = "TU_PASSWORD";
@@ -34,11 +35,7 @@ unsigned long ultimoWifiIntento = 0;
 unsigned long ultimoEnvio = 0;
 unsigned long ultimoCodigo = 0;
 
-static const char* ROOT_CA = R"PEM(
------BEGIN CERTIFICATE-----
-MIIFazCCA1OgAwIBAgISA5n...REEMPLAZAR_POR_CERTIFICADO_CA_VALIDO... 
------END CERTIFICATE-----
-)PEM";
+
 
 void conectarWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
@@ -60,7 +57,7 @@ bool enviarCodigo(const String& codigo) {
 
   HTTPClient http;
   http.setTimeout(HTTP_TIMEOUT_MS);
-  clienteSeguro.setCACert(ROOT_CA);
+  clienteSeguro.setCACertBundle(x509_crt_bundle);
   if (!http.begin(clienteSeguro, API_URL)) return false;
 
   http.addHeader("Content-Type", "application/json");
