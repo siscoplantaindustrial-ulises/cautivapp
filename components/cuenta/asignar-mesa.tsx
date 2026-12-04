@@ -16,7 +16,7 @@ import { elegirNombreNuevo } from "@/lib/comandas/comanda";
 import { alternarPersona, esCambioAjeno, itemsAsignables } from "@/lib/cuenta/cuenta";
 
 /**
- * pago-por-items S3 S11: the waiter changes who each item goes to (several names = shared; none = "de la mesa"). A covered
+ * pago-por-items S3 S11: the waiter changes who each item goes to (several names = shared; none = "de todos"). A covered
  * item (paid, in process or with a fraction taken) is shown locked: the server would reject the change anyway. Collapsed by
  * default so the bill stays short on a phone.
  */

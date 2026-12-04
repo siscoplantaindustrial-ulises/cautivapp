@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Cuenta } from "@/convex/_lib/cuenta";
-import { accionDeReclamo, accionDeSegmento, borrarSoy, duenoDeItem, claveSoy, guardarSoy, leerSoy, nombreDePersona, soyVigente, vistaDeReclamo } from "./soy";
+import { borrarSoy, claveSoy, guardarSoy, leerSoy, nombreDePersona, soyVigente } from "./soy";
 
 const memoria = () => {
   const m = new Map<string, string>();
@@ -41,63 +40,6 @@ describe("«Soy …»: se recuerda en el dispositivo, por acceso", () => {
     expect(soyVigente("p1", [{ id: "p1" }, { id: "p2" }])).toBe("p1");
     expect(soyVigente("p9", [{ id: "p1" }])).toBeNull();
     expect(soyVigente(null, [{ id: "p1" }])).toBeNull();
-  });
-});
-
-describe("S3: reclamar o compartir un ítem", () => {
-  it("la acción suma si la persona no está y quita si ya está", () => {
-    expect(accionDeReclamo(["p1"], "p2")).toBe("sumar");
-    expect(accionDeReclamo(["p1", "p2"], "p2")).toBe("quitar");
-    expect(accionDeReclamo([], "p1")).toBe("sumar");
-  });
-
-  const item = (o: object = {}) => ({ anulado: false as const, nombre: "Pizza", opciones: [], cantidad: 1, precioUnitario: 900, subtotal: 900, descuento: 0, pagado: false, itemId: "i1", libre: { numerador: 1, denominador: 1 }, ...o });
-  const cuenta = (items: object[], asignada: string[] = []) =>
-    ({
-      items,
-      consumo: 900,
-      descuentos: 0,
-      pagado: 0,
-      enProceso: 0,
-      saldo: 900,
-      porPersona: {
-        personas: [
-          { id: "p1", nombre: "Ana", subtotal: 900, falta: 900, items: asignada.includes("p1") ? [{ itemId: "i1" }] : [] },
-          { id: "p2", nombre: "Beto", subtotal: 0, falta: 0, items: asignada.includes("p2") ? [{ itemId: "i1" }] : [] },
-        ],
-        sinAsignar: asignada.length === 0 ? [{ itemId: "i1" }] : [],
-      },
-    }) as unknown as Cuenta;
-
-  it("un ítem libre se puede cambiar y dice si es de «soy»", () => {
-    const c = cuenta([item()], ["p1"]);
-    expect(vistaDeReclamo(c, "i1", "p1")).toEqual({ puedeCambiar: true, esMio: true, personaIds: ["p1"] });
-    expect(vistaDeReclamo(c, "i1", "p2")).toEqual({ puedeCambiar: true, esMio: false, personaIds: ["p1"] });
-    expect(vistaDeReclamo(c, "i1", null).esMio).toBe(false);
-  });
-  it("pagado, en proceso o con una fracción tomada queda bloqueado", () => {
-    expect(vistaDeReclamo(cuenta([item({ pagado: true })]), "i1", null).puedeCambiar).toBe(false);
-    expect(vistaDeReclamo(cuenta([item({ enProceso: true })]), "i1", null).puedeCambiar).toBe(false);
-    expect(vistaDeReclamo(cuenta([item({ libre: { numerador: 1, denominador: 2 } })]), "i1", null).puedeCambiar).toBe(false);
-  });
-  it("un ítem desconocido no se puede cambiar", () => {
-    expect(vistaDeReclamo(cuenta([item()]), "otro", "p1")).toEqual({ puedeCambiar: false, esMio: false, personaIds: [] });
-  });
-});
-
-describe("S3: dueño del ítem (Es mío / Es de la mesa)", () => {
-  it("mío aunque se comparta, de la mesa si nadie lo tiene, de otros si solo lo tienen otros", () => {
-    expect(duenoDeItem({ esMio: true, personaIds: ["p1", "p2"] })).toBe("mio");
-    expect(duenoDeItem({ esMio: false, personaIds: [] })).toBe("mesa");
-    expect(duenoDeItem({ esMio: false, personaIds: ["p2"] })).toBe("otros");
-  });
-  it("tocar la opción ya presionada no hace nada; la otra reclama o suelta", () => {
-    expect(accionDeSegmento("mio", "mio")).toBeNull();
-    expect(accionDeSegmento("mesa", "mesa")).toBeNull();
-    expect(accionDeSegmento("mesa", "mio")).toBe("sumar");
-    expect(accionDeSegmento("otros", "mio")).toBe("sumar");
-    expect(accionDeSegmento("mio", "mesa")).toBe("quitar");
-    expect(accionDeSegmento("otros", "mesa")).toBeNull();
   });
 });
 

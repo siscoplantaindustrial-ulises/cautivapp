@@ -24,7 +24,7 @@ export const TEXTOS_CUENTA = {
     falta: (monto: string) => `Falta ${monto}`,
     alDia: "Al día",
     sinItems: "Todavía no tiene ítems.",
-    sinAsignar: "De la mesa",
+    sinAsignar: "De todos",
     sinAsignarAyuda: "Se reparte en partes iguales entre todos los nombres de la mesa.",
     compartido: "Compartido",
     suParte: (monto: string) => `Su parte ${monto}`,
@@ -35,11 +35,11 @@ export const TEXTOS_CUENTA = {
   /** pago-por-items S3: el mozo cambia a quién va cada ítem. */
   asignar: {
     titulo: "A nombre de quién va cada ítem",
-    ayuda: "Elegí uno o varios nombres. Sin nombre, el ítem es de la mesa y se reparte entre todos.",
+    ayuda: "Elegí uno o varios nombres. Sin nombre, el ítem es de todos y se reparte entre todos.",
     abrir: "Asignar ítems",
     cerrar: "Cerrar",
     cambiar: "Cambiar",
-    deLaMesa: "De la mesa",
+    deLaMesa: "De todos",
     guardar: "Guardar",
     guardando: "Guardando…",
     cancelar: "Cancelar",
@@ -54,15 +54,14 @@ export const TEXTOS_CUENTA = {
     nombreAgregado: "Persona agregada.",
     a: (nombres: string) => `A nombre de ${nombres}`,
   },
-  /** pago-por-items T4 (S3): el comensal reclama o comparte ítems desde el teléfono. */
-  reclamar: {
-    esMio: "Es mío",
-    esDeLaMesa: "Es de la mesa",
-    grupoDueno: "¿De quién es este ítem?",
-    marcaMesa: "De la mesa",
-    marcaMio: "Es tuyo",
-    compartir: "¿De quién es?",
-    ayuda: "Tocá un nombre para sumarlo o sacarlo. Si son varios, se reparte en partes iguales.",
+  /** pago-por-items S2 S3: la sección «Pedidos» del comensal: todo lo pedido y quién lo pidió. */
+  pedidos: {
+    titulo: "Pedidos",
+    ayuda: "Tocá los nombres de quienes pidieron cada cosa. Si lo pidieron varios, se reparte en partes iguales entre ellos.",
+    sinNombres: "Agregá los nombres de la mesa para marcar quién pidió cada cosa.",
+    sinItems: "Todavía no hay nada pedido.",
+    deTodos: "De todos",
+    grupo: (item: string) => `¿Quién pidió ${item}?`,
     bloqueado: "Ya tiene un pago: no se puede cambiar de quién es.",
   },
   pestana: "Cuenta",
