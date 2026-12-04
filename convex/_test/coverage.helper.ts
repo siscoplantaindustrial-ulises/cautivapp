@@ -184,4 +184,6 @@ export const WEBHOOKS = [
   "pagosProceso:fallar",
   "pagosWebhook:mercadopago",
   "pagosWebhook:registrar",
+  "llamadores:evento",
+  "llamadores:registrarEvento",
 ];

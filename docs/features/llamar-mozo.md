@@ -79,3 +79,12 @@ Ver `odd/tasks/llamar-mozo.md`.
 - Pendiente:
   - Prueba del dueño en celular: "llamado visible en el celular del mozo en menos de 2 segundos" (§10).
   - Entrada del aparato físico (S9), cuando esté armado.
+
+
+## 16. Llamador físico (ESP32 + RF 433 MHz)
+
+- Un gateway ESP32 se registra en el panel y autentica cada petición con un bearer secret aleatorio. Solo se almacena SHA-256 del secreto; el original se muestra una sola vez.
+- Cada control RF se asocia a una mesa y tiene cuatro códigos completos (A/B/C/D), cada uno asignado a un motivo. Los códigos no se derivan ni se separan en ID/botón.
+- El gateway envía el código hexadecimal por HTTPS a `/llamador/evento`; el backend resuelve el mapeo, verifica mesa/sesión abierta y crea `waiterCalls` con `origen: dispositivo`.
+- Antirrebote de 1,5 s por botón y deduplicación por motivo activo de la sesión. El flujo de push y el botón «Voy» son los existentes.
+- Requiere cargar manualmente el secreto en el firmware y configurar un certificado CA raíz válido para TLS.
