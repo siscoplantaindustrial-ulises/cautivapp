@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
 import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
 import { MOTIVOS, avisarLlamado, llamadosActivosDe } from "./_lib/llamados";
@@ -127,7 +128,7 @@ export const remotos = authQuery({
 });
 
 async function guardarBotones(
-  ctx: { db: any },
+  ctx: Pick<MutationCtx, "db">,
   remoteId: Id<"waiterRemotes">,
   botones: { boton: "A" | "B" | "C" | "D"; codigo: string; motivo: typeof MOTIVOS[number] }[],
 ) {
@@ -140,16 +141,16 @@ async function guardarBotones(
   }
   const existentes = await ctx.db.query("waiterRemoteButtons").collect();
   for (const b of normalizados) {
-    const otro = existentes.find((x: { codigo: string; remoteId: Id<"waiterRemotes"> }) => x.codigo === b.codigo && x.remoteId !== remoteId);
+    const otro = existentes.find((x) => x.codigo === b.codigo && x.remoteId !== remoteId);
     if (otro) throw accessError("CONFLICT", `El código ${b.codigo} ya está asignado a otro control.`);
   }
-  const actuales = await ctx.db.query("waiterRemoteButtons").withIndex("by_remote", (q: any) => q.eq("remoteId", remoteId)).collect();
+  const actuales = await ctx.db.query("waiterRemoteButtons").withIndex("by_remote", (q) => q.eq("remoteId", remoteId)).collect();
   for (const actual of actuales) {
     const nuevo = normalizados.find((b) => b.boton === actual.boton)!;
     await ctx.db.patch(actual._id, { codigo: nuevo.codigo, motivo: nuevo.motivo, activo: true });
   }
   for (const b of normalizados) {
-    if (!actuales.some((x: { boton: string }) => x.boton === b.boton)) {
+    if (!actuales.some((x) => x.boton === b.boton)) {
       await ctx.db.insert("waiterRemoteButtons", { remoteId, ...b, activo: true });
     }
   }
