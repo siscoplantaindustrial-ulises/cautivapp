@@ -86,6 +86,7 @@ import type * as fotos from "../fotos.js";
 import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as llamados from "../llamados.js";
+import type * as llamadores from "../llamadores.js";
 import type * as mesas from "../mesas.js";
 import type * as modifiers from "../modifiers.js";
 import type * as orders from "../orders.js";
@@ -199,6 +200,7 @@ declare const fullApi: ApiFromModules<{
   health: typeof health;
   http: typeof http;
   llamados: typeof llamados;
+  llamadores: typeof llamadores;
   mesas: typeof mesas;
   modifiers: typeof modifiers;
   orders: typeof orders;
