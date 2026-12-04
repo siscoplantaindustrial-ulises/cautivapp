@@ -11,6 +11,8 @@ export type ContextoItem = { itemId: string; personaId: string | null; estado: E
 export type AccionesCuentaPorPersona = {
   /** Under each item row (T4: "es mío", "compartir"). */
   item?: (c: ContextoItem) => ReactNode;
+  /** How the row looks: muted (the table's), highlighted (mine) or as usual. */
+  tono?: (c: ContextoItem) => "atenuado" | "destacado" | undefined;
   /** Under the header of each person's group (T4: "pagar lo de María"). `null` is the "sin asignar" group. */
   grupo?: (personaId: string | null) => ReactNode;
 };
@@ -31,7 +33,9 @@ function Fila({
   accion,
   promo,
   textoPromo,
+  tono,
 }: {
+  tono?: "atenuado" | "destacado";
   nombre: string;
   opciones: string[];
   cantidad: number;
@@ -43,10 +47,10 @@ function Fila({
   textoPromo?: string;
 }) {
   return (
-    <li className="flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0">
+    <li className={`flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0 ${tono === "atenuado" ? "text-text-muted" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate font-semibold">
+          <span className={`truncate ${tono === "atenuado" ? "font-medium" : "font-semibold"}`}>
             {cantidad} × {nombre}
           </span>
           {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
@@ -130,6 +134,7 @@ export function CuentaPorPersona({
                   estado={i.estado}
                   promo={promos?.[i.itemId]}
                   textoPromo={textoPromo}
+                  tono={acciones?.tono?.({ itemId: i.itemId, personaId: p.id, estado: i.estado, compartido: i.compartido })}
                   accion={acciones?.item?.({ itemId: i.itemId, personaId: p.id, estado: i.estado, compartido: i.compartido })}
                 />
               ))}
@@ -157,6 +162,7 @@ export function CuentaPorPersona({
                 estado={i.estado}
                 promo={promos?.[i.itemId]}
                 textoPromo={textoPromo}
+                tono={acciones?.tono?.({ itemId: i.itemId, personaId: null, estado: i.estado, compartido: true })}
                 accion={acciones?.item?.({ itemId: i.itemId, personaId: null, estado: i.estado, compartido: true })}
               />
             ))}

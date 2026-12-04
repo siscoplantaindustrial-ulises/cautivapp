@@ -57,7 +57,10 @@ export const TEXTOS_CUENTA = {
   /** pago-por-items T4 (S3): el comensal reclama o comparte ítems desde el teléfono. */
   reclamar: {
     esMio: "Es mío",
-    yaEsMio: "✓ Es mío",
+    esDeLaMesa: "Es de la mesa",
+    grupoDueno: "¿De quién es este ítem?",
+    marcaMesa: "De la mesa",
+    marcaMio: "Es tuyo",
     compartir: "¿De quién es?",
     ayuda: "Tocá un nombre para sumarlo o sacarlo. Si son varios, se reparte en partes iguales.",
     bloqueado: "Ya tiene un pago: no se puede cambiar de quién es.",

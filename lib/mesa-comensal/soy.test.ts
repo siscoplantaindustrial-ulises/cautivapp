@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Cuenta } from "@/convex/_lib/cuenta";
-import { accionDeReclamo, borrarSoy, claveSoy, guardarSoy, leerSoy, nombreDePersona, soyVigente, vistaDeReclamo } from "./soy";
+import { accionDeReclamo, accionDeSegmento, borrarSoy, duenoDeItem, claveSoy, guardarSoy, leerSoy, nombreDePersona, soyVigente, vistaDeReclamo } from "./soy";
 
 const memoria = () => {
   const m = new Map<string, string>();
@@ -82,6 +82,22 @@ describe("S3: reclamar o compartir un ítem", () => {
   });
   it("un ítem desconocido no se puede cambiar", () => {
     expect(vistaDeReclamo(cuenta([item()]), "otro", "p1")).toEqual({ puedeCambiar: false, esMio: false, personaIds: [] });
+  });
+});
+
+describe("S3: dueño del ítem (Es mío / Es de la mesa)", () => {
+  it("mío aunque se comparta, de la mesa si nadie lo tiene, de otros si solo lo tienen otros", () => {
+    expect(duenoDeItem({ esMio: true, personaIds: ["p1", "p2"] })).toBe("mio");
+    expect(duenoDeItem({ esMio: false, personaIds: [] })).toBe("mesa");
+    expect(duenoDeItem({ esMio: false, personaIds: ["p2"] })).toBe("otros");
+  });
+  it("tocar la opción ya presionada no hace nada; la otra reclama o suelta", () => {
+    expect(accionDeSegmento("mio", "mio")).toBeNull();
+    expect(accionDeSegmento("mesa", "mesa")).toBeNull();
+    expect(accionDeSegmento("mesa", "mio")).toBe("sumar");
+    expect(accionDeSegmento("otros", "mio")).toBe("sumar");
+    expect(accionDeSegmento("mio", "mesa")).toBe("quitar");
+    expect(accionDeSegmento("otros", "mesa")).toBeNull();
   });
 });
 
