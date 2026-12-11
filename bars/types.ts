@@ -657,7 +657,30 @@ export interface TextosReservasPanel {
   titulo: string;
   cargando: string;
   sinAcceso: string;
-  pestanas: { etiqueta: string; agenda: string; nueva: string; configuracion: string };
+  pestanas: { etiqueta: string; agenda: string; mes: string; nueva: string; configuracion: string };
+  /** Vista del mes: calendario con mesas por día, totales y exportación a CSV. */
+  mes: {
+    anterior: string;
+    siguiente: string;
+    /** Nombres en minúscula, de enero a diciembre. */
+    meses: string[];
+    /** De lunes a domingo. */
+    diasSemana: string[];
+    /** `{dia}`, `{mes}`, `{mesas}` (ya con "1 mesa"/"N mesas"). */
+    diaConReservas: string;
+    /** `{dia}`, `{mes}`. */
+    diaSinReservas: string;
+    vacio: string;
+    totales: { mesas: string; personas: string; llegaron: string; noSePresentaron: string; canceladas: string };
+    exportar: string;
+    exportando: string;
+    errorExportar: string;
+    /** `{mes}` ("YYYY-MM"). */
+    archivo: string;
+    /** Encabezados del CSV: fecha, hora, nombre, teléfono, personas, mesas, estado, origen. */
+    encabezados: string[];
+    origenes: { publico: string; staff: string };
+  };
   agenda: {
     dia: string;
     anterior: string;

@@ -16,7 +16,7 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S2-S5 | Backend: a month query in `convex/reservasPanel.ts` (per-day tables and people, plus S3 totals) and the export data, behind the same permission as `reservasPanel:agenda`, using an index on `fecha` so any past month stays cheap (S5). Tests through the public queries, including month boundaries and each state. Surfaces: `convex/reservasPanel.ts`, `convex/_lib/reservas.ts`, `convex/schema.ts` (index only), their tests. gentle-ai-worker. Risk: item 2 if export exposes data beyond the agenda's permission | — |
+| T1 | S2-S5 | Backend: a month query in `convex/reservasPanel.ts` (per-day tables and people, plus S3 totals) and the export data, behind the same permission as `reservasPanel:agenda`, using an index on `fecha` so any past month stays cheap (S5). Tests through the public queries, including month boundaries and each state. Surfaces: `convex/reservasPanel.ts`, `convex/_lib/reservas.ts`, `convex/schema.ts` (index only), their tests. gentle-ai-worker. Risk: item 2 if export exposes data beyond the agenda's permission | b353534 |
 | T2 | S2-S5 | Panel UI in `/panel/reservas`: month calendar with tables per day, month navigation back without limit, tap a day to open its list (reuse the agenda), S3 totals, and an export button that downloads a CSV that Excel opens correctly. Surfaces: `components/reservas-panel/`, `app/panel/reservas/`, `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: none | — |
 | T3 | S1-S6 | Docs: `docs/features/reservas.md` (month view and export), `docs/guia-de-uso.md`, features README status. gentle-ai-worker | — |
 
