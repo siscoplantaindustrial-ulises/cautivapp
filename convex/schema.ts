@@ -883,8 +883,11 @@ export default defineSchema({
    */
   recibos: defineTable({
     numero: v.number(),
-    tipo: v.union(v.literal("pago"), v.literal("devolucion")),
-    paymentId: v.id("payments"),
+    /** recibo-mesa S5: `cuenta` is the full bill of a table session (no payment of its own: `sessionId`, `pagos`). */
+    tipo: v.union(v.literal("pago"), v.literal("devolucion"), v.literal("cuenta")),
+    paymentId: v.optional(v.id("payments")),
+    /** recibo-mesa S5: the session of a `cuenta` receipt; at most one per session, ever (immutable, also after a refund). */
+    sessionId: v.optional(v.id("tableSessions")),
     refundId: v.optional(v.id("refunds")),
     /** Refund receipts: the payment receipt they refund (S10). */
     reciboOriginalId: v.optional(v.id("recibos")),
@@ -897,7 +900,10 @@ export default defineSchema({
     mesa: v.optional(v.number()),
     /** Mercado Pago transaction/order id for online payments; the receipt number for manual ones. */
     operacion: v.string(),
-    medio: medioValidator,
+    /** Absent on a `cuenta` receipt, which lists `pagos` instead. */
+    medio: v.optional(medioValidator),
+    /** recibo-mesa S5: a `cuenta` receipt: what was paid per medio (amounts incl. tips, net of refunds at issue time; no payer or device). */
+    pagos: v.optional(v.array(v.object({ medio: medioValidator, monto: v.number() }))),
     /** Payment state at issue time. */
     estadoPago: paymentEstadoValidator,
     lineas: v.array(
@@ -926,6 +932,7 @@ export default defineSchema({
   })
     .index("by_numero", ["numero"])
     .index("by_payment", ["paymentId"])
+    .index("by_session", ["sessionId"])
     .index("by_refund", ["refundId"])
     .index("by_order", ["orderId"])
     .index("by_customer", ["customerId"]),

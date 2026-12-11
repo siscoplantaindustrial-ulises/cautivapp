@@ -425,6 +425,10 @@ export interface TextosCartaPublica {
 export interface TextosRecibos {
   titulo: string;
   tituloDevolucion: string;
+  /** recibo-mesa S5: heading of the full-bill receipt of a table. */
+  tituloCuenta: string;
+  /** recibo-mesa S5: label of the block listing what was paid per medio. */
+  pagos: string;
   /** {numero} */
   numero: string;
   /** {numero} of the receipt being refunded. */
@@ -463,6 +467,10 @@ export interface TextosRecibos {
     error: string;
     recibo: string;
     devolucion: string;
+    /** recibo-mesa S5: {numero} */
+    cuenta: string;
+    /** recibo-mesa S5: heading of the full-bill receipt on the diner's table screen. */
+    mesaCuentaTitulo: string;
     reimprimir: string;
     sinRecibos: string;
     cargando: string;

@@ -510,6 +510,8 @@ export const copy = {
   recibos: {
     titulo: "Recibo de pago",
     tituloDevolucion: "Recibo de devolución",
+    tituloCuenta: "Cuenta completa",
+    pagos: "Pagos",
     numero: "Recibo N° {numero}",
     devolucionDe: "Devolución del recibo N° {numero}",
     montoDevuelto: "Devuelto",
@@ -545,6 +547,8 @@ export const copy = {
       error: "No pudimos preparar el recibo. Probá de nuevo.",
       recibo: "Recibo N° {numero}",
       devolucion: "Devolución · recibo N° {numero}",
+      cuenta: "Cuenta completa · recibo N° {numero}",
+      mesaCuentaTitulo: "La cuenta de la mesa está paga. Acá está el recibo de la cuenta completa.",
       reimprimir: "Reimprimir recibo",
       sinRecibos: "Este pago todavía no tiene recibo.",
       cargando: "Buscando recibos…",

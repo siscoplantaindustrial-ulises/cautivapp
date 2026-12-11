@@ -17,7 +17,7 @@ import { descuentoPromo, subtotal } from "./pedidos";
 type Linea = Doc<"recibos">["lineas"][number];
 export type DatosMesa = { mesa: number; lineas: Linea[]; propina?: number; descuento?: number; promo?: number; pagadoAntes?: number };
 
-const COBRADOS: readonly Doc<"payments">["estado"][] = ["approved", "partially_refunded", "refunded"];
+export const COBRADOS: readonly Doc<"payments">["estado"][] = ["approved", "partially_refunded", "refunded"];
 
 const unaLinea = (nombre: string, monto: number): Linea => ({ nombre, variantes: [], cantidad: 1, precioUnitario: monto, total: monto });
 
@@ -61,7 +61,7 @@ async function lineasPorCobertura(db: DatabaseReader, pago: Doc<"payments">): Pr
   return lineas;
 }
 
-async function lineasDeTodo(db: DatabaseReader, sessionId: NonNullable<Doc<"payments">["sessionId"]>) {
+export async function lineasDeTodo(db: DatabaseReader, sessionId: NonNullable<Doc<"payments">["sessionId"]>) {
   const { filas, descuentoDe } = await cuentaConPedidos(db, sessionId);
   let promo = 0;
   let descuento = 0;

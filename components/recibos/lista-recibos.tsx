@@ -77,7 +77,7 @@ function ResumenReciboMesa({ recibo, config }: { recibo: DatosRecibo; config: Co
           {formatearPesos(recibo.tipo === "devolucion" && recibo.montoDevuelto !== null ? recibo.montoDevuelto : recibo.total)}
         </span>
       </p>
-      <p className="text-sm text-text-muted">{medios[recibo.medio] ?? recibo.medio}</p>
+      {recibo.medio !== null && <p className="text-sm text-text-muted">{medios[recibo.medio] ?? recibo.medio}</p>}
       <BotonRecibo recibo={recibo} config={config} />
     </li>
   );
@@ -104,6 +104,25 @@ export function ReciboDeMiPagoMesa({ qrId, token, pagoId, config }: { qrId: stri
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/**
+ * recibo-mesa S5: the full-bill receipt of the table, shown to every device of the session once the saldo reached zero
+ * (it carries no payer, only the medios). Hidden until it exists.
+ */
+export function ReciboCuentaMesa({ qrId, token, config }: { qrId: string; token: string; config: ConfigRecibo }) {
+  const recibo = useQuery(api.recibos.deCuentaMesa, { qrId, token });
+  if (!recibo) return null;
+  return (
+    <section aria-label={config.textos.ui.mesaCuentaTitulo} className="flex flex-col gap-3">
+      <p role="status" className="font-semibold">
+        {config.textos.ui.mesaCuentaTitulo}
+      </p>
+      <ul className="flex flex-col gap-3">
+        <ResumenReciboMesa recibo={recibo} config={config} />
+      </ul>
     </section>
   );
 }

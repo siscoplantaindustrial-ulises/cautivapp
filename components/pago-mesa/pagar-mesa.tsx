@@ -16,7 +16,7 @@ import { soyVigente } from "@/lib/mesa-comensal/soy";
 import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
 import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
 import { laCautiva } from "@/bars/la-cautiva";
-import { MisRecibosDeMesa, ReciboDeMiPagoMesa } from "@/components/recibos/lista-recibos";
+import { MisRecibosDeMesa, ReciboCuentaMesa, ReciboDeMiPagoMesa } from "@/components/recibos/lista-recibos";
 import { configRecibo } from "@/lib/recibos/config";
 import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
@@ -407,6 +407,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       )}
 
       <MisRecibosDeMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
+      <ReciboCuentaMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
 
       {sinPagoEnCurso && vista.tipo === "pagada" && (
         <p role="status" className="font-semibold text-success">

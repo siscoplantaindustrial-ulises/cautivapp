@@ -31,14 +31,17 @@ export interface LineaRecibo {
 export interface DatosRecibo {
   _id: string;
   numero: number;
-  tipo: "pago" | "devolucion";
+  tipo: "pago" | "devolucion" | "cuenta";
   numeroOriginal: number | null;
   emitidoEn: number;
   canal: "takeaway" | "viandas" | "mesa";
   /** Table number of a table receipt (recibo-mesa). */
   mesa?: number | null;
   operacion: string;
-  medio: string;
+  /** Null on the full-bill receipt (`pagos` instead). */
+  medio: string | null;
+  /** Full-bill receipt (recibo-mesa S5): what was paid per medio, amounts only. */
+  pagos?: { medio: string; monto: number }[] | null;
   estadoPago: string;
   lineas: LineaRecibo[];
   total: number;
@@ -177,7 +180,8 @@ export function maquetar(r: DatosRecibo, c: ConfigRecibo): { ancho: number; alto
 
   // Title
   const esDevolucion = r.tipo === "devolucion";
-  centrado((esDevolucion ? t.tituloDevolucion : t.titulo).toUpperCase(), 10, true);
+  const esCuenta = r.tipo === "cuenta";
+  centrado((esDevolucion ? t.tituloDevolucion : esCuenta ? t.tituloCuenta : t.titulo).toUpperCase(), 10, true);
   centrado(rellenar(t.numero, { numero: formatearNumero(r.numero) }), 9, true);
   if (esDevolucion && r.numeroOriginal !== null) {
     y += 2;
@@ -217,7 +221,11 @@ export function maquetar(r: DatosRecibo, c: ConfigRecibo): { ancho: number; alto
   par(t.total, formatearPesos(r.total), 14, true);
   if (esDevolucion && r.montoDevuelto !== null) par(t.montoDevuelto, formatearPesos(r.montoDevuelto), 14, true);
   y += 3;
-  par(t.medio, t.medios[r.medio] ?? r.medio);
+  if (esCuenta) {
+    // recibo-mesa S5: how the bill was paid, per medio (no names, no devices).
+    linea(sanitizar(t.pagos), TAM, true);
+    for (const p of r.pagos ?? []) par(t.medios[p.medio] ?? p.medio, formatearPesos(p.monto));
+  } else if (r.medio !== null) par(t.medio, t.medios[r.medio] ?? r.medio);
   par(t.estado, t.estados[r.estadoPago] ?? r.estadoPago);
   separador();
 

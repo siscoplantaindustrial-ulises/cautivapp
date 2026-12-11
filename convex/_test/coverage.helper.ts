@@ -115,6 +115,7 @@ export const PUBLIC_LEVEL = [
   "reservasAvisos:estado",
   "takeaway:estado",
   "takeaway:seguimiento",
+  "recibos:deCuentaMesa",
   "recibos:deMiPagoMesa",
   "recibos:misDeMesa",
   "recibos:porToken",

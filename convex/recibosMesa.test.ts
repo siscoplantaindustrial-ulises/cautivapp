@@ -138,8 +138,9 @@ describe("S1 S2: what the receipt of a table payment says", () => {
   it("the waiter's full-bill payment lists every consumption, canal mesa with its number, total = what was charged", async () => {
     const s = await mesaDe10000();
     const r = await cobroDelMozo(s, { forma: "todo" });
-    const [rec, ...resto] = await recibosDe(s.f);
-    expect(resto).toEqual([]);
+    // S5: a full payment also takes the saldo to zero, so the full-bill receipt follows (own tests below).
+    const [rec, ...resto] = (await recibosDe(s.f)).sort((a, b) => a.numero - b.numero);
+    expect(resto.map((x) => x.tipo)).toEqual(["cuenta"]);
     expect(rec).toMatchObject({ numero: 1, tipo: "pago", canal: "mesa", mesa: 3, medio: "efectivo", estadoPago: "approved", total: 1000000, paymentId: r.pagoId });
     expect(rec.lineas).toEqual([
       { nombre: "Milanesa", variantes: ["Punto: Jugosa"], cantidad: 1, precioUnitario: 850000, total: 850000 },
@@ -335,7 +336,136 @@ describe("R6 S6: refunds and the retry", () => {
     const resumen = await s.f.t.mutation(internal.conciliacion.conciliar, {});
     expect(resumen.recibos).toBe(1);
     await correr(s.f);
-    expect(await recibosDe(s.f)).toHaveLength(1);
+    expect((await recibosDe(s.f)).map((x) => x.tipo).sort()).toEqual(["cuenta", "pago"]);
     expect(await pagoDe(s.f, r.pagoId)).toMatchObject({ estado: "approved", reciboId: expect.anything() });
+  });
+});
+
+type VistaCuenta = Vista & { pagos: { medio: string; monto: number }[] | null };
+const cuentas = async (f: Fixture) => (await recibosDe(f)).filter((r) => r.tipo === "cuenta");
+const cuentaDe = (s: S, quien: { qrId: string; token: string }) => s.f.t.query(qry<VistaCuenta | null>("recibos:deCuentaMesa"), quien);
+
+describe("S5: the full-bill receipt when the table balance reaches zero", () => {
+  it("one full payment issues the payment receipt and the full-bill one, same numbering, snapshot of every consumption", async () => {
+    const s = await mesaDe10000();
+    const r = await cobroDelMozo(s, { forma: "todo" });
+    const recs = (await recibosDe(s.f)).sort((a, b) => a.numero - b.numero);
+    expect(recs.map((x) => [x.numero, x.tipo])).toEqual([[1, "pago"], [2, "cuenta"]]);
+    expect(recs[1]).toMatchObject({ canal: "mesa", mesa: 3, estadoPago: "approved", total: 1000000, pagos: [{ medio: "efectivo", monto: 1000000 }] });
+    expect(recs[1].paymentId).toBeUndefined();
+    expect(recs[1].lineas).toEqual([
+      { nombre: "Milanesa", variantes: ["Punto: Jugosa"], cantidad: 1, precioUnitario: 850000, total: 850000 },
+      { nombre: "Agua", variantes: [], cantidad: 1, precioUnitario: 150000, total: 150000 },
+    ]);
+    expect((await pagoDe(s.f, r.pagoId))!.reciboId).toBe(recs[0]._id);
+  });
+
+  it("partial payments by two paths (diner request confirmed + waiter) issue it only at zero, payments grouped by medio with tip apart", async () => {
+    const s = await mesaDe10000();
+    await pedidoCobrado(s, s.ana, { forma: "monto", monto: 400000, propina: 20000 });
+    expect(await cuentas(s.f)).toEqual([]);
+    expect(await cuentaDe(s, s.ana)).toBeNull();
+    await cobroDelMozo(s, { forma: "monto", monto: 300000, medio: "transferencia" });
+    expect(await cuentas(s.f)).toEqual([]);
+    await cobroDelMozo(s, { forma: "todo", propina: 30000 });
+    const [c, ...resto] = await cuentas(s.f);
+    expect(resto).toEqual([]);
+    expect(c.numero).toBe(4);
+    expect(c.propina).toBe(50000);
+    expect(c.lineas.reduce((a, l) => a + l.total, 0)).toBe(1000000);
+    expect([...c.pagos!].sort((a, b) => a.medio.localeCompare(b.medio))).toEqual([
+      { medio: "efectivo", monto: 400000 + 20000 + 300000 + 30000 },
+      { medio: "transferencia", monto: 300000 },
+    ]);
+    expect(c.total).toBe(1000000 + 50000);
+  });
+
+  it("is idempotent: repeating the issue, the retry or a late approval never makes a second one", async () => {
+    const s = await mesaDe10000();
+    const a = await cobroDelMozo(s, { forma: "todo" });
+    await s.f.t.mutation(internal.recibos.emitirPago, { recordId: a.pagoId });
+    await s.f.t.mutation(internal.conciliacion.conciliar, {});
+    await correr(s.f);
+    expect(await cuentas(s.f)).toHaveLength(1);
+    // A late payment over an already paid table (saldo below zero) does not issue another one.
+    await s.f.t.run(async (ctx) => {
+      const p = (await ctx.db.get(a.pagoId))!;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropped on purpose: the copy is a new payment without receipt
+      const { _id, _creationTime, reciboId, ...copia } = p;
+      const id = await ctx.db.insert("payments", { ...copia, idempotencyKey: "tarde-1", creadoEn: p.creadoEn + 1 });
+      await ctx.scheduler.runAfter(0, internal.recibos.emitirPago, { recordId: id });
+    });
+    await correr(s.f);
+    expect(await cuentas(s.f)).toHaveLength(1);
+  });
+
+  it("S6: when the issue failed, the reconciliation issues the payment receipt and the full-bill one", async () => {
+    const s = await mesaDe10000();
+    const r = await s.f.t.mutation(api.pedirPago, { ...s.ana, clave: clave(), medio: "efectivo", forma: "todo" });
+    await s.f.as("mozo").mutation(api.confirmar, { pagoId: r.pagoId });
+    expect(await recibosDe(s.f)).toEqual([]);
+    await s.f.t.mutation(internal.conciliacion.conciliar, {});
+    await correr(s.f);
+    expect((await recibosDe(s.f)).map((x) => x.tipo).sort()).toEqual(["cuenta", "pago"]);
+  });
+
+  it("R5: a price change after the balance reached zero does not alter it", async () => {
+    const s = await mesaDe10000();
+    await cobroDelMozo(s, { forma: "todo" });
+    const antes = (await cuentas(s.f))[0];
+    await s.f.t.run(async (ctx) => {
+      for (const p of await ctx.db.query("products").collect()) await ctx.db.patch(p._id, { precio: p.precio * 2 });
+    });
+    await s.f.t.mutation(internal.conciliacion.conciliar, {});
+    await correr(s.f);
+    expect(await cuentas(s.f)).toEqual([antes]);
+  });
+
+  it("shows promo and discount rows data and no who-paid: lines − promo − descuento + propina = total", async () => {
+    const s = await mesaDe10000();
+    await s.f.t.run(async (ctx) => {
+      const promoId = await ctx.db.insert("promos", { nombre: "Agua gratis", tipo: "monto", valor: 150000, alcance: "producto", vigenciaDesde: "2026-01-01", vigenciaHasta: "2027-01-01", dias: [], horaDesde: "00:00", horaHasta: "23:59", usosUsados: 0, estado: "activa", creadoPor: s.f.users.dueno, creadoEn: 1, actualizadoPor: s.f.users.dueno, actualizadoEn: 1 });
+      await ctx.db.patch(s.itemAgua, { promo: { promoId, nombre: "Agua gratis", tipo: "monto", valor: 150000, descuentoPorUnidad: [150000], descuentoTotal: 150000, unidadesBonificadas: 1 } });
+    });
+    await cobroDelMozo(s, { forma: "todo", propina: 10000 });
+    const c = (await cuentas(s.f))[0];
+    expect(c).toMatchObject({ promo: 150000, propina: 10000, total: 860000 });
+    expect(c.lineas.reduce((a, l) => a + l.total, 0) - c.promo! + c.propina!).toBe(c.total);
+  });
+
+  it("every device of the session reads it, with no payer data; another table, no access or a stranger → null", async () => {
+    const s = await mesaDe10000();
+    await pedidoCobrado(s, s.ana, { forma: "todo" });
+    const deAna = (await cuentaDe(s, s.ana))!;
+    expect(deAna).toMatchObject({ tipo: "cuenta", mesa: 3, total: 1000000, pagos: [{ medio: "efectivo", monto: 1000000 }] });
+    expect(await cuentaDe(s, s.beto)).toEqual(deAna);
+    expect(deAna).not.toHaveProperty("paymentId");
+    expect(deAna).not.toHaveProperty("sessionId");
+    expect(JSON.stringify(deAna)).not.toContain("dispositivo");
+    expect(await cuentaDe(s, s.carla)).toBeNull();
+    expect(await cuentaDe(s, { qrId: s.ana.qrId, token: "token-que-no-existe" })).toBeNull();
+    expect(await cuentaDe(s, { qrId: s.carla.qrId, token: s.ana.token })).toBeNull();
+  });
+
+  it("staff with payments.register reprints it by session; a waiter charge with no diner request still issues it", async () => {
+    const s = await mesaDe10000();
+    await cobroDelMozo(s, { forma: "todo" });
+    const rep = await s.f.as("dueno").query(qry<VistaCuenta[]>("recibos:delaCuenta"), { sessionId: s.sessionId });
+    expect(rep).toHaveLength(1);
+    expect(rep[0]).toMatchObject({ tipo: "cuenta", mesa: 3 });
+    expect((await cuentaDe(s, s.beto))!.numero).toBe(rep[0].numero);
+  });
+
+  it("refund rule: the full-bill receipt is immutable; a refund reopening the balance and paying it again issues no second one", async () => {
+    const s = await mesaDe10000();
+    const a = await cobroDelMozo(s, { forma: "todo" });
+    const antes = (await cuentas(s.f))[0];
+    const rf = await s.f.t.run((ctx) =>
+      ctx.db.insert("refunds", { paymentId: a.pagoId, monto: 1000000, motivo: "x", estado: "approved", idempotencyKey: "k-cuenta", registradoPor: s.f.users.dueno, creadoEn: 1, actualizadoEn: 1 }),
+    );
+    await s.f.t.mutation(internal.recibos.emitirDevolucion, { recordId: rf });
+    expect(await cuentas(s.f)).toEqual([antes]);
+    await cobroDelMozo(s, { forma: "todo" });
+    expect(await cuentas(s.f)).toEqual([antes]);
   });
 });

@@ -195,6 +195,49 @@ describe("table receipt (recibo-mesa)", () => {
     for (const x of [textos.promo, textos.descuento, textos.pagadoAntes, textos.propina]) expect(todo(pago)).not.toContain(x);
   });
 
+  describe("full-bill receipt (S5)", () => {
+    const cuenta: DatosRecibo = {
+      ...mesa,
+      tipo: "cuenta",
+      medio: null,
+      pagos: [
+        { medio: "efectivo", monto: 1000000 },
+        { medio: "mercadopago", monto: 770000 },
+      ],
+      propina: 120000,
+      total: 1770000,
+    };
+
+    it("says it is the full bill, keeps the S1 layout (canal Mesa N, lines, total) and no single Medio row", () => {
+      const f = filas(cuenta);
+      expect(f).toContain(textos.tituloCuenta.toUpperCase());
+      expect(f).not.toContain(textos.titulo.toUpperCase());
+      expect(f).toContain("Mesa 5");
+      expect(f.some((x) => x.includes("1 x Ravioles"))).toBe(true);
+      expect(f).not.toContain(textos.medio);
+    });
+
+    it("lists the payments per medio after the total: amounts only", () => {
+      const f = filas(cuenta);
+      expect(f.indexOf(textos.pagos)).toBeGreaterThan(f.indexOf(textos.total));
+      expect(f.indexOf(textos.medios.efectivo)).toBeGreaterThan(f.indexOf(textos.pagos));
+      expect(f.indexOf(textos.medios.mercadopago)).toBeGreaterThan(f.indexOf(textos.medios.efectivo));
+      const t = todo(cuenta);
+      expect(t).toContain("$ 10.000");
+      expect(t).toContain("$ 7.700");
+      expect(t).toContain(textos.propina);
+    });
+
+    it("builds the PDF", async () => {
+      expect((await PDFDocument.load(await construirPdf(cuenta, base))).getPageCount()).toBe(1);
+    });
+
+    it("a payment receipt prints no Pagos block", () => {
+      expect(todo(mesa)).not.toContain(textos.pagos);
+      expect(todo(mesa)).toContain(textos.titulo.toUpperCase());
+    });
+  });
+
   it("builds the PDF of a table receipt", async () => {
     const doc = await PDFDocument.load(await construirPdf(mesa, base));
     expect(doc.getPageCount()).toBe(1);

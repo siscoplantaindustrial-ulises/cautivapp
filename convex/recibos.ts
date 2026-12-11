@@ -1,7 +1,8 @@
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { accessError } from "./_lib/errors";
-import { emitirReciboDevolucion, emitirReciboPago, vistasRecibos } from "./_lib/recibos";
+import { emitirReciboCuenta, emitirReciboDevolucion, emitirReciboPago, vistasRecibos } from "./_lib/recibos";
+import { ESTADOS_CON_RECIBO } from "./_lib/recibos";
 import { sesionDelAcceso } from "./_lib/mesas";
 import { authQuery, customerQuery, internalRecordMutation, publicQuery } from "./_lib/wrappers";
 
@@ -15,7 +16,10 @@ import { authQuery, customerQuery, internalRecordMutation, publicQuery } from ".
 export const emitirPago = internalRecordMutation({
   table: "payments",
   handler: async (ctx): Promise<void> => {
-    await emitirReciboPago(ctx, (ctx.record as Doc<"payments">)._id);
+    const pago = ctx.record as Doc<"payments">;
+    await emitirReciboPago(ctx, pago._id);
+    // recibo-mesa S5: a settled table payment may have taken the saldo to zero; also re-run by the retry of a payment without receipt.
+    if (pago.sessionId !== undefined && ESTADOS_CON_RECIBO.includes(pago.estado)) await emitirReciboCuenta(ctx, pago.sessionId, pago.orderId);
   },
 });
 
@@ -58,6 +62,30 @@ export const deMiPagoMesa = publicQuery({
     const p = await ctx.db.get(pagoId);
     if (p === null || p.sessionId !== r.sesion._id || p.accesoId !== r.acceso._id) return null;
     return vistasRecibos(ctx, await ctx.db.query("recibos").withIndex("by_payment", (q) => q.eq("paymentId", p._id)).collect());
+  },
+});
+
+/**
+ * recibo-mesa S5 (L3): the full-bill receipt of the session, for ANY device with valid access to it (the bill is visible to all
+ * the table; it shows no payer, only the payment medios). Another table, no access or a bad token → null; also null until issued.
+ */
+export const deCuentaMesa = publicQuery({
+  args: { qrId: v.string(), token: v.string() },
+  handler: async (ctx, args) => {
+    const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
+    if (r === null) return null;
+    const fila = await ctx.db.query("recibos").withIndex("by_session", (q) => q.eq("sessionId", r.sesion._id)).first();
+    return fila === null ? null : (await vistasRecibos(ctx, [fila]))[0];
+  },
+});
+
+/** recibo-mesa S5: staff reprint of the full-bill receipt, by session. */
+export const delaCuenta = authQuery({
+  args: { sessionId: v.id("tableSessions") },
+  permission: "payments.register",
+  handler: async (ctx, { sessionId }) => {
+    if ((await ctx.db.get(sessionId)) === null) throw accessError("NOT_FOUND");
+    return vistasRecibos(ctx, await ctx.db.query("recibos").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).collect());
   },
 });
 

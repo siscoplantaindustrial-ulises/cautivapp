@@ -51,5 +51,5 @@ export function BotonRecibo({ recibo, config, etiqueta }: { recibo: DatosRecibo;
 /** "Recibo N° 000123" / "Devolución · recibo N° 000124". */
 export function rotuloRecibo(recibo: DatosRecibo, config: ConfigRecibo): string {
   const ui = config.textos.ui;
-  return rellenar(recibo.tipo === "devolucion" ? ui.devolucion : ui.recibo, { numero: String(recibo.numero).padStart(6, "0") });
+  return rellenar(recibo.tipo === "devolucion" ? ui.devolucion : recibo.tipo === "cuenta" ? ui.cuenta : ui.recibo, { numero: String(recibo.numero).padStart(6, "0") });
 }

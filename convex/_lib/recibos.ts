@@ -2,7 +2,9 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
 import { itemsDelPedido, subtotalConPromo } from "./pedidos";
-import { datosReciboMesa } from "./recibosMesa";
+import { cuentaConPedidos } from "./cuenta";
+import { pagosDeSesion } from "./pagosSesion";
+import { datosReciboMesa, lineasDeTodo } from "./recibosMesa";
 
 /**
  * recibo-pdf (docs/features/recibo-pdf.md): immutable internal receipts, one per settled
@@ -114,6 +116,54 @@ export async function emitirReciboPago(ctx: MutationCtx, paymentId: Id<"payments
 }
 
 /**
+ * recibo-mesa S5: issues (once per session, ever) the full-bill receipt when the saldo of the table is zero, whichever way it
+ * got there (it runs after every settled table payment, so Mercado Pago, waiter and manual all reach it). Snapshot of every
+ * consumption at its price (R5), promo/descuento, and what was paid per medio (amounts only, cuenta-en-vivo R3). It stays
+ * immutable: a later refund that reopens the balance is covered by the refund receipts (R6), and paying it again issues no
+ * second full-bill receipt. `orderId` anchors it (the receipt has no payment of its own). Returns it, or null while there is a saldo.
+ */
+export async function emitirReciboCuenta(ctx: MutationCtx, sessionId: Id<"tableSessions">, orderId: Id<"orders">): Promise<Doc<"recibos"> | null> {
+  const previo = await ctx.db.query("recibos").withIndex("by_session", (q) => q.eq("sessionId", sessionId)).first();
+  if (previo !== null) return previo;
+  const sesion = await ctx.db.get(sessionId);
+  const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);
+  if (mesa === null) return null;
+  const { cuenta } = await cuentaConPedidos(ctx.db, sessionId);
+  // `saldo` also subtracts money still in process: only what was received counts here.
+  if (cuenta.pagado <= 0 || cuenta.saldo + cuenta.enProceso > 0) return null;
+  const porMedio = new Map<Doc<"payments">["medio"], number>();
+  let propina = 0;
+  for (const p of await pagosDeSesion(ctx.db, sessionId)) {
+    if (!COBRADOS.includes(p.estado)) continue;
+    let neto = p.monto + (p.propina ?? 0);
+    for (const r of await ctx.db.query("refunds").withIndex("by_payment", (q) => q.eq("paymentId", p._id)).collect()) if (r.estado !== "rejected") neto -= r.monto;
+    propina += p.propina ?? 0;
+    porMedio.set(p.medio, (porMedio.get(p.medio) ?? 0) + neto);
+  }
+  const pagos = [...porMedio].filter(([, monto]) => monto !== 0).map(([medio, monto]) => ({ medio, monto }));
+  const { lineas, promo, descuento } = await lineasDeTodo(ctx.db, sessionId);
+  const numero = await siguienteNumero(ctx);
+  const id = await ctx.db.insert("recibos", {
+    numero,
+    tipo: "cuenta",
+    sessionId,
+    orderId,
+    emitidoEn: Date.now(),
+    canal: "mesa",
+    mesa: mesa.numero,
+    operacion: String(numero),
+    estadoPago: "approved",
+    pagos,
+    lineas,
+    total: pagos.reduce((a, p) => a + p.monto, 0),
+    ...(propina > 0 ? { propina } : {}),
+    ...(descuento > 0 ? { descuento } : {}),
+    ...(promo > 0 ? { promo } : {}),
+  });
+  return (await ctx.db.get(id))!;
+}
+
+/**
  * S10: issues (once) the receipt of an approved refund. It references the receipt of the payment
  * (issued first if it was still missing) and copies its lines; the original is never touched.
  */
@@ -166,7 +216,8 @@ export function vistaRecibo(r: Doc<"recibos">, numeroOriginal: number | null = n
     canal: r.canal,
     mesa: r.mesa ?? null,
     operacion: r.operacion,
-    medio: r.medio,
+    medio: r.medio ?? null,
+    pagos: r.pagos ?? null,
     estadoPago: r.estadoPago,
     lineas: r.lineas,
     total: r.total,
