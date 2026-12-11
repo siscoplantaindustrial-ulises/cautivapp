@@ -9,16 +9,16 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
 - S2. Panel form. Owner (L2): "Formulario de promos del panel (nombre del tipo + vista previa de la foto)". Both the 2x1 type name in the selector and the "Así quedarían los precios" preview must say what the promo does.
 - S3. Preview format. Owner (L2) picked the phrase format: "Frases: 'Pide 1 → paga $14.000 (sin promo todavía)' / 'Pide 2 → paga $14.000 en vez de $28.000: la 2.ª sale gratis'". Not chosen: "Tabla: Cantidad | Precio normal | Paga | Ahorra".
 - S4. Waiter comanda. Owner (L2): "Comanda del mozo al cargar (ej. '2x1: la 2.ª sale gratis')".
-- S5. Bills. Owner (L2): "Cuenta del mozo y del comensal (línea 'Promo 2x1 −$14.000')".
+- S5. Bills. Owner (L2): "Cuenta del mozo y del comensal (línea 'Promo 2x1 −$14.000')". Owner (L5): "las demas promos tambien llevan su propia linea": percent and amount promos also get their own discount line in the waiter and diner bill (overrides promos S12 for every promo type).
 - S6. Diner Hoy. Owner (L2): "Sección Hoy del comensal".
-- S7. Out of scope: any change to how 2x1 prices are computed (`odd/tasks/promos.md` S6, L3c) or to the percent and amount promo types.
+- S7. Out of scope: any change to how promo prices are computed (`odd/tasks/promos.md` S6, L3c). Percent and amount promos change only in the bill line (S5, L5).
 
 ## Tasks
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S1-S3 | Panel: 2x1 type label and the "Así quedarían los precios" preview in phrases (S3), keeping the existing preview for percent and amount. Update `components/promos-panel/promos-panel.test.tsx`. Surfaces: `components/promos-panel/`, `convex/_lib/promos.ts` (only `vistaPrevia` if it needs the data), `bars/la-cautiva/copy.ts`. gentle-ai-worker. Risk: none | e9afe9a (selector-only key `tiposSelector`; list line keeps the short "2x1", see L4) |
-| T2 | S4-S6 | Staff and diner surfaces: the comanda hint when a product being loaded has an active 2x1 (S4), the bill line in the waiter and diner bill (S5), and the 2x1 wording in Hoy (S6). Surfaces: the comanda, cuenta and Hoy components (`components/promos/`, the waiter comanda and bill components), `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: item 3 if it changes shared bill rendering used by pago-por-items | — |
+| T2 | S4-S6 | Staff and diner surfaces: the comanda hint when a product being loaded has an active 2x1 (S4), the bill line in the waiter and diner bill for every promo type (S5, L5), and the 2x1 wording in Hoy (S6). Surfaces: the comanda, cuenta and Hoy components (`components/promos/`, the waiter comanda and bill components), `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: item 3 if it changes shared bill rendering used by pago-por-items | — |
 | T3 | S1-S7 | Docs: `docs/features/promos.md` (copy and what the diner now sees in the bill), `docs/guia-de-uso.md` if it describes promos. gentle-ai-worker | — |
 
 ## Log
@@ -33,3 +33,4 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
   - (b) The preview shows 1 and 2 units (S3), using the real menu price of each affected product, like today's preview.
   - (c) Amounts use the existing money format of the app (`$ 14.000`); the owner's examples are wording, not number formatting.
 - L4. T1 done (feature/promos-2x1-claro, e9afe9a). Agent decision: the selector shows "2x1 (la 2.ª sale gratis)" through a new `tiposSelector` copy key; `tipos.dosPorUno` stays "2x1" so the promo list line (`{tipo} · 2x1`) does not repeat it. New keys in `bars/types.ts` (`PromosPanelCopy`). Evidence: `npx vitest run components/promos-panel`: RED 2 failed, then GREEN 18 passed; eslint clean; tsc only reports pre-existing missing Next `LayoutProps`/`PageProps` types in `app/**`.
+- L5. Owner (session 2), verbatim: "avanza con la T2, y las demas promos tambien llevan su propia linea". Answers L3a: every promo type (2x1, percent, amount) gets its own discount line in the waiter and diner bill. S5, S7 and T2 updated.
