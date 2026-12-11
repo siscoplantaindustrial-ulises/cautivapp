@@ -43,8 +43,8 @@ Rama: `feature/recibo-mesa` (desde `origin/main` 6ddaf5c). Spec madre: `docs/fea
 
 | ID | Specs | Ruta | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S2, S3, S4 (backend), S6 (reintento) | writer · Risk: item 2 (acceso al recibo por celular) | — |
-| T2 | S1, S2, S4, S6 (pantalla del comensal + PDF) | writer | — |
+| T1 | S1, S2, S3, S4 (backend), S6 (reintento) | writer · Risk: item 2 (acceso al recibo por celular) | d455b1d (hecho) |
+| T2 | S1, S2, S4, S6 (pantalla del comensal + PDF) | writer | a49f35b (hecho) |
 | T3 | S5 | writer | — |
 | T4 | docs: recibo-pdf §15, roadmap-v2 V2-02, features README | writer | — |
 
@@ -67,4 +67,11 @@ Rama: `feature/recibo-mesa` (desde `origin/main` 6ddaf5c). Spec madre: `docs/fea
   - En los pagos por ítems o por persona, los importes van netos y sin fila de descuento, porque los descuentos no se reparten entre los pagos.
   - Verificación T1: `npx vitest run convex` 94 archivos, 2337 tests OK; `npm run lint` 0 errores.
   - `npm run typecheck` falla en `components/recibos/lista-recibos.tsx:62`, porque `DatosRecibo.canal` no admite "mesa". Lo corrige T2.
+- **L6** (agente, T2): el PDF imprime "Mesa N" y, solo cuando existen, las filas Promo, Descuento, "Pagado antes" y Propina.
+  - En `/mesa` ("Mi mesa"), tarjeta `PagarMesa`: después de un pago aprobado por MP o cobrado por el mozo a pedido del celular, aparece "Tu recibo" con "Descargar recibo". Si el recibo todavía no se emitió, se ve un estado de espera.
+  - "Tus recibos de esta mesa" lista los recibos de este celular en la sesión.
+  - Checks: `npm test` 175 archivos, 3253 tests OK; `npm run typecheck` OK; `npm run lint` 0 errores. Spot check del coordinador: typecheck OK, `vitest lib/recibos` 29 OK.
+  - Riesgo: `PagarMesa` importa `laCautiva` directo, como ya hacía con `TEXTOS_PAGO_MESA`. No hay test de componente de `PagarMesa`.
+  - El tramo de commits ya pasa las ~400 líneas (831 en T1 + T2): al publicar, separar en PRs encadenados, uno por tarea.
+- **L7** (11/12/2026, pausa): el usuario reinicia la PC. Retomar en T3 (S5, recibo de cuenta completa), después T4 (docs) y al final el verificador independiente (Risk item 2) y la prueba del dueño en celulares.
 - **L4** (agente): la rama sale de `origin/main`. Los cambios ajenos que estaban en el árbol (README.md y docs/solucion-de-problemas.md en staging, docs/roadmap-v2.md sin stagear) se trajeron con stash/pop y no entran en los commits de esta feature.
