@@ -17,7 +17,7 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
 
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1-S3 | Panel: 2x1 type label and the "Así quedarían los precios" preview in phrases (S3), keeping the existing preview for percent and amount. Update `components/promos-panel/promos-panel.test.tsx`. Surfaces: `components/promos-panel/`, `convex/_lib/promos.ts` (only `vistaPrevia` if it needs the data), `bars/la-cautiva/copy.ts`. gentle-ai-worker. Risk: none | — |
+| T1 | S1-S3 | Panel: 2x1 type label and the "Así quedarían los precios" preview in phrases (S3), keeping the existing preview for percent and amount. Update `components/promos-panel/promos-panel.test.tsx`. Surfaces: `components/promos-panel/`, `convex/_lib/promos.ts` (only `vistaPrevia` if it needs the data), `bars/la-cautiva/copy.ts`. gentle-ai-worker. Risk: none | e9afe9a (selector-only key `tiposSelector`; list line keeps the short "2x1", see L4) |
 | T2 | S4-S6 | Staff and diner surfaces: the comanda hint when a product being loaded has an active 2x1 (S4), the bill line in the waiter and diner bill (S5), and the 2x1 wording in Hoy (S6). Surfaces: the comanda, cuenta and Hoy components (`components/promos/`, the waiter comanda and bill components), `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: item 3 if it changes shared bill rendering used by pago-por-items | — |
 | T3 | S1-S7 | Docs: `docs/features/promos.md` (copy and what the diner now sees in the bill), `docs/guia-de-uso.md` if it describes promos. gentle-ai-worker | — |
 
@@ -32,3 +32,4 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
   - (a) S5 overrides promos S12 ("no per-item display in the diner's bill") for 2x1 only. Percent and amount promos keep their current display. Open question for the owner: should they get the same line?
   - (b) The preview shows 1 and 2 units (S3), using the real menu price of each affected product, like today's preview.
   - (c) Amounts use the existing money format of the app (`$ 14.000`); the owner's examples are wording, not number formatting.
+- L4. T1 done (feature/promos-2x1-claro, e9afe9a). Agent decision: the selector shows "2x1 (la 2.ª sale gratis)" through a new `tiposSelector` copy key; `tipos.dosPorUno` stays "2x1" so the promo list line (`{tipo} · 2x1`) does not repeat it. New keys in `bars/types.ts` (`PromosPanelCopy`). Evidence: `npx vitest run components/promos-panel`: RED 2 failed, then GREEN 18 passed; eslint clean; tsc only reports pre-existing missing Next `LayoutProps`/`PageProps` types in `app/**`.
