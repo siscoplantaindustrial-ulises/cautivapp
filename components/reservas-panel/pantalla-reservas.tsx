@@ -9,8 +9,10 @@ import { useAhora } from "@/lib/viandas/ahora";
 import { Agenda } from "./agenda";
 import { ConfiguracionReservas } from "./configuracion";
 import { FormularioReserva } from "./formulario-reserva";
+import { mesDelBar } from "./mes";
+import { MesPanel } from "./mes-panel";
 
-type Pestana = "agenda" | "nueva" | "configuracion";
+type Pestana = "agenda" | "mes" | "nueva" | "configuracion";
 
 /** `/panel/reservas`: agenda del día, reserva telefónica y horario (`reservations.manage`). */
 export function PantallaReservas({
@@ -36,13 +38,14 @@ export function PantallaReservas({
   if (fecha === null) return null;
   const opciones: { clave: Pestana; texto: string }[] = [
     { clave: "agenda", texto: t.pestanas.agenda },
+    { clave: "mes", texto: t.pestanas.mes },
     { clave: "nueva", texto: t.pestanas.nueva },
     { clave: "configuracion", texto: t.pestanas.configuracion },
   ];
   return (
     <div className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
       <h1 className="cartel text-4xl">{t.titulo}</h1>
-      <div role="tablist" aria-label={t.pestanas.etiqueta} className="grid grid-cols-3 gap-2">
+      <div role="tablist" aria-label={t.pestanas.etiqueta} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {opciones.map((o) => (
           <button
             key={o.clave}
@@ -59,6 +62,16 @@ export function PantallaReservas({
         ))}
       </div>
       {pestana === "agenda" && <Agenda fecha={fecha} onFecha={setFecha} zonaHoraria={zonaHoraria} t={t} mensajes={mensajes} />}
+      {pestana === "mes" && ahora !== null && (
+        <MesPanel
+          mesInicial={mesDelBar(ahora, zonaHoraria)}
+          t={t}
+          onDia={(f) => {
+            setFecha(f);
+            setPestana("agenda");
+          }}
+        />
+      )}
       {pestana === "nueva" && <FormularioReserva fechaInicial={fecha} t={t} mensajes={mensajes} />}
       {pestana === "configuracion" && <ConfiguracionReservas t={t} mensajes={mensajes} />}
     </div>

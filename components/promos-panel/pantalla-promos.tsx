@@ -11,7 +11,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { EstadoPromo } from "@/convex/_lib/promos";
 import { accionesDeEstado, agruparPorEstado, sePuedeEditar } from "@/lib/promos-panel/formulario";
-import { etiquetaDias, etiquetaValorPromo, usosTexto } from "@/lib/promos-panel/etiquetas";
+import { etiquetaDias, etiquetaListaPromo, usosTexto } from "@/lib/promos-panel/etiquetas";
 import { FormularioPromo } from "./formulario-promo";
 
 type Textos = BarCopy["promosPanel"];
@@ -102,7 +102,7 @@ function FilaPromo({ p, t, mensajes, onEditar }: { p: PromoFila; t: Textos; mens
         <span className={p.estado === "activa" ? insigniaAcento : insignia}>{t.estados[p.estado]}</span>
       </div>
       <p className="font-sans text-xl font-bold tabular-nums">
-        {t.tipos[p.tipo]} · {etiquetaValorPromo(p.tipo, p.valor)}
+        {etiquetaListaPromo(t.tipos, t.libre.porPersona, p.tipo, p.valor)}
       </p>
       <dl className="grid gap-1 text-sm break-words text-text-muted">
         <div>{cubre}</div>
@@ -110,7 +110,7 @@ function FilaPromo({ p, t, mensajes, onEditar }: { p: PromoFila; t: Textos; mens
         <div>
           {etiquetaDias(p.dias, t.dias)} · {rellenar(t.horario, { desde: p.horaDesde, hasta: p.horaHasta })}
         </div>
-        <div data-testid="usos-promo">{usosTexto(p.usosUsados, p.limiteUsos, t.usosConTope, t.usosSinTope)}</div>
+        {p.tipo !== "libre" && <div data-testid="usos-promo">{usosTexto(p.usosUsados, p.limiteUsos, t.usosConTope, t.usosSinTope)}</div>}
       </dl>
       <AccionesPromo
         estado={p.estado as EstadoPromo}

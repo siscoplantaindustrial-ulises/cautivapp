@@ -3,6 +3,7 @@ import { tarjeta } from "@/components/acceso/estilos";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { vistaCuenta, vistaPorPersona } from "@/lib/cuenta/cuenta";
+import { LibreEnCuenta } from "@/components/cuenta/etiqueta-libre";
 import { EtiquetaPromo } from "@/components/promos-panel/etiqueta-promo";
 import { CuentaPorPersona, type AccionesCuentaPorPersona } from "@/components/cuenta/cuenta-por-persona";
 
@@ -22,6 +23,13 @@ function promosPorItem(c: Cuenta) {
   return out;
 }
 
+/** promo-libre: la libre de cada ítem (la del cobro y la de «por la libre») por id de ítem, para la vista agrupada. */
+function libresPorItem(c: Cuenta) {
+  const out: Record<string, { rol: "cobro" | "porLaLibre"; precioUnitario: number }> = {};
+  for (const i of c.items) if (!i.anulado && i.itemId !== undefined && i.promoLibre !== undefined) out[i.itemId] = { rol: i.promoLibre.rol, precioUnitario: i.precioUnitario };
+  return out;
+}
+
 /** cuenta-en-vivo S1 S2 S12: la cuenta de la mesa como ticket. Sin datos de quién pagó (R3). */
 export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta; /** promos RF2: solo el personal pasa el texto de la etiqueta; el comensal no (S12). */ textoPromo?: string; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
   const v = vistaCuenta(cuenta);
@@ -37,7 +45,7 @@ export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta;
       ) : (
         <>
           {porPersona ? (
-            <CuentaPorPersona vista={porPersona} acciones={acciones} promos={promos} textoPromo={textoPromo} />
+            <CuentaPorPersona vista={porPersona} acciones={acciones} promos={promos} textoPromo={textoPromo} libres={libresPorItem(cuenta)} />
           ) : (
           <ul className="flex flex-col gap-3">
             {cuenta.items.map((i, n) => (
@@ -54,6 +62,7 @@ export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta;
                     <span className="text-sm font-semibold text-success">{t.conDescuento(formatearPesos(v.items[n].descuento))}</span>
                   )}
                   {!i.anulado && <EtiquetaPromo promo={i.promo} texto={textoPromo} />}
+                  {!i.anulado && <LibreEnCuenta libre={i.promoLibre} precioUnitario={i.precioUnitario} />}
                   {!i.anulado && i.pagado && <span className="text-sm font-semibold text-success">✓ {t.pagado}</span>}
                   {!i.anulado && !i.pagado && i.enProceso && <span className="text-sm font-semibold text-text-muted">{t.enProceso}</span>}
                 </div>
@@ -66,6 +75,16 @@ export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta;
               </li>
             ))}
           </ul>
+          )}
+          {cuenta.promos !== undefined && (
+            // promos-2x1-claro S5 L5: una línea por promo; explica parte de «Descuentos», no cambia ningún total.
+            <ul aria-label={t.promosAplicadas} className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3 text-sm font-semibold text-success">
+              {cuenta.promos.map((p, n) => (
+                <li key={n} data-testid="linea-promo">
+                  {p.tipo === "dosPorUno" ? t.lineas.promo2x1(formatearPesos(p.descuento)) : t.lineas.promo(p.nombre, formatearPesos(p.descuento))}
+                </li>
+              ))}
+            </ul>
           )}
           <dl className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3">
             <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />

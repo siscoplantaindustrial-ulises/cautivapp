@@ -24,10 +24,24 @@ export interface ItemComanda {
   notas: string;
   /** S2: who the item goes to; none = "de la mesa". */
   persona?: PersonaDeItem;
+  /** promo-libre S2: the waiter marked it "va por la libre" (off by default: absent). */
+  porLaLibre?: boolean;
+}
+
+/** promo-libre L3b: the libre loaded for `cantidad` people (`precio` per person, in cents, is shown only). */
+export interface LibreComanda {
+  id: string;
+  promoId: string;
+  nombre: string;
+  precio: number;
+  cantidad: number;
+  persona?: PersonaDeItem;
 }
 
 export interface Comanda {
   items: ItemComanda[];
+  /** promo-libre: the libre items of the comanda (absent when none). */
+  libres?: LibreComanda[];
   /** The send key while a send is unconfirmed; null when the comanda can still change. */
   clave: string | null;
 }
@@ -45,7 +59,7 @@ export const nuevaClave = () => aleatorioHex(16);
 const clavePersona = (p: PersonaDeItem | undefined) => (p === undefined ? "" : (p.id ?? p.nombre.trim().toLowerCase()));
 
 const mismaLinea = (a: Omit<ItemComanda, "id">, b: Omit<ItemComanda, "id">) =>
-  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim() && clavePersona(a.persona) === clavePersona(b.persona);
+  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim() && clavePersona(a.persona) === clavePersona(b.persona) && (a.porLaLibre === true) === (b.porLaLibre === true);
 
 const bloqueada = (c: Comanda) => c.clave !== null;
 
@@ -98,7 +112,7 @@ export function cargaDelEnvio(c: Comanda) {
   return c.items.map((i) => {
     const notas = i.notas.trim();
     const persona = i.persona === undefined ? {} : { persona: i.persona.id !== undefined ? { id: i.persona.id } : { nombre: i.persona.nombre } };
-    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }), ...persona };
+    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }), ...(i.porLaLibre === true ? { porLaLibre: true } : {}), ...persona };
   });
 }
 

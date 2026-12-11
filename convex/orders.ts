@@ -8,7 +8,7 @@ import { asegurarSesionAbierta, MESAS_MSG } from "./_lib/mesas";
 import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
-import { aplicarPromosMesa, liberarPromosDeItems } from "./_lib/promosPedido";
+import { LIBRE_MSG, asegurarLibreAnulable, cargaLibre, libreDeItem, liberarPromosDeItems, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
 import {
   ADMITE_ITEMS,
   AGREGAR_MSG,
@@ -58,19 +58,32 @@ export const crear = authMutation({
   },
 });
 
-/** RF2: more items on an open mesa order, validated like a new order; all or nothing. */
+/**
+ * RF2: more items on an open mesa order, validated like a new order; all or nothing. promo-libre (ADR-013): `libres` loads the
+ * libre item and an item with `porLaLibre` goes out at $0 under a libre of the table's session.
+ */
 export const agregarItems = authMutation({
-  args: { orderId: v.id("orders"), items: v.array(itemInput) },
+  args: { orderId: v.id("orders"), items: v.array(v.object({ ...itemInput.fields, ...marcaPorLaLibre })), libres: v.optional(v.array(cargaLibre)) },
   permission: "orders.create",
   handler: async (ctx, args) => {
     const order = await getOrder(ctx, args.orderId);
     if (order.canal !== "mesa") throw accessError("CONFLICT", AGREGAR_MSG.soloMesa);
     if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
     const ahora = Date.now();
-    const armados = await rutearItems(ctx, await armarItems(ctx, args.items, ahora));
-    // promos S5: an order of a table session is the mesa channel; one without a session never gets promos.
-    const items = order.sessionId === undefined ? armados : await aplicarPromosMesa(ctx, order.sessionId, armados, ahora);
-    for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true });
+    const libres = args.libres ?? [];
+    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
+    const armados = libres.length > 0 && entradas.length === 0 ? [] : await rutearItems(ctx, await armarItems(ctx, entradas, ahora));
+    // promos S5: an order of a table session is the mesa channel; one without a session never gets promos (nor a libre).
+    let items = armados;
+    let itemsLibre: typeof armados = [];
+    if (order.sessionId === undefined) {
+      if (libres.length > 0 || args.items.some((i) => i.porLaLibre === true)) throw accessError("CONFLICT", LIBRE_MSG.sinLibre);
+    } else {
+      const carga = await prepararCargaMesa(ctx, order.sessionId, armados, args.items.map((i) => i.porLaLibre === true), libres, ahora);
+      items = carga.items;
+      itemsLibre = carga.libres;
+    }
+    for (const item of [...items, ...itemsLibre]) await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true });
     return null;
   },
 });
@@ -195,6 +208,7 @@ export const obtener = authQuery({
       estadoPreparacion: i.estadoPreparacion,
       anulado: i.anulado,
       motivoAnulacion: i.motivoAnulacion ?? null,
+      ...(i.libre === undefined ? {} : { libre: libreDeItem(i) }),
     });
     if (!conMontos) return { ...base, items: items.map(itemSinMontos) };
     const { cobrado, devuelto } = await cobrosDelPedido(ctx, order._id);
@@ -277,6 +291,7 @@ export const anularItem = authMutation({
     await asegurarSesionAbierta(ctx.db, order);
     if (item.anulado || order.estado === "cancelado") throw accessError("INVALID_TRANSITION");
     if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
+    await asegurarLibreAnulable(ctx, [item]);
     await anularItemVivo(ctx, order, item, motivo);
     return null;
   },
@@ -295,6 +310,7 @@ export const cancelar = authMutation({
     for (const item of vivos) {
       if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
     }
+    await asegurarLibreAnulable(ctx, vivos);
     for (const item of vivos) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
     await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
     await liberarPromosDeItems(ctx, vivos);

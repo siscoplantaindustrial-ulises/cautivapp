@@ -44,6 +44,7 @@ export const MENSAJES_RESERVA = {
   nombre: "Ingresá un nombre de 2 a 60 caracteres.",
   telefono: "Ingresá un teléfono argentino válido, con código de área.",
   fecha: "Elegí una fecha válida.",
+  mes: "Elegí un mes válido.",
   fueraDeVentana: (dias: number) => `Elegí una fecha desde hoy hasta dentro de ${dias} días.`,
   hora: "Elegí una hora válida (HH:MM).",
   fueraDeHorario: (desde: string, hasta: string) => `Solo se puede reservar entre ${desde} y ${hasta}, ni antes ni después.`,
@@ -155,6 +156,19 @@ export const enVentana = (cfg: ConfigReservas, hora: string) =>
 export const OCUPAN: readonly Estado[] = ["pendiente", "confirmada", "finalizada"];
 /** Estados of an active reservation (still to come): they count for the phone limit. */
 export const ACTIVAS: readonly Estado[] = ["pendiente", "confirmada"];
+
+/** Estados that count as a reserved table in the month view (reservas-historial L3a): booked and kept, arrived or no-show. */
+export const RESERVADAS: readonly Estado[] = ["confirmada", "finalizada", "no_presentada"];
+
+/** "YYYY-MM" → its first date and the first date of the next month (a half-open range over `fecha`), or null. */
+export function rangoDeMes(mes: string): { desde: string; hasta: string } | null {
+  if (!/^\d{4}-\d{2}$/.test(mes)) return null;
+  const desde = `${mes}-01`;
+  const p = parseFecha(desde);
+  if (p === null) return null;
+  const sig = new Date(Date.UTC(p[0], p[1], 1));
+  return { desde, hasta: fechaDe(sig.getUTCFullYear(), sig.getUTCMonth() + 1, 1) };
+}
 
 /** What audit rows keep of a reservation. */
 export const resumenReserva = (r: Doc<"reservations">) => ({ estado: r.estado, personas: r.personas, fecha: r.fecha, hora: r.hora });

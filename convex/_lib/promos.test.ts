@@ -3,6 +3,8 @@ import {
   componerConDescuento,
   evaluarPromo,
   itemSinPromo,
+  MENSAJES_PROMO,
+  validarPromo,
   type ItemPromo,
   type PromoMotor,
 } from "./promos";
@@ -254,5 +256,22 @@ describe("S4: la promo primero, el descuento del personal sobre el precio con pr
   it("redondea como los descuentos puntuales: al centavo más cercano", () => {
     const r = componerConDescuento({ precioUnitario: 1001, cantidad: 1 }, 0, { tipo: "porcentaje", valor: 50 });
     expect(r.descuentoPersonal).toBe(501);
+  });
+});
+
+describe("promo-libre: el motor automático nunca aplica una libre", () => {
+  it("una libre activa, en su franja y que cubre el producto no gana ni compite", () => {
+    const libre = promo({ tipo: "libre", valor: 2500000 });
+    expect(evaluar([libre])).toBeNull();
+    const otra = promo({ valor: 10 });
+    expect(evaluar([libre, otra])?.promoId).toBe(otra.id);
+  });
+
+  it("validarPromo: monto entero positivo, sin 'cuenta' y sin tope de usos", () => {
+    const e = { nombre: "Libre", tipo: "libre", valor: 2500000, alcance: "producto", productIds: ["p1"], vigenciaDesde: "2026-11-01", vigenciaHasta: "2026-11-30", dias: [4], horaDesde: "20:00", horaHasta: "23:00" } as const;
+    expect(validarPromo(e)).toBeNull();
+    expect(validarPromo({ ...e, valor: 0 })).toBe(MENSAJES_PROMO.monto);
+    expect(validarPromo({ ...e, alcance: "cuenta" })).toBe(MENSAJES_PROMO.libreAlcance);
+    expect(validarPromo({ ...e, limiteUsos: 3 })).toBe(MENSAJES_PROMO.libreSinLimite);
   });
 });

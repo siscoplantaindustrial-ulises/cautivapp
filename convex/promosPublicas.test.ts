@@ -67,6 +67,16 @@ describe("S12: promosPublicas:vigentes", () => {
     const r = await listar(f);
     expect(r.map((p) => [p.alcance, p.aplicaA])).toEqual([["categoria", ["Cervezas"]], ["cuenta", []]]);
   });
+  it("la libre activa aparece con su monto por persona y sus productos; una pausada o de otro día no", async () => {
+    const { f, ipa } = await conCarta();
+    await insertar(f, ipa, { nombre: "Cerveza libre", tipo: "libre", valor: 1500000 });
+    await insertar(f, ipa, { nombre: "Pausada libre", tipo: "libre", valor: 900000, estado: "pausada" });
+    await insertar(f, ipa, { nombre: "Libre del miércoles", tipo: "libre", valor: 800000, dias: [3] });
+    reloj(ar("2026-11-17T12:00"));
+    expect(await listar(f)).toEqual([
+      { nombre: "Cerveza libre", tipo: "libre", valor: 1500000, alcance: "producto", aplicaA: ["IPA"], horaDesde: "20:00", horaHasta: "23:00" },
+    ]);
+  });
   it("día de la semana: otro día no aparece", async () => {
     const { f, ipa } = await conCarta();
     await insertar(f, ipa);

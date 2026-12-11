@@ -583,7 +583,11 @@ export interface TextosPromosPanel {
   nueva: string;
   /** Títulos de cada grupo de la lista. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
-  tipos: Record<"porcentaje" | "monto" | "dosPorUno", string>;
+  tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
+  /** Nombre del tipo en el selector del formulario; la lista de promos usa `tipos`, más corto. */
+  tiposSelector: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
+  /** Promo libre (promo-libre): `{monto}` es lo que paga cada persona. */
+  libre: { porPersona: string };
   alcances: Record<"producto" | "categoria" | "cuenta", string>;
   /** Índice 0 = domingo, como el servidor. */
   dias: string[];
@@ -612,7 +616,9 @@ export interface TextosPromosPanel {
     tipo: string;
     valorPorcentaje: string;
     valorMonto: string;
+    valorLibre: string;
     dosPorUnoAyuda: string;
+    libreAyuda: string;
     alcance: string;
     productos: string;
     categorias: string;
@@ -644,7 +650,16 @@ export interface TextosPromosPanel {
     unaUnidad: string;
     /** `{lista}`, `{promo}`. */
     dosUnidades: string;
+    /** 2x1, 1 unidad: `{promo}`. */
+    dosPorUnoUna: string;
+    /** 2x1, 2 unidades: `{promo}`, `{lista}`. */
+    dosPorUnoDos: string;
     gratis: string;
+    /** Libre: `{monto}` por persona. */
+    libreResumen: string;
+    libreRegla: string;
+    /** Libre, por producto: `{lista}` precio de carta, `{promo}` por la libre. */
+    libreEjemplo: string;
   };
   /** Los avisos que no bloquean vienen del servidor, ya en español. */
   avisos: { titulo: string };
@@ -657,7 +672,30 @@ export interface TextosReservasPanel {
   titulo: string;
   cargando: string;
   sinAcceso: string;
-  pestanas: { etiqueta: string; agenda: string; nueva: string; configuracion: string };
+  pestanas: { etiqueta: string; agenda: string; mes: string; nueva: string; configuracion: string };
+  /** Vista del mes: calendario con mesas por día, totales y exportación a CSV. */
+  mes: {
+    anterior: string;
+    siguiente: string;
+    /** Nombres en minúscula, de enero a diciembre. */
+    meses: string[];
+    /** De lunes a domingo. */
+    diasSemana: string[];
+    /** `{dia}`, `{mes}`, `{mesas}` (ya con "1 mesa"/"N mesas"). */
+    diaConReservas: string;
+    /** `{dia}`, `{mes}`. */
+    diaSinReservas: string;
+    vacio: string;
+    totales: { mesas: string; personas: string; llegaron: string; noSePresentaron: string; canceladas: string };
+    exportar: string;
+    exportando: string;
+    errorExportar: string;
+    /** `{mes}` ("YYYY-MM"). */
+    archivo: string;
+    /** Encabezados del CSV: fecha, hora, nombre, teléfono, personas, mesas, estado, origen. */
+    encabezados: string[];
+    origenes: { publico: string; staff: string };
+  };
   agenda: {
     dia: string;
     anterior: string;
@@ -722,10 +760,33 @@ export interface TextosHoyPromos {
   /** "$ 500 off": {monto} is the formatted amount. */
   monto: string;
   dosPorUno: string;
+  /** "$ 15.000 por persona": {monto} is the formatted amount of the libre. */
+  libre: string;
   cuenta: string;
   /** "de 20 a 23 h": {desde} and {hasta}. */
   ventana: string;
   soloSalon: string;
+}
+
+/** promo-libre T3: la libre en la comanda del mozo, la cuenta y la cocina. {llaves} se rellenan con rellenar(). */
+export interface TextosLibre {
+  /** Etiqueta de un ítem cargado «por la libre» (comanda, cuenta, cocina y barra). */
+  porLaLibre: string;
+  /** {monto} por persona: lo que paga cada uno por la libre. */
+  porPersona: string;
+  comanda: {
+    titulo: string;
+    /** {nombre} y {monto}: la libre que se puede cargar. */
+    linea: string;
+    personas: string;
+    cargar: string;
+    quitar: string;
+    /** {n} personas. */
+    paraPersonas: string;
+    /** El interruptor de cada ítem elegible. */
+    va: string;
+    vaAyuda: string;
+  };
 }
 
 export interface BarCopy {
@@ -760,6 +821,7 @@ export interface BarCopy {
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
   promosPanel: TextosPromosPanel;
+  libre: TextosLibre;
   reservasPanel: TextosReservasPanel;
   reservasMesa: TextosReservasMesa;
   reservas: TextosReservas;

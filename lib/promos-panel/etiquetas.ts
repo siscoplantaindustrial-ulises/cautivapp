@@ -7,6 +7,19 @@ export function etiquetaValorPromo(tipo: "porcentaje" | "monto" | "dosPorUno", v
   return `${String(valor).replace(".", ",")} %`;
 }
 
+/** La línea de valor de la lista: "Porcentaje · 20 %"; la libre dice el monto por persona ("Libre · $ 12.000 por persona"). */
+export function etiquetaListaPromo(
+  tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>,
+  porPersona: string,
+  tipo: "porcentaje" | "monto" | "dosPorUno" | "libre",
+  valor: number,
+): string {
+  return `${tipos[tipo]} · ${tipo === "libre" ? textoLibre(porPersona, valor) : etiquetaValorPromo(tipo, valor)}`;
+}
+
+/** Una plantilla de la libre con su monto por persona en `{monto}`. */
+export const textoLibre = (plantilla: string, valor: number): string => plantilla.replace("{monto}", formatearPesos(valor));
+
 /** Los días 0-6 (0 = domingo) en texto, de lunes a domingo: "Lun, Mar, Dom". */
 export function etiquetaDias(dias: readonly number[], nombres: readonly string[]): string {
   const orden = [1, 2, 3, 4, 5, 6, 0];

@@ -10,16 +10,15 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { alternar, convertirPromo, formDePromo, formVacio, type FormPromo, type ValorPromo } from "@/lib/promos-panel/formulario";
-import { textoEjemplo, textoGuardar } from "@/lib/promos-panel/etiquetas";
+import { alternar, camposDeTipo, convertirPromo, formDePromo, formVacio, type FormPromo, type ValorPromo } from "@/lib/promos-panel/formulario";
+import { textoEjemplo, textoGuardar, textoLibre } from "@/lib/promos-panel/etiquetas";
 import type { PromoFila } from "./pantalla-promos";
 
 type Textos = BarCopy["promosPanel"];
 type Resultado = FunctionReturnType<typeof api.promos.vistaPreviaPromo>;
 type Aviso = Resultado["avisos"][number];
 
-const TIPOS = ["porcentaje", "monto", "dosPorUno"] as const;
-const ALCANCES = ["producto", "categoria", "cuenta"] as const;
+const TIPOS = ["porcentaje", "monto", "dosPorUno", "libre"] as const;
 // De lunes a domingo; los valores son los del servidor (0 = domingo).
 const DIAS_ORDEN = [1, 2, 3, 4, 5, 6, 0];
 
@@ -55,8 +54,12 @@ export function FormularioPromo({
   const [hecho, setHecho] = useState<string | null>(null);
   const [pendiente, setPendiente] = useState(false);
   const [vista, setVista] = useState<Resultado | null>(null);
+  const [montoLibre, setMontoLibre] = useState<number | null>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const cambiar = (parte: Partial<FormPromo>) => setForm((x) => ({ ...x, ...parte }));
+  const campos = camposDeTipo(form.tipo);
+  // La libre no se arma con toda la cuenta: al elegirla, un alcance "cuenta" pasa a productos.
+  const elegirTipo = (tipo: FormPromo["tipo"]) => cambiar({ tipo, ...(tipo === "libre" && form.alcance === "cuenta" ? { alcance: "producto" as const } : {}) });
 
   async function cargarVista(valor: ValorPromo) {
     const v = await convex.query(api.promos.vistaPreviaPromo, {
@@ -64,6 +67,7 @@ export function FormularioPromo({
       ...(promo === null ? {} : { promoId: promo.id }),
     });
     setVista(v);
+    setMontoLibre(valor.tipo === "libre" ? (valor.valor ?? 0) : null);
     return v;
   }
 
@@ -115,24 +119,25 @@ export function FormularioPromo({
           <legend className={etiqueta}>{f.tipo}</legend>
           <div className="flex flex-wrap gap-2">
             {TIPOS.map((x) => (
-              <Opcion key={x} activa={form.tipo === x} onClick={() => cambiar({ tipo: x })}>
-                {t.tipos[x]}
+              <Opcion key={x} activa={form.tipo === x} onClick={() => elegirTipo(x)}>
+                {t.tiposSelector[x]}
               </Opcion>
             ))}
           </div>
         </fieldset>
-        {form.tipo === "dosPorUno" ? (
+        {!campos.valor ? (
           <p className="text-sm text-text-muted">{f.dosPorUnoAyuda}</p>
         ) : (
           <label className={etiqueta}>
-            {form.tipo === "porcentaje" ? f.valorPorcentaje : f.valorMonto}
+            {form.tipo === "porcentaje" ? f.valorPorcentaje : form.tipo === "libre" ? f.valorLibre : f.valorMonto}
             <input className={campo} inputMode="decimal" value={form.valor} onChange={(e) => cambiar({ valor: e.target.value })} />
           </label>
         )}
+        {form.tipo === "libre" && <p className="text-sm text-text-muted">{f.libreAyuda}</p>}
         <fieldset className="flex flex-col gap-2">
           <legend className={etiqueta}>{f.alcance}</legend>
           <div className="flex flex-wrap gap-2">
-            {ALCANCES.map((x) => (
+            {campos.alcances.map((x) => (
               <Opcion key={x} activa={form.alcance === x} onClick={() => cambiar({ alcance: x })}>
                 {t.alcances[x]}
               </Opcion>
@@ -191,13 +196,15 @@ export function FormularioPromo({
             <input type="time" step={60} className={`${campo} tabular-nums`} value={form.horaHasta} onChange={(e) => cambiar({ horaHasta: e.target.value })} />
           </label>
         </div>
-        <label className={etiqueta}>
-          {f.limite}
-          <input className={campo} inputMode="numeric" maxLength={7} value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
-          <span className="text-xs font-normal">{f.limiteAyuda}</span>
-        </label>
+        {campos.limite && (
+          <label className={etiqueta}>
+            {f.limite}
+            <input className={campo} inputMode="numeric" maxLength={7} value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
+            <span className="text-xs font-normal">{f.limiteAyuda}</span>
+          </label>
+        )}
       </div>
-      {vista !== null && <VistaPrevia vista={vista} t={t} />}
+      {vista !== null && <VistaPrevia vista={vista} t={t} tipo={form.tipo} libre={montoLibre === null ? undefined : { monto: montoLibre }} />}
       <Avisos error={error} hecho={hecho} />
       <AvisosPromo avisos={avisos} t={t} />
       <div className="flex flex-wrap gap-3">
@@ -269,12 +276,18 @@ function Selector({
 }
 
 /** S11 "vista previa al guardar": precios de ejemplo de cada producto que alcanza la promo. */
-export function VistaPrevia({ vista, t }: { vista: Pick<Resultado, "ejemplos">; t: Textos }) {
+export function VistaPrevia({ vista, t, tipo, libre }: { vista: Pick<Resultado, "ejemplos">; t: Textos; tipo: FormPromo["tipo"]; libre?: { monto: number } }) {
   const p = t.vistaPrevia;
   return (
     <section aria-label={p.titulo} className={`${tarjeta} flex flex-col gap-3`}>
       <h3 className="text-xl font-bold">{p.titulo}</h3>
       <p className="text-sm text-text-muted">{p.ayuda}</p>
+      {libre !== undefined && (
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold">{textoLibre(p.libreResumen, libre.monto)}</p>
+          <p className="text-sm">{p.libreRegla}</p>
+        </div>
+      )}
       {vista.ejemplos.length === 0 ? (
         <p role="status">{p.vacio}</p>
       ) : (
@@ -282,9 +295,15 @@ export function VistaPrevia({ vista, t }: { vista: Pick<Resultado, "ejemplos">; 
           {vista.ejemplos.map((e) => (
             <li key={e.productId} className="flex flex-col text-sm">
               <span className="font-semibold">{e.nombre}</span>
-              <span className="cifras">{textoEjemplo(p.unaUnidad, e.precioLista, e.precioUnaUnidad)}</span>
-              <span className="cifras">{textoEjemplo(p.dosUnidades, e.totalDosUnidadesLista, e.totalDosUnidades)}</span>
-              {e.gratis && <span className="font-semibold text-danger">{p.gratis}</span>}
+              {libre !== undefined ? (
+                <span className="cifras">{textoEjemplo(p.libreEjemplo, e.precioLista, 0)}</span>
+              ) : (
+                <>
+                  <span className="cifras">{textoEjemplo(tipo === "dosPorUno" ? p.dosPorUnoUna : p.unaUnidad, e.precioLista, e.precioUnaUnidad)}</span>
+                  <span className="cifras">{textoEjemplo(tipo === "dosPorUno" ? p.dosPorUnoDos : p.dosUnidades, e.totalDosUnidadesLista, e.totalDosUnidades)}</span>
+                  {e.gratis && <span className="font-semibold text-danger">{p.gratis}</span>}
+                </>
+              )}
             </li>
           ))}
         </ul>

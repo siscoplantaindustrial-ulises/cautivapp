@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accionesDeEstado, agruparPorEstado, alternar, convertirPromo, formDePromo, formVacio, sePuedeEditar, type FormPromo } from "./formulario";
+import { accionesDeEstado, agruparPorEstado, alternar, camposDeTipo, convertirPromo, formDePromo, formVacio, sePuedeEditar, type FormPromo } from "./formulario";
 
 const base = (c: Partial<FormPromo> = {}): FormPromo => ({
   ...formVacio(),
@@ -78,6 +78,60 @@ describe("convertirPromo (S11: validación en español)", () => {
     const r = convertirPromo(base({ valor: "12,5", limiteUsos: "" }));
     expect(r).toMatchObject({ ok: true, valor: { valor: 12.5 } });
     if (r.ok) expect(r.valor).not.toHaveProperty("limiteUsos");
+  });
+});
+
+describe("promo libre (promo-libre S1 S3 S5)", () => {
+  it("el monto es por persona, en centavos, y no manda límite aunque el campo tenga texto", () => {
+    const r = convertirPromo(base({ tipo: "libre", valor: "12.000", limiteUsos: "40" }));
+    expect(r).toEqual({
+      ok: true,
+      valor: {
+        nombre: "Martes de hamburguesas",
+        tipo: "libre",
+        valor: 1200000,
+        alcance: "producto",
+        productIds: ["p1"],
+        vigenciaDesde: "2026-12-01",
+        vigenciaHasta: "2026-12-31",
+        dias: [2],
+        horaDesde: "20:00",
+        horaHasta: "23:00",
+      },
+    });
+  });
+
+  it("acepta categorías y manda solo categorías", () => {
+    const r = convertirPromo(base({ tipo: "libre", valor: "5000", alcance: "categoria", categoryIds: ["c1"] }));
+    expect(r).toMatchObject({ ok: true, valor: { tipo: "libre", alcance: "categoria", categoryIds: ["c1"] } });
+    if (r.ok) expect(r.valor).not.toHaveProperty("productIds");
+  });
+
+  it("los mismos mensajes que el servidor", () => {
+    expect(mensaje(base({ tipo: "libre", valor: "0" }))).toBe("El monto tiene que ser un importe entero mayor a 0.");
+    expect(mensaje(base({ tipo: "libre", valor: "" }))).toBe("El monto tiene que ser un importe entero mayor a 0.");
+    expect(mensaje(base({ tipo: "libre", valor: "5000", alcance: "cuenta" }))).toBe("La libre se arma con productos o categorías, no con toda la cuenta.");
+    expect(mensaje(base({ tipo: "libre", valor: "5000", productIds: [] }))).toBe("Elegí al menos un producto.");
+    expect(mensaje(base({ tipo: "libre", valor: "5000", dias: [] }))).toBe("Elegí al menos un día de la semana (0 a 6).");
+  });
+
+  it("abrir una libre guardada y volver a guardarla no la cambia", () => {
+    const guardada = {
+      nombre: "Pizza libre", tipo: "libre" as const, valor: 1200050, alcance: "categoria" as const, productIds: [], categoryIds: ["c1"],
+      vigenciaDesde: "2026-12-01", vigenciaHasta: "2026-12-31", dias: [2, 5], horaDesde: "20:00", horaHasta: "23:00", limiteUsos: null,
+    };
+    const f = formDePromo(guardada);
+    expect(f.valor).toBe("12000,50");
+    expect(f.limiteUsos).toBe("");
+    const r = convertirPromo(f);
+    expect(r).toMatchObject({ ok: true, valor: { tipo: "libre", valor: 1200050, alcance: "categoria", categoryIds: ["c1"], dias: [2, 5] } });
+    if (r.ok) expect(r.valor).not.toHaveProperty("limiteUsos");
+  });
+
+  it("el formulario de la libre no muestra el límite ni 'toda la cuenta'; los otros tipos siguen igual", () => {
+    expect(camposDeTipo("libre")).toEqual({ valor: true, limite: false, alcances: ["producto", "categoria"] });
+    for (const tipo of ["porcentaje", "monto"] as const) expect(camposDeTipo(tipo)).toEqual({ valor: true, limite: true, alcances: ["producto", "categoria", "cuenta"] });
+    expect(camposDeTipo("dosPorUno")).toEqual({ valor: false, limite: true, alcances: ["producto", "categoria", "cuenta"] });
   });
 });
 
