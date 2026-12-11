@@ -65,3 +65,61 @@ export function ReimprimirRecibo({ paymentId, config }: { paymentId: Id<"payment
     </ul>
   );
 }
+
+/** recibo-mesa S6: the receipt summary (number, total, medio) of a table payment, with its download. */
+function ResumenReciboMesa({ recibo, config }: { recibo: DatosRecibo; config: ConfigRecibo }) {
+  const medios = config.textos.medios;
+  return (
+    <li className="papel flex flex-col gap-2 p-4">
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="font-display text-lg">{rotuloRecibo(recibo, config)}</span>
+        <span className="cifras font-sans font-bold text-primary">
+          {formatearPesos(recibo.tipo === "devolucion" && recibo.montoDevuelto !== null ? recibo.montoDevuelto : recibo.total)}
+        </span>
+      </p>
+      <p className="text-sm text-text-muted">{medios[recibo.medio] ?? recibo.medio}</p>
+      <BotonRecibo recibo={recibo} config={config} />
+    </li>
+  );
+}
+
+/**
+ * recibo-mesa S6 S4: the receipt of one table payment of this device. While it is not issued yet (scheduled or retrying) a
+ * waiting state shows instead of an error: the payment itself is approved. An unknown or foreign payment renders nothing.
+ */
+export function ReciboDeMiPagoMesa({ qrId, token, pagoId, config }: { qrId: string; token: string; pagoId: string; config: ConfigRecibo }) {
+  const recibos = useQuery(api.recibos.deMiPagoMesa, { qrId, token, pagoId });
+  const ui = config.textos.ui;
+  if (!recibos) return null;
+  return (
+    <section aria-label={ui.mesaTitulo} className="flex flex-col gap-3">
+      {recibos.length === 0 ? (
+        <p role="status" className="text-text-muted">
+          {ui.mesaEsperando}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {recibos.map((r) => (
+            <ResumenReciboMesa key={r._id} recibo={r} config={config} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** recibo-mesa S6: every receipt of the payments made from this device in the current session. Hidden while there are none. */
+export function MisRecibosDeMesa({ qrId, token, config }: { qrId: string; token: string; config: ConfigRecibo }) {
+  const recibos = useQuery(api.recibos.misDeMesa, { qrId, token });
+  if (!recibos || recibos.length === 0) return null;
+  return (
+    <section aria-label={config.textos.ui.mesaMisRecibos} className="flex flex-col gap-3">
+      <h3 className="font-semibold">{config.textos.ui.mesaMisRecibos}</h3>
+      <ul className="flex flex-col gap-3">
+        {recibos.map((r) => (
+          <ResumenReciboMesa key={r._id} recibo={r} config={config} />
+        ))}
+      </ul>
+    </section>
+  );
+}

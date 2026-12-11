@@ -15,6 +15,9 @@ import { useSoy } from "@/components/mesa-comensal/use-soy";
 import { soyVigente } from "@/lib/mesa-comensal/soy";
 import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
 import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
+import { laCautiva } from "@/bars/la-cautiva";
+import { MisRecibosDeMesa, ReciboDeMiPagoMesa } from "@/components/recibos/lista-recibos";
+import { configRecibo } from "@/lib/recibos/config";
 import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
 import {
@@ -35,6 +38,9 @@ import {
   type PedidoPropio,
   type VistaPago,
 } from "@/lib/pago-mesa/pago-mesa";
+
+// Same direct bar import as the diner texts above: the page does not pass the receipt config to this screen.
+const CONFIG_RECIBO = configRecibo(laCautiva);
 
 type Cotizacion = { monto: number; propina: number; total: number; /** S7: the saldo cut what was picked. */ recortado: boolean };
 
@@ -62,7 +68,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const [participantes, setParticipantes] = useState("2");
   const [cambiandoDivision, setCambiandoDivision] = useState(false);
   const [medio, setMedio] = useState<Medio>("mercadopago");
-  const [resultado, setResultado] = useState<{ tipo: "cobrado"; total: string } | { tipo: "cancelado" } | null>(null);
+  const [resultado, setResultado] = useState<{ tipo: "cobrado"; total: string; pagoId: string } | { tipo: "cancelado" } | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [cancelandoMp, setCancelandoMp] = useState(false);
   const [propina, setPropina] = useState<EleccionPropina>({ tipo: "pct", pct: 0 });
@@ -97,7 +103,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
     if (v === null) return;
     visto.current = null;
     const r = resultadoDelPedido({ pagoId: v.pagoId, saldo: v.saldo }, [], saldoActual);
-    if (r === "cobrado") setResultado({ tipo: "cobrado", total: formatearPesos(v.total) });
+    if (r === "cobrado") setResultado({ tipo: "cobrado", total: formatearPesos(v.total), pagoId: v.pagoId });
     else if (!canceladoPorMi.current) setResultado({ tipo: "cancelado" });
     canceladoPorMi.current = false;
     // `pedidoMozo` is read through its id; its other fields do not change while it is pending
@@ -365,6 +371,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       {vistaPago !== null && vistaPago.tipo !== "cargando" && (pagoMp === null || iniciado) && (
         <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} ocupado={ocupado || cancelandoMp} />
       )}
+      {vistaPago !== null && vistaPago.tipo === "aprobado" && pagoId !== null && (pagoMp === null || iniciado) && (
+        <ReciboDeMiPagoMesa qrId={qrId} token={token} pagoId={pagoId} config={CONFIG_RECIBO} />
+      )}
 
       {pedidoMozo !== null && (
         <section aria-label={t.pedido.titulo} className="flex flex-col gap-3 rounded-xl border border-rule bg-surface p-4">
@@ -390,11 +399,14 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
           <p role="status" className={`font-semibold ${resultado.tipo === "cobrado" ? "text-success" : "text-text-muted"}`}>
             {resultado.tipo === "cobrado" ? t.pedido.cobrado(resultado.total) : t.pedido.cancelado}
           </p>
+          {resultado.tipo === "cobrado" && <ReciboDeMiPagoMesa qrId={qrId} token={token} pagoId={resultado.pagoId} config={CONFIG_RECIBO} />}
           <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={() => setResultado(null)}>
             {t.pedido.listo}
           </button>
         </>
       )}
+
+      <MisRecibosDeMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
 
       {sinPagoEnCurso && vista.tipo === "pagada" && (
         <p role="status" className="font-semibold text-success">

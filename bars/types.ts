@@ -437,6 +437,13 @@ export interface TextosRecibos {
   fecha: string;
   canal: string;
   canales: Record<"takeaway" | "viandas", string>;
+  /** Canal of a table receipt. {mesa} */
+  canalMesa: string;
+  /** Rows of a table receipt, printed only when the receipt has them. */
+  promo: string;
+  descuento: string;
+  pagadoAntes: string;
+  propina: string;
   columnas: { descripcion: string; precio: string };
   total: string;
   medio: string;
@@ -459,6 +466,10 @@ export interface TextosRecibos {
     reimprimir: string;
     sinRecibos: string;
     cargando: string;
+    /** Diner's table screen (recibo-mesa S6). */
+    mesaTitulo: string;
+    mesaEsperando: string;
+    mesaMisRecibos: string;
   };
 }
 

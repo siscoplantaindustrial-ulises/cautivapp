@@ -34,12 +34,19 @@ export interface DatosRecibo {
   tipo: "pago" | "devolucion";
   numeroOriginal: number | null;
   emitidoEn: number;
-  canal: "takeaway" | "viandas";
+  canal: "takeaway" | "viandas" | "mesa";
+  /** Table number of a table receipt (recibo-mesa). */
+  mesa?: number | null;
   operacion: string;
   medio: string;
   estadoPago: string;
   lineas: LineaRecibo[];
   total: number;
+  /** Table receipts only, present when the snapshot has them: line totals − descuento − promo − pagadoAntes + propina = total. */
+  propina?: number | null;
+  descuento?: number | null;
+  promo?: number | null;
+  pagadoAntes?: number | null;
   montoDevuelto: number | null;
 }
 
@@ -178,7 +185,7 @@ export function maquetar(r: DatosRecibo, c: ConfigRecibo): { ancho: number; alto
   }
   y += 3;
   par(t.fecha, fechaHora(r.emitidoEn, c.zonaHoraria));
-  par(t.canal, t.canales[r.canal]);
+  par(t.canal, r.canal === "mesa" ? rellenar(t.canalMesa, { mesa: String(r.mesa ?? "") }) : t.canales[r.canal]);
   separador();
 
   // Items
@@ -195,6 +202,15 @@ export function maquetar(r: DatosRecibo, c: ConfigRecibo): { ancho: number; alto
     for (const v of l.variantes) for (const e of envolver(sanitizar(v), COLS - 2)) linea(`  ${e}`);
   }
   linea("-".repeat(COLS));
+
+  // Adjustments of a table receipt (only the ones the snapshot has), so the visible arithmetic adds up
+  const ajuste = (etiqueta: string, monto: number | null | undefined, signo: 1 | -1) => {
+    if (monto !== null && monto !== undefined && monto !== 0) par(etiqueta, formatearPesos(signo * monto));
+  };
+  ajuste(t.promo, r.promo, -1);
+  ajuste(t.descuento, r.descuento, -1);
+  ajuste(t.pagadoAntes, r.pagadoAntes, -1);
+  ajuste(t.propina, r.propina, 1);
 
   // Total
   y += 3;

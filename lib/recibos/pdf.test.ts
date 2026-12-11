@@ -128,3 +128,75 @@ describe("PDF bytes", () => {
     expect(doc.getPage(0).getSize().width).toBeCloseTo(226.77 + 2 * FONDO, 1);
   });
 });
+
+describe("table receipt (recibo-mesa)", () => {
+  const linea = (nombre: string, total: number) => ({ nombre, variantes: [], cantidad: 1, precioUnitario: total, total });
+  const mesa: DatosRecibo = {
+    ...pago,
+    canal: "mesa",
+    mesa: 5,
+    medio: "efectivo",
+    lineas: [linea("Ravioles", 1400000), linea("Flan", 250000)],
+    total: 1650000,
+    propina: null,
+    descuento: null,
+    promo: null,
+    pagadoAntes: null,
+  };
+  const filas = (d: DatosRecibo) => lineas(d);
+
+  it("prints the canal row as «Mesa N», on the same row style as the other channels", () => {
+    const ops = maquetar(mesa, base).ops.flatMap((o) => (o.t === "texto" ? [o] : []));
+    expect(ops.map((o) => o.texto)).toContain("Mesa 5");
+    expect(ops.map((o) => o.texto)).toContain("Canal");
+    expect(todo(mesa)).not.toContain("Take away");
+    expect(todo(mesa)).toContain("Efectivo");
+  });
+
+  it("prints a single stored line as is, for equal parts and loose amounts", () => {
+    const parte: DatosRecibo = { ...mesa, lineas: [linea("Parte 1 de 4 · Mesa 5", 1200000)], total: 1200000 };
+    expect(todo(parte)).toContain("1 x Parte 1 de 4 · Mesa 5");
+    expect(todo(parte)).toContain("$ 12.000");
+    const suelto: DatosRecibo = { ...mesa, lineas: [linea("Pago parcial · Mesa 5", 300000)], total: 300000 };
+    expect(todo(suelto)).toContain("1 x Pago parcial · Mesa 5");
+  });
+
+  it("adds no extra rows when the snapshot has none", () => {
+    const t = todo(mesa);
+    for (const x of [textos.promo, textos.descuento, textos.pagadoAntes, textos.propina]) expect(t).not.toContain(x);
+  });
+
+  it("prints promo, discount, pagado antes and tip between the lines and the total, each only when present", () => {
+    const todas: DatosRecibo = { ...mesa, promo: 100000, descuento: 50000, pagadoAntes: 400000, propina: 120000, total: 1650000 - 100000 - 50000 - 400000 + 120000 };
+    const f = filas(todas);
+    const idx = (s: string) => f.findIndex((x) => x === s);
+    const fin = f.indexOf(textos.total);
+    expect(idx("Flan") === -1 ? f.findIndex((x) => x.includes("Flan")) : idx("Flan")).toBeLessThan(idx(textos.promo));
+    for (const e of [textos.promo, textos.descuento, textos.pagadoAntes, textos.propina]) {
+      expect(idx(e)).toBeGreaterThan(-1);
+      expect(idx(e)).toBeLessThan(fin);
+    }
+    const t = todo(todas);
+    expect(t).toContain("-$ 1.000");
+    expect(t).toContain("-$ 500");
+    expect(t).toContain("-$ 4.000");
+    expect(t).toContain("$ 1.200");
+    expect(t).toContain("$ 12.200");
+    const solo = todo({ ...mesa, propina: 120000, total: 1770000 });
+    expect(solo).toContain(textos.propina);
+    expect(solo).not.toContain(textos.promo);
+    expect(solo).not.toContain(textos.descuento);
+    expect(solo).not.toContain(textos.pagadoAntes);
+  });
+
+  it("keeps the take-away and viandas output unchanged", () => {
+    expect(todo(pago)).toContain("Take away");
+    expect(todo({ ...pago, canal: "viandas" })).toContain("Viandas");
+    for (const x of [textos.promo, textos.descuento, textos.pagadoAntes, textos.propina]) expect(todo(pago)).not.toContain(x);
+  });
+
+  it("builds the PDF of a table receipt", async () => {
+    const doc = await PDFDocument.load(await construirPdf(mesa, base));
+    expect(doc.getPageCount()).toBe(1);
+  });
+});
