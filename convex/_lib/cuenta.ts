@@ -76,6 +76,12 @@ export type Cuenta = {
   items: ItemCuenta[];
   consumo: number;
   descuentos: number;
+  /**
+   * promos-2x1-claro S5 L5: what each applied promo took off, one entry per promo (summed over its items), in order of
+   * appearance; absent when no live item has a promo. It only explains part of `descuentos`; it never changes a total.
+   * The diner gets it too (it overrides promos S12 for the lines; the per-item `promo` stays staff-only).
+   */
+  promos?: { nombre: string; tipo: "porcentaje" | "monto" | "dosPorUno"; descuento: number }[];
   pagado: number;
   enProceso: number;
   saldo: number;
@@ -279,11 +285,22 @@ export async function cuentaConPedidos(
     };
   });
 
+  // promos-2x1-claro S5 L5: one entry per promo, from the item snapshots (no schema change).
+  const porPromo = new Map<Id<"promos">, NonNullable<Cuenta["promos"]>[number]>();
+  filas.forEach((f, i) => {
+    if (f.anulado || promoDe[i] <= 0) return;
+    const { promoId, nombre, tipo } = f.item.promo!;
+    const e = porPromo.get(promoId);
+    if (e === undefined) porPromo.set(promoId, { nombre, tipo, descuento: promoDe[i] });
+    else e.descuento += promoDe[i];
+  });
+
   return {
     cuenta: {
       items,
       consumo: t.consumo,
       descuentos: t.descuentos,
+      ...(porPromo.size > 0 ? { promos: [...porPromo.values()] } : {}),
       pagado: cobrado - devuelto,
       enProceso,
       saldo: t.saldo - enProceso,

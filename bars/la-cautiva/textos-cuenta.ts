@@ -7,7 +7,11 @@ export const TEXTOS_CUENTA = {
   anulado: "Anulado",
   /** descuentos-puntuales S9: marca de descuento en la línea. */
   conDescuento: (monto: string) => `Descuento −${monto}`,
+  /** promos-2x1-claro S5 L5: una línea por promo aplicada; explica parte de «Descuentos», no cambia ningún total. */
+  promosAplicadas: "Promos aplicadas",
   lineas: {
+    promo2x1: (monto: string) => `Promo 2x1 −${monto}`,
+    promo: (nombre: string, monto: string) => `Promo ${nombre} −${monto}`,
     consumo: "Consumo",
     descuentos: "Descuentos",
     pagado: "Pagado",
