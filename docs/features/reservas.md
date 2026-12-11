@@ -11,6 +11,8 @@ Que los clientes reserven mesa y el bar administre cupos sin sobrevender.
 - Confirmación siempre automática si hay cupo.
 - Recordatorio el día de la reserva, por push, si el cliente lo aceptó.
 - Agenda en el panel; asociar la reserva al abrir la mesa.
+- Vista del mes en el panel con totales y exportación a CSV/Excel, con todo el historial (ver apartado 15).
+- Fuera de esa vista: no se editan reservas desde el mes (la Agenda del día conserva sus acciones) y no hay reportes más allá de los totales (`reportes` sigue en pausa).
 - Beneficio del anfitrión en grupos de 5 o más (R6 de descuentos-puntuales).
 
 ## 3. Fuera de alcance
@@ -115,6 +117,9 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 
 ### Panel (`/panel/reservas`)
 - **Agenda**: por día, la ventana, "N de M mesas ocupadas" de la noche y las reservas ordenadas por hora (cada una con su hora elegida, sus personas y sus mesas). Acciones: Marcar llegada, No se presentó (desde la hora elegida) y Cancelar.
+- **Mes** (historial, `odd/tasks/reservas-historial.md`): calendario del mes con las mesas reservadas por día. Tocar un día abre la Agenda en esa fecha, donde siguen las acciones; la vista del mes no edita reservas. "Mes anterior" y "Mes siguiente" navegan sin límite hacia atrás (todo el historial) y hacia adelante. La pestaña siempre abre en el mes actual del bar, no en la fecha elegida en la Agenda. Los totales del mes son "Mesas reservadas", "Personas", "Llegaron", "No se presentaron" y "Canceladas". Cuentan como reservadas `confirmada`, `finalizada` y `no_presentada`; "Llegaron" es `finalizada`; `pendiente` y `rechazada` no cuentan. Las mesas de cada reserva son las guardadas (las anteriores a ese cambio, ceil(personas ÷ personas por mesa) con el valor vigente). El mes es el mes calendario de la fecha en la zona horaria del bar. Sin reservas: "No hay reservas en este mes."
+- **Exportar el mes**: el botón "Exportar el mes a CSV/Excel" descarga `reservas-AAAA-MM.csv`, una fila por reserva con Fecha, Hora, Nombre, Teléfono (con formato `+54 XX XXXX-XXXX`, para que Excel lo conserve como texto), Personas, Mesas, Estado y Origen ("Web" o "Staff"). Usa `;` como separador, BOM UTF-8 y fin de línea CRLF para que Excel en español lo abra bien, con comillas donde hace falta. El nombre que empieza con `=`, `+`, `-`, `@`, tabulador o retorno se guarda con un apóstrofe delante, para que Excel no lo ejecute como fórmula. Si falla: "No pudimos preparar el archivo. Probá de nuevo."
+- Las consultas `reservasPanel:mes` y `reservasPanel:exportarMes` exigen `reservations.manage`, como la Agenda, y leen un rango del índice `by_fecha_hora`: cualquier mes pasado cuesta lo mismo, sin índice nuevo.
 - **Reserva telefónica**: el encargado carga una reserva con una entrada de hora limitada a la ventana, las mismas validaciones, el mismo "Hay lugar" / "Sin lugar para N esa noche" y noches alternativas sin cupo ("Elegir").
 - **Horario y ajustes**: "Desde", "Hasta", "Mesas para reservas", "Personas por mesa", tolerancia, ventana y límite por teléfono.
 - **Contador** en el menú: reservas confirmadas de hoy que todavía no llegaron.
@@ -142,3 +147,4 @@ Pendientes de confirmar con el dueño (decisiones del agente):
    - Con la app del personal suscripta (usuario con `reservations.manage`), hacer una reserva: llega "Reserva nueva".
    - En `/reserva/<token>`, tocar "Avisarme el día de la reserva" y aceptar. A las 12:00 del día de la reserva llega "Hoy tenés tu reserva".
    - Revisar también la barra inferior de 6 ítems en un celular real.
+9. **Mes y exportación**: en la pestaña "Mes", ver el calendario con las mesas por día y los totales ("Mesas reservadas", "Personas", "Llegaron", "No se presentaron", "Canceladas"). Tocar un día abre la Agenda en esa fecha. Con "Mes anterior" llegar a un mes viejo. Tocar "Exportar el mes a CSV/Excel" y abrir `reservas-AAAA-MM.csv` en Excel: tildes y columnas bien, una fila por reserva.

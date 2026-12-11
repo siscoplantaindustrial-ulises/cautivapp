@@ -34,7 +34,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 
 **Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): solo `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
 
-Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
+Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `reservas` suma la vista del mes y la exportación a CSV (`odd/tasks/reservas-historial.md`): sigue como Hecho, y esa ampliación se mergea en `main` con la rama `feature/reservas-historial`. `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
 
 ## Dependencias entre features
 
