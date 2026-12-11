@@ -76,6 +76,16 @@ export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta;
             ))}
           </ul>
           )}
+          {cuenta.promos !== undefined && (
+            // promos-2x1-claro S5 L5: una línea por promo; explica parte de «Descuentos», no cambia ningún total.
+            <ul aria-label={t.promosAplicadas} className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3 text-sm font-semibold text-success">
+              {cuenta.promos.map((p, n) => (
+                <li key={n} data-testid="linea-promo">
+                  {p.tipo === "dosPorUno" ? t.lineas.promo2x1(formatearPesos(p.descuento)) : t.lineas.promo(p.nombre, formatearPesos(p.descuento))}
+                </li>
+              ))}
+            </ul>
+          )}
           <dl className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3">
             <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />
             {v.mostrarDescuentos && <Linea etiqueta={t.lineas.descuentos} monto={-cuenta.descuentos} />}

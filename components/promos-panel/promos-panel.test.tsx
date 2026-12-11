@@ -37,6 +37,7 @@ describe("vista previa y avisos (S11)", () => {
     const html = renderToStaticMarkup(
       <VistaPrevia
         t={t}
+        tipo="porcentaje"
         vista={{
           ejemplos: [
             { productId: "p1", nombre: "Hamburguesa", precioLista: 100000, precioUnaUnidad: 80000, totalDosUnidades: 160000, totalDosUnidadesLista: 200000, gratis: false },
@@ -51,14 +52,51 @@ describe("vista previa y avisos (S11)", () => {
     expect(html.match(/Sale gratis/g)).toHaveLength(1);
   });
 
+  it("2x1: dice en frases qué paga con 1 y con 2 unidades, con el precio real de la carta", () => {
+    const html = renderToStaticMarkup(
+      <VistaPrevia
+        t={t}
+        tipo="dosPorUno"
+        vista={{
+          ejemplos: [{ productId: "p1", nombre: "Fernet Jarra", precioLista: 1400000, precioUnaUnidad: 1400000, totalDosUnidades: 1400000, totalDosUnidadesLista: 2800000, gratis: false }],
+        }}
+      />,
+    );
+    expect(html).toContain("Fernet Jarra");
+    expect(html).toContain("Pide 1 → paga $ 14.000 (sin promo todavía)");
+    expect(html).toContain("Pide 2 → paga $ 14.000 en vez de $ 28.000: la 2.ª sale gratis");
+    expect(html).not.toContain("1 unidad:");
+    expect(html).not.toContain("2 unidades:");
+  });
+
+  it("porcentaje y monto conservan la vista previa de siempre", () => {
+    const vista = {
+      ejemplos: [{ productId: "p1", nombre: "Hamburguesa", precioLista: 100000, precioUnaUnidad: 80000, totalDosUnidades: 160000, totalDosUnidadesLista: 200000, gratis: false }],
+    };
+    for (const tipo of ["porcentaje", "monto"] as const) {
+      const html = renderToStaticMarkup(<VistaPrevia t={t} tipo={tipo} vista={vista} />);
+      expect(html).toContain("1 unidad: $ 1.000 → $ 800");
+      expect(html).toContain("2 unidades: $ 2.000 → $ 1.600");
+      expect(html).not.toContain("Pide ");
+    }
+  });
+
+  it("el selector nombra el 2x1 por lo que hace; la lista de promos conserva el nombre corto", () => {
+    expect(t.tiposSelector.dosPorUno).toBe("2x1 (la 2.ª sale gratis)");
+    expect(t.tiposSelector.porcentaje).toBe(t.tipos.porcentaje);
+    expect(t.tiposSelector.monto).toBe(t.tipos.monto);
+    expect(t.tipos.dosPorUno).toBe("2x1");
+  });
+
   it("sin productos alcanzados lo dice", () => {
-    expect(renderToStaticMarkup(<VistaPrevia t={t} vista={{ ejemplos: [] }} />)).toContain(t.vistaPrevia.vacio);
+    expect(renderToStaticMarkup(<VistaPrevia t={t} tipo="porcentaje" vista={{ ejemplos: [] }} />)).toContain(t.vistaPrevia.vacio);
   });
 
   it("la libre explica cuánto paga cada persona y que solo lo marcado sale $0", () => {
     const html = renderToStaticMarkup(
       <VistaPrevia
         t={t}
+        tipo="libre"
         libre={{ monto: 1200000 }}
         vista={{ ejemplos: [{ productId: "p1", nombre: "Muzzarella", precioLista: 900000, precioUnaUnidad: 900000, totalDosUnidades: 1800000, totalDosUnidadesLista: 1800000, gratis: false }] }}
       />,

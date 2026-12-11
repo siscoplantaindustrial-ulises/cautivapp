@@ -584,6 +584,8 @@ export interface TextosPromosPanel {
   /** Títulos de cada grupo de la lista. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
   tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
+  /** Nombre del tipo en el selector del formulario; la lista de promos usa `tipos`, más corto. */
+  tiposSelector: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
   /** Promo libre (promo-libre): `{monto}` es lo que paga cada persona. */
   libre: { porPersona: string };
   alcances: Record<"producto" | "categoria" | "cuenta", string>;
@@ -648,6 +650,10 @@ export interface TextosPromosPanel {
     unaUnidad: string;
     /** `{lista}`, `{promo}`. */
     dosUnidades: string;
+    /** 2x1, 1 unidad: `{promo}`. */
+    dosPorUnoUna: string;
+    /** 2x1, 2 unidades: `{promo}`, `{lista}`. */
+    dosPorUnoDos: string;
     gratis: string;
     /** Libre: `{monto}` por persona. */
     libreResumen: string;

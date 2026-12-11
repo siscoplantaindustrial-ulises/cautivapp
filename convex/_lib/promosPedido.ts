@@ -7,7 +7,7 @@ import { pedidosCobrados } from "./descuentos";
 import { coberturasActivas } from "./pagosSesion";
 import { accessError } from "./errors";
 import { PEDIDO_MSG, type NuevoItem } from "./pedidos";
-import { cubre, descuentosPorUnidad, enFranja, evaluarPromo, type PromoMotor, type TipoPromoAutomatica } from "./promos";
+import { cubre, descuentosPorUnidad, dosPorUnoAplica, enFranja, evaluarPromo, type PromoMotor, type TipoPromoAutomatica } from "./promos";
 
 /**
  * promos T2 (S2-S10, ADR-013): the I/O around the pure engine of `_lib/promos.ts`. When an item is created at a table
@@ -85,8 +85,7 @@ export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">
     const pares: Id<"promos">[] = [];
     for (const p of activas) {
       const motor = aMotor(p, usos.get(p._id)!);
-      const conUsos = p.limiteUsos === undefined || p.limiteUsos - motor.usosUsados > 0;
-      if (p.tipo === "dosPorUno" && conUsos && cubre(motor, item.productId, producto.categoryId) && enFranja(motor, ahora, zonaHoraria)) pares.push(p._id);
+      if (dosPorUnoAplica(motor, item.productId, producto.categoryId, ahora, zonaHoraria)) pares.push(p._id);
       const r = evaluarPromo({ promos: [motor], item: datos, ahora, zonaHoraria, unidadesPrevias2x1: previasDe(p._id, item.productId) });
       if (r === null) continue;
       const gana =
@@ -106,6 +105,22 @@ export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">
   }
   for (const p of activas) if (usos.get(p._id) !== p.usosUsados) await ctx.db.patch(p._id, { usosUsados: usos.get(p._id)! });
   return out;
+}
+
+/**
+ * promos-2x1-claro S4: the ids of the products where a 2x1 would count an item loaded at `ahora` (same rule as
+ * `aplicarPromosMesa`, see `dosPorUnoAplica`). Read-only: the comanda hint.
+ */
+export async function productosConDosPorUno(db: DatabaseReader, ahora: number): Promise<Id<"products">[]> {
+  const activas = (await db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect()).filter(
+    (p): p is PromoAutomatica => p.eliminada !== true && p.tipo === "dosPorUno",
+  );
+  if (activas.length === 0) return [];
+  const { zonaHoraria } = await getConfiguracion({ db });
+  const productos = (await db.query("products").collect()).filter((p) => p.activo);
+  return productos
+    .filter((prod) => activas.some((p) => dosPorUnoAplica(aMotor(p, p.usosUsados), prod._id, prod.categoryId, ahora, zonaHoraria)))
+    .map((prod) => prod._id);
 }
 
 /** S8 (L3d): the bonified units of a promo come back (an item voided, or taken by the anfitrión benefit). */

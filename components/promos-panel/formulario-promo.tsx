@@ -120,7 +120,7 @@ export function FormularioPromo({
           <div className="flex flex-wrap gap-2">
             {TIPOS.map((x) => (
               <Opcion key={x} activa={form.tipo === x} onClick={() => elegirTipo(x)}>
-                {t.tipos[x]}
+                {t.tiposSelector[x]}
               </Opcion>
             ))}
           </div>
@@ -204,7 +204,7 @@ export function FormularioPromo({
           </label>
         )}
       </div>
-      {vista !== null && <VistaPrevia vista={vista} t={t} libre={montoLibre === null ? undefined : { monto: montoLibre }} />}
+      {vista !== null && <VistaPrevia vista={vista} t={t} tipo={form.tipo} libre={montoLibre === null ? undefined : { monto: montoLibre }} />}
       <Avisos error={error} hecho={hecho} />
       <AvisosPromo avisos={avisos} t={t} />
       <div className="flex flex-wrap gap-3">
@@ -276,7 +276,7 @@ function Selector({
 }
 
 /** S11 "vista previa al guardar": precios de ejemplo de cada producto que alcanza la promo. */
-export function VistaPrevia({ vista, t, libre }: { vista: Pick<Resultado, "ejemplos">; t: Textos; libre?: { monto: number } }) {
+export function VistaPrevia({ vista, t, tipo, libre }: { vista: Pick<Resultado, "ejemplos">; t: Textos; tipo: FormPromo["tipo"]; libre?: { monto: number } }) {
   const p = t.vistaPrevia;
   return (
     <section aria-label={p.titulo} className={`${tarjeta} flex flex-col gap-3`}>
@@ -299,8 +299,8 @@ export function VistaPrevia({ vista, t, libre }: { vista: Pick<Resultado, "ejemp
                 <span className="cifras">{textoEjemplo(p.libreEjemplo, e.precioLista, 0)}</span>
               ) : (
                 <>
-                  <span className="cifras">{textoEjemplo(p.unaUnidad, e.precioLista, e.precioUnaUnidad)}</span>
-                  <span className="cifras">{textoEjemplo(p.dosUnidades, e.totalDosUnidadesLista, e.totalDosUnidades)}</span>
+                  <span className="cifras">{textoEjemplo(tipo === "dosPorUno" ? p.dosPorUnoUna : p.unaUnidad, e.precioLista, e.precioUnaUnidad)}</span>
+                  <span className="cifras">{textoEjemplo(tipo === "dosPorUno" ? p.dosPorUnoDos : p.dosUnidades, e.totalDosUnidadesLista, e.totalDosUnidades)}</span>
                   {e.gratis && <span className="font-semibold text-danger">{p.gratis}</span>}
                 </>
               )}
