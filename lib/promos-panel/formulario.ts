@@ -5,7 +5,7 @@ import { centavosATexto, parsearPesos } from "@/lib/carta/dinero";
 export type FormPromo = {
   nombre: string;
   tipo: TipoPromo;
-  /** Porcentaje (1-100) o pesos; vacío para 2x1. */
+  /** Porcentaje (1-100) o pesos (en la libre, pesos por persona); vacío para 2x1. */
   valor: string;
   alcance: AlcancePromo;
   productIds: string[];
@@ -76,7 +76,7 @@ export function formDePromo(p: {
   return {
     nombre: p.nombre,
     tipo: p.tipo,
-    valor: p.tipo === "dosPorUno" ? "" : p.tipo === "monto" ? centavosATexto(p.valor) : String(p.valor).replace(".", ","),
+    valor: p.tipo === "dosPorUno" ? "" : p.tipo === "monto" || p.tipo === "libre" ? centavosATexto(p.valor) : String(p.valor).replace(".", ","),
     alcance: p.alcance,
     productIds: [...p.productIds],
     categoryIds: [...p.categoryIds],
@@ -99,12 +99,13 @@ export function convertirPromo(f: FormPromo): ResultadoPromo {
     const n = /^\d+([.,]\d{1,2})?$/.test(f.valor.trim()) ? Number(f.valor.trim().replace(",", ".")) : Number.NaN;
     if (!(n >= 1 && n <= 100)) return { ok: false, mensaje: MENSAJES_FORM.valorPorcentaje };
     valor = n;
-  } else if (f.tipo === "monto") {
+  } else if (f.tipo === "monto" || f.tipo === "libre") {
     const c = parsearPesos(f.valor);
     if (c === null || c <= 0) return { ok: false, mensaje: MENSAJES_FORM.valorMonto };
     valor = c;
   }
-  const limiteTexto = f.limiteUsos.trim();
+  // S5: la libre no tiene límite; el campo ni se muestra, así que no se lee.
+  const limiteTexto = f.tipo === "libre" ? "" : f.limiteUsos.trim();
   let limiteUsos: number | undefined;
   if (limiteTexto !== "") {
     limiteUsos = /^\d+$/.test(limiteTexto) ? Number(limiteTexto) : Number.NaN;
@@ -144,6 +145,17 @@ export function convertirPromo(f: FormPromo): ResultadoPromo {
       horaHasta: f.horaHasta,
       ...(limiteUsos === undefined ? {} : { limiteUsos }),
     },
+  };
+}
+
+const TODOS_ALCANCES: readonly AlcancePromo[] = ["producto", "categoria", "cuenta"];
+
+/** Qué campos del formulario aplican a cada tipo: la libre (S5) no tiene límite y no se arma con toda la cuenta. */
+export function camposDeTipo(tipo: TipoPromo): { valor: boolean; limite: boolean; alcances: readonly AlcancePromo[] } {
+  return {
+    valor: tipo !== "dosPorUno",
+    limite: tipo !== "libre",
+    alcances: tipo === "libre" ? ["producto", "categoria"] : TODOS_ALCANCES,
   };
 }
 

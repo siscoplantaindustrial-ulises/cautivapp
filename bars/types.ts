@@ -583,7 +583,9 @@ export interface TextosPromosPanel {
   nueva: string;
   /** Títulos de cada grupo de la lista. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
-  tipos: Record<"porcentaje" | "monto" | "dosPorUno", string>;
+  tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
+  /** Promo libre (promo-libre): `{monto}` es lo que paga cada persona. */
+  libre: { porPersona: string };
   alcances: Record<"producto" | "categoria" | "cuenta", string>;
   /** Índice 0 = domingo, como el servidor. */
   dias: string[];
@@ -612,7 +614,9 @@ export interface TextosPromosPanel {
     tipo: string;
     valorPorcentaje: string;
     valorMonto: string;
+    valorLibre: string;
     dosPorUnoAyuda: string;
+    libreAyuda: string;
     alcance: string;
     productos: string;
     categorias: string;
@@ -645,6 +649,11 @@ export interface TextosPromosPanel {
     /** `{lista}`, `{promo}`. */
     dosUnidades: string;
     gratis: string;
+    /** Libre: `{monto}` por persona. */
+    libreResumen: string;
+    libreRegla: string;
+    /** Libre, por producto: `{lista}` precio de carta, `{promo}` por la libre. */
+    libreEjemplo: string;
   };
   /** Los avisos que no bloquean vienen del servidor, ya en español. */
   avisos: { titulo: string };
