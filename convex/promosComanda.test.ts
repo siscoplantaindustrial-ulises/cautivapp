@@ -92,6 +92,23 @@ describe("S4: dosPorUnoActivos", () => {
     expect(await activos(e)).toEqual([]);
   });
 
+  it("con límite de 2 usos y 1 consumido se lista; con los 2 consumidos no", async () => {
+    const e = await salon();
+    const id = await promo(e, { limiteUsos: 2 });
+    await e.f.t.run((ctx) => ctx.db.patch(id, { usosUsados: 1 }));
+    expect(await activos(e)).toEqual([e.c.flan]);
+    await e.f.t.run((ctx) => ctx.db.patch(id, { usosUsados: 2 }));
+    expect(await activos(e)).toEqual([]);
+  });
+
+  it("un 2x1 borrado (eliminada) no se lista", async () => {
+    const e = await salon();
+    const id = await promo(e);
+    expect(await activos(e)).toEqual([e.c.flan]);
+    await e.f.as("dueno").mutation(makeFunctionReference<"mutation">("promos:eliminar"), { promoId: id });
+    expect(await activos(e)).toEqual([]);
+  });
+
   it("las promos de porcentaje y de monto no se listan", async () => {
     const e = await salon();
     await promo(e, { tipo: "porcentaje", valor: 20 });
