@@ -381,6 +381,8 @@ describe("S12: el comensal no ve la promo por ítem", () => {
     const comensal = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))!;
     expect(comensal).toMatchObject({ consumo: 300000, descuentos: 60000, saldo: 240000 });
     expect(JSON.stringify(comensal)).not.toContain('"promo"');
+    expect((comensal.items as Record<string, unknown>[]).length).toBeGreaterThan(0);
+    expect((comensal.items as Record<string, unknown>[]).every((i) => !("promo" in i))).toBe(true);
     expect((await bill(e)).items[0].promo).toEqual({ nombre: "Promo de flan", tipo: "porcentaje", valor: 20, descuento: 60000 });
   });
 });
@@ -686,6 +688,28 @@ describe("promos-2x1-claro S5 L5 S7: una línea de descuento por cada promo apli
     const b2 = await bill(e2);
     expect(b2.promos).toEqual([{ nombre: "Mil menos", tipo: "monto", descuento: 200000 }]);
     expect(b2).toMatchObject({ consumo: 600000, descuentos: 200000, saldo: 400000 });
+  });
+
+  it("anular una unidad del par 2x1: ya no hay entrada 2x1 y descuentos coincide", async () => {
+    const e = await escena();
+    await promo(e, { tipo: "dosPorUno", valor: 0 });
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    const o2 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await bill(e)).promos).toHaveLength(1);
+    await anular(e, (await itemsOrden(e.f, o2))[0]._id);
+    const b = await bill(e);
+    expect(b.promos).toBeUndefined();
+    expect(b).toMatchObject({ consumo: 300000, descuentos: 0, saldo: 300000 });
+  });
+
+  it("un porcentaje cargado en dos pedidos de la misma mesa: una sola entrada con la suma", async () => {
+    const e = await escena();
+    await promo(e);
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    await enviar(e.f, e.mesa3, [flanX(e, 2)]);
+    const b = await bill(e);
+    expect(b.promos).toEqual([{ nombre: "Promo de flan", tipo: "porcentaje", descuento: 180000 }]);
+    expect(b).toMatchObject({ consumo: 900000, descuentos: 180000, saldo: 720000 });
   });
 
   it("sin promo no hay campo promos", async () => {
