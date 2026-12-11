@@ -82,6 +82,22 @@ export function cubre(p: Pick<PromoMotor, "alcance" | "productIds" | "categoryId
 }
 
 /**
+ * Whether an item of `productId` loaded at `ahora` is counted by this 2x1: the promo is a 2x1 with uses left, covers the
+ * product and is inside its day and window. The caller has already kept only `activa`, not deleted promos. Used by the
+ * mesa load (`promosDosPorUno` of the item) and by the comanda hint, so both agree.
+ */
+export function dosPorUnoAplica(
+  p: Pick<PromoMotor, "tipo" | "alcance" | "productIds" | "categoryIds" | "vigenciaDesde" | "vigenciaHasta" | "dias" | "horaDesde" | "horaHasta" | "limiteUsos" | "usosUsados">,
+  productId: string,
+  categoryId: string,
+  ahora: number,
+  zonaHoraria: string,
+): boolean {
+  const conUsos = p.limiteUsos === undefined || p.limiteUsos - p.usosUsados > 0;
+  return p.tipo === "dosPorUno" && conUsos && cubre(p, productId, categoryId) && enFranja(p, ahora, zonaHoraria);
+}
+
+/**
  * The discount of each of `cantidad` units of one price under one promo, ignoring day and window.
  * 2x1 (L3c): counting `previas` units of the same product already counted in the session, every
  * even-numbered unit is free. `restantes` (S8) caps the units that get a discount, first units first.

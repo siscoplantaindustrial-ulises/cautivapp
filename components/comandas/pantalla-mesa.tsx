@@ -14,6 +14,8 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { ANombreDe } from "@/components/comandas/a-nombre-de";
 import { CambiarComensales } from "@/components/comandas/cambiar-comensales";
+import { ProductoCargable } from "@/components/comandas/producto-cargable";
+import { useMinuto } from "@/components/comandas/use-minuto";
 import { AsignarMesa } from "@/components/cuenta/asignar-mesa";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
@@ -295,6 +297,9 @@ function Cargador({
 }) {
   const carta = useQuery(api.cartaPublica.carta, {});
   const cuenta = useQuery(api.comandas.cuenta, { mesaId });
+  // promos-2x1-claro S4: the products with a 2x1 that applies to an item loaded now.
+  const minuto = useMinuto();
+  const conDosPorUno = new Set(useQuery(api.promos.dosPorUnoActivos, { minuto }) ?? []);
   // S2: the people already on the table (the bill lists them only once there are some).
   const existentes: PersonaDeItem[] = (cuenta?.porPersona?.personas ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
   // A name typed before and now created by a send is the same person: use its id.
@@ -368,22 +373,15 @@ function Cargador({
                 <ul className="flex flex-col gap-2">
                   {c.productos.map((p) => (
                     <li key={p._id}>
-                      <button
-                        type="button"
-                        disabled={!p.disponible}
-                        onClick={() =>
+                      <ProductoCargable
+                        producto={p}
+                        avisoDosPorUno={conDosPorUno.has(p._id) ? copy.comensal.hoy.promos.dosPorUno : null}
+                        alElegir={() =>
                           p.tieneVariantes
                             ? setEligiendo(p)
                             : cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "", ...(persona ? { persona } : {}) }))
                         }
-                        className={`${tarjeta} flex min-h-14 w-full items-center justify-between gap-3 text-left disabled:opacity-50`}
-                      >
-                        <span className="font-semibold">{p.nombre}</span>
-                        <span className="flex items-center gap-2">
-                          {!p.disponible && <span className={insignia}>{t.cargar.agotado}</span>}
-                          <span className="cifras text-sm">{formatearPesos(p.precio)}</span>
-                        </span>
-                      </button>
+                      />
                     </li>
                   ))}
                 </ul>

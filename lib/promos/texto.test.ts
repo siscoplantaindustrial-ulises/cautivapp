@@ -12,7 +12,7 @@ describe("S12: texto de las promos de Hoy", () => {
   it("beneficio por tipo", () => {
     expect(beneficioTexto({ tipo: "porcentaje", valor: 20 }, t)).toBe("20 % off");
     expect(beneficioTexto({ tipo: "monto", valor: 50000 }, t)).toBe("$ 500 off");
-    expect(beneficioTexto({ tipo: "dosPorUno", valor: 0 }, t)).toBe("2x1");
+    expect(beneficioTexto({ tipo: "dosPorUno", valor: 0 }, t)).toBe("2x1: la 2.ª sale gratis");
   });
   it("a qué aplica por alcance", () => {
     expect(aplicaTexto({ alcance: "cuenta", aplicaA: [] }, t)).toBe("toda la cuenta");
@@ -26,7 +26,7 @@ describe("S12: texto de las promos de Hoy", () => {
   });
   it("la lista muestra nombre, beneficio, alcance, franja y 'solo en el salón'", () => {
     const html = renderToStaticMarkup(createElement(ListaPromosHoy, { promos: [{ ...base, tipo: "dosPorUno", alcance: "producto", aplicaA: ["IPA"] }], textos: t }));
-    for (const s of ["Martes", "2x1", "IPA", "de 20 a 23 h", "solo en el salón"]) expect(html).toContain(s);
+    for (const s of ["Martes", "2x1: la 2.ª sale gratis", "IPA", "de 20 a 23 h", "solo en el salón"]) expect(html).toContain(s);
     expect(html).not.toContain("Hoy no hay promos cargadas.");
   });
   it("sin promos muestra el vacío existente", () => {

@@ -584,6 +584,8 @@ export interface TextosPromosPanel {
   /** Títulos de cada grupo de la lista. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
   tipos: Record<"porcentaje" | "monto" | "dosPorUno", string>;
+  /** Nombre del tipo en el selector del formulario; la lista de promos usa `tipos`, más corto. */
+  tiposSelector: Record<"porcentaje" | "monto" | "dosPorUno", string>;
   alcances: Record<"producto" | "categoria" | "cuenta", string>;
   /** Índice 0 = domingo, como el servidor. */
   dias: string[];
@@ -644,6 +646,10 @@ export interface TextosPromosPanel {
     unaUnidad: string;
     /** `{lista}`, `{promo}`. */
     dosUnidades: string;
+    /** 2x1, 1 unidad: `{promo}`. */
+    dosPorUnoUna: string;
+    /** 2x1, 2 unidades: `{promo}`, `{lista}`. */
+    dosPorUnoDos: string;
     gratis: string;
   };
   /** Los avisos que no bloquean vienen del servidor, ya en español. */

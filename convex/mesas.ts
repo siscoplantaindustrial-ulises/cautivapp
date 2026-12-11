@@ -328,7 +328,7 @@ export const cuenta = publicQuery({
   handler: async (ctx, args) => {
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
-    // promos S12: the diner sees the discount in the totals, never which promo an item got.
+    // promos S12 (lines overridden by promos-2x1-claro L5): the diner sees one discount line per promo (`promos`), never which promo an item got.
     const cuenta = await cuentaDeSesion(ctx.db, r.sesion._id);
     return {
       ...cuenta,

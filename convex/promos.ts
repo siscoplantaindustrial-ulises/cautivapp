@@ -15,11 +15,13 @@ import {
   type EstadoPromo,
   type ProductoPromo,
 } from "./_lib/promos";
+import { productosConDosPorUno } from "./_lib/promosPedido";
 import { wallToUtc } from "./_lib/tiempo";
 import { authMutation, authQuery, internalRecordMutation } from "./_lib/wrappers";
 
 /**
- * promos, panel side (docs/features/promos.md S1 S11, ADR-013). Everything needs `promos.manage`.
+ * promos, panel side (docs/features/promos.md S1 S11, ADR-013). Everything needs `promos.manage`, except `dosPorUnoActivos`
+ * (the waiter's comanda hint, `orders.create`).
  * The engine lives in `_lib/promos.ts`; T2 applies promos to orders. Every create, edit and state change
  * writes an audit row (`promos.*` in `_lib/auditCatalog.ts`), in the same transaction. A promo is created `activa`
  * (L10/L11a: saving activates). Deleting is a soft delete (`eliminada`, S14/L11b): the row stays for the snapshots and the
@@ -171,6 +173,18 @@ export const obtener = authQuery({
   handler: async (ctx, args) => {
     return vista(viva(await ctx.db.get(args.promoId)));
   },
+});
+
+/**
+ * promos-2x1-claro S4: products whose 2x1 applies to an item loaded now; the waiter's comanda shows the hint on them.
+ * The rule uses the SERVER's `Date.now()`, never the client's. Convex does not re-run a query when time passes, so
+ * `minuto` (the client's `Math.floor(Date.now() / 60000)`, advanced every minute) is only a cache buster: it makes the
+ * subscription re-run each minute and the hint follows the window boundaries. Its value is ignored.
+ */
+export const dosPorUnoActivos = authQuery({
+  args: { minuto: v.number() },
+  permission: "orders.create",
+  handler: async (ctx) => productosConDosPorUno(ctx.db, Date.now()),
 });
 
 /**

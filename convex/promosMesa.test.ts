@@ -76,7 +76,7 @@ const usos = async (f: Fixture, id: Id<"promos">) => (await promoDe(f, id)).usos
 const itemsOrden = async (f: Fixture, orderId: Id<"orders">) => itemsDe(f, orderId);
 const bill = async (e: E, mesaId = e.mesa3) => {
   const b = await cuenta(e.f, mesaId);
-  return { ...b, items: b.items as ItemBill[] };
+  return { ...b, items: b.items as ItemBill[], promos: (b as { promos?: { nombre: string; tipo: string; descuento: number }[] }).promos };
 };
 const anular = (e: E, itemId: Id<"orderItems">) => e.f.as("encargado").mutation(api.anularItem, { itemId, motivo: "se equivocó" });
 const flanX = (e: E, cantidad = 1) => flan(e.c, cantidad);
@@ -380,7 +380,9 @@ describe("S12: el comensal no ve la promo por ítem", () => {
     await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
     const comensal = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))!;
     expect(comensal).toMatchObject({ consumo: 300000, descuentos: 60000, saldo: 240000 });
-    expect(JSON.stringify(comensal)).not.toContain("promo");
+    expect(JSON.stringify(comensal)).not.toContain('"promo"');
+    expect((comensal.items as Record<string, unknown>[]).length).toBeGreaterThan(0);
+    expect((comensal.items as Record<string, unknown>[]).every((i) => !("promo" in i))).toBe(true);
     expect((await bill(e)).items[0].promo).toEqual({ nombre: "Promo de flan", tipo: "porcentaje", valor: 20, descuento: 60000 });
   });
 });
@@ -645,5 +647,74 @@ describe("S14: una promo borrada no aplica más, pero lo ya cargado se queda", (
     await e.f.as("encargado").mutation(mut("orders:cancelar"), { orderId: o2, motivo: "error" });
     expect(await usos(e.f, id)).toBe(0);
     expect(await bill(e)).toMatchObject({ consumo: 300000, descuentos: 0 });
+  });
+});
+
+/** The diner's bill for the table (opens an access like the S12 tests do). */
+async function billComensal(e: E) {
+  const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
+  const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+  const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === "dispositivo-a-0001"));
+  await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
+  return (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))! as unknown as { promos?: unknown; descuentos: number; saldo: number; items: Record<string, unknown>[] };
+}
+
+describe("promos-2x1-claro S5 L5 S7: una línea de descuento por cada promo aplicada", () => {
+  it("2x1: una entrada con el dinero del par; el total de la cuenta no cambia", async () => {
+    const e = await escena();
+    await promo(e, { tipo: "dosPorUno", valor: 0 });
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await bill(e)).promos).toBeUndefined();
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    const b = await bill(e);
+    expect(b.promos).toEqual([{ nombre: "Promo de flan", tipo: "dosPorUno", descuento: 300000 }]);
+    expect(b).toMatchObject({ consumo: 600000, descuentos: 300000, saldo: 300000 });
+    const c = await billComensal(e);
+    expect(c.promos).toEqual([{ nombre: "Promo de flan", tipo: "dosPorUno", descuento: 300000 }]);
+    expect(c).toMatchObject({ descuentos: 300000, saldo: 300000 });
+    expect(c.items.every((i) => !("promo" in i))).toBe(true);
+  });
+
+  it("porcentaje y monto: cada promo tiene su entrada, sumada por promo, y los totales quedan igual", async () => {
+    const e = await escena();
+    await promo(e);
+    await enviar(e.f, e.mesa3, [flanX(e, 2)]);
+    const b = await bill(e);
+    expect(b.promos).toEqual([{ nombre: "Promo de flan", tipo: "porcentaje", descuento: 120000 }]);
+    expect(b).toMatchObject({ consumo: 600000, descuentos: 120000, saldo: 480000 });
+    const e2 = await escena();
+    await promo(e2, { nombre: "Mil menos", tipo: "monto", valor: 100000 });
+    await enviar(e2.f, e2.mesa3, [flanX(e2, 2)]);
+    const b2 = await bill(e2);
+    expect(b2.promos).toEqual([{ nombre: "Mil menos", tipo: "monto", descuento: 200000 }]);
+    expect(b2).toMatchObject({ consumo: 600000, descuentos: 200000, saldo: 400000 });
+  });
+
+  it("anular una unidad del par 2x1: ya no hay entrada 2x1 y descuentos coincide", async () => {
+    const e = await escena();
+    await promo(e, { tipo: "dosPorUno", valor: 0 });
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    const o2 = await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await bill(e)).promos).toHaveLength(1);
+    await anular(e, (await itemsOrden(e.f, o2))[0]._id);
+    const b = await bill(e);
+    expect(b.promos).toBeUndefined();
+    expect(b).toMatchObject({ consumo: 300000, descuentos: 0, saldo: 300000 });
+  });
+
+  it("un porcentaje cargado en dos pedidos de la misma mesa: una sola entrada con la suma", async () => {
+    const e = await escena();
+    await promo(e);
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    await enviar(e.f, e.mesa3, [flanX(e, 2)]);
+    const b = await bill(e);
+    expect(b.promos).toEqual([{ nombre: "Promo de flan", tipo: "porcentaje", descuento: 180000 }]);
+    expect(b).toMatchObject({ consumo: 900000, descuentos: 180000, saldo: 720000 });
+  });
+
+  it("sin promo no hay campo promos", async () => {
+    const e = await escena();
+    await enviar(e.f, e.mesa3, [flanX(e)]);
+    expect((await bill(e)).promos).toBeUndefined();
   });
 });
