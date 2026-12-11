@@ -17,7 +17,7 @@ Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
 
 ## 3. Fuera de alcance
 - Lo cubierto por pago-en-mesa (pagar todo, partes iguales o monto, que siguen funcionando y se pueden mezclar con esta feature).
-- Recibo por pago parcial (R6, postergado: ver §14).
+- Recibo por pago parcial: ya existe (recibo-mesa, ver recibo-pdf §15); R6 de esta feature dejó de estar postergada.
 
 ## 4. Requisitos funcionales
 - RF1. Seleccionar ítems y fracciones, ver el monto y pagar.
@@ -33,7 +33,7 @@ Que quien se va antes pague solo lo suyo y la mesa siga abierta para el resto.
 - R4. El saldo manda: si antes hubo pagos por monto, el último paga el saldo restante, no la suma de sus ítems. El monto de todo pago es `min(monto de la selección, saldo disponible)`; si el saldo recorta la selección, solo se cubren por ítem las líneas que entran enteras y el resto de la plata es un pago por monto.
 - R4b. Con promos, el importe de un ítem o fracción sale del neto con promo: la promo se descuenta primero y el descuento proporcional va sobre ese precio (promos R7). Un ítem cubierto por un pago por ítems conserva su promo aunque después se anule (promos F2).
 - R5. Ítems bonificados al anfitrión no se pueden elegir. Todo ítem con neto 0 cuenta como bonificado. El beneficio del anfitrión ya existe (reservas): sus ítems son descuentos del 100 % y caen en esta regla.
-- R6. Cada pago parcial tiene su recibo con solo lo que cubrió. **Postergada**: todavía no hay recibo, igual que en pago-en-mesa (S10).
+- R6. Cada pago parcial tiene su recibo con solo lo que cubrió. **Hecha** (recibo-mesa): cada pago por ítems o por persona emite su recibo, que lo ve solo el celular que pagó. Ver recibo-pdf §15.
 - R7. Personas: son etiquetas de la sesión, no cuentas de usuario. Un nombre sin espacios sobrantes, no vacío, de hasta 30 caracteres, único en la sesión sin distinguir mayúsculas. Hasta 30 personas por sesión y nunca más nombres que comensales de la mesa (S12): al pasarse, la mesa rechaza el nombre con un mensaje que pide subir la cantidad de comensales, y el mozo la cambia (mesas-y-sesiones R11); un nombre que ya existe se reutiliza aunque la mesa esté llena. Sin personas, la cuenta se ve igual que antes.
 - R8. Asignación: un ítem se asigna a cero o más personas de su sesión. Con varias, se reparte en partes iguales con `allocate` en un orden estable (los centavos suman exacto). Un ítem sin asignar ("De todos") se reparte en partes iguales entre todas las personas y se suma al subtotal de cada una.
 - R9. No se puede reasignar un ítem con cobertura reservada o pagada, ni de un pedido ya cubierto: no cambia el monto de nadie a mitad de un pago. Un pago en curso que cubre otros ítems, o por monto, no bloquea.
@@ -80,7 +80,7 @@ Decididas por el dueño (26/11/2026):
 - Cómo paga un comensal: las dos cosas, elegir un nombre y pagar su subtotal, o marcar ítems sueltos y fracciones sin usar nombres.
 - Ítems sin asignar: se reparten en partes iguales entre todos los nombres de la mesa y se suman al subtotal de cada uno.
 - Mezclar formas: se pueden mezclar y el último paga lo que quede ("el saldo manda").
-- Recibo: todavía no, igual que en pago-en-mesa.
+- Recibo: cada pago emite el suyo con lo que cubrió, y al llegar el saldo a cero se emite el de la cuenta completa (recibo-pdf §15).
 
 Decididas por el equipo (ADR-011):
 - Personas: etiquetas por sesión, con las reglas de R7. Las crea el mozo o cualquier comensal con acceso válido.
@@ -104,4 +104,4 @@ Menores aceptados:
 - Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Pedidos", donde cada ítem dice "· pidió <nombre>" con quien lo pidió al cargarlo (`orderItems.pedidoPor`, opcional: no cambia al reasignar; los ítems viejos o cargados sin nombre no lo muestran).
 - Un ítem "De todos" aparece solo en el grupo "De todos", no en la tarjeta de cada persona; su parte igual sigue sumada al subtotal y a lo que falta de cada una. Una persona sin ítems propios (solo su parte de "De todos") no tiene tarjeta.
 
-Pendiente: probar en el celular (mesa de 10 personas: asignar, agrupar y pagar) y en la pantalla del mozo; recién ahí pasa a `Hecho` en el README de features. Recibo por pago parcial (R6): para cuando el dueño lo pida.
+Pendiente: probar en el celular (mesa de 10 personas: asignar, agrupar y pagar) y en la pantalla del mozo; recién ahí pasa a `Hecho` en el README de features. El recibo por pago parcial (R6) ya está hecho (recibo-mesa).

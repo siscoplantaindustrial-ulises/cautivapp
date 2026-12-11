@@ -64,8 +64,19 @@ Alcance acordado: lo que existe hoy. Ver `odd/tasks/recibo-pdf.md`.
   - en Viandas;
   - en Mi cuenta;
   - en panel → Pagos, con "Reimprimir recibo" para `payments.register`.
-- Pendiente hasta que existan sus features:
-  - el recibo de mesa y el de cuenta completa (R3, R4 de mesa);
-  - la propina y los descuentos;
-  - el pago parcial por ítems (R2).
+- Hecho (recibo-mesa, `odd/tasks/recibo-mesa.md`): recibos de los pagos de mesa, con el mismo formato y la misma numeración.
+  - Cada pago de mesa aprobado o registrado emite su recibo, con canal "Mesa N". Los importes salen del pago registrado.
+  - Solo lo ve el celular que pagó (acceso del pago). Con otro acceso o un id alterado: no encontrado. El personal con `payments.register` lo reimprime desde panel → Pagos.
+  - Cuando el mozo cobra a pedido de un celular, el recibo aparece en la pantalla de ese comensal. Un cobro sin pedido previo queda solo para reimprimir en el panel.
+  - Pago parcial: una línea "Parte X de N · Mesa M" (partes iguales) o "Pago parcial · Mesa M" (monto suelto). Por ítems o por persona: solo lo que cubrió (R2). Cuenta entera: todos los consumos.
+  - Un pago que salda el resto tras pagos anteriores lista todos los consumos y la fila "Pagado antes" (`pagadoAntes`).
+  - Filas propias, solo cuando existen: promo, descuento y propina.
+  - Cuenta completa (R3): al llegar el saldo a cero se emite un recibo "CUENTA COMPLETA" con todos los consumos y un bloque de pagos por medio, sin quién pagó. Lo ven todos los celulares de la sesión. Hay uno por sesión y es inmutable.
+  - Las devoluciones de pagos de mesa generan su recibo nuevo (R6), como las de take-away.
+  - En "Mi mesa", tarjeta de pago: "Tu recibo" con "Descargar recibo" y la lista "Tus recibos de esta mesa". Si la emisión falla, el pago sigue aprobado y se reintenta.
+- Límites conocidos (pendientes):
+  - si el comensal vuelve a pedir ingreso a la mesa, obtiene un acceso nuevo y deja de ver los recibos anteriores;
+  - el recibo de cuenta completa no se emite si el saldo llega a cero por anular un ítem;
+  - al cerrarse la sesión, los comensales pierden el acceso al recibo de cuenta completa; el personal lo reimprime con la consulta `recibos:delaCuenta` (todavía no hay botón en el panel);
+  - en los pagos por ítems o por persona los importes van netos y sin fila de descuento, porque los descuentos no se reparten entre los pagos.
 - Afuera por ahora: el envío por email.

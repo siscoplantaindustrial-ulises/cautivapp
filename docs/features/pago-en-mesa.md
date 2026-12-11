@@ -12,6 +12,7 @@ Que la mesa se pague desde el celular, completa, en partes iguales o por monto, 
 - El comensal elige cómo paga: Mercado Pago, Efectivo o Tarjeta (una sola opción, sin distinguir crédito de débito).
 - Cobro en efectivo, tarjeta o transferencia registrado por el mozo.
 - Cierre de la mesa cuando el saldo llega a cero.
+- Recibo de cada pago y de la cuenta completa (recibo-mesa, ver recibo-pdf §15). Lo ve solo el celular que pagó; el de la cuenta completa, todos los de la sesión.
 
 ## 3. Fuera de alcance
 Pago por ítems (pago-por-items).
