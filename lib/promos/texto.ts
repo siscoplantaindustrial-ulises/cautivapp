@@ -4,7 +4,7 @@ import { formatearPesos } from "@/lib/carta/dinero";
 /** What the public query `promosPublicas:vigentes` returns for each promo (S12). */
 export type PromoPublica = {
   nombre: string;
-  tipo: "porcentaje" | "monto" | "dosPorUno";
+  tipo: "porcentaje" | "monto" | "dosPorUno" | "libre";
   valor: number;
   alcance: "producto" | "categoria" | "cuenta";
   aplicaA: string[];
@@ -12,9 +12,10 @@ export type PromoPublica = {
   horaHasta: string;
 };
 
-/** "20 % off", "$ 500 off" (valor in cents) or "2x1". */
+/** "20 % off", "$ 500 off" (valor in cents), "2x1" or, for a libre, "$ 15.000 por persona". */
 export function beneficioTexto(p: Pick<PromoPublica, "tipo" | "valor">, t: TextosHoyPromos): string {
   if (p.tipo === "dosPorUno") return t.dosPorUno;
+  if (p.tipo === "libre") return t.libre.replace("{monto}", formatearPesos(p.valor));
   if (p.tipo === "porcentaje") return t.porcentaje.replace("{valor}", String(p.valor));
   return t.monto.replace("{monto}", formatearPesos(p.valor));
 }

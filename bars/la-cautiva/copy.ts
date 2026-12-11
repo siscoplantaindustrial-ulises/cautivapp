@@ -40,6 +40,7 @@ export const copy = {
         porcentaje: "{valor} % off",
         monto: "{monto} off",
         dosPorUno: "2x1",
+        libre: "{monto} por persona",
         cuenta: "toda la cuenta",
         ventana: "de {desde} a {hasta} h",
         soloSalon: "solo en el salón",

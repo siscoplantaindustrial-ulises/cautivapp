@@ -731,6 +731,8 @@ export interface TextosHoyPromos {
   /** "$ 500 off": {monto} is the formatted amount. */
   monto: string;
   dosPorUno: string;
+  /** "$ 15.000 por persona": {monto} is the formatted amount of the libre. */
+  libre: string;
   cuenta: string;
   /** "de 20 a 23 h": {desde} and {hasta}. */
   ventana: string;

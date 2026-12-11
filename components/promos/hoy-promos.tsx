@@ -31,7 +31,5 @@ export function ListaPromosHoy({ promos, textos }: { promos: PromoPublica[]; tex
 /** S12: today's promos on Hoy; the empty-state copy when there are none (or while loading). */
 export function HoyPromos({ textos }: { textos: TextosHoyPromos }) {
   const promos = useQuery(api.promosPublicas.vigentes, {});
-  // promo-libre: a libre is not a discount; T4 lists it on Hoy with its amount per person.
-  const descuentos = (promos ?? []).filter((p): p is typeof p & { tipo: PromoPublica["tipo"] } => p.tipo !== "libre");
-  return <ListaPromosHoy promos={descuentos} textos={textos} />;
+  return <ListaPromosHoy promos={promos ?? []} textos={textos} />;
 }
