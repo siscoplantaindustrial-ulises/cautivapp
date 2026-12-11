@@ -10,6 +10,8 @@ import {
   conflictoDeConfig,
   crearReserva,
   OCUPAN,
+  RESERVADAS,
+  rangoDeMes,
   getReservas,
   mesasDeReserva,
   parseFecha,
@@ -64,6 +66,55 @@ export const agenda = authQuery({
       mesasOcupadas: reservas.filter((r) => OCUPAN.includes(r.estado)).reduce((a, r) => a + mesasDeReserva(r, cfg), 0),
       reservas: reservas.map((r) => vista(r, cfg)),
     };
+  },
+});
+
+/** The reservations of a "YYYY-MM" month, by date and hour: a range over the `fecha` prefix of `by_fecha_hora`, so any month is cheap. */
+async function reservasDelMes(ctx: Parameters<typeof getReservas>[0], mes: string) {
+  const rango = rangoDeMes(mes);
+  if (rango === null) throw accessError("INVALID_INPUT", MENSAJES_RESERVA.mes);
+  return ctx.db
+    .query("reservations")
+    .withIndex("by_fecha_hora", (q) => q.gte("fecha", rango.desde).lt("fecha", rango.hasta))
+    .collect();
+}
+
+/** reservas-historial S2 S3 S5: the month's totals and, per day with reserved tables, its tables and people. Rows are counted by `estado` (RESERVADAS / llegaron / no se presentaron / canceladas). */
+export const mes = authQuery({
+  args: { mes: v.string() },
+  permission: "reservations.manage",
+  handler: async (ctx, args) => {
+    const cfg = await getReservas(ctx);
+    const totales = { mesas: 0, personas: 0, llegaron: 0, noSePresentaron: 0, canceladas: 0 };
+    const porDia = new Map<string, { fecha: string; mesas: number; personas: number }>();
+    for (const r of await reservasDelMes(ctx, args.mes)) {
+      if (r.estado === "finalizada") totales.llegaron += 1;
+      if (r.estado === "no_presentada") totales.noSePresentaron += 1;
+      if (r.estado === "cancelada") totales.canceladas += 1;
+      if (!RESERVADAS.includes(r.estado)) continue;
+      const mesas = mesasDeReserva(r, cfg);
+      totales.mesas += mesas;
+      totales.personas += r.personas;
+      const dia = porDia.get(r.fecha) ?? { fecha: r.fecha, mesas: 0, personas: 0 };
+      dia.mesas += mesas;
+      dia.personas += r.personas;
+      porDia.set(r.fecha, dia);
+    }
+    return { mes: args.mes, totales, dias: [...porDia.values()] };
+  },
+});
+
+/** reservas-historial S4: one row per reservation of the month, only fields the agenda already shows to the same permission. */
+export const exportarMes = authQuery({
+  args: { mes: v.string() },
+  permission: "reservations.manage",
+  handler: async (ctx, args) => {
+    const cfg = await getReservas(ctx);
+    const filas = (await reservasDelMes(ctx, args.mes)).map((r) => {
+      const { fecha, hora, nombre, telefono, personas, mesas, estado, origen } = vista(r, cfg);
+      return { fecha, hora, nombre, telefono, personas, mesas, estado, origen };
+    });
+    return { mes: args.mes, filas };
   },
 });
 
