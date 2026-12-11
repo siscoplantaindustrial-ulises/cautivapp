@@ -8,9 +8,9 @@ import { accessError } from "./_lib/errors";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { medioManualValidator } from "./_lib/pagosOrden";
-import { armarItems, itemInput } from "./_lib/pedidos";
+import { armarItems, estadoPorItems, itemInput } from "./_lib/pedidos";
 import { personaRef, resolverPersona } from "./_lib/personas";
-import { aplicarPromosMesa } from "./_lib/promosPedido";
+import { cargaLibre, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -79,15 +79,18 @@ export const cuenta = authQuery({
 });
 
 /** pago-por-items S2: an item of the comanda, optionally "a nombre de" a person (it wins over the comanda's). */
-const itemComanda = v.object({ ...itemInput.fields, persona: v.optional(personaRef) });
+const itemComanda = v.object({ ...itemInput.fields, ...marcaPorLaLibre, persona: v.optional(personaRef) });
+/** promo-libre L3b: the libre loaded for `cantidad` people, optionally "a nombre de" a person. */
+const libreComanda = v.object({ ...cargaLibre.fields, persona: v.optional(personaRef) });
 
 /**
  * S3 S7 S8 S11: several items sent together; the same `clave` never creates a second order.
  * pago-por-items S2: `persona` puts the whole comanda (or, per item, just that item) "a nombre de" a
  * person of the session: an existing id, or a name that is reused or created in the same call.
+ * promo-libre (ADR-013): `libres` loads the libre item (quantity = people) and an item with `porLaLibre` goes out at $0 under it.
  */
 export const enviar = authMutation({
-  args: { mesaId: v.id("tables"), clave: v.string(), items: v.array(itemComanda), persona: v.optional(personaRef) },
+  args: { mesaId: v.id("tables"), clave: v.string(), items: v.array(itemComanda), libres: v.optional(v.array(libreComanda)), persona: v.optional(personaRef) },
   permission: "orders.create",
   handler: async (ctx, args) => {
     if (!CLAVE.test(args.clave)) throw accessError("INVALID_INPUT", COMANDAS_MSG.clave);
@@ -106,11 +109,20 @@ export const enviar = authMutation({
     const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
     const ahora = Date.now();
     // promos S5: the waiter's comanda is the mesa channel; the engine runs on every item as it is created.
-    const items = await aplicarPromosMesa(ctx, sesion._id, await rutearItems(ctx, await armarItems(ctx, entradas, ahora)), ahora);
+    const libres = args.libres ?? [];
+    // A comanda of only libre items has no product line; with neither, `armarItems` rejects it as empty.
+    const armados = libres.length > 0 && entradas.length === 0 ? [] : await rutearItems(ctx, await armarItems(ctx, entradas, ahora));
+    const carga = await prepararCargaMesa(ctx, sesion._id, armados, args.items.map((i) => i.porLaLibre === true), libres, ahora);
+    const items = carga.items;
     const personas: (Id<"sessionPersons"> | undefined)[] = [];
     for (const item of args.items) {
       const ref = item.persona ?? args.persona;
       personas.push(ref === undefined ? undefined : await resolverPersona(ctx, sesion._id, ref));
+    }
+    const personasLibres: (Id<"sessionPersons"> | undefined)[] = [];
+    for (const l of libres) {
+      const ref = l.persona ?? args.persona;
+      personasLibres.push(ref === undefined ? undefined : await resolverPersona(ctx, sesion._id, ref));
     }
     const id = await ctx.db.insert("orders", {
       canal: "mesa",
@@ -123,8 +135,15 @@ export const enviar = authMutation({
       const persona = personas[i];
       await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona], pedidoPor: persona }) });
     }
-    // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order.
-    await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);
+    for (const [i, item] of carga.libres.entries()) {
+      const persona = personasLibres[i];
+      await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona], pedidoPor: persona }) });
+    }
+    // promo-libre: a comanda of only libre items has nothing to prepare, so the order follows its items from the start.
+    const estado = estadoPorItems("pendiente", [...items, ...carga.libres], "mesa");
+    if (estado !== "pendiente") await ctx.db.patch(id, { estado });
+    // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order. A comanda of only libre items has nothing to prepare.
+    if (items.length > 0) await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);
     return { id };
   },
 });

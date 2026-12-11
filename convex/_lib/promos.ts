@@ -7,7 +7,9 @@ import { wallClock } from "./tiempo";
  * Money is integer cents, same unit as prices; rounding is `montoDescuento` of descuentos-puntuales.
  */
 
-export type TipoPromo = "porcentaje" | "monto" | "dosPorUno";
+export type TipoPromo = "porcentaje" | "monto" | "dosPorUno" | "libre";
+/** The types the automatic engine applies: a `libre` never is (it is loaded explicitly, ADR-013). */
+export type TipoPromoAutomatica = Exclude<TipoPromo, "libre">;
 export type AlcancePromo = "producto" | "categoria" | "cuenta";
 export type EstadoPromo = "borrador" | "activa" | "pausada" | "vencida";
 
@@ -97,7 +99,8 @@ export function descuentosPorUnidad(
   const out: number[] = [];
   for (let k = 0; k < cantidad; k++) {
     let d = 0;
-    if (p.tipo === "dosPorUno") d = (previas + k + 1) % 2 === 0 ? precioUnitario : 0;
+    if (p.tipo === "libre") d = 0;
+    else if (p.tipo === "dosPorUno") d = (previas + k + 1) % 2 === 0 ? precioUnitario : 0;
     else d = Math.min(precioUnitario, montoDescuento(precioUnitario, { tipo: p.tipo, valor: p.valor }));
     if (d > 0 && bonificadas < restantes) bonificadas += 1;
     else d = 0;
@@ -127,7 +130,7 @@ export function evaluarPromo(args: {
   if (args.bonificadoAnfitrion === true || item.cantidad <= 0 || item.precioUnitario <= 0) return null;
   let mejor: { promo: PromoMotor; resultado: ResultadoPromo } | null = null;
   for (const p of args.promos) {
-    if (p.estado !== "activa" || !cubre(p, item.productId, item.categoryId) || !enFranja(p, args.ahora, args.zonaHoraria)) continue;
+    if (p.tipo === "libre" || p.estado !== "activa" || !cubre(p, item.productId, item.categoryId) || !enFranja(p, args.ahora, args.zonaHoraria)) continue;
     const restantes = p.limiteUsos === undefined ? Infinity : p.limiteUsos - p.usosUsados;
     if (restantes <= 0) continue;
     const porUnidad = descuentosPorUnidad(p, item.precioUnitario, item.cantidad, args.unidadesPrevias2x1 ?? 0, restantes);
@@ -191,6 +194,8 @@ export const MENSAJES_PROMO = {
   nombreLargo: "El nombre de la promo puede tener hasta 80 caracteres.",
   porcentaje: "El porcentaje tiene que estar entre 1 y 100.",
   monto: "El monto tiene que ser un importe entero mayor a 0.",
+  libreAlcance: "La libre se arma con productos o categorías, no con toda la cuenta.",
+  libreSinLimite: "La libre no tiene límite de usos.",
   alcanceProductos: "Elegí al menos un producto.",
   alcanceCategorias: "Elegí al menos una categoría.",
   productoInexistente: "Alguno de los productos no existe.",
@@ -226,7 +231,9 @@ export function validarPromo(e: EntradaPromo): string | null {
   if (e.nombre.trim() === "") return MENSAJES_PROMO.nombre;
   if (e.nombre.trim().length > NOMBRE_PROMO_MAX) return MENSAJES_PROMO.nombreLargo;
   if (e.tipo === "porcentaje" && !(e.valor >= 1 && e.valor <= 100)) return MENSAJES_PROMO.porcentaje;
-  if (e.tipo === "monto" && !(Number.isSafeInteger(e.valor) && e.valor > 0)) return MENSAJES_PROMO.monto;
+  if ((e.tipo === "monto" || e.tipo === "libre") && !(Number.isSafeInteger(e.valor) && e.valor > 0)) return MENSAJES_PROMO.monto;
+  if (e.tipo === "libre" && e.alcance === "cuenta") return MENSAJES_PROMO.libreAlcance;
+  if (e.tipo === "libre" && e.limiteUsos !== undefined) return MENSAJES_PROMO.libreSinLimite;
   if (e.alcance === "producto" && (e.productIds ?? []).length === 0) return MENSAJES_PROMO.alcanceProductos;
   if (e.alcance === "categoria" && (e.categoryIds ?? []).length === 0) return MENSAJES_PROMO.alcanceCategorias;
   if (!fechaValida(e.vigenciaDesde) || !fechaValida(e.vigenciaHasta)) return MENSAJES_PROMO.fecha;
@@ -297,12 +304,14 @@ export function avisosPromo(
   productos: readonly ProductoPromo[],
 ): AvisoPromo[] {
   const avisos: AvisoPromo[] = [];
+  // A libre never competes in the engine nor gives a unit away by itself: nothing to warn about.
+  if (e.tipo === "libre") return avisos;
   for (const ej of vistaPrevia(e, productos).filter((x) => x.gratis).slice(0, 3)) {
     avisos.push({ codigo: "regala", mensaje: `Esta promo deja "${ej.nombre}" gratis.` });
   }
   const cubiertos = productos.filter((p) => cubre(e, p.id, p.categoryId));
   for (const o of otras) {
-    if (o.estado === "vencida") continue;
+    if (o.estado === "vencida" || o.tipo === "libre") continue;
     if (
       e.vigenciaDesde <= o.vigenciaHasta &&
       o.vigenciaDesde <= e.vigenciaHasta &&

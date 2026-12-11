@@ -102,7 +102,8 @@ function FilaPromo({ p, t, mensajes, onEditar }: { p: PromoFila; t: Textos; mens
         <span className={p.estado === "activa" ? insigniaAcento : insignia}>{t.estados[p.estado]}</span>
       </div>
       <p className="font-sans text-xl font-bold tabular-nums">
-        {t.tipos[p.tipo]} · {etiquetaValorPromo(p.tipo, p.valor)}
+        {/* promo-libre: placeholder until T2 adds the real "Libre" copy and form. */}
+        {p.tipo === "libre" ? `Libre · ${etiquetaValorPromo("monto", p.valor)} por persona` : `${t.tipos[p.tipo]} · ${etiquetaValorPromo(p.tipo, p.valor)}`}
       </p>
       <dl className="grid gap-1 text-sm break-words text-text-muted">
         <div>{cubre}</div>

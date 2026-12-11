@@ -26,7 +26,7 @@ import { authMutation, authQuery, internalRecordMutation } from "./_lib/wrappers
  * usage counts of the items that hold it, but every list, the engine and Hoy ignore it and nothing can change it.
  */
 
-const tipoV = v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"));
+const tipoV = v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"), v.literal("libre"));
 const alcanceV = v.union(v.literal("producto"), v.literal("categoria"), v.literal("cuenta"));
 const estadoV = v.union(v.literal("borrador"), v.literal("activa"), v.literal("pausada"), v.literal("vencida"));
 
@@ -34,7 +34,7 @@ const estadoV = v.union(v.literal("borrador"), v.literal("activa"), v.literal("p
 const campos = {
   nombre: v.string(),
   tipo: tipoV,
-  /** `porcentaje` 1-100, `monto` in cents off each unit; ignored (stored as 0) for `dosPorUno`. */
+  /** `porcentaje` 1-100, `monto` in cents off each unit, `libre` in cents per person; ignored (stored as 0) for `dosPorUno`. */
   valor: v.optional(v.number()),
   alcance: alcanceV,
   productIds: v.optional(v.array(v.id("products"))),

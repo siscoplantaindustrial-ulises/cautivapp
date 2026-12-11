@@ -39,3 +39,7 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
   - (f) "Sin límite" means unlimited eligible items por la libre per table while the window is open. The app doesn't check which person ate which item.
   - (g) When the window ends, no new libre or por la libre items can be loaded. Items already loaded keep their prices.
   - (h) Voiding the libre item while the table still has active por la libre items is rejected with a clear message. Open question for the owner: should it instead re-price those items at normal price?
+- L4. Owner decisions (ask_user_question, session start of implementation):
+  - Order: "Arrancar promo-libre ya (T1 backend primero)" (before promos-2x1-claro; T2 rebases on 2x1-claro if it lands first). Not chosen: "Hacer primero promos-2x1-claro".
+  - L3 (h) confirmed: "Rechazar con mensaje claro". Not chosen: "Recalcular esos ítems a precio normal".
+  - Implementation branch: `feature/promo-libre` from `d7a37bf` (main 4c2a97f + this plan).

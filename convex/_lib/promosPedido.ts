@@ -1,11 +1,13 @@
+import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseWriter } from "../_generated/server";
 import { itemsDeSesion } from "./comandas";
 import { getConfiguracion } from "./configuracion";
 import { pedidosCobrados } from "./descuentos";
 import { coberturasActivas } from "./pagosSesion";
-import type { NuevoItem } from "./pedidos";
-import { cubre, descuentosPorUnidad, enFranja, evaluarPromo, type PromoMotor } from "./promos";
+import { accessError } from "./errors";
+import { PEDIDO_MSG, type NuevoItem } from "./pedidos";
+import { cubre, descuentosPorUnidad, enFranja, evaluarPromo, type PromoMotor, type TipoPromoAutomatica } from "./promos";
 
 /**
  * promos T2 (S2-S10, ADR-013): the I/O around the pure engine of `_lib/promos.ts`. When an item is created at a table
@@ -17,10 +19,12 @@ import { cubre, descuentosPorUnidad, enFranja, evaluarPromo, type PromoMotor } f
 
 type Ctx = { db: DatabaseWriter };
 type Promo = Doc<"promos">;
+/** A promo of a type the automatic engine applies (never a `libre`). */
+type PromoAutomatica = Omit<Promo, "tipo"> & { tipo: TipoPromoAutomatica };
 
 const suma = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
-const aMotor = (p: Promo, usosUsados: number): PromoMotor => ({
+const aMotor = (p: PromoAutomatica, usosUsados: number): PromoMotor => ({
   id: p._id,
   tipo: p.tipo,
   valor: p.valor,
@@ -38,7 +42,7 @@ const aMotor = (p: Promo, usosUsados: number): PromoMotor => ({
   creadoEn: p.creadoEn,
 });
 
-const snapshot = (p: Promo, descuentoPorUnidad: number[]): NonNullable<Doc<"orderItems">["promo"]> => ({
+const snapshot = (p: PromoAutomatica, descuentoPorUnidad: number[]): NonNullable<Doc<"orderItems">["promo"]> => ({
   promoId: p._id,
   nombre: p.nombre,
   tipo: p.tipo,
@@ -55,11 +59,14 @@ const snapshot = (p: Promo, descuentoPorUnidad: number[]): NonNullable<Doc<"orde
  */
 export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">, items: NuevoItem[], ahora: number): Promise<NuevoItem[]> {
   // S14: a deleted promo never applies again (the snapshots on loaded items stay).
-  const activas = (await ctx.db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect()).filter((p) => p.eliminada !== true);
+  // promo-libre: a libre is never an automatic promo (it is loaded explicitly, see `cargarLibre`).
+  const activas = (await ctx.db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect()).filter(
+    (p): p is PromoAutomatica => p.eliminada !== true && p.tipo !== "libre",
+  );
   if (activas.length === 0) return items;
   const { zonaHoraria } = await getConfiguracion(ctx);
   const usos = new Map(activas.map((p) => [p._id, p.usosUsados]));
-  const cargados: { productId: Id<"products">; cantidad: number; promosDosPorUno?: Id<"promos">[] }[] = (await itemsDeSesion(ctx.db, sessionId))
+  const cargados: { productId?: Id<"products">; cantidad: number; promosDosPorUno?: Id<"promos">[] }[] = (await itemsDeSesion(ctx.db, sessionId))
     .filter((f) => !f.anulado)
     .map((f) => f.item);
   const previasDe = (promoId: Id<"promos">, productId: Id<"products">) =>
@@ -67,9 +74,14 @@ export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">
 
   const out: NuevoItem[] = [];
   for (const item of items) {
+    // promo-libre L3d: an item "por la libre" gets no other promo and counts for no 2x1 pair.
+    if (item.libre !== undefined || item.productId === undefined) {
+      out.push(item);
+      continue;
+    }
     const producto = (await ctx.db.get(item.productId))!;
     const datos = { productId: item.productId, categoryId: producto.categoryId, precioUnitario: item.precioUnitario, cantidad: item.cantidad };
-    let mejor: { promo: Promo; porUnidad: number[]; total: number } | null = null;
+    let mejor: { promo: PromoAutomatica; porUnidad: number[]; total: number } | null = null;
     const pares: Id<"promos">[] = [];
     for (const p of activas) {
       const motor = aMotor(p, usos.get(p._id)!);
@@ -124,7 +136,10 @@ export async function recontarDosPorUno(ctx: Ctx, sessionId: Id<"tableSessions">
     const base = filas.map((f) => f.item.promo).find((p) => p?.promoId === promoId && p.tipo === "dosPorUno");
     if ((await ctx.db.get(promoId)) === null) continue;
     const grupos = new Map<Id<"products">, Doc<"orderItems">[]>();
-    for (const i of vivos) if (i.promosDosPorUno?.includes(promoId) === true) grupos.set(i.productId, [...(grupos.get(i.productId) ?? []), i]);
+    for (const i of vivos) {
+      // Only product items carry a 2x1 count (the libre item has no product).
+      if (i.productId !== undefined && i.promosDosPorUno?.includes(promoId) === true) grupos.set(i.productId, [...(grupos.get(i.productId) ?? []), i]);
+    }
     for (const grupo of grupos.values()) {
       grupo.sort((a, b) => a._creationTime - b._creationTime);
       let previas = 0;
@@ -179,4 +194,142 @@ export async function quitarPromosAnfitrion(ctx: Ctx, sessionId: Id<"tableSessio
     await ctx.db.patch(id, { promo: undefined, promosDosPorUno: undefined });
   }
   await recontarDosPorUno(ctx, sessionId);
+}
+
+// ---------------------------------------------------------------- promo-libre (ADR-013)
+
+/** The libre items of a comanda: the waiter loads the libre for `cantidad` people (the price per person is the promo's `valor`). */
+export const cargaLibre = v.object({ promoId: v.id("promos"), cantidad: v.number() });
+export type CargaLibre = typeof cargaLibre.type;
+/** An item of a comanda the waiter marks "va por la libre". */
+export const marcaPorLaLibre = { porLaLibre: v.optional(v.boolean()) };
+
+export const LIBRE_MSG = {
+  noExiste: "Esa promo libre no existe.",
+  sinLibre: "La mesa no tiene la libre cargada: cargala antes de marcar ítems «por la libre».",
+  noElegible: (producto: string, libre: string) => `"${producto}" no entra en la libre "${libre}".`,
+  fueraDeHorario: (libre: string) => `La libre "${libre}" está fuera de su horario.`,
+  inactiva: (libre: string) => `La libre "${libre}" no está activa.`,
+  anular: "No se puede anular la libre: la mesa tiene ítems cargados «por la libre». Anulá primero esos ítems.",
+} as const;
+
+/** Whether the libre can take new loads now: alive, `activa`, and inside its day and window in the bar's zone. */
+async function asegurarLibreVigente(ctx: Ctx, p: Promo | null, ahora: number): Promise<Promo> {
+  if (p === null || p.tipo !== "libre") throw accessError("CONFLICT", LIBRE_MSG.noExiste);
+  if (p.eliminada === true || p.estado !== "activa") throw accessError("CONFLICT", LIBRE_MSG.inactiva(p.nombre));
+  const { zonaHoraria } = await getConfiguracion(ctx);
+  if (!enFranja(aMotorLibre(p), ahora, zonaHoraria)) throw accessError("CONFLICT", LIBRE_MSG.fueraDeHorario(p.nombre));
+  return p;
+}
+const aMotorLibre = (p: Promo) => ({ vigenciaDesde: p.vigenciaDesde, vigenciaHasta: p.vigenciaHasta, dias: p.dias, horaDesde: p.horaDesde, horaHasta: p.horaHasta });
+
+/**
+ * promo-libre L3b: the libre items of the comanda, one per entry: fixed price per person, quantity = people, nothing to prepare
+ * (no sector, born `entregado`). The promo must be live, `activa` and inside its window. Nothing is written here.
+ */
+export async function armarLibres(ctx: Ctx, libres: readonly CargaLibre[], ahora: number): Promise<NuevoItem[]> {
+  const out: NuevoItem[] = [];
+  for (const l of libres) {
+    if (!Number.isInteger(l.cantidad) || l.cantidad < 1 || l.cantidad > 99) throw accessError("INVALID_INPUT", PEDIDO_MSG.cantidad);
+    const p = await asegurarLibreVigente(ctx, await ctx.db.get(l.promoId), ahora);
+    out.push({
+      nombre: p.nombre,
+      variantes: [],
+      precioUnitario: p.valor,
+      cantidad: l.cantidad,
+      sectores: [],
+      estadoPreparacion: "entregado",
+      anulado: false,
+      libre: { promoId: p._id, nombre: p.nombre, rol: "cobro" },
+    });
+  }
+  return out;
+}
+
+/**
+ * promo-libre L3c: the items marked "por la libre" (`marcados[i]` is true for `items[i]`) go out at $0 with the snapshot of the
+ * libre. The table needs a live libre item (already in the session or in `nuevas`, the libre items of this same comanda) whose
+ * promo covers the product, is `activa` and is inside its window; otherwise CONFLICT. Reads only: call it before any write.
+ */
+export async function marcarPorLaLibre(
+  ctx: Ctx,
+  sessionId: Id<"tableSessions">,
+  items: NuevoItem[],
+  marcados: readonly boolean[],
+  nuevas: readonly NuevoItem[],
+  ahora: number,
+): Promise<NuevoItem[]> {
+  if (!marcados.some(Boolean)) return items;
+  const promoIds = new Set<Id<"promos">>();
+  for (const f of await itemsDeSesion(ctx.db, sessionId)) if (!f.anulado && f.item.libre?.rol === "cobro") promoIds.add(f.item.libre.promoId);
+  for (const n of nuevas) if (n.libre !== undefined) promoIds.add(n.libre.promoId);
+  const out: NuevoItem[] = [];
+  for (const [i, item] of items.entries()) {
+    if (!marcados[i]) {
+      out.push(item);
+      continue;
+    }
+    if (promoIds.size === 0) throw accessError("CONFLICT", LIBRE_MSG.sinLibre);
+    const producto = (await ctx.db.get(item.productId!))!;
+    const libres: Promo[] = [];
+    for (const id of promoIds) libres.push((await ctx.db.get(id))!);
+    const cubren = libres.filter((p) => cubre(p, item.productId!, producto.categoryId));
+    if (cubren.length === 0) throw accessError("CONFLICT", LIBRE_MSG.noElegible(item.nombre, libres[0].nombre));
+    // The first covering libre that is open now wins; with none open, the error names the first one.
+    let elegida: Promo | null = null;
+    let error: unknown = null;
+    for (const p of cubren) {
+      try {
+        elegida = await asegurarLibreVigente(ctx, p, ahora);
+        break;
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (elegida === null) throw error;
+    out.push({ ...item, precioUnitario: 0, libre: { promoId: elegida._id, nombre: elegida.nombre, rol: "porLaLibre" } });
+  }
+  return out;
+}
+
+/**
+ * promo-libre: everything a mesa comanda needs between building its items and inserting them. Returns the items to insert in order
+ * (the engine's promos applied, the "por la libre" ones at $0) and the libre items (`libres`, one per entry). All checks happen
+ * here, before any write, so a rejected load leaves the table and the promo counters untouched.
+ */
+export async function prepararCargaMesa(
+  ctx: Ctx,
+  sessionId: Id<"tableSessions">,
+  armados: NuevoItem[],
+  marcados: readonly boolean[],
+  libres: readonly CargaLibre[],
+  ahora: number,
+): Promise<{ items: NuevoItem[]; libres: NuevoItem[] }> {
+  const nuevas = await armarLibres(ctx, libres, ahora);
+  const conMarcas = await marcarPorLaLibre(ctx, sessionId, armados, marcados, nuevas, ahora);
+  return { items: await aplicarPromosMesa(ctx, sessionId, conMarcas, ahora), libres: nuevas };
+}
+
+/**
+ * promo-libre L3h (L4): voiding `items` must not leave active "por la libre" items of a libre without a libre item that charges
+ * for it. Rejects with CONFLICT when it would. Reads only. Not used by the automatic void on table close, which voids everything.
+ */
+export async function asegurarLibreAnulable(ctx: Ctx, items: readonly Doc<"orderItems">[]): Promise<void> {
+  const cobros = items.filter((i) => i.libre?.rol === "cobro");
+  if (cobros.length === 0) return;
+  const ids = new Set(items.map((i) => i._id));
+  const sesiones = new Set<Id<"tableSessions">>();
+  for (const i of cobros) {
+    const order = await ctx.db.get(i.orderId);
+    if (order?.sessionId !== undefined) sesiones.add(order.sessionId);
+  }
+  for (const sessionId of sesiones) {
+    const vivos = (await itemsDeSesion(ctx.db, sessionId)).filter((f) => !f.anulado && !ids.has(f.item._id)).map((f) => f.item);
+    for (const promoId of new Set(cobros.map((i) => i.libre!.promoId))) {
+      const quedaCobro = vivos.some((i) => i.libre?.rol === "cobro" && i.libre.promoId === promoId);
+      if (!quedaCobro && vivos.some((i) => i.libre?.rol === "porLaLibre" && i.libre.promoId === promoId)) {
+        throw accessError("CONFLICT", LIBRE_MSG.anular);
+      }
+    }
+  }
 }
