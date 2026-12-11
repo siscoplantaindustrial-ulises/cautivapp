@@ -39,7 +39,7 @@ export const copy = {
         vacio: "Hoy no hay promos cargadas.",
         porcentaje: "{valor} % off",
         monto: "{monto} off",
-        dosPorUno: "2x1",
+        dosPorUno: "2x1: la 2.ª sale gratis",
         cuenta: "toda la cuenta",
         ventana: "de {desde} a {hasta} h",
         soloSalon: "solo en el salón",
