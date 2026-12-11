@@ -558,3 +558,86 @@ describe("L3b: el pedido de una comanda de solo libre queda consistente con sus 
     expect(await estadoDe(e.f, o)).toBe("pendiente");
   });
 });
+
+describe("T3 (S2-S4): lo que la UI necesita sale de las consultas existentes", () => {
+  type ItemVista = { nombre: string; libre: { nombre: string; rol: string } | null };
+  type Libre = { promoId: Id<"promos">; nombre: string; valor: number; alcance: string; productIds?: Id<"products">[]; categoryIds?: Id<"categories">[] };
+  const mesaVista = (e: E) => e.f.as("mozo").query(qry<{ items: ItemVista[]; libres: Libre[] } | null>("comandas:mesa"), { mesaId: String(e.mesa3) });
+  const cola = (e: E) =>
+    e.f.as("cocina").query(qry<{ pedidos: { items: { nombre: string; libre: { nombre: string; rol: string } | null }[] }[] }>("cocina:cola"), {});
+  const obtener = (e: E, orderId: Id<"orders">, quien: "mozo" | "cocina" = "mozo") =>
+    e.f.as(quien).query(qry<{ items: ItemVista[] }>("orders:obtener"), { orderId });
+
+  it("comandas:mesa lista las libres activas ahora con precio por persona y lo que cubren", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    expect((await mesaVista(e))!.libres).toEqual([{ promoId: id, nombre: "Pizza libre", valor: POR_PERSONA, alcance: "producto", productIds: [e.c.flan, e.c.milanesa] }]);
+  });
+
+  it("no lista la libre pausada, fuera de horario, vencida ni borrada, ni promos de otro tipo", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    await descuentoFlan(e);
+    await e.f.as("dueno").mutation(api.estadoPromo, { promoId: id, estado: "pausada" });
+    expect((await mesaVista(e))!.libres).toEqual([]);
+    await e.f.as("dueno").mutation(api.estadoPromo, { promoId: id, estado: "activa" });
+    expect((await mesaVista(e))!.libres).toHaveLength(1);
+    vi.setSystemTime(ar("2026-11-19T23:30"));
+    expect((await mesaVista(e))!.libres).toEqual([]);
+  });
+
+  it("los ítems de comandas:mesa llevan libre {nombre, rol} o null", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    await send(e, [flan(e.c), porLaLibre(e, 1, e.c.milanesa)], [{ promoId: id, cantidad: 2 }]);
+    const items = (await mesaVista(e))!.items;
+    expect(items.map((i) => [i.nombre, i.libre])).toEqual([
+      ["Flan", null],
+      ["Milanesa", { nombre: "Pizza libre", rol: "porLaLibre" }],
+      ["Pizza libre", { nombre: "Pizza libre", rol: "cobro" }],
+    ]);
+  });
+
+  it("orders:obtener lleva libre en los ítems, también para quien no ve montos", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    const { id: o } = await send(e, [porLaLibre(e)], [{ promoId: id, cantidad: 2 }]);
+    for (const quien of ["mozo", "cocina"] as const) {
+      expect((await obtener(e, o, quien)).items.map((i) => [i.nombre, i.libre?.rol ?? null])).toEqual([
+        ["Flan", "porLaLibre"],
+        ["Pizza libre", "cobro"],
+      ]);
+    }
+  });
+
+  it("la cola de cocina marca el ítem por la libre y no muestra el ítem de la libre (nada que preparar)", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    await send(e, [flan(e.c), porLaLibre(e, 1, e.c.milanesa)], [{ promoId: id, cantidad: 2 }]);
+    const items = (await cola(e)).pedidos.flatMap((p) => p.items);
+    expect(items.map((i) => [i.nombre, i.libre])).toEqual([
+      ["Flan", null],
+      ["Milanesa", { nombre: "Pizza libre", rol: "porLaLibre" }],
+    ]);
+  });
+
+  it("la cuenta (mozo y comensal) trae libre en el ítem de la libre y en el por la libre, y nada en los demás", async () => {
+    const e = await escena();
+    const id = await libre(e);
+    await send(e, [flan(e.c), porLaLibre(e, 1, e.c.milanesa)], [{ promoId: id, cantidad: 2 }]);
+    const b = (await cuenta(e.f, e.mesa3)) as unknown as { items: { nombre: string; promoLibre?: { nombre: string; rol: string } }[] };
+    expect(b.items.map((i) => [i.nombre, i.promoLibre ?? null])).toEqual([
+      ["Flan", null],
+      ["Milanesa", { nombre: "Pizza libre", rol: "porLaLibre" }],
+      ["Pizza libre", { nombre: "Pizza libre", rol: "cobro" }],
+    ]);
+  });
+
+  it("PRESERVE: sin libre, comandas:mesa devuelve libres vacío e ítems con libre null", async () => {
+    const e = await escena();
+    await send(e, [flan(e.c)]);
+    const v = (await mesaVista(e))!;
+    expect(v.libres).toEqual([]);
+    expect(v.items.map((i) => i.libre)).toEqual([null]);
+  });
+});

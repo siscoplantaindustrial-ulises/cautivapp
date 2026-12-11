@@ -8,7 +8,7 @@ import { asegurarSesionAbierta, MESAS_MSG } from "./_lib/mesas";
 import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
-import { LIBRE_MSG, asegurarLibreAnulable, cargaLibre, liberarPromosDeItems, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
+import { LIBRE_MSG, asegurarLibreAnulable, cargaLibre, libreDeItem, liberarPromosDeItems, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
 import {
   ADMITE_ITEMS,
   AGREGAR_MSG,
@@ -208,6 +208,7 @@ export const obtener = authQuery({
       estadoPreparacion: i.estadoPreparacion,
       anulado: i.anulado,
       motivoAnulacion: i.motivoAnulacion ?? null,
+      ...(i.libre === undefined ? {} : { libre: libreDeItem(i) }),
     });
     if (!conMontos) return { ...base, items: items.map(itemSinMontos) };
     const { cobrado, devuelto } = await cobrosDelPedido(ctx, order._id);

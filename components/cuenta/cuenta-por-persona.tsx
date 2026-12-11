@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
 import { insignia, insigniaAcento } from "@/components/acceso/estilos";
 import { formatearPesos } from "@/lib/carta/dinero";
+import { LibreEnCuenta } from "@/components/cuenta/etiqueta-libre";
 import { EtiquetaPromo } from "@/components/promos-panel/etiqueta-promo";
 import type { EstadoItemCuenta, VistaPorPersona } from "@/lib/cuenta/cuenta";
 
@@ -33,6 +34,7 @@ function Fila({
   accion,
   promo,
   textoPromo,
+  libre,
   tono,
 }: {
   tono?: "atenuado" | "destacado";
@@ -45,6 +47,7 @@ function Fila({
   accion?: ReactNode;
   promo?: { nombre: string; descuento: number };
   textoPromo?: string;
+  libre?: { rol: "cobro" | "porLaLibre"; precioUnitario: number };
 }) {
   return (
     <li className={`flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0 ${tono === "atenuado" ? "text-text-muted" : ""}`}>
@@ -56,6 +59,7 @@ function Fila({
           {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
           {detalle && <span className="text-sm text-text-muted">{detalle}</span>}
           <EtiquetaPromo promo={promo} texto={textoPromo} />
+          <LibreEnCuenta libre={libre} precioUnitario={libre?.precioUnitario} />
         </div>
         <span className="cifras shrink-0 whitespace-nowrap">{formatearPesos(monto)}</span>
       </div>
@@ -92,12 +96,15 @@ export function CuentaPorPersona({
   acciones,
   promos,
   textoPromo,
+  libres,
 }: {
   vista: VistaPorPersona;
   acciones?: AccionesCuentaPorPersona;
   /** promos RF2 (solo personal): la promo de cada ítem por id y el texto de su etiqueta. */
   promos?: Record<string, { nombre: string; descuento: number }>;
   textoPromo?: string;
+  /** promo-libre (staff y comensal): la libre de cada ítem por id y, para la de cobro, su monto por persona. */
+  libres?: Record<string, { rol: "cobro" | "porLaLibre"; precioUnitario: number }>;
 }) {
   const pocos = vista.personas.length + 1 <= 4;
   return (
@@ -134,6 +141,7 @@ export function CuentaPorPersona({
                   estado={i.estado}
                   promo={promos?.[i.itemId]}
                   textoPromo={textoPromo}
+                  libre={libres?.[i.itemId]}
                   tono={acciones?.tono?.({ itemId: i.itemId, personaId: p.id, estado: i.estado, compartido: i.compartido })}
                   accion={acciones?.item?.({ itemId: i.itemId, personaId: p.id, estado: i.estado, compartido: i.compartido })}
                 />
@@ -162,6 +170,7 @@ export function CuentaPorPersona({
                 estado={i.estado}
                 promo={promos?.[i.itemId]}
                 textoPromo={textoPromo}
+                libre={libres?.[i.itemId]}
                 tono={acciones?.tono?.({ itemId: i.itemId, personaId: null, estado: i.estado, compartido: true })}
                 accion={acciones?.item?.({ itemId: i.itemId, personaId: null, estado: i.estado, compartido: true })}
               />

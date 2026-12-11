@@ -251,6 +251,20 @@ export const copy = {
       accion: "Reservar una mesa",
     },
   },
+  libre: {
+    porLaLibre: "por la libre",
+    porPersona: "{monto} por persona",
+    comanda: {
+      titulo: "Libre",
+      linea: "{nombre} — {monto} por persona",
+      personas: "Personas",
+      cargar: "Cargar la libre",
+      quitar: "Quitar la libre",
+      paraPersonas: "{n} personas",
+      va: "Va por la libre",
+      vaAyuda: "Apagado se cobra a precio de carta.",
+    },
+  },
   promosPanel: {
     titulo: "Promos",
     intro: "Descuentos automáticos por día y horario. Solo se aplican a lo que se carga en las mesas.",

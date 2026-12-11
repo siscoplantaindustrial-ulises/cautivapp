@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { DatabaseWriter } from "../_generated/server";
+import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import { itemsDeSesion } from "./comandas";
 import { getConfiguracion } from "./configuracion";
 import { pedidosCobrados } from "./descuentos";
@@ -333,3 +333,25 @@ export async function asegurarLibreAnulable(ctx: Ctx, items: readonly Doc<"order
     }
   }
 }
+
+/**
+ * promo-libre L3a: the libres the waiter can load now (`activa`, not deleted, inside their day and window in the bar's zone), with
+ * what each covers, so the comanda offers them and the "va por la libre" toggle only on eligible products.
+ */
+export async function libresVigentes(db: DatabaseReader, ahora: number) {
+  const { zonaHoraria } = await getConfiguracion({ db });
+  const activas = await db.query("promos").withIndex("by_estado", (q) => q.eq("estado", "activa")).collect();
+  return activas
+    .filter((p) => p.tipo === "libre" && p.eliminada !== true && enFranja(aMotorLibre(p), ahora, zonaHoraria))
+    .map((p) => ({
+      promoId: p._id,
+      nombre: p.nombre,
+      valor: p.valor,
+      alcance: p.alcance,
+      ...(p.productIds === undefined ? {} : { productIds: p.productIds }),
+      ...(p.categoryIds === undefined ? {} : { categoryIds: p.categoryIds }),
+    }));
+}
+
+/** The snapshot of the libre an item carries, as the queries expose it (`null` for any other item). */
+export const libreDeItem = (i: Pick<Doc<"orderItems">, "libre">) => (i.libre === undefined ? null : { nombre: i.libre.nombre, rol: i.libre.rol });

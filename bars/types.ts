@@ -737,6 +737,27 @@ export interface TextosHoyPromos {
   soloSalon: string;
 }
 
+/** promo-libre T3: la libre en la comanda del mozo, la cuenta y la cocina. {llaves} se rellenan con rellenar(). */
+export interface TextosLibre {
+  /** Etiqueta de un ítem cargado «por la libre» (comanda, cuenta, cocina y barra). */
+  porLaLibre: string;
+  /** {monto} por persona: lo que paga cada uno por la libre. */
+  porPersona: string;
+  comanda: {
+    titulo: string;
+    /** {nombre} y {monto}: la libre que se puede cargar. */
+    linea: string;
+    personas: string;
+    cargar: string;
+    quitar: string;
+    /** {n} personas. */
+    paraPersonas: string;
+    /** El interruptor de cada ítem elegible. */
+    va: string;
+    vaAyuda: string;
+  };
+}
+
 export interface BarCopy {
   marca: {
     lema: string;
@@ -769,6 +790,7 @@ export interface BarCopy {
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };
   promosPanel: TextosPromosPanel;
+  libre: TextosLibre;
   reservasPanel: TextosReservasPanel;
   reservasMesa: TextosReservasMesa;
   reservas: TextosReservas;

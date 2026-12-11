@@ -10,7 +10,7 @@ import { cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { medioManualValidator } from "./_lib/pagosOrden";
 import { armarItems, estadoPorItems, itemInput } from "./_lib/pedidos";
 import { personaRef, resolverPersona } from "./_lib/personas";
-import { cargaLibre, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
+import { cargaLibre, libreDeItem, libresVigentes, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
 import { rutearItems } from "./_lib/sectores";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
@@ -57,7 +57,10 @@ export const mesa = authQuery({
         anulado,
         motivoAnulacion: item.motivoAnulacion ?? null,
         pagado: cobrados.has(order._id),
+        libre: libreDeItem(item),
       })),
+      // promo-libre L3a: the libres open now, for the comanda (to load them and to offer "va por la libre").
+      libres: await libresVigentes(ctx.db, Date.now()),
     };
   },
 });
