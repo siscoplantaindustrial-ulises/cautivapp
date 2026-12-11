@@ -17,8 +17,8 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
 | ID | Specs | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S2-S5 | Backend: a month query in `convex/reservasPanel.ts` (per-day tables and people, plus S3 totals) and the export data, behind the same permission as `reservasPanel:agenda`, using an index on `fecha` so any past month stays cheap (S5). Tests through the public queries, including month boundaries and each state. Surfaces: `convex/reservasPanel.ts`, `convex/_lib/reservas.ts`, `convex/schema.ts` (index only), their tests. gentle-ai-worker. Risk: item 2 if export exposes data beyond the agenda's permission | b353534 |
-| T2 | S2-S5 | Panel UI in `/panel/reservas`: month calendar with tables per day, month navigation back without limit, tap a day to open its list (reuse the agenda), S3 totals, and an export button that downloads a CSV that Excel opens correctly. Surfaces: `components/reservas-panel/`, `app/panel/reservas/`, `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: none | — |
-| T3 | S1-S6 | Docs: `docs/features/reservas.md` (month view and export), `docs/guia-de-uso.md`, features README status. gentle-ai-worker | — |
+| T2 | S2-S5 | Panel UI in `/panel/reservas`: month calendar with tables per day, month navigation back without limit, tap a day to open its list (reuse the agenda), S3 totals, and an export button that downloads a CSV that Excel opens correctly. Surfaces: `components/reservas-panel/`, `app/panel/reservas/`, `bars/la-cautiva/copy.ts`, their tests. gentle-ai-worker. Risk: none | 6d049fe |
+| T3 | S1-S6 | Docs: `docs/features/reservas.md` (month view and export), `docs/guia-de-uso.md`, features README status. gentle-ai-worker | this commit |
 
 ## Log
 
@@ -33,3 +33,4 @@ Planned 11/12/2026 on branch `docs/planificacion-reservas-y-promos`. Implement o
   - (b) Tables per reservation use the stored `mesas`; reservations from before reservas T9 use ceil(personas / current `personasPorMesa`), like the rest of reservas.
   - (c) The month is the calendar month of `fecha` in the bar's time zone. The view opens on the current month and also navigates forward into the booking window.
   - (d) The CSV has one row per reservation: fecha, hora, nombre, teléfono, personas, mesas, estado, origen. Staff with the agenda permission already see these fields. It uses `;` as separator and a UTF-8 BOM so Excel in Spanish opens it correctly.
+- L4. Slice boundary: T1 b353534 + T2 6d049fe + T3 exceed ~400 authored lines (≈860 before docs); owner chooses the delivery shape (single PR or chained) when publishing. guia-de-uso.md section pending: the file is not on this branch.
