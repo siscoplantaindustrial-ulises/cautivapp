@@ -11,6 +11,7 @@ import { estadoDePago, type FormaPago, reservarPago, consumirReserva, vincularPa
 import { liberarCobertura } from "./pagosMesaItems";
 import { CLAVE, PAGOS_MESA_ONLINE_MSG, pedidoAncla } from "./pagosMesaPago";
 import { nuevaClave } from "./pagosOrden";
+import { programarReciboPago } from "./recibos";
 
 /**
  * pago-en-mesa T3 (ADR-010, S10 S11): manual table payments (efectivo / transferencia) at SESSION
@@ -87,6 +88,7 @@ export async function cobrarManualMesa(
     orderId,
     sessionId,
     balanceHoldId: r.holdId,
+    forma: a.forma,
     monto: r.monto,
     ...(r.propina > 0 ? { propina: r.propina } : {}),
     moneda: "ARS",
@@ -99,6 +101,8 @@ export async function cobrarManualMesa(
   });
   await vincularPagoAReserva(ctx, r.holdId, id);
   await consumirReserva(ctx, r.holdId);
+  // recibo-mesa S1: the receipt is issued apart (scheduled), so it can never undo the charge.
+  await programarReciboPago(ctx, id);
   await audit(ctx, {
     accion: "payments.register",
     entidad: "payments",

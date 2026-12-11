@@ -2,6 +2,7 @@ import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "../_generated/server";
 import { itemsDelPedido, subtotalConPromo } from "./pedidos";
+import { datosReciboMesa } from "./recibosMesa";
 
 /**
  * recibo-pdf (docs/features/recibo-pdf.md): immutable internal receipts, one per settled
@@ -67,9 +68,10 @@ async function lineasDelPedido(ctx: { db: DatabaseReader }, o: Doc<"orders">): P
 }
 
 /**
- * Issues (once) the receipt of a settled payment of a take-away or vianda order. Returns it, or
- * null when nothing is issued: the payment is not settled (created, pending, processing,
- * rejected, expired, cancelled; S6) or its order is not take-away/vianda (mesa waits for its feature).
+ * Issues (once) the receipt of a settled payment of a take-away, vianda or table payment. Returns it,
+ * or null when nothing is issued: the payment is not settled (created, pending, processing,
+ * rejected, expired, cancelled; S6) or its order is of no channel with receipts.
+ * recibo-mesa: a table payment (`sessionId`) states the table number, its tip and what it covered.
  */
 export async function emitirReciboPago(ctx: MutationCtx, paymentId: Id<"payments">): Promise<Doc<"recibos"> | null> {
   const pago = await ctx.db.get(paymentId);
@@ -81,7 +83,9 @@ export async function emitirReciboPago(ctx: MutationCtx, paymentId: Id<"payments
     return previo;
   }
   const o = await ctx.db.get(pago.orderId);
-  if (o === null || (o.canal !== "takeaway" && o.canal !== "vianda")) return null;
+  if (o === null) return null;
+  const mesa = await datosReciboMesa(ctx.db, pago);
+  if (mesa === null && (pago.sessionId !== undefined || (o.canal !== "takeaway" && o.canal !== "vianda"))) return null;
   const numero = await siguienteNumero(ctx);
   const online = pago.medio === "mercadopago";
   const id = await ctx.db.insert("recibos", {
@@ -91,13 +95,19 @@ export async function emitirReciboPago(ctx: MutationCtx, paymentId: Id<"payments
     orderId: o._id,
     ...(o.vianda !== undefined ? { customerId: o.vianda.customerId } : {}),
     emitidoEn: Date.now(),
-    canal: o.vianda !== undefined ? "viandas" : "takeaway",
+    canal: mesa !== null ? "mesa" : o.vianda !== undefined ? "viandas" : "takeaway",
+    ...(mesa !== null ? { mesa: mesa.mesa } : {}),
     operacion: (online ? (pago.mpTransaccionId ?? pago.mpPaymentId ?? pago.mpOrderId) : undefined) ?? String(numero),
     medio: pago.medio,
     // The receipt of a payment states it as it was approved, even when issued after a refund.
     estadoPago: "approved",
-    lineas: await lineasDelPedido(ctx, o),
-    total: pago.monto,
+    lineas: mesa !== null ? mesa.lineas : await lineasDelPedido(ctx, o),
+    // A table payment charged its tip apart from the sale: the total is what was charged.
+    total: pago.monto + (mesa?.propina ?? 0),
+    ...(mesa?.propina !== undefined ? { propina: mesa.propina } : {}),
+    ...(mesa?.descuento !== undefined ? { descuento: mesa.descuento } : {}),
+    ...(mesa?.promo !== undefined ? { promo: mesa.promo } : {}),
+    ...(mesa?.pagadoAntes !== undefined ? { pagadoAntes: mesa.pagadoAntes } : {}),
   });
   await ctx.db.patch(paymentId, { reciboId: id });
   return (await ctx.db.get(id))!;
@@ -129,11 +139,16 @@ export async function emitirReciboDevolucion(ctx: MutationCtx, refundId: Id<"ref
     ...(original.customerId !== undefined ? { customerId: original.customerId } : {}),
     emitidoEn: Date.now(),
     canal: original.canal,
+    ...(original.mesa !== undefined ? { mesa: original.mesa } : {}),
     operacion: r.mpRefundId ?? String(numero),
     medio: original.medio,
     estadoPago: pago.estado,
     lineas: original.lineas,
     total: original.total,
+    ...(original.propina !== undefined ? { propina: original.propina } : {}),
+    ...(original.descuento !== undefined ? { descuento: original.descuento } : {}),
+    ...(original.promo !== undefined ? { promo: original.promo } : {}),
+    ...(original.pagadoAntes !== undefined ? { pagadoAntes: original.pagadoAntes } : {}),
     montoDevuelto: r.monto,
   });
   await ctx.db.patch(refundId, { reciboId: id });
@@ -149,11 +164,16 @@ export function vistaRecibo(r: Doc<"recibos">, numeroOriginal: number | null = n
     numeroOriginal,
     emitidoEn: r.emitidoEn,
     canal: r.canal,
+    mesa: r.mesa ?? null,
     operacion: r.operacion,
     medio: r.medio,
     estadoPago: r.estadoPago,
     lineas: r.lineas,
     total: r.total,
+    propina: r.propina ?? null,
+    descuento: r.descuento ?? null,
+    promo: r.promo ?? null,
+    pagadoAntes: r.pagadoAntes ?? null,
     montoDevuelto: r.montoDevuelto ?? null,
   };
 }
@@ -173,9 +193,10 @@ export async function vistasRecibos(ctx: { db: DatabaseReader }, filas: Doc<"rec
 export const RECIBOS_VENTANA_MS = 7 * 24 * 60 * 60_000;
 export const RECIBOS_LOTE = 50;
 
-/** Only take-away and vianda orders get receipts today; others would be retried forever for nothing. */
-async function pedidoConRecibo(ctx: MutationCtx, orderId: Id<"orders">): Promise<boolean> {
-  const o = await ctx.db.get(orderId);
+/** Take-away, vianda and table payments get receipts; others would be retried forever for nothing. */
+async function pagoConRecibo(ctx: MutationCtx, pago: Doc<"payments">): Promise<boolean> {
+  if (pago.sessionId !== undefined) return true;
+  const o = await ctx.db.get(pago.orderId);
   return o !== null && (o.canal === "takeaway" || o.canal === "vianda");
 }
 
@@ -188,7 +209,7 @@ export async function reintentarRecibos(ctx: MutationCtx, now: number): Promise<
       .withIndex("by_estado_recibo", (q) => q.eq("estado", estado).eq("reciboId", undefined).gt("actualizadoEn", desde))
       .take(RECIBOS_LOTE);
     for (const p of pagos) {
-      if (!(await pedidoConRecibo(ctx, p.orderId))) continue;
+      if (!(await pagoConRecibo(ctx, p))) continue;
       await programarReciboPago(ctx, p._id);
       n++;
     }
@@ -199,7 +220,7 @@ export async function reintentarRecibos(ctx: MutationCtx, now: number): Promise<
     .take(RECIBOS_LOTE);
   for (const d of devs) {
     const pago = await ctx.db.get(d.paymentId);
-    if (pago === null || !(await pedidoConRecibo(ctx, pago.orderId))) continue;
+    if (pago === null || !(await pagoConRecibo(ctx, pago))) continue;
     await programarReciboDevolucion(ctx, d._id);
     n++;
   }

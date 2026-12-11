@@ -116,6 +116,7 @@ export async function iniciarPagoMesa(
     sessionId: sesion._id,
     balanceHoldId: q.holdId,
     accesoId: r.acceso._id,
+    forma: a.forma,
     monto: q.monto,
     ...(q.propina > 0 ? { propina: q.propina } : {}),
     moneda: "ARS",

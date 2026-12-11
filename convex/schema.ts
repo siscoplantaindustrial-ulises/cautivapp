@@ -775,6 +775,11 @@ export default defineSchema({
     cancelacion: v.optional(v.object({ en: v.number(), rechazo: v.optional(v.string()) })),
     /** R7: the tip, in cents, kept apart from `monto` (never part of the sale nor of the saldo). */
     propina: v.optional(v.number()),
+    /**
+     * recibo-mesa: what the payer chose (table payments), so the receipt can tell a full bill from a loose amount
+     * (both are plain amount payments for the coverage). Absent on rows written before it and on late approvals.
+     */
+    forma: v.optional(v.union(v.literal("todo"), v.literal("partes"), v.literal("monto"), v.literal("persona"), v.literal("items"))),
     /** recibo-pdf: the receipt issued for this payment once settled. */
     reciboId: v.optional(v.id("recibos")),
     creadoEn: v.number(),
@@ -887,7 +892,9 @@ export default defineSchema({
     /** Vianda orders: the customer who ordered (reads of "mis recibos"). */
     customerId: v.optional(v.id("customers")),
     emitidoEn: v.number(),
-    canal: v.union(v.literal("takeaway"), v.literal("viandas")),
+    canal: v.union(v.literal("takeaway"), v.literal("viandas"), v.literal("mesa")),
+    /** recibo-mesa: the table number when `canal` is `mesa` (snapshot, so the PDF prints "Mesa N"). */
+    mesa: v.optional(v.number()),
     /** Mercado Pago transaction/order id for online payments; the receipt number for manual ones. */
     operacion: v.string(),
     medio: medioValidator,
@@ -903,6 +910,17 @@ export default defineSchema({
       }),
     ),
     total: v.number(),
+    /** recibo-mesa: the tip, in cents, when the payment had one. Part of `total`, not of `lineas`. */
+    propina: v.optional(v.number()),
+    /** recibo-mesa: staff discounts and promos, in cents, when the lines are listed at their price (full-bill payment). Taken off `lineas`. */
+    descuento: v.optional(v.number()),
+    promo: v.optional(v.number()),
+    /**
+     * recibo-mesa L5: on a full-bill payment that settles what is left after earlier payments of the table, what those had
+     * already paid (their `monto` without tips, net of their refunds, as the saldo counts it). Absent when there were none:
+     * lines − descuento − promo − pagadoAntes + propina = total.
+     */
+    pagadoAntes: v.optional(v.number()),
     /** Refund receipts: the amount returned by this refund. */
     montoDevuelto: v.optional(v.number()),
   })

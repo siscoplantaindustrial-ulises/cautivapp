@@ -115,6 +115,8 @@ export const PUBLIC_LEVEL = [
   "reservasAvisos:estado",
   "takeaway:estado",
   "takeaway:seguimiento",
+  "recibos:deMiPagoMesa",
+  "recibos:misDeMesa",
   "recibos:porToken",
   "viandas:menus",
   // promos S12: today's promos for the diner's Hoy screen, public fields only.

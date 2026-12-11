@@ -150,8 +150,8 @@ export async function aplicarPago(ctx: MutationCtx, pago: MpOrden): Promise<Resu
   if (objetivo === "approved") {
     const fila = await refrescar(ctx, intento._id);
     // recibo-pdf S6 S12: the receipt is issued apart (scheduled), so it can never undo the approval.
-    // A table payment has no order receipt (ADR-010) and its own approval (hold, saldo).
-    if (fila.sessionId === undefined) await programarReciboPago(ctx, intento._id);
+    // recibo-mesa: a table payment gets its receipt too, and has its own approval (hold, saldo).
+    await programarReciboPago(ctx, intento._id);
     const pedido = fila.sessionId !== undefined ? await aprobarPagoSesion(ctx, fila) : await onPagoAprobado(ctx, fila);
     if (pedido !== null) await marcarRevision(ctx, await refrescar(ctx, intento._id), pedido.motivo, pedido.codigo, "pedido", pago.id);
   }
@@ -220,7 +220,7 @@ async function aprobadoAparte(ctx: MutationCtx, intento: Doc<"payments">, pago: 
  * pago-en-mesa S7 R6: a verified approval on a table payment that cannot move (closed, already
  * approved, tied to another MP payment). A new `approved` session row records the money (the
  * tip kept apart, same anchor and hold). It is accepted if the saldo still covers it; if the table
- * ends over-paid it is flagged for the owner (`aprobarPagoSesion`). No order receipt, no order logic.
+ * ends over-paid it is flagged for the owner (`aprobarPagoSesion`). Its receipt is issued apart; no order logic.
  */
 async function aprobadoAparteSesion(ctx: MutationCtx, intento: Doc<"payments">, pago: MpOrden): Promise<Resultado> {
   const ahora = Date.now();
@@ -228,6 +228,7 @@ async function aprobadoAparteSesion(ctx: MutationCtx, intento: Doc<"payments">, 
     orderId: intento.orderId,
     sessionId: intento.sessionId,
     balanceHoldId: intento.balanceHoldId,
+    ...(intento.accesoId !== undefined ? { accesoId: intento.accesoId } : {}),
     monto: intento.monto,
     ...(intento.propina !== undefined ? { propina: intento.propina } : {}),
     moneda: "ARS",
@@ -240,6 +241,7 @@ async function aprobadoAparteSesion(ctx: MutationCtx, intento: Doc<"payments">, 
     creadoEn: ahora,
     actualizadoEn: ahora,
   });
+  await programarReciboPago(ctx, id);
   const revision = await aprobarPagoSesion(ctx, await refrescar(ctx, id));
   if (revision !== null) await marcarRevision(ctx, await refrescar(ctx, id), revision.motivo, revision.codigo, "aparte", pago.id);
   return {};

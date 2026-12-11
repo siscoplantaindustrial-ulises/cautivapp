@@ -8,6 +8,7 @@ import { assertMonto, assertTransicion } from "./pagos";
 import { consumirReserva, type FormaPago, liberarReservaDePago, montoTexto, reservarPago, vincularPagoAReserva } from "./pagosMesa";
 import { CLAVE, PAGOS_MESA_ONLINE_MSG, pagoMpAbiertoDe, pedidoAncla } from "./pagosMesaPago";
 import { pagosDeSesion } from "./pagosSesion";
+import { programarReciboPago } from "./recibos";
 
 /**
  * pago-en-mesa T7 (ADR-010, S15 S16 S17): a diner chooses efectivo or tarjeta. The table reserves the
@@ -87,6 +88,7 @@ export async function pedirPagoMesa(
     sessionId: r.sesion._id,
     balanceHoldId: q.holdId,
     accesoId: r.acceso._id,
+    forma: a.forma,
     monto: q.monto,
     ...(q.propina > 0 ? { propina: q.propina } : {}),
     moneda: "ARS",
@@ -144,6 +146,8 @@ export async function confirmarPedido(
 
   await ctx.db.patch(p._id, { estado: "approved", registradoPor: ctx.user._id, actualizadoEn: Date.now() });
   await consumirReserva(ctx, hold._id);
+  // recibo-mesa S4: the receipt is issued apart (scheduled), so it can never undo the charge.
+  await programarReciboPago(ctx, p._id);
   await resolverLlamadoDePago(ctx, p._id, { estado: "atendido", userId: ctx.user._id });
   await audit(ctx, {
     accion: "payments.register",

@@ -128,17 +128,16 @@ describe("S10: collect the whole saldo, as one session payment", () => {
     expect(await pagosDe(f)).toMatchObject([{ orderId: o, monto: 300000 }]);
   });
 
-  it("issues no PDF receipt for a mesa payment (nothing scheduled, no recibo)", async () => {
+  it("schedules the PDF receipt of a mesa payment (recibo-mesa S1): the payment stays approved and the receipt is issued apart", async () => {
     const { f, c, mesa3 } = await salon();
     await enviar(f, mesa3, [flan(c)]);
     await f.as("mozo").mutation(api.cobrar, { mesaId: mesa3, medio: "efectivo" });
     const programadas = await f.t.run(async (ctx) =>
       (await ctx.db.system.query("_scheduled_functions").collect()).filter((s) => s.name.startsWith("recibos:")),
     );
-    expect(programadas).toEqual([]);
-    expect(await f.t.run((ctx) => ctx.db.query("recibos").collect())).toEqual([]);
-    expect(await f.t.run((ctx) => ctx.db.query("recibosContador").collect())).toEqual([]);
+    expect(programadas.map((s) => s.name)).toEqual(["recibos:emitirPago"]);
     const [p] = await pagosDe(f);
+    expect(p).toMatchObject({ estado: "approved" });
     expect(p.reciboId).toBeUndefined();
   });
 });
