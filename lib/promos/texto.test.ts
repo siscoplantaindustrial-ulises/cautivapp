@@ -14,6 +14,15 @@ describe("S12: texto de las promos de Hoy", () => {
     expect(beneficioTexto({ tipo: "monto", valor: 50000 }, t)).toBe("$ 500 off");
     expect(beneficioTexto({ tipo: "dosPorUno", valor: 0 }, t)).toBe("2x1: la 2.ª sale gratis");
   });
+  it("la libre muestra el monto por persona, no un descuento", () => {
+    expect(beneficioTexto({ tipo: "libre", valor: 1500000 }, t)).toBe("$ 15.000 por persona");
+  });
+  it("la lista de Hoy muestra la libre con su monto por persona y sus productos, sin acción para cargarla", () => {
+    const html = renderToStaticMarkup(createElement(ListaPromosHoy, { promos: [{ ...base, nombre: "Pizza libre", tipo: "libre", valor: 1500000, alcance: "categoria", aplicaA: ["Pizzas", "Empanadas"] }], textos: t }));
+    for (const s of ["Pizza libre", "$ 15.000 por persona", "Pizzas y Empanadas", "de 20 a 23 h"]) expect(html).toContain(s);
+    expect(html).not.toContain("off");
+    expect(html).not.toMatch(/<button|<a |<input/);
+  });
   it("a qué aplica por alcance", () => {
     expect(aplicaTexto({ alcance: "cuenta", aplicaA: [] }, t)).toBe("toda la cuenta");
     expect(aplicaTexto({ alcance: "producto", aplicaA: ["IPA"] }, t)).toBe("IPA");

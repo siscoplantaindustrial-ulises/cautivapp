@@ -4,6 +4,7 @@ import { getConfiguracion, SECTOR_POR_DEFECTO } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import { asegurarSesionAbierta } from "./_lib/mesas";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
+import { libreDeItem } from "./_lib/promosPedido";
 import { type EstadoItem, estadoPorItems, itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
 import { SECTOR_AJENO_MSG, sectoresAsignados } from "./_lib/sectores";
 import { authMutation, authQuery, type AuthMutationCtx } from "./_lib/wrappers";
@@ -32,6 +33,8 @@ const itemDeCola = (i: Doc<"orderItems">) => ({
   motivoAnulacion: i.motivoAnulacion ?? null,
   agregado: i.agregado === true,
   creadoEn: i._creationTime,
+  // promo-libre: "por la libre" items carry the label; the libre item itself never reaches the queue (see `cola`).
+  libre: libreDeItem(i),
 });
 
 const porHacer = (i: Doc<"orderItems">) =>
@@ -78,7 +81,8 @@ export const cola = authQuery({
     for (const order of orders.filter((o) => !esperaPago(o))) {
       // S7 (blindaje-qa): the orders of a closed table are not cooked; closing voids what was unprepared.
       if (order.sessionId !== undefined && (await ctx.db.get(order.sessionId))?.estado !== "abierta") continue;
-      const items = (await itemsDelPedido(ctx, order._id)).filter(enSector);
+      // promo-libre: the libre item (rol `cobro`) is a charge, nothing to prepare.
+      const items = (await itemsDelPedido(ctx, order._id)).filter((i) => i.libre?.rol !== "cobro").filter(enSector);
       if (!items.some(porHacer)) continue;
       const sesion = order.sessionId === undefined ? null : await ctx.db.get(order.sessionId);
       const mesa = sesion === null ? null : await ctx.db.get(sesion.tableId);

@@ -333,6 +333,9 @@ export default defineSchema({
    * `limiteUsos` (optional) caps the bonified UNITS over the whole validity; `usosUsados` counts them (T2).
    * `estado` (S11): created `activa` (saving activates, L10); `activa` -> `pausada` <-> `activa`; `activa` -> `vencida`.
    * `borrador` stays in the union only for legacy rows: nothing produces it any more.
+   * promo-libre (ADR-013): `libre` is a fixed amount PER PERSON (`valor`, cents) over `producto`/`categoria` products, with no
+   * usage limit. The automatic engine never applies it: it is loaded as an item (`orderItems.libre`, rol `cobro`) and
+   * eligible products are then loaded "por la libre" at $0 by the waiter.
    * `eliminada` (S14, L11b): soft delete in any state; the row stays for the snapshots and usage counts of the items that
    * hold it, and the panel, the engine and Hoy ignore it.
    */
@@ -358,7 +361,7 @@ export default defineSchema({
 
   promos: defineTable({
     nombre: v.string(),
-    tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno")),
+    tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"), v.literal("libre")),
     valor: v.number(),
     alcance: v.union(v.literal("producto"), v.literal("categoria"), v.literal("cuenta")),
     productIds: v.optional(v.array(v.id("products"))),
@@ -527,7 +530,8 @@ export default defineSchema({
    */
   orderItems: defineTable({
     orderId: v.id("orders"),
-    productId: v.id("products"),
+    /** Absent only on the libre item (promo-libre): it is not a menu product. */
+    productId: v.optional(v.id("products")),
     nombre: v.string(),
     descripcion: v.optional(v.string()),
     variantes: v.array(
@@ -586,6 +590,12 @@ export default defineSchema({
      * with, and what is recomputed when a unit is voided.
      */
     promosDosPorUno: v.optional(v.array(v.id("promos"))),
+    /**
+     * promo-libre (ADR-013, L3b L3c): `cobro` is the libre item itself (price per person, quantity = people); `porLaLibre` is an
+     * eligible product the waiter marked "va por la libre": stored at `precioUnitario` 0. `promoId` and `nombre` are the snapshot of
+     * the libre; the promo changing, pausing or expiring later never alters the item (R4). Such items get no other promo.
+     */
+    libre: v.optional(v.object({ promoId: v.id("promos"), nombre: v.string(), rol: v.union(v.literal("cobro"), v.literal("porLaLibre")) })),
   })
     .index("by_order", ["orderId"])
     .index("by_product", ["productId"]),

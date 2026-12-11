@@ -49,3 +49,31 @@ describe("promos-2x1-claro S5 L5: una línea por cada promo aplicada", () => {
     expect(tot(con)).toContain("-$ 14.000");
   });
 });
+
+describe("promo-libre T5 (L9a): la libre convive con las líneas por promo", () => {
+  const conLibre: Cuenta = {
+    items: [
+      { anulado: false, nombre: "Pizza libre", opciones: [], cantidad: 2, precioUnitario: 2500000, subtotal: 5000000, descuento: 0, pagado: false, promoLibre: { nombre: "Pizza libre", rol: "cobro" } },
+      { anulado: false, nombre: "Muzzarella", opciones: [], cantidad: 1, precioUnitario: 0, subtotal: 0, descuento: 0, pagado: false, promoLibre: { nombre: "Pizza libre", rol: "porLaLibre" } },
+    ],
+    consumo: 5000000,
+    descuentos: 0,
+    pagado: 0,
+    enProceso: 0,
+    saldo: 5000000,
+  };
+
+  it("sin promos automáticas la libre no agrega ninguna línea «Promo …» y los ítems por la libre llevan su etiqueta", () => {
+    const h = texto(conLibre);
+    expect(h).not.toContain("Promo");
+    expect(h).not.toContain('aria-label="Promos aplicadas"');
+    expect(h).toContain("por la libre");
+  });
+
+  it("con un 2x1 en la misma cuenta hay una sola línea de promo: la del 2x1", () => {
+    const html = renderToStaticMarkup(<TicketCuenta cuenta={{ ...conLibre, descuentos: 1400000, saldo: 3600000, promos: [{ nombre: "2x1 flan", tipo: "dosPorUno", descuento: 1400000 }] }} />);
+    expect(html.match(/data-testid="linea-promo"/g)).toHaveLength(1);
+    expect(html.replace(/<[^>]+>/g, "|")).toContain("Promo 2x1 −$ 14.000");
+    expect(html).toContain("por la libre");
+  });
+});

@@ -92,6 +92,23 @@ describe("vista previa y avisos (S11)", () => {
     expect(renderToStaticMarkup(<VistaPrevia t={t} tipo="porcentaje" vista={{ ejemplos: [] }} />)).toContain(t.vistaPrevia.vacio);
   });
 
+  it("la libre explica cuánto paga cada persona y que solo lo marcado sale $0", () => {
+    const html = renderToStaticMarkup(
+      <VistaPrevia
+        t={t}
+        tipo="libre"
+        libre={{ monto: 1200000 }}
+        vista={{ ejemplos: [{ productId: "p1", nombre: "Muzzarella", precioLista: 900000, precioUnaUnidad: 900000, totalDosUnidades: 1800000, totalDosUnidadesLista: 1800000, gratis: false }] }}
+      />,
+    );
+    expect(html).toContain("Cada persona paga $ 12.000.");
+    expect(html).toContain("Los productos que el mozo marca «por la libre» salen $ 0; los que no marca se cobran a precio de carta.");
+    expect(html).toContain("Muzzarella");
+    expect(html).toContain("Precio de carta: $ 9.000 · Por la libre: $ 0");
+    expect(html).not.toContain("1 unidad:");
+    expect(html).not.toContain("Sale gratis");
+  });
+
   it("los avisos (superpuesta, regala) se ven con el texto del servidor; sin avisos no hay nada", () => {
     const html = renderToStaticMarkup(
       <AvisosPromo
@@ -107,6 +124,13 @@ describe("vista previa y avisos (S11)", () => {
     expect(html).toContain("Esta promo deja Papas gratis.");
     expect(html).toContain("Se superpone con la promo Otra.");
     expect(renderToStaticMarkup(<AvisosPromo t={t} avisos={[]} />)).toBe("");
+  });
+});
+
+describe("promo libre en el panel (promo-libre T2)", () => {
+  it("el tipo Libre tiene su texto y el de la lista", () => {
+    expect(t.tipos.libre).toBe("Libre");
+    expect(t.libre.porPersona).toBe("{monto} por persona");
   });
 });
 

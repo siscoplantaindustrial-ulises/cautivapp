@@ -14,6 +14,7 @@ import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { ANombreDe } from "@/components/comandas/a-nombre-de";
 import { CambiarComensales } from "@/components/comandas/cambiar-comensales";
+import { EtiquetaLibre } from "@/components/cuenta/etiqueta-libre";
 import { ProductoCargable } from "@/components/comandas/producto-cargable";
 import { useMinuto } from "@/components/comandas/use-minuto";
 import { AsignarMesa } from "@/components/cuenta/asignar-mesa";
@@ -32,6 +33,7 @@ import { mensajeDeError } from "@/lib/acceso/errores";
 import { buscarProductos } from "@/lib/carta/buscar";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { pedidosDePago, pestanaInicial, resumenDeMesa } from "@/lib/cobro-mesa/cobro-mesa";
+import { rellenar } from "@/lib/acceso/personal";
 import { puedeDescontarItem } from "@/lib/descuentos/descuentos";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
@@ -51,6 +53,7 @@ import {
   type ItemComanda,
   type PersonaDeItem,
 } from "@/lib/comandas/comanda";
+import { agregarLibre, alternarPorLaLibre, cambiarCantidadLibre, libresDelEnvio, puedeAlternarPorLaLibre, quitarLibre } from "@/lib/comandas/libre";
 import { claveAlmacen, leerComanda, serializarComanda } from "@/lib/comandas/persistencia";
 
 type DatosMesa = NonNullable<FunctionReturnType<typeof api.comandas.mesa>>;
@@ -146,6 +149,9 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
           copy={copy}
           destino={destino}
           nuevas={nuevas}
+          comensales={comensales}
+          libres={datos.libres}
+          libreEnMesa={datos.items.some((i) => i.libre?.rol === "cobro" && !i.anulado)}
           elegirDestino={setDestino}
           agregarNombre={(p) => setNuevas((n) => [...n, p])}
           alEnviar={() => {
@@ -213,6 +219,7 @@ function ItemsMesa({ mesaId, items, copy }: { mesaId: string; items: DatosMesa["
               <span className={i.anulado ? insignia : insigniaAcento}>{i.anulado ? t.items.anulado : (t.items.estados[i.estado] ?? i.estado)}</span>
             </div>
             {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+            {i.libre?.rol === "porLaLibre" && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
             {i.notas && <p className="text-sm italic">{i.notas}</p>}
             {i.anulado && i.motivoAnulacion && <p className="text-sm text-text-muted">{i.motivoAnulacion}</p>}
             {!i.anulado && (
@@ -282,6 +289,9 @@ function Cargador({
   alEnviar,
   destino,
   nuevas,
+  comensales,
+  libres,
+  libreEnMesa,
   elegirDestino,
   agregarNombre,
 }: {
@@ -292,6 +302,10 @@ function Cargador({
   alEnviar: () => void;
   destino: PersonaDeItem | null;
   nuevas: PersonaDeItem[];
+  /** promo-libre: the table's people (default quantity of the libre), the libres open now and whether the table already has a live libre item. */
+  comensales: number;
+  libres: DatosMesa["libres"];
+  libreEnMesa: boolean;
   elegirDestino: (p: PersonaDeItem | null) => void;
   agregarNombre: (p: PersonaDeItem) => void;
 }) {
@@ -314,14 +328,20 @@ function Cargador({
   const bloqueada = comanda.clave !== null;
 
   async function hacerEnvio() {
-    if (enCurso.current || comanda.items.length === 0) return;
+    if (enCurso.current || (comanda.items.length === 0 && (comanda.libres ?? []).length === 0)) return;
     enCurso.current = true;
     setPendiente(true);
     setError(null);
     const c = iniciarEnvio(comanda);
     cambiar(c); // persisted before the call: a reload keeps the same key
     try {
-      await enviar({ mesaId, clave: c.clave!, items: cargaDelEnvio(c) as FunctionArgs<typeof api.comandas.enviar>["items"] });
+      const libresEnvio = libresDelEnvio(c);
+      await enviar({
+        mesaId,
+        clave: c.clave!,
+        items: cargaDelEnvio(c) as FunctionArgs<typeof api.comandas.enviar>["items"],
+        ...(libresEnvio.length > 0 ? { libres: libresEnvio as FunctionArgs<typeof api.comandas.enviar>["libres"] } : {}),
+      });
       cambiar(envioConfirmado());
       alEnviar();
     } catch (e) {
@@ -336,6 +356,9 @@ function Cargador({
     }
   }
 
+  // promo-libre S2: "Va por la libre" is offered only with a libre on the table (live item or in this comanda) and on a product it covers.
+  const hayLibre = libreEnMesa || (comanda.libres ?? []).length > 0;
+  const categoriaDe = new Map((carta ?? []).flatMap((c) => c.productos.map((p) => [p._id as string, c._id as string] as const)));
   const categorias = (carta ?? [])
     .map((c) => ({ ...c, productos: buscarProductos(c.productos, consulta) }))
     .filter((c) => c.productos.length > 0);
@@ -350,6 +373,25 @@ function Cargador({
             <input className={campo} type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)} />
             <span className="font-normal">{t.cargar.buscarAyuda}</span>
           </label>
+          {libres.length > 0 && (
+            <section aria-label={copy.libre.comanda.titulo} className={`${tarjeta} flex flex-col gap-2`}>
+              <h2 className="cartel text-xl">{copy.libre.comanda.titulo}</h2>
+              <ul className="flex flex-col gap-2">
+                {libres.map((l) => (
+                  <li key={l.promoId} className="flex items-center justify-between gap-3">
+                    <span className="font-semibold">{rellenar(copy.libre.comanda.linea, { nombre: l.nombre, monto: formatearPesos(l.valor) })}</span>
+                    <button
+                      type="button"
+                      className={botonSecundario}
+                      onClick={() => cambiar(agregarLibre(comanda, { promoId: l.promoId, nombre: l.nombre, precio: l.valor, cantidad: Math.max(1, comensales), ...(persona ? { persona } : {}) }))}
+                    >
+                      {copy.libre.comanda.cargar}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {eligiendo && (
             <ElegirVariantes
               key={eligiendo._id}
@@ -393,7 +435,34 @@ function Cargador({
 
       <section aria-label={t.cargar.comanda} className={`${tarjeta} flex flex-col gap-3`}>
         <h2 className="cartel text-xl">{t.cargar.comanda}</h2>
-        {comanda.items.length === 0 && <p className="text-text-muted">{t.cargar.comandaVacia}</p>}
+        {comanda.items.length === 0 && (comanda.libres ?? []).length === 0 && <p className="text-text-muted">{t.cargar.comandaVacia}</p>}
+        {(comanda.libres ?? []).length > 0 && (
+          <ul className="flex flex-col gap-3">
+            {(comanda.libres ?? []).map((l) => (
+              <li key={l.id} className="flex flex-col gap-2 border-b border-rule pb-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{rellenar(copy.libre.comanda.linea, { nombre: l.nombre, monto: formatearPesos(l.precio) })}</span>
+                  {!bloqueada && (
+                    <button type="button" className={botonSecundario} onClick={() => cambiar(quitarLibre(comanda, l.id, libreEnMesa))}>
+                      {copy.libre.comanda.quitar}
+                    </button>
+                  )}
+                </div>
+                {l.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(l.persona.nombre)}</p>}
+                <div className="flex items-center gap-3">
+                  <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad <= 1} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, -1))}>
+                    −
+                  </button>
+                  <span className="cifras min-w-8 text-center text-xl" aria-label={copy.libre.comanda.personas}>{l.cantidad}</span>
+                  <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, 1))}>
+                    +
+                  </button>
+                  <span className="text-sm text-text-muted">{rellenar(copy.libre.comanda.paraPersonas, { n: l.cantidad })}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
         <ul className="flex flex-col gap-3">
           {comanda.items.map((i) => (
             <li key={i.id} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-0">
@@ -407,6 +476,14 @@ function Cargador({
               </div>
               {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
               {i.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(i.persona.nombre)}</p>}
+              {puedeAlternarPorLaLibre(i, libres, i.productId, categoriaDe.get(i.productId) ?? "", hayLibre) && (
+                <label className="flex min-h-12 items-center gap-3 font-semibold">
+                  <input type="checkbox" className="size-5 accent-primary" checked={i.porLaLibre === true} disabled={bloqueada} onChange={() => cambiar(alternarPorLaLibre(comanda, i.id))} />
+                  <span>{copy.libre.comanda.va}</span>
+                  <span className="text-sm font-normal text-text-muted">{copy.libre.comanda.vaAyuda}</span>
+                </label>
+              )}
+              {i.porLaLibre === true && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
               <div className="flex items-center gap-3">
                 <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
                   −
@@ -439,10 +516,10 @@ function Cargador({
       <button
         type="button"
         className={`${botonPrincipal} sticky bottom-3 z-20 min-h-14 text-lg shadow-lg`}
-        disabled={pendiente || comanda.items.length === 0}
+        disabled={pendiente || (comanda.items.length === 0 && (comanda.libres ?? []).length === 0)}
         onClick={hacerEnvio}
       >
-        {pendiente ? t.cargar.enviando : bloqueada ? t.cargar.reintentar : t.cargar.enviar(comanda.items.reduce((n, i) => n + i.cantidad, 0))}
+        {pendiente ? t.cargar.enviando : bloqueada ? t.cargar.reintentar : t.cargar.enviar(comanda.items.reduce((n, i) => n + i.cantidad, 0) + (comanda.libres ?? []).reduce((n, l) => n + l.cantidad, 0))}
       </button>
     </div>
   );

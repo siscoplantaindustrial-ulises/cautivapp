@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etiquetaDias, etiquetaValorPromo, textoEjemplo, textoEtiquetaPromo, usosTexto } from "./etiquetas";
+import { etiquetaDias, etiquetaListaPromo, textoLibre, etiquetaValorPromo, textoEjemplo, textoEtiquetaPromo, usosTexto } from "./etiquetas";
 
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
@@ -9,6 +9,16 @@ describe("etiquetas de promos", () => {
     expect(etiquetaValorPromo("porcentaje", 12.5)).toBe("12,5 %");
     expect(etiquetaValorPromo("monto", 150000)).toBe("$ 1.500");
     expect(etiquetaValorPromo("dosPorUno", 0)).toBe("2x1");
+  });
+  it("etiqueta de la lista: libre dice el monto por persona; los otros tipos no cambian", () => {
+    const tipos = { porcentaje: "Porcentaje", monto: "Monto fijo", dosPorUno: "2x1", libre: "Libre" };
+    expect(etiquetaListaPromo(tipos, "{monto} por persona", "libre", 1200000)).toBe("Libre · $ 12.000 por persona");
+    expect(etiquetaListaPromo(tipos, "{monto} por persona", "porcentaje", 20)).toBe("Porcentaje · 20 %");
+    expect(etiquetaListaPromo(tipos, "{monto} por persona", "monto", 150000)).toBe("Monto fijo · $ 1.500");
+    expect(etiquetaListaPromo(tipos, "{monto} por persona", "dosPorUno", 0)).toBe("2x1 · 2x1");
+  });
+  it("texto con el monto de la libre", () => {
+    expect(textoLibre("Cada persona paga {monto}.", 500000)).toBe("Cada persona paga $ 5.000.");
   });
   it("días de lunes a domingo", () => {
     expect(etiquetaDias([0, 2, 5], DIAS)).toBe("Mar, Vie, Dom");

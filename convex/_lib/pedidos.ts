@@ -185,13 +185,17 @@ export const transicionItemValida = (desde: EstadoItem, hacia: EstadoItem) =>
  * comandas-mozo L5: a mesa order whose live items were all delivered is `entregado` (the
  * waiter delivers item by item). Take away and vianda orders are not: their delivery
  * also charges them, so it stays an order-level action.
+ * promo-libre: the libre item (rol `cobro`) is born `entregado` and has nothing to prepare, so it does not count while the
+ * order has other live items; an order of only libre items follows it (`entregado`).
  */
 export function estadoPorItems(
   actual: EstadoPedido,
-  items: readonly Pick<Doc<"orderItems">, "estadoPreparacion" | "anulado">[],
+  items: readonly Pick<Doc<"orderItems">, "estadoPreparacion" | "anulado" | "libre">[],
   canal: Doc<"orders">["canal"],
 ): EstadoPedido {
-  const vivos = items.filter((i) => !i.anulado);
+  const todos = items.filter((i) => !i.anulado);
+  const cocina = todos.filter((i) => i.libre?.rol !== "cobro");
+  const vivos = cocina.length > 0 ? cocina : todos;
   if (vivos.length === 0) return actual;
   const entregados = vivos.every((i) => i.estadoPreparacion === "entregado");
   if (canal === "mesa" && entregados && (actual === "listo" || ADMITE_ITEMS.includes(actual))) return "entregado";

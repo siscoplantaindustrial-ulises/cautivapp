@@ -56,6 +56,8 @@ export type ItemCuenta =
       promo?: { nombre: string; tipo: "porcentaje" | "monto" | "dosPorUno"; valor: number; descuento: number };
       /** pago-por-items L18: the name of who ordered it (`orderItems.pedidoPor`); kept when the item is reassigned, absent when unknown. */
       pedidoPor?: string;
+      /** promo-libre: present on the libre item itself (`cobro`) and on an item loaded "por la libre"; staff and diner both see it. */
+      promoLibre?: { nombre: string; rol: "cobro" | "porLaLibre" };
       /** Fully paid: by item-level coverage, or because its order is covered by the table payments. */
       pagado: boolean;
       /**
@@ -278,6 +280,7 @@ export async function cuentaConPedidos(
       descuento: descuentoDe[i],
       ...(item.pedidoPor !== undefined && nombres.has(item.pedidoPor) ? { pedidoPor: nombres.get(item.pedidoPor) } : {}),
       ...(promoDe[i] > 0 ? { promo: { nombre: item.promo!.nombre, tipo: item.promo!.tipo, valor: item.promo!.valor, descuento: promoDe[i] } } : {}),
+      ...(item.libre === undefined ? {} : { promoLibre: { nombre: item.libre.nombre, rol: item.libre.rol } }),
       pagado: porItem.get(item._id)!.pagado,
       enProceso: porItem.get(item._id)!.reservadoU > 0,
       itemId: item._id,

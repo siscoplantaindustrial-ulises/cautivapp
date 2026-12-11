@@ -5,6 +5,7 @@ import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { botonPrincipal, botonSecundario, insigniaAcento } from "@/components/acceso/estilos";
+import { EtiquetaLibre } from "@/components/cuenta/etiqueta-libre";
 import { Portada } from "@/components/portada";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { Vacio } from "@/components/vacio";
@@ -331,6 +332,7 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
         <span className={`rounded-full px-3 py-1 ${INSIGNIA[item.estadoPreparacion] ?? "border-primary text-primary"}`}>
           {textos.estadosItem[item.estadoPreparacion]}
         </span>
+        {item.libre?.rol === "porLaLibre" && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
         {item.agregado && <span className="rounded-full border border-info px-3 py-1 text-info">{textos.agregado}</span>}
         {item.anulado && (
           <span className="text-danger">
