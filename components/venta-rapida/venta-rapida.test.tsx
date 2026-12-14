@@ -1,8 +1,9 @@
-import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
 import { EstadoSinTurno } from "./estado-sin-turno";
+import { GestionAtajos } from "./gestion-atajos";
 import { GrillaCarta } from "./grilla-carta";
 import { TicketVivo } from "./ticket-vivo";
 
@@ -172,5 +173,75 @@ describe("S3 S7: ticket en vivo", () => {
     expect(b.props["aria-disabled"]).toBe(false);
     (b.props.onClick as () => void)();
     expect(onCerrar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("S12: atajos en la grilla y el ticket", () => {
+  const atajos = [{ _id: "x1", nombre: "Fernet 2x1", precio: 1500000 }];
+  const grilla = (extra: Partial<Parameters<typeof GrillaCarta>[0]> = {}) =>
+    GrillaCarta({ carta, atajos, cantidades: {}, categoriaId: null, onCategoria: sinOp, onAgregar: sinOp, t, ...extra });
+
+  it("muestra el grupo Atajos primero, con nombre y precio, antes que los productos", () => {
+    const h = renderToStaticMarkup(grilla());
+    expect(h).toContain("Fernet 2x1");
+    expect(h).toContain("$ 15.000");
+    expect(h.indexOf("Fernet 2x1")).toBeLessThan(h.indexOf("Café chico"));
+    expect(h).toContain(">Atajos<");
+  });
+  it("tocar un atajo llama a agregar marcándolo como atajo; un producto no lleva la marca", () => {
+    const onAgregar = vi.fn();
+    const arbol = expandir(grilla({ onAgregar }));
+    (boton(arbol, "Fernet 2x1").props.onClick as () => void)();
+    expect(onAgregar).toHaveBeenLastCalledWith({ _id: "x1", nombre: "Fernet 2x1", precio: 1500000, atajo: true });
+    (boton(arbol, "Medialuna").props.onClick as () => void)();
+    expect(onAgregar).toHaveBeenLastCalledWith({ _id: "b", nombre: "Medialuna", precio: 90000 });
+  });
+  it("el chip Atajos filtra solo el grupo; sin atajos no hay chip ni grupo", () => {
+    const onCategoria = vi.fn();
+    (boton(expandir(grilla({ onCategoria })), /^\s*Atajos/).props.onClick as () => void)();
+    expect(onCategoria).toHaveBeenCalledWith("atajos");
+    const h = renderToStaticMarkup(grilla({ categoriaId: "atajos" }));
+    expect(h).toContain("Fernet 2x1");
+    expect(h).not.toContain("Café chico");
+    expect(renderToStaticMarkup(grilla({ atajos: [] }))).not.toContain("Atajos");
+  });
+  it("muestra el contador del atajo en el ticket", () => {
+    expect(renderToStaticMarkup(grilla({ cantidades: { x1: 2 } }))).toContain("2 en el ticket");
+  });
+  it("el ticket suma y resta un atajo con su id, sin confundirlo con un producto", () => {
+    const onAgregar = vi.fn();
+    const onQuitar = vi.fn();
+    const turno = { lineas: [{ atajoId: "x1", nombre: "Fernet 2x1", precioUnitario: 1500000, cantidad: 2, subtotal: 3000000 }], total: 3000000, cantidadItems: 2, puedeDeshacer: true };
+    const arbol = expandir(TicketVivo({ turno, t, onAgregar, onQuitar, onDeshacer: sinOp, onCerrar: sinOp }));
+    expect(renderToStaticMarkup(TicketVivo({ turno, t, onAgregar, onQuitar, onDeshacer: sinOp, onCerrar: sinOp }))).toContain("2 × $ 15.000");
+    (boton(arbol, "Sumar una unidad de Fernet 2x1").props.onClick as () => void)();
+    (boton(arbol, "Restar una unidad de Fernet 2x1").props.onClick as () => void)();
+    expect(onAgregar).toHaveBeenCalledWith({ _id: "x1", nombre: "Fernet 2x1", precio: 1500000, atajo: true });
+    expect(onQuitar).toHaveBeenCalledWith("x1");
+  });
+});
+
+describe("S12: gestión de atajos", () => {
+  const lista = [
+    { _id: "x1", nombre: "Fernet 2x1", precio: 1500000, activo: true, orden: 1 },
+    { _id: "x2", nombre: "Gin 2x1", precio: 1800000, activo: false, orden: 2 },
+  ];
+  const acciones = () => ({ onCrear: vi.fn(), onEditar: vi.fn(), pendiente: false, error: null });
+  it("vacío: invita a crear el primero con ejemplo Fernet 2x1 / $ 15.000", () => {
+    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: [], t, ...acciones() }));
+    for (const s of [t.gestionAtajos.vacioTitulo, 'placeholder="Fernet 2x1"', 'placeholder="$ 15.000"', t.gestionAtajos.crear]) expect(h).toContain(s);
+  });
+  it("lista nombre, precio y estado; el desactivado se marca", () => {
+    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...acciones() }));
+    for (const s of ["Fernet 2x1", "$ 15.000", "Gin 2x1", "$ 18.000", "Desactivado", "Desactivar Fernet 2x1", "Activar Gin 2x1", "Editar Fernet 2x1"]) expect(h).toContain(s);
+    expect(h).not.toContain(t.gestionAtajos.vacioTitulo);
+  });
+  it("activar/desactivar llama a editar con el estado contrario", () => {
+    const a = acciones();
+    const arbol = expandir(createElement(GestionAtajos, { atajos: lista, t, ...a }));
+    (boton(arbol, "Desactivar Fernet 2x1").props.onClick as () => void)();
+    expect(a.onEditar).toHaveBeenLastCalledWith("x1", { activo: false });
+    (boton(arbol, "Activar Gin 2x1").props.onClick as () => void)();
+    expect(a.onEditar).toHaveBeenLastCalledWith("x2", { activo: true });
   });
 });

@@ -36,6 +36,7 @@ const MSG_VR = {
   sinTurno: "No hay un turno de venta rápida abierto.",
   sinProducto: "Ese producto no está en la carta.",
   fueraDelTicket: "Ese producto no está en el ticket.",
+  sinAtajo: "Ese atajo no está disponible.",
   nadaParaDeshacer: "No hay nada para deshacer.",
 } as const;
 
@@ -411,5 +412,202 @@ describe("no audit rows for the counter", () => {
     await f.as("encargado").mutation(api.agregar, { productId: a });
     await f.as("encargado").mutation(api.cerrar, {});
     expect((await f.t.run((ctx) => ctx.db.query("auditLog").collect())).length).toBe(antes);
+  });
+});
+
+/** venta-rapida T7 (S12): atajos, venta-rápida-only items ("Fernet 2x1") sold like a product. */
+type Atajo = { _id: Id<"ventaRapidaAtajos">; nombre: string; precio: number; activo: boolean; orden: number };
+type LineaT7 = Omit<Linea, "productId"> & { productId?: Id<"products">; atajoId?: Id<"ventaRapidaAtajos"> };
+const api7 = {
+  atajos: qry<Atajo[]>("atajos"),
+  crearAtajo: mut<{ atajoId: Id<"ventaRapidaAtajos"> }>("crearAtajo"),
+  editarAtajo: mut<null>("editarAtajo"),
+  agregarAtajo: mut<null>("agregarAtajo"),
+  quitarAtajo: mut<null>("quitarAtajo"),
+};
+const atajosDb = (f: Fixture) => f.t.run((ctx) => ctx.db.query("ventaRapidaAtajos").collect());
+const estado7 = async (f: Fixture) => ({ turnos: await turnos(f), atajos: await atajosDb(f) });
+async function rechazado7(f: Fixture, call: () => Promise<unknown>, code: string, message?: string) {
+  const antes = await estado7(f);
+  await expectError(call(), code, message);
+  expect(await estado7(f)).toEqual(antes);
+}
+const FERNET = 1500000;
+
+describe("S12 atajos: permission", () => {
+  it("every atajo function rejects anonymous callers and mozo, changing nothing", async () => {
+    const { f } = await barra();
+    const { atajoId } = await f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    await f.as("encargado").mutation(api.abrir, {});
+    const todas: [string, (c: Pick<Fixture["t"], "query" | "mutation">) => Promise<unknown>][] = [
+      ["atajos", (c) => c.query(api7.atajos, {})],
+      ["crearAtajo", (c) => c.mutation(api7.crearAtajo, { nombre: "X", precio: 100 })],
+      ["editarAtajo", (c) => c.mutation(api7.editarAtajo, { atajoId, precio: 100 })],
+      ["agregarAtajo", (c) => c.mutation(api7.agregarAtajo, { atajoId })],
+      ["quitarAtajo", (c) => c.mutation(api7.quitarAtajo, { atajoId })],
+    ];
+    for (const [, llamar] of todas) {
+      await rechazado7(f, () => llamar(f.t), "UNAUTHENTICATED");
+      await rechazado7(f, () => llamar(f.as("mozo")), "FORBIDDEN", MSG.noPermission);
+    }
+  });
+});
+
+describe("S12 atajos: cocina and deactivated encargado", () => {
+  async function llamadas() {
+    const { f } = await barra();
+    const { atajoId } = await f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    await f.as("encargado").mutation(api.abrir, {});
+    await f.as("encargado").mutation(api7.agregarAtajo, { atajoId });
+    const todas = (c: () => Pick<Fixture["t"], "query" | "mutation">): (() => Promise<unknown>)[] => [
+      () => c().query(api7.atajos, {}),
+      () => c().mutation(api7.crearAtajo, { nombre: "X", precio: 100 }),
+      () => c().mutation(api7.editarAtajo, { atajoId, precio: 100 }),
+      () => c().mutation(api7.agregarAtajo, { atajoId }),
+      () => c().mutation(api7.quitarAtajo, { atajoId }),
+    ];
+    return { f, todas };
+  }
+
+  it("cocina is FORBIDDEN on every atajo function, changing nothing", async () => {
+    const { f, todas } = await llamadas();
+    for (const llamar of todas(() => f.as("cocina"))) await rechazado7(f, llamar, "FORBIDDEN", MSG.noPermission);
+  });
+
+  it("a deactivated encargado is NOT_FOUND on every atajo function, changing nothing", async () => {
+    const { f, todas } = await llamadas();
+    await f.t.run((ctx) => ctx.db.patch(f.memberships.encargado, { estado: "desactivada" }));
+    for (const llamar of todas(() => f.as("encargado"))) await rechazado7(f, llamar, "NOT_FOUND");
+  });
+});
+
+describe("S12 atajos: manage", () => {
+  it("creates trimmed, active, ordered; lists them without an open shift", async () => {
+    const { f } = await barra();
+    expect(await f.as("encargado").query(api7.atajos, {})).toEqual([]);
+    await f.as("encargado").mutation(api7.crearAtajo, { nombre: "  Fernet 2x1  ", precio: FERNET });
+    await f.as("dueno").mutation(api7.crearAtajo, { nombre: "Gin 2x1", precio: 1800000 });
+    const lista = await f.as("encargado").query(api7.atajos, {});
+    expect(lista.map((a) => [a.nombre, a.precio, a.activo])).toEqual([["Fernet 2x1", FERNET, true], ["Gin 2x1", 1800000, true]]);
+    expect(lista[0].orden).toBeLessThan(lista[1].orden);
+  });
+
+  it("rejects an invalid nombre or precio, leaving data unchanged", async () => {
+    const { f } = await barra();
+    const { atajoId } = await f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    const e = f.as("encargado");
+    for (const nombre of ["", "   ", "x".repeat(101)]) {
+      await rechazado7(f, () => e.mutation(api7.crearAtajo, { nombre, precio: FERNET }), "INVALID_INPUT");
+      await rechazado7(f, () => e.mutation(api7.editarAtajo, { atajoId, nombre }), "INVALID_INPUT");
+    }
+    for (const precio of [0, -5, 10.5, Number.NaN, 100_000_000_01]) {
+      await rechazado7(f, () => e.mutation(api7.crearAtajo, { nombre: "A", precio }), "INVALID_INPUT");
+      await rechazado7(f, () => e.mutation(api7.editarAtajo, { atajoId, precio }), "INVALID_INPUT");
+    }
+  });
+
+  it("edits nombre, precio and activo; an unknown atajo is NOT_FOUND", async () => {
+    const { f } = await barra();
+    const { atajoId } = await f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet", precio: 1000 });
+    await f.as("encargado").mutation(api7.editarAtajo, { atajoId, nombre: " Fernet 2x1 ", precio: FERNET, activo: false });
+    expect((await atajosDb(f))[0]).toMatchObject({ nombre: "Fernet 2x1", precio: FERNET, activo: false });
+    const otro = await f.t.run(async (ctx) => {
+      const id = await ctx.db.insert("ventaRapidaAtajos", { nombre: "Z", precio: 1, activo: true, orden: 9 });
+      await ctx.db.delete(id);
+      return id;
+    });
+    await rechazado7(f, () => f.as("encargado").mutation(api7.editarAtajo, { atajoId: otro, precio: 5 }), "NOT_FOUND", MSG_VR.sinAtajo);
+  });
+});
+
+describe("S12 atajos: selling", () => {
+  async function conFernet() {
+    const b = await barra();
+    const { atajoId } = await b.f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    await b.f.as("encargado").mutation(api.abrir, {});
+    return { ...b, atajoId };
+  }
+
+  it("mixes atajo and product: $ 15.000 ×2 + $ 8.500 = $ 38.500, 3 ítems; closed detail keeps the lines", async () => {
+    const { f, a, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api.agregar, { productId: a });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    const t = (await actual(f))!;
+    expect([t.total, t.cantidadItems, t.puedeDeshacer]).toEqual([3850000, 3, true]);
+    const l = (t.lineas as unknown as LineaT7[]).find((x) => x.atajoId === atajoId)!;
+    expect(l).toMatchObject({ nombre: "Fernet 2x1", categoria: "Atajos", precioUnitario: FERNET, cantidad: 2, subtotal: 3000000 });
+    expect(l.productId).toBeUndefined();
+    const { turnoId } = await e.mutation(api.cerrar, {});
+    const d = await e.query(api.detalle, { turnoId });
+    expect(d.total).toBe(3850000);
+    expect((d.lineas as unknown as LineaT7[]).map((x) => [x.nombre, x.cantidad]).sort()).toEqual([["Fernet 2x1", 2], ["Milanesa", 1]]);
+    const h = await e.query(api.historial, { paginationOpts: { numItems: 5, cursor: null } });
+    expect([h.page[0].total, h.page[0].cantidadItems]).toEqual([3850000, 3]);
+  });
+
+  it("a price edit does not change the line already in the shift; after going to 0 it is snapshotted anew", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api7.editarAtajo, { atajoId, precio: 1600000, nombre: "Fernet doble" });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    expect((await actual(f))!).toMatchObject({ total: 2 * FERNET });
+    await e.mutation(api7.quitarAtajo, { atajoId });
+    await e.mutation(api7.quitarAtajo, { atajoId });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    const t = (await actual(f))!;
+    expect(t.total).toBe(1600000);
+    expect(t.lineas[0].nombre).toBe("Fernet doble");
+  });
+
+  it("quitar and deshacer walk back across both kinds; each rule leaves the other line alone", async () => {
+    const { f, a, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api.agregar, { productId: a });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api.deshacer, {});
+    expect((await actual(f))!.lineas.map((l) => l.nombre)).toEqual(["Milanesa"]);
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api.quitar, { productId: a });
+    expect((await actual(f))!).toMatchObject({ total: FERNET, cantidadItems: 1 });
+    await e.mutation(api.deshacer, {});
+    expect((await actual(f))!).toMatchObject({ total: 0, cantidadItems: 0, puedeDeshacer: false });
+    await rechazado7(f, () => e.mutation(api7.quitarAtajo, { atajoId }), "NOT_FOUND", MSG_VR.fueraDelTicket);
+  });
+
+  it("quitarAtajo still works on an atajo deactivated after being added to the ticket", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api7.editarAtajo, { atajoId, activo: false });
+    await e.mutation(api7.quitarAtajo, { atajoId });
+    expect((await actual(f))!).toMatchObject({ total: FERNET, cantidadItems: 1 });
+    await e.mutation(api7.quitarAtajo, { atajoId });
+    expect((await actual(f))!).toMatchObject({ total: 0, cantidadItems: 0, lineas: [] });
+  });
+
+  it("an inactive or deleted atajo cannot be sold; without an open shift it is INVALID_TRANSITION", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.editarAtajo, { atajoId, activo: false });
+    await rechazado7(f, () => e.mutation(api7.agregarAtajo, { atajoId }), "NOT_FOUND", MSG_VR.sinAtajo);
+    await f.t.run((ctx) => ctx.db.delete(atajoId));
+    await rechazado7(f, () => e.mutation(api7.agregarAtajo, { atajoId }), "NOT_FOUND", MSG_VR.sinAtajo);
+    await e.mutation(api.cerrar, {});
+    await rechazado7(f, () => e.mutation(api7.agregarAtajo, { atajoId }), "INVALID_TRANSITION", MSG_VR.sinTurno);
+  });
+});
+
+describe("S12 atajos: isolation", () => {
+  it("cartaPublica, products and the venta rápida carta never include an atajo", async () => {
+    const { f } = await barra();
+    await f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    const publica = await f.t.query(makeFunctionReference<"query", Record<string, unknown>, unknown>("cartaPublica:carta"), {});
+    expect(JSON.stringify(publica)).not.toContain("Fernet");
+    expect(JSON.stringify(await f.as("encargado").query(api.carta, {}))).not.toContain("Fernet");
+    expect((await f.t.run((ctx) => ctx.db.query("products").collect())).map((p) => p.nombre)).not.toContain("Fernet 2x1");
   });
 });

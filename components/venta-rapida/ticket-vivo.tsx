@@ -6,7 +6,7 @@ import { rellenar, textoItems } from "@/lib/venta-rapida/resumen";
 type Textos = typeof textosVentaRapida;
 
 export interface TurnoTicket {
-  lineas: readonly { productId: string; nombre: string; precioUnitario: number; cantidad: number; subtotal: number }[];
+  lineas: readonly { productId?: string; atajoId?: string; nombre: string; precioUnitario: number; cantidad: number; subtotal: number }[];
   total: number;
   cantidadItems: number;
   puedeDeshacer: boolean;
@@ -26,7 +26,7 @@ export function TicketVivo({
 }: {
   turno: TurnoTicket;
   t: Pick<Textos, "ticket" | "items">;
-  onAgregar: (producto: { _id: string; nombre: string; precio: number }) => void;
+  onAgregar: (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
   onQuitar: (productId: string) => void;
   onDeshacer: () => void;
   onCerrar: () => void;
@@ -48,8 +48,10 @@ export function TicketVivo({
         </div>
       ) : (
         <ul className="px-4 py-1">
-          {turno.lineas.map((l) => (
-            <li key={l.productId} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 border-b border-rule py-2.5 last:border-b-0">
+          {turno.lineas.map((l) => {
+            const clave = (l.productId ?? l.atajoId)!;
+            return (
+            <li key={clave} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 border-b border-rule py-2.5 last:border-b-0">
               <div className="min-w-0">
                 <span className="block leading-tight font-semibold">{l.nombre}</span>
                 <span className="text-sm text-text-muted tabular-nums">
@@ -62,7 +64,7 @@ export function TicketVivo({
                   type="button"
                   className={paso}
                   aria-label={rellenar(t.ticket.restar, { nombre: l.nombre })}
-                  onClick={() => onQuitar(l.productId)}
+                  onClick={() => onQuitar(clave)}
                 >
                   <Signo mas={false} />
                 </button>
@@ -73,13 +75,14 @@ export function TicketVivo({
                   type="button"
                   className={paso}
                   aria-label={rellenar(t.ticket.sumar, { nombre: l.nombre })}
-                  onClick={() => onAgregar({ _id: l.productId, nombre: l.nombre, precio: l.precioUnitario })}
+                  onClick={() => onAgregar({ _id: clave, nombre: l.nombre, precio: l.precioUnitario, ...(l.atajoId === undefined ? {} : { atajo: true as const }) })}
                 >
                   <Signo mas />
                 </button>
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       <footer aria-label={t.ticket.resumen} className="border-t-2 border-accent/40 px-4 pt-3 pb-4">

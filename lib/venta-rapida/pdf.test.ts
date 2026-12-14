@@ -68,3 +68,11 @@ describe("S8: PDF del listado", () => {
     expect(una.getPageCount()).toBe(1);
   });
 });
+
+describe("S12: líneas de atajos", () => {
+  it("la maqueta del PDF incluye la línea del atajo con su subtotal", () => {
+    const d: DatosListado = { ...datos(0), lineas: [{ nombre: "Fernet 2x1", cantidad: 2, precioUnitario: 1500000, subtotal: 3000000 }], total: 3000000, cantidadItems: 2 };
+    const todo = textos(maquetar(d, cfg, medir)).flat().join("\n");
+    for (const s of ["Fernet 2x1", "$ 15.000", "$ 30.000"]) expect(todo).toContain(s);
+  });
+});

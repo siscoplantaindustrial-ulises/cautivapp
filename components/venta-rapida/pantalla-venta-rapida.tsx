@@ -35,9 +35,12 @@ export function PantallaVentaRapida({
 }) {
   const turno = useQuery(api.ventaRapida.actual, {});
   const carta = useQuery(api.ventaRapida.carta, {});
+  const atajos = useQuery(api.ventaRapida.atajos, {});
   const abrir = useMutation(api.ventaRapida.abrir);
   const agregar = useMutation(api.ventaRapida.agregar);
+  const agregarAtajo = useMutation(api.ventaRapida.agregarAtajo);
   const quitar = useMutation(api.ventaRapida.quitar);
+  const quitarAtajo = useMutation(api.ventaRapida.quitarAtajo);
   const deshacer = useMutation(api.ventaRapida.deshacer);
   const cerrar = useMutation(api.ventaRapida.cerrar);
   const accion = useAccion(mensajes);
@@ -47,10 +50,11 @@ export function PantallaVentaRapida({
   /** Cierre confirmado: manda sobre `actual` (ya null) hasta Volver; ver `vistaPantalla`. */
   const [cierre, setCierre] = useState<Cierre>(null);
 
-  const sumar = (p: { _id: string; nombre: string; precio: number }) => {
+  const sumar = (p: { _id: string; nombre: string; precio: number; atajo?: true }) => {
     if (!turno) return;
     const aviso = anuncioSuma(t.anuncios, t.items, p, turno);
-    void accion.correr(() => agregar({ productId: p._id as Id<"products"> }), "").then((ok) => ok && setAnuncio(aviso));
+    const llamar = () => (p.atajo ? agregarAtajo({ atajoId: p._id as Id<"ventaRapidaAtajos"> }) : agregar({ productId: p._id as Id<"products"> }));
+    void accion.correr(llamar, "").then((ok) => ok && setAnuncio(aviso));
   };
 
   const confirmarCierre = (resumen: string) => {
@@ -87,7 +91,7 @@ export function PantallaVentaRapida({
           onVolver={() => setCierre(null)}
           titulo={t.listado.titulo}
         />
-      ) : vista === "cargando" || turno === undefined || carta === undefined ? (
+      ) : vista === "cargando" || turno === undefined || carta === undefined || atajos === undefined ? (
         <p role="status" className="text-text-muted">
           {t.cargando}
         </p>
@@ -102,6 +106,7 @@ export function PantallaVentaRapida({
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <GrillaCarta
               carta={carta}
+              atajos={atajos.filter((a) => a.activo)}
               cantidades={cantidadesPorProducto(turno.lineas)}
               categoriaId={categoriaId}
               onCategoria={(id) => {
@@ -115,10 +120,10 @@ export function PantallaVentaRapida({
               turno={turno}
               t={t}
               onAgregar={sumar}
-              onQuitar={(productId) => {
-                const l = turno.lineas.find((x) => x.productId === productId);
+              onQuitar={(clave) => {
+                const l = turno.lineas.find((x) => (x.productId ?? x.atajoId) === clave);
                 void accion
-                  .correr(() => quitar({ productId: productId as Id<"products"> }), "")
+                  .correr(() => (l?.atajoId === undefined ? quitar({ productId: clave as Id<"products"> }) : quitarAtajo({ atajoId: clave as Id<"ventaRapidaAtajos"> })), "")
                   .then((ok) => ok && l && setAnuncio(rellenar(t.anuncios.resta, { nombre: l.nombre })));
               }}
               onDeshacer={() => void accion.correr(() => deshacer({}), "").then((ok) => ok && setAnuncio(t.anuncios.deshacer))}

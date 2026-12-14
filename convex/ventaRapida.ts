@@ -1,9 +1,11 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
+import { validNombre, validPrecio } from "./_lib/carta";
 import { accessError } from "./_lib/errors";
 import { estaDisponible } from "./_lib/tiempo";
 import {
+  CATEGORIA_ATAJOS,
   persona,
   restarUnidad,
   sumarUnidad,
@@ -28,6 +30,11 @@ import { authMutation, authQuery } from "./_lib/wrappers";
  * - `carta()` -> categories with products          S1. The sellable grid.
  * - `historial({ paginationOpts })` -> page        S5. Closed shifts, newest first.
  * - `detalle({ turnoId })` -> closed shift         S5. Full detail.
+ * - T7 (S12) atajos: shortcut items only this screen sees ("Fernet 2x1"), table `ventaRapidaAtajos`.
+ *   `atajos()` -> all, in order (the grid shows the active ones); `crearAtajo({ nombre, precio })` -> { atajoId };
+ *   `editarAtajo({ atajoId, nombre?, precio?, activo? })` -> null; `agregarAtajo({ atajoId })` / `quitarAtajo({ atajoId })`
+ *   work as `agregar` / `quitar` (line with `atajoId` instead of `productId`, category "Atajos"; same undo log).
+ *   Invalid nombre/precio -> INVALID_INPUT; unknown or inactive atajo when selling -> NOT_FOUND.
  * Errors: no open shift -> INVALID_TRANSITION; product not sellable or line not in the ticket
  * -> NOT_FOUND; nothing to undo -> INVALID_TRANSITION. Messages: `VENTA_RAPIDA_MSG`.
  *
@@ -82,6 +89,92 @@ export const agregar = authMutation({
       precioUnitario: product.precio,
     });
     await ctx.db.patch(turno._id, { lineas, acciones: [...turno.acciones, productId], ...totalesDe(lineas) });
+    return null;
+  },
+});
+
+/** S12: like `agregar` for an atajo. Inactive or deleted -> NOT_FOUND. */
+export const agregarAtajo = authMutation({
+  args: { atajoId: v.id("ventaRapidaAtajos") },
+  permission: "quickSales.manage",
+  handler: async (ctx, { atajoId }) => {
+    const turno = await turnoAbierto(ctx.db);
+    const atajo = await ctx.db.get(atajoId);
+    if (atajo === null || !atajo.activo) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
+    const lineas = sumarUnidad(turno.lineas, {
+      atajoId,
+      nombre: atajo.nombre,
+      categoria: CATEGORIA_ATAJOS,
+      precioUnitario: atajo.precio,
+    });
+    await ctx.db.patch(turno._id, { lineas, acciones: [...turno.acciones, atajoId], ...totalesDe(lineas) });
+    return null;
+  },
+});
+
+/** S12: like `quitar` for an atajo (works even if the atajo was deactivated meanwhile: the line is a snapshot). */
+export const quitarAtajo = authMutation({
+  args: { atajoId: v.id("ventaRapidaAtajos") },
+  permission: "quickSales.manage",
+  handler: async (ctx, { atajoId }) => {
+    const turno = await turnoAbierto(ctx.db);
+    const k = turno.acciones.lastIndexOf(atajoId);
+    if (k === -1) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.fueraDelTicket);
+    const lineas = restarUnidad(turno.lineas, atajoId);
+    await ctx.db.patch(turno._id, {
+      lineas,
+      acciones: turno.acciones.filter((_, i) => i !== k),
+      ...totalesDe(lineas),
+    });
+    return null;
+  },
+});
+
+/** S12: every atajo (active or not) in creation order, for the grid and the editor; no shift needed. */
+export const atajos = authQuery({
+  args: {},
+  permission: "quickSales.manage",
+  handler: async (ctx) => {
+    const todos = await ctx.db.query("ventaRapidaAtajos").withIndex("by_orden").collect();
+    return todos.map((a) => ({ _id: a._id, nombre: a.nombre, precio: a.precio, activo: a.activo, orden: a.orden }));
+  },
+});
+
+/** S12: creates an active atajo at the end of the list. Name trimmed and non-empty, price integer cents > 0. */
+export const crearAtajo = authMutation({
+  args: { nombre: v.string(), precio: v.number() },
+  permission: "quickSales.manage",
+  handler: async (ctx, args) => {
+    const nombre = validNombre(args.nombre);
+    const precio = validPrecio(args.precio);
+    const ultimo = await ctx.db.query("ventaRapidaAtajos").withIndex("by_orden").order("desc").first();
+    const atajoId = await ctx.db.insert("ventaRapidaAtajos", {
+      nombre,
+      precio,
+      activo: true,
+      orden: (ultimo?.orden ?? 0) + 1,
+    });
+    return { atajoId };
+  },
+});
+
+/** S12: changes nombre, precio and/or activo. Shifts already holding the atajo keep their snapshot. */
+export const editarAtajo = authMutation({
+  args: {
+    atajoId: v.id("ventaRapidaAtajos"),
+    nombre: v.optional(v.string()),
+    precio: v.optional(v.number()),
+    activo: v.optional(v.boolean()),
+  },
+  permission: "quickSales.manage",
+  handler: async (ctx, { atajoId, nombre, precio, activo }) => {
+    const nuevo = {
+      ...(nombre === undefined ? {} : { nombre: validNombre(nombre) }),
+      ...(precio === undefined ? {} : { precio: validPrecio(precio) }),
+      ...(activo === undefined ? {} : { activo }),
+    };
+    if ((await ctx.db.get(atajoId)) === null) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
+    await ctx.db.patch(atajoId, nuevo);
     return null;
   },
 });

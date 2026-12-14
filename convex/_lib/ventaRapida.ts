@@ -9,6 +9,7 @@ export const VENTA_RAPIDA_MSG = {
   sinTurno: "No hay un turno de venta rápida abierto.",
   sinProducto: "Ese producto no está en la carta.",
   fueraDelTicket: "Ese producto no está en el ticket.",
+  sinAtajo: "Ese atajo no está disponible.",
   nadaParaDeshacer: "No hay nada para deshacer.",
 } as const;
 
@@ -40,17 +41,26 @@ export function vistaLineas(lineas: readonly LineaTurno[]) {
   return lineas.map((l) => ({ ...l, subtotal: l.precioUnitario * l.cantidad }));
 }
 
-/** One more unit of `productId`: bumps its line, or adds it with the given price snapshot. */
+/** Category label stored in the lines of atajos (and shown in the exports). */
+export const CATEGORIA_ATAJOS = "Atajos";
+
+/** What identifies a line: its product, or its atajo (ids of different tables never collide). */
+export function claveDeLinea(l: Pick<LineaTurno, "productId" | "atajoId">): string {
+  return (l.productId ?? l.atajoId)!;
+}
+
+/** One more unit of the line with that key: bumps it, or adds it with the given snapshot. */
 export function sumarUnidad(lineas: readonly LineaTurno[], nueva: Omit<LineaTurno, "cantidad">): LineaTurno[] {
-  return lineas.some((l) => l.productId === nueva.productId)
-    ? lineas.map((l) => (l.productId === nueva.productId ? { ...l, cantidad: l.cantidad + 1 } : l))
+  const clave = claveDeLinea(nueva);
+  return lineas.some((l) => claveDeLinea(l) === clave)
+    ? lineas.map((l) => (claveDeLinea(l) === clave ? { ...l, cantidad: l.cantidad + 1 } : l))
     : [...lineas, { ...nueva, cantidad: 1 }];
 }
 
-/** One unit less of `productId`; the line disappears at 0. */
-export function restarUnidad(lineas: readonly LineaTurno[], productId: Id<"products">): LineaTurno[] {
+/** One unit less of the line with that key; the line disappears at 0. */
+export function restarUnidad(lineas: readonly LineaTurno[], clave: string): LineaTurno[] {
   return lineas.flatMap((l) =>
-    l.productId !== productId ? [l] : l.cantidad > 1 ? [{ ...l, cantidad: l.cantidad - 1 }] : [],
+    claveDeLinea(l) !== clave ? [l] : l.cantidad > 1 ? [{ ...l, cantidad: l.cantidad - 1 }] : [],
   );
 }
 

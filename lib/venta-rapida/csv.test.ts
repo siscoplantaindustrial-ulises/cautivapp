@@ -63,3 +63,10 @@ describe("S8: CSV del listado", () => {
     expect(celdaSegura("Café")).toBe("Café");
   });
 });
+
+describe("S12: líneas de atajos", () => {
+  it("el CSV trae la fila de un atajo con su precio de $ 15.000", () => {
+    const d: DatosListado = { ...datos([]), lineas: [{ nombre: "Fernet 2x1", cantidad: 2, precioUnitario: 1500000, subtotal: 3000000 }], total: 3000000, cantidadItems: 2 };
+    expect(filas(construirCsv(d, t.listado))).toContain("Fernet 2x1;2;15000,00;30000,00");
+  });
+});

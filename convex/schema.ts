@@ -986,15 +986,30 @@ export default defineSchema({
     cerradoPor: v.optional(v.id("users")),
     lineas: v.array(
       v.object({
-        productId: v.id("products"),
+        // Exactly one of productId / atajoId (T7: atajos are sold like products).
+        productId: v.optional(v.id("products")),
+        atajoId: v.optional(v.id("ventaRapidaAtajos")),
         nombre: v.string(),
         categoria: v.string(),
         precioUnitario: v.number(),
         cantidad: v.number(),
       }),
     ),
-    acciones: v.array(v.id("products")),
+    acciones: v.array(v.union(v.id("products"), v.id("ventaRapidaAtajos"))),
     total: v.number(),
     cantidadItems: v.number(),
   }).index("by_estado_abiertoEn", ["estado", "abiertoEn"]),
+
+  /**
+   * Venta rápida atajos (T7, S12): shortcut items only the bar counter sees ("Fernet 2x1"),
+   * with their own price in integer cents. Deliberately NOT in `products`: nothing else (carta
+   * pública, comandas, take away, viandas, promos, aumento) reads this table. `orden` is the
+   * creation order. Sold lines snapshot nombre and precio, as with products.
+   */
+  ventaRapidaAtajos: defineTable({
+    nombre: v.string(),
+    precio: v.number(),
+    activo: v.boolean(),
+    orden: v.number(),
+  }).index("by_orden", ["orden"]),
 });

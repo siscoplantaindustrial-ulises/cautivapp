@@ -1,8 +1,9 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { productosVisibles, rellenar, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
+import { FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
 
 type Textos = typeof textosVentaRapida;
+type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
 
 /** Un borde de color por categoría (artboard 03): solo colores semánticos. */
 const TONOS = ["border-l-ornament", "border-l-info", "border-l-accent", "border-l-primary"] as const;
@@ -13,6 +14,7 @@ const chip =
 /** S1 S2: filtro por categoría y tarjetas de texto; tocar una tarjeta suma una unidad. */
 export function GrillaCarta({
   carta,
+  atajos = [],
   cantidades,
   categoriaId,
   onCategoria,
@@ -20,19 +22,27 @@ export function GrillaCarta({
   t,
 }: {
   carta: readonly CategoriaCarta[];
+  /** Atajos activos (T7): primer grupo de la grilla. */
+  atajos?: readonly { _id: string; nombre: string; precio: number }[];
   cantidades: Readonly<Record<string, number>>;
   categoriaId: string | null;
   onCategoria: (categoryId: string | null) => void;
-  onAgregar: (producto: { _id: string; nombre: string; precio: number }) => void;
-  t: Pick<Textos, "filtros" | "grilla">;
+  onAgregar: Agregar;
+  t: Pick<Textos, "filtros" | "grilla" | "atajos">;
 }) {
   const visibles = productosVisibles(carta, categoriaId);
+  const deAtajos = categoriaId === null || categoriaId === FILTRO_ATAJOS ? tarjetasAtajos(atajos, t.atajos.grupo) : [];
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t.grilla.etiqueta}>
       <div role="group" aria-label={t.filtros.etiqueta} className="flex flex-wrap gap-2">
         <button type="button" className={chip} aria-pressed={categoriaId === null} onClick={() => onCategoria(null)}>
           {t.filtros.todo}
         </button>
+        {atajos.length > 0 && (
+          <button type="button" className={chip} aria-pressed={categoriaId === FILTRO_ATAJOS} onClick={() => onCategoria(FILTRO_ATAJOS)}>
+            {t.atajos.grupo}
+          </button>
+        )}
         {carta.map((c) => (
           <button
             key={c.categoryId}
@@ -45,8 +55,18 @@ export function GrillaCarta({
           </button>
         ))}
       </div>
+      {deAtajos.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h2 className="rotulo">{t.atajos.grupo}</h2>
+          <ul aria-label={t.atajos.grupo} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+            {deAtajos.map((p) => (
+              <Tarjeta key={p._id} p={p} cantidad={cantidades[p._id] ?? 0} onAgregar={onAgregar} t={t} />
+            ))}
+          </ul>
+        </div>
+      )}
       {visibles.length === 0 ? (
-        <p className="text-text-muted">{t.grilla.sinProductos}</p>
+        deAtajos.length === 0 && <p className="text-text-muted">{t.grilla.sinProductos}</p>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
           {visibles.map((p) => (
@@ -66,7 +86,7 @@ function Tarjeta({
 }: {
   p: TarjetaProducto;
   cantidad: number;
-  onAgregar: (producto: { _id: string; nombre: string; precio: number }) => void;
+  onAgregar: Agregar;
   t: Pick<Textos, "grilla">;
 }) {
   return (
@@ -77,7 +97,7 @@ function Tarjeta({
     >
       <button
         type="button"
-        onClick={() => onAgregar({ _id: p._id, nombre: p.nombre, precio: p.precio })}
+        onClick={() => onAgregar({ _id: p._id, nombre: p.nombre, precio: p.precio, ...(p.atajo ? { atajo: true as const } : {}) })}
         className="flex min-h-28 w-full touch-manipulation flex-col gap-0.5 rounded-xl p-3 text-left transition-transform active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
       >
         <span className="rotulo">{p.categoria}</span>

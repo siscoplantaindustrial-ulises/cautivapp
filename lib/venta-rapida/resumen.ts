@@ -13,6 +13,8 @@ export interface CategoriaCarta {
   productos: Producto[];
 }
 export interface TarjetaProducto extends Producto {
+  /** Atajo de venta rápida (T7): se suma con `agregarAtajo`, no con `agregar`. */
+  atajo?: true;
   categoria: string;
   /** Posición de la categoría en la carta: define el color del borde. */
   tono: number;
@@ -28,6 +30,14 @@ export function textoItems(n: number, t: { uno: string; otros: string }): string
   return rellenar(n === 1 ? t.uno : t.otros, { n });
 }
 
+/** Valor de filtro que elige solo el grupo de atajos. */
+export const FILTRO_ATAJOS = "atajos";
+
+/** Atajos activos como tarjetas de la grilla: van primero, con la categoría "Atajos". */
+export function tarjetasAtajos(atajos: readonly { _id: string; nombre: string; precio: number }[], categoria: string): TarjetaProducto[] {
+  return atajos.map((a) => ({ _id: a._id, nombre: a.nombre, precio: a.precio, fotoUrl: null, disponible: true, categoria, tono: 0, atajo: true }));
+}
+
 /** Productos a mostrar: los de la categoría elegida o, sin elegir (`null`), toda la carta en orden. */
 export function productosVisibles(carta: readonly CategoriaCarta[], categoryId: string | null): TarjetaProducto[] {
   return carta.flatMap((c, tono) =>
@@ -38,8 +48,8 @@ export function productosVisibles(carta: readonly CategoriaCarta[], categoryId: 
 }
 
 /** Unidades en el ticket por producto, para el contador de cada tarjeta. */
-export function cantidadesPorProducto(lineas: readonly { productId: string; cantidad: number }[]): Record<string, number> {
-  return Object.fromEntries(lineas.map((l) => [l.productId, l.cantidad]));
+export function cantidadesPorProducto(lineas: readonly { productId?: string; atajoId?: string; cantidad: number }[]): Record<string, number> {
+  return Object.fromEntries(lineas.map((l) => [(l.productId ?? l.atajoId)!, l.cantidad]));
 }
 
 /** Texto para el lector de pantalla al sumar: lo sumado y cómo queda el total. */

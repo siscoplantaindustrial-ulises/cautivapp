@@ -23,6 +23,7 @@ Cobro, medios de pago, mesas, pedidos, descuentos, propinas, stock y arqueo de d
 - RF3. Ver en vivo el total y la cantidad de ítems.
 - RF4. Cerrar y ver el listado de lo vendido; imprimirlo o descargarlo (CSV, PDF).
 - RF5. Consultar el historial de turnos cerrados.
+- RF6. Atajos (S12): productos sueltos que solo existen en la venta rápida, con nombre y precio propios, que se suman con un toque como cualquier producto.
 
 ## 5. Reglas de negocio
 - R1. Un solo turno abierto a la vez: abrir con otro abierto es `CONFLICT`.
@@ -33,12 +34,15 @@ Cobro, medios de pago, mesas, pedidos, descuentos, propinas, stock y arqueo de d
 - R6. Un turno cerrado no se modifica. Al cerrar se descarta el registro de deshacer.
 - R7. "Deshacer último" revierte el último agregado todavía vigente; repetido, retrocede de a uno. −1 de un producto saca también su agregado del registro.
 - R8. CSV: separador `;`, BOM UTF-8, importes en pesos con coma decimal (`1500,50`). Las celdas de texto que empiezan con `=`, `+`, `-`, `@`, tabulación o retorno de carro llevan un `'` adelante (anti fórmulas de planilla).
+- R9. Atajos: viven en su propia tabla (`ventaRapidaAtajos`), nunca en `products`. Ninguna otra pantalla los lee (carta pública, comandas, take away, viandas, promos, aumento), así que no pueden filtrarse. Se venden como un producto: línea con nombre y precio congelados al primer agregado, categoría "Atajos", mismo registro de deshacer, mismos totales, cierre, historial, CSV y PDF. Un atajo desactivado o inexistente no se vende (`NOT_FOUND`); si se desactiva con el turno abierto, las unidades ya cargadas se pueden restar. Cambiar el precio no altera lo ya cargado en el turno.
 
 ## 6. Validaciones
-Dinero en centavos enteros. El `turnoId` de `detalle` viene de la URL: inválido, inexistente o todavía abierto es `NOT_FOUND`.
+Dinero en centavos enteros. Atajos: nombre recortado, no vacío, hasta 100 caracteres; precio entero en centavos mayor a cero (mismo tope que `products`); si no, `INVALID_INPUT` y no se guarda nada. El `turnoId` de `detalle` viene de la URL: inválido, inexistente o todavía abierto es `NOT_FOUND`.
 
 ## 7. Permisos
-`quickSales.manage`, etiqueta "Usar venta rápida" (Roles). Lo tienen por defecto el dueño (siempre, calculado al leer) y el encargado. En instalaciones existentes hay que agregarlo al rol encargado en la pantalla Roles: los roles ya guardados no lo reciben solos. Cualquier otro rol o miembro lo obtiene como permiso del rol o extra. Entrada "Venta rápida" en la navegación del panel, después de "Carta".
+`quickSales.manage`, etiqueta "Usar venta rápida" (Roles). Lo tienen por defecto el dueño (siempre, calculado al leer) y el encargado. En instalaciones existentes hay que agregarlo al rol encargado en la pantalla Roles: los roles ya guardados no lo reciben solos. Cualquier otro rol o miembro lo obtiene como permiso del rol o extra. Los atajos usan el mismo permiso (no hay uno aparte). Entrada "Venta rápida" en la navegación del panel, después de "Carta".
+
+**Atajos, cómo crear "Fernet 2x1"**: en Venta rápida, pestaña "Atajos" (`/panel/venta-rapida/atajos`, con o sin venta abierta) → Nombre "Fernet 2x1", Precio "$ 15.000" → "Crear atajo". En la pestaña "Vender" aparece primero, en el grupo "Atajos" (y en el filtro "Atajos"). Para cambiar el precio o el nombre: "Editar". Para sacarlo de la grilla sin perderlo: "Desactivar" (se puede volver a "Activar"). El precio se escribe en pesos y se guarda en centavos.
 
 ## 8. Estados y transiciones
 `abierto` → `cerrado`. Flujo en pantalla:
@@ -84,6 +88,7 @@ Ver `odd/tasks/venta-rapida.md`. Backend (T2), pantalla (T3) y cierre, exportaci
 - **Relación con caja-diaria**: son independientes. `caja-diaria` (en pausa) controla el dinero del turno con apertura, movimientos y arqueo; venta rápida solo cuenta ítems y precios, no registra medios de pago ni dinero cobrado, y no escribe en la caja. Si caja-diaria se construye, un turno de venta rápida no equivale a una caja abierta.
 - **Tabla `ventaRapidaTurnos`**: ver `docs/modelo-datos.md`. Índice `by_estado_abiertoEn`. `total` y `cantidadItems` se actualizan en cada escritura y se congelan al cerrar.
 - **API** (`convex/ventaRapida.ts`, todas con `quickSales.manage`; importes en centavos; pasos compartidos en `convex/_lib/ventaRapida.ts`):
+  - Atajos (S12): `ventaRapida:atajos` `{}` → todos en orden; `crearAtajo` `{ nombre, precio }` → `{ atajoId }`; `editarAtajo` `{ atajoId, nombre?, precio?, activo? }` → `null`; `agregarAtajo` / `quitarAtajo` `{ atajoId }` → `null`. Las líneas de atajo traen `atajoId` en lugar de `productId`.
   - `ventaRapida:abrir` `{}` → `{ turnoId }`.
   - `ventaRapida:agregar` `{ productId }` → `null`. Suma una unidad.
   - `ventaRapida:quitar` `{ productId }` → `null`. Resta una unidad; la línea desaparece en 0.
