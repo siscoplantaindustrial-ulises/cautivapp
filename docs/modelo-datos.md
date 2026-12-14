@@ -72,6 +72,12 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 | `cashShifts` | abiertaPor, fondoInicial, abiertaEn, cerradaPor, cerradaEn, efectivoContado, diferencia, explicación, estado |
 | `cashMovements` **libro** | shiftId, tipo (venta, cobro, propina, ingreso, egreso, devolución, ajuste), medio, monto, referencia, registradoPor |
 
+## Venta rápida
+
+| Tabla | Campos clave | Notas |
+| --- | --- | --- |
+| `ventaRapidaTurnos` | estado (`abierto`/`cerrado`), abiertoEn, abiertoPor, cerradoEn opcional, cerradoPor opcional, lineas (`{ productId, nombre, categoria, precioUnitario, cantidad }`), acciones (ids de producto), total, cantidadItems | Implementado (venta-rapida T2). Un turno del contador de la barra; uno solo `abierto` a la vez (lo impone `abrir`). `lineas` congela nombre, categoría y precio (centavos) cuando el producto entra al turno. `acciones` es el registro ordenado de los agregados vigentes (un id por unidad) que recorre `deshacer`; se vacía al cerrar. `total` y `cantidadItems` se mantienen en cada escritura y quedan congelados al cerrar. Límite de Convex de 8192 entradas por arreglo. Sin auditoría. Índice `by_estado_abiertoEn` |
+
 ## Fidelización y gestión
 
 | Tabla | Campos clave |

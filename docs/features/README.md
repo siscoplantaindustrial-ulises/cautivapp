@@ -26,6 +26,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 4 | pago-en-mesa | alto | Hecho |
 | 4 | pago-por-items | alto | Hecho |
 | 4 | descuentos-puntuales | alto | Hecho |
+| 4 | venta-rapida | medio | Hecho (en la rama `feature/venta-rapida`) |
 | 5 | reservas | medio | Hecho |
 | 5 | promos | alto | Hecho |
 | 5 | puntos | alto | Pendiente (en pausa) |
@@ -34,7 +35,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 
 **Estado:** `Hecho` = implementada y mergeada en `main` con todas sus tareas ODD cerradas. `Pendiente` = sin implementar o con tareas abiertas; está en la cola del dueño (decisión 24/11/2026: "el resto se hace TODO"): solo `carta-admin`, con el código mergeado pero la T4 abierta. `Pendiente (en pausa)` = el dueño la dejó afuera por ahora: stock, caja-diaria, puntos y reportes. `Reemplazada` = descartada por una decisión posterior.
 
-Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `reservas` suma la vista del mes y la exportación a CSV (`odd/tasks/reservas-historial.md`): sigue como Hecho, y esa ampliación se mergea en `main` con la rama `feature/reservas-historial`. `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
+Notas: `carta-admin` queda como Pendiente: el código está mergeado en `main`, pero su tarea T4 (cargar la carta real en staging) sigue abierta, a la espera de la carta del dueño (decisión del dueño: "dejalo en pendiente"). `reservas` suma la vista del mes y la exportación a CSV (`odd/tasks/reservas-historial.md`): sigue como Hecho, y esa ampliación se mergea en `main` con la rama `feature/reservas-historial`. `caja-diaria` se pausó antes de empezar: no tiene tareas ODD ni código. `venta-rapida` (contador de la barra, sin cobro) es independiente de `caja-diaria`; está implementada en la rama `feature/venta-rapida`, todavía sin mergear a `main`. `tenancy` no figura en la tabla: fue reemplazada por ADR-008 (un bar por repo, ver `docs/decisiones/`) y su spec se conserva solo como historial.
 
 ## Dependencias entre features
 
@@ -74,6 +75,7 @@ flowchart TB
     pago_en_mesa["pago-en-mesa"]:::hecho
     pago_por_items["pago-por-items"]:::hecho
     descuentos_puntuales["descuentos-puntuales"]:::hecho
+    venta_rapida["venta-rapida"]:::hecho
   end
   subgraph E5["Etapa 5"]
     reservas["reservas"]:::hecho
@@ -83,6 +85,8 @@ flowchart TB
     reportes["reportes"]:::pausa
   end
   roles_y_acceso --> auditoria
+  roles_y_acceso --> venta_rapida
+  carta_admin --> venta_rapida
   roles_y_acceso --> carta_admin
   auditoria --> carta_admin
   carta_admin --> carta_publica

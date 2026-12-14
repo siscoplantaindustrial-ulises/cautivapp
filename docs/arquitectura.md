@@ -73,6 +73,7 @@ Granulares. Un rol es un conjunto de permisos configurable.
 | `coupons.redeem` | sí | sí | | sí |
 | `cash.open` / `cash.close` | | sí | | sí |
 | `reservations.manage` | | sí | | sí |
+| `quickSales.manage` (venta rápida) | | sí | | sí |
 | `promos.manage` / `points.manage` | | | | sí |
 | `reports.read` | | | | sí |
 | `audit.read` | | | | sí |
