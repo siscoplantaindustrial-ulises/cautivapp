@@ -63,6 +63,27 @@ describe("S4 S8: listado de lo vendido", () => {
   });
 });
 
+describe("S11: turno vacío", () => {
+  const vacio: DatosListado = { ...datos, lineas: [], total: 0, cantidadItems: 0 };
+  it("el listado muestra el aviso en vez de una tabla vacía, con $ 0 y 0 ítems", () => {
+    const h = renderToStaticMarkup(<ListadoVenta datos={vacio} zonaHoraria={ZONA} t={t} titulo="x" />);
+    expect(h).toContain("No se registraron ventas en este turno.");
+    expect(h).not.toContain("<table");
+    expect(h).toContain("0 ítems");
+    expect(h).toContain("$ 0");
+  });
+  it("con ventas no aparece el aviso", () => {
+    expect(renderToStaticMarkup(<ListadoVenta datos={datos} zonaHoraria={ZONA} t={t} titulo="x" />)).not.toContain("No se registraron");
+  });
+  it("el diálogo de cierre previsualiza el turno vacío y se puede confirmar", () => {
+    const onConfirmar = vi.fn();
+    const el = <ContenidoCierre datos={{ ...vacio, cerradoEn: null, cerradoPor: null }} zonaHoraria={ZONA} t={t} cerrando={false} onConfirmar={onConfirmar} onCancelar={() => {}} />;
+    expect(renderToStaticMarkup(el)).toContain("No se registraron ventas en este turno.");
+    (boton(el, "Confirmar cierre").props.onClick as () => void)();
+    expect(onConfirmar).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("S4: diálogo de cierre", () => {
   it("previsualiza lo vendido, el total, los ítems y la apertura", () => {
     const html = renderToStaticMarkup(<ContenidoCierre datos={{ ...datos, cerradoEn: null, cerradoPor: null }} zonaHoraria={ZONA} t={t} cerrando={false} onConfirmar={() => {}} onCancelar={() => {}} />);

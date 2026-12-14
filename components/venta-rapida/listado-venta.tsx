@@ -49,6 +49,9 @@ export function ListadoVenta({
         </div>
         {quien.length > 0 && <div className="font-semibold text-text">{quien.join(" · ")}</div>}
       </dl>
+      {datos.lineas.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-ornament p-5 text-center text-text-muted">{l.sinVentas}</p>
+      ) : (
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
@@ -71,6 +74,7 @@ export function ListadoVenta({
           </tbody>
         </table>
       </div>
+      )}
       <div className="flex items-baseline justify-between gap-3 border-t-2 border-accent/40 pt-3">
         <div>
           <span className="rotulo block">{l.totalVendido}</span>

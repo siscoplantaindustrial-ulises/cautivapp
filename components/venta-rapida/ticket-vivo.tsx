@@ -31,7 +31,6 @@ export function TicketVivo({
   onDeshacer: () => void;
   onCerrar: () => void;
 }) {
-  const puedeCerrar = turno.cantidadItems > 0;
   return (
     <aside
       id="ticket-vivo"
@@ -100,19 +99,13 @@ export function TicketVivo({
           </button>
           <button
             type="button"
-            className={`${botonPrincipal} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-            aria-disabled={!puedeCerrar}
-            aria-describedby={puedeCerrar ? undefined : "cerrar-porque"}
-            onClick={() => puedeCerrar && onCerrar()}
+            className={botonPrincipal}
+            aria-disabled={false}
+            onClick={onCerrar}
           >
             {t.ticket.cerrar}
           </button>
         </div>
-        {!puedeCerrar && (
-          <p id="cerrar-porque" className="mt-2 text-sm text-text-muted">
-            {t.ticket.cerrarPorQue}
-          </p>
-        )}
       </footer>
     </aside>
   );

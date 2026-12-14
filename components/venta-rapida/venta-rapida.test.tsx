@@ -149,7 +149,7 @@ describe("S3 S7: ticket en vivo", () => {
     (b.props.onClick as () => void)();
     expect(onDeshacer).not.toHaveBeenCalled();
   });
-  it("vacío: $ 0, 0 ítems, Cerrar deshabilitado con su motivo y mensaje de ticket vacío", () => {
+  it("S11 vacío: $ 0, 0 ítems, mensaje de ticket vacío y Cerrar habilitado y sin motivo de bloqueo", () => {
     const onCerrar = vi.fn();
     const vacio = { lineas: [], total: 0, cantidadItems: 0, puedeDeshacer: false };
     const el = ticket({ turno: vacio, onCerrar });
@@ -157,11 +157,14 @@ describe("S3 S7: ticket en vivo", () => {
     expect(h).toContain("$ 0");
     expect(h).toContain("0 ítems");
     expect(h).toContain(t.ticket.vacioTitulo);
-    expect(h).toContain(t.ticket.cerrarPorQue);
+    expect(h).not.toContain("cerrar-porque");
+    expect(h).not.toContain("Sumá al menos un producto");
     const b = boton(expandir(el), "Cerrar");
-    expect(b.props["aria-disabled"]).toBe(true);
+    expect(b.props["aria-disabled"]).toBe(false);
+    expect(b.props["aria-describedby"]).toBeUndefined();
     (b.props.onClick as () => void)();
-    expect(onCerrar).not.toHaveBeenCalled();
+    expect(onCerrar).toHaveBeenCalledTimes(1);
+    expect(boton(expandir(el), "Deshacer último").props["aria-disabled"]).toBe(true);
   });
   it("Cerrar con ventas llama al callback (T4 engancha el diálogo)", () => {
     const onCerrar = vi.fn();

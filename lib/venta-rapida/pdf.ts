@@ -19,6 +19,7 @@ export interface TextosPdf {
   abrio: string;
   cerro: string;
   columnas: { producto: string; cantidad: string; precioUnitario: string; subtotal: string };
+  sinVentas: string;
   itemsVendidos: string;
   totalVendido: string;
   pagina: string;
@@ -120,6 +121,10 @@ export function maquetar(d: DatosListado, c: ConfigPdf, medir: Medir): Op[][] {
   };
   encabezado();
 
+  if (d.lineas.length === 0) {
+    texto(t.sinVentas, M, TAM, false);
+    y += ALTO_LINEA + 6;
+  }
   for (const l of d.lineas) {
     const partes = envolver(sanitizar(l.nombre), ANCHO_NOMBRE, medir);
     const alto = Math.max(1, partes.length) * ALTO_LINEA + 6;

@@ -29,7 +29,7 @@ Cobro, medios de pago, mesas, pedidos, descuentos, propinas, stock y arqueo de d
 - R2. El precio se congela al primer agregado del producto en el turno (nombre, categoría y precio unitario); un cambio posterior de la carta no altera el turno. Si un producto baja a 0 y se vuelve a agregar, se toma de nuevo el precio vigente.
 - R3. Un producto agotado igual se puede vender: el contador registra lo que salió de la barra, y un "agotado" viejo no lo bloquea. La grilla lo marca.
 - R4. Un producto inactivo, o de una categoría inactiva, no se vende (`NOT_FOUND`).
-- R5. Se puede cerrar un turno vacío (así se deja una apertura por error); queda en $ 0 en el historial.
+- R5. Se puede cerrar un turno vacío (así se deja una apertura por error); "Cerrar" está habilitado aunque el ticket no tenga ítems. El listado dice "No se registraron ventas en este turno." y queda en $ 0 y 0 ítems en el historial; Imprimir, CSV y PDF funcionan igual.
 - R6. Un turno cerrado no se modifica. Al cerrar se descarta el registro de deshacer.
 - R7. "Deshacer último" revierte el último agregado todavía vigente; repetido, retrocede de a uno. −1 de un producto saca también su agregado del registro.
 - R8. CSV: separador `;`, BOM UTF-8, importes en pesos con coma decimal (`1500,50`). Las celdas de texto que empiezan con `=`, `+`, `-`, `@`, tabulación o retorno de carro llevan un `'` adelante (anti fórmulas de planilla).

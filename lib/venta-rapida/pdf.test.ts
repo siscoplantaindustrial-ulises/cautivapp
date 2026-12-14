@@ -50,6 +50,14 @@ describe("S8: PDF del listado", () => {
     const todo = textos(maquetar(datos(1, "Torta 🍰"), cfg, medir)).flat().join("");
     expect(todo).toContain("Torta ?");
   });
+  it("S11 sin ventas: la maqueta lleva el aviso, ítems 0 y total $ 0, y el PDF es válido", async () => {
+    const vacio = { ...datos(0), total: 0, cantidadItems: 0 };
+    const todo = textos(maquetar(vacio, cfg, medir)).flat();
+    expect(todo).toContain("No se registraron ventas en este turno.");
+    expect(todo).toContain("$ 0");
+    const doc = await PDFDocument.load(await construirPdf(vacio, cfg));
+    expect(doc.getPageCount()).toBe(1);
+  });
   it("construirPdf devuelve un PDF válido con las páginas de la maqueta", async () => {
     const bytes = await construirPdf(datos(120), cfg);
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
