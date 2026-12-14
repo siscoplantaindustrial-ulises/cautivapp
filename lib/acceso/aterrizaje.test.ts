@@ -8,6 +8,11 @@ describe("rutaDeAterrizaje (T5: cada rol cae en lo suyo)", () => {
     expect(rutaDeAterrizaje(["tables.open", "orders.prepare", permiso])).toBe("/panel");
   });
 
+  it("quickSales.manage solo (venta rápida) lleva al panel", () => {
+    expect(PERMISOS_DE_PANEL).toContain("quickSales.manage");
+    expect(rutaDeAterrizaje(["quickSales.manage"])).toBe("/panel");
+  });
+
   it("tables.open sin permisos de panel lleva a /mozo, aunque también prepare pedidos", () => {
     expect(rutaDeAterrizaje(["tables.open"])).toBe("/mozo");
     expect(rutaDeAterrizaje(["orders.prepare", "tables.open"])).toBe("/mozo");

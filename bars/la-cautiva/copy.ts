@@ -153,6 +153,7 @@ export const copy = {
       { label: "Pagos", href: "/panel/pagos", icono: "pagos", disponible: true, permiso: "payments.refund" },
       { label: "Descuentos", href: "/panel/descuentos", icono: "promos", disponible: true, permiso: "discounts.approve" },
       { label: "Reservas", href: "/panel/reservas", icono: "reservas", disponible: true, permiso: "reservations.manage" },
+      { label: "Venta rápida", href: "/panel/venta-rapida", icono: "caja", disponible: true, permiso: "quickSales.manage" },
       { label: "Caja", href: "/panel/caja", icono: "caja", disponible: false, permiso: "cash.open" },
       { label: "Carta", href: "/panel/carta", icono: "carta", disponible: true, permiso: "products.read" },
       { label: "QR de la carta", href: "/panel/qr", icono: "qr", disponible: true, permiso: "products.read" },

@@ -1,0 +1,43 @@
+/** venta-rapida T3: textos de `/panel/venta-rapida` (S1-S3, S7, S9). */
+export const textosVentaRapida = {
+  titulo: "Venta rápida",
+  cargando: "Cargando la venta rápida…",
+  sinTurno: {
+    titulo: "No hay una venta abierta",
+    texto: "Abrí la venta cuando empiece la barra y andá sumando lo que sale. Al terminar la cerrás.",
+    abrir: "Abrir",
+    abriendo: "Abriendo…",
+  },
+  desde: "Abierta desde las {hora} h",
+  filtros: { etiqueta: "Filtrar por categoría", todo: "Todo" },
+  grilla: {
+    etiqueta: "Productos",
+    sinProductos: "No hay productos para vender. Cargalos en la carta.",
+    agotado: "Agotado",
+    agotadoAviso: "Figura como agotado, pero se puede vender igual.",
+    enTicket: "{n} en el ticket",
+  },
+  ticket: {
+    titulo: "Ticket actual",
+    vacioTitulo: "Todavía no vendiste nada",
+    vacioTexto: "Tocá un producto de la izquierda para sumarlo al ticket.",
+    vacioTextoChico: "Tocá un producto para sumarlo al ticket.",
+    unidad: "{n} × {precio}",
+    restar: "Restar una unidad de {nombre}",
+    sumar: "Sumar una unidad de {nombre}",
+    deshacer: "Deshacer último",
+    cerrar: "Cerrar",
+    cerrarPorQue: "Sumá al menos un producto para poder cerrar.",
+    resumen: "Resumen de la venta",
+    totalVendido: "Total vendido",
+    verTicket: "Ver ticket",
+  },
+  items: { uno: "{n} ítem", otros: "{n} ítems" },
+  anuncios: {
+    suma: "Sumaste {nombre}, {precio}. Total {total}, {items}.",
+    resta: "Restaste {nombre}.",
+    deshacer: "Deshiciste la última carga.",
+    categoria: "Mostrando {nombre}",
+    abierta: "Venta abierta.",
+  },
+} as const;

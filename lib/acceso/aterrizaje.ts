@@ -8,6 +8,7 @@ export const PERMISOS_DE_PANEL = [
   "promos.manage",
   "points.manage",
   "reservations.manage",
+  "quickSales.manage",
 ] as const;
 
 type Permisos = ReadonlySet<string> | readonly string[];
