@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-grilla-visual.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "02-lista-compacta-celular.html": {
+      "x": 2628,
+      "y": 4
+    },
+    "03-grilla-y-ticket.html": {
+      "x": 3094,
+      "y": 0
+    }
+  }
+}

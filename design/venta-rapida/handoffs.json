@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-grilla-y-ticket.html",
+  "handoffs": {
+    "03-grilla-y-ticket.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-14T12:22:36.951Z",
+      "startedAt": "2026-12-14T12:22:42.905Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/venta-rapida.md",
+      "note": "Plan: T2 backend Convex (turnos, permisos), T3 pantalla de venta, T4 cierre + export + historial, T5 docs."
+    }
+  }
+}

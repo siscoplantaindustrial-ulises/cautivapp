@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Design system — cautivapp</title>
+<style>
+:root,[data-clima="dia"]{--c-bg:#EDE2CC;--c-surface:#F8F1E3;--c-text:#2A1A12;--c-text-muted:#6B5443;--c-primary:#6E1F1F;--c-on-primary:#F8F1E3;--c-accion:#6E1F1F;--c-on-accion:#F8F1E3;--c-danger:#A3261F;--c-success:#2C6449;--c-info:#285F8F;--c-ornament:#8C6A4A;--c-accent:#935B05;--c-on-accent:#FBF5E8;--rule:color-mix(in oklab,var(--c-text) 22%,transparent);--font-sans:ui-sans-serif,system-ui,sans-serif;--font-display:"DM Serif Display",ui-serif,Georgia,serif;--shadow-sm:0 1px 2px color-mix(in oklab,var(--c-text) 10%,transparent);--shadow-md:0 6px 16px -8px color-mix(in oklab,var(--c-text) 30%,transparent);--shadow-lg:0 14px 32px -12px color-mix(in oklab,var(--c-text) 40%,transparent)}
+[data-clima="noche"]{--c-bg:#1F1511;--c-surface:#2E211A;--c-text:#EFE4D0;--c-text-muted:#C4AD8C;--c-primary:#E0A040;--c-on-primary:#1F1511;--c-accion:#9B2F2F;--c-on-accion:#F8F1E3;--c-danger:#EC7A70;--c-success:#6FBF8F;--c-info:#7DB3E3;--c-ornament:#B08A5E;--c-accent:#E0A040;--c-on-accent:#1F1511}
+*{box-sizing:border-box}
+body{margin:0;width:1440px;background:var(--c-bg);color:var(--c-text);font:17px/1.4 var(--font-sans)}
+:focus-visible{outline:3px solid var(--c-primary);outline-offset:3px;border-radius:4px}
+main{padding:40px 56px}
+h1,h2{font-family:var(--font-display);font-weight:400;line-height:1.08;margin:0}
+h1{font-size:2.6rem}h2{font-size:1.6rem;margin:36px 0 14px}
+.rotulo{font-size:.75rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--c-text-muted)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:14px}
+.sw{border-radius:12px;border:1px solid var(--rule);overflow:hidden;background:var(--c-surface)}
+.sw i{display:block;height:56px}.sw div{padding:8px 10px;font-size:.78rem}.sw b{display:block;font-size:.82rem}
+.noche{padding:20px;border-radius:24px;margin-top:14px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.card{background:var(--c-surface);border:1px solid var(--rule);border-radius:24px;box-shadow:var(--shadow-md);padding:20px;width:300px}
+.btn{min-height:48px;border-radius:20px;border:1px solid var(--c-accion);background:var(--c-accion);color:var(--c-on-accion);font:600 1rem var(--font-sans);padding:0 22px;box-shadow:var(--shadow-md)}
+.btn.danger{background:var(--c-surface);color:var(--c-danger);border-color:var(--c-danger)}
+.pill{min-height:44px;border-radius:999px;border:1px solid var(--rule);background:transparent;color:var(--c-text-muted);font:600 1rem var(--font-sans);padding:0 18px}
+.pill.on{background:var(--c-accion);border-color:var(--c-accion);color:var(--c-on-accion)}
+.ins{background:var(--c-accent);color:var(--c-on-accent);border-radius:999px;padding:2px 10px;font-weight:700;font-size:.85rem}
+.dot{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:999px;background:var(--c-danger);color:#fff;font:700 .75rem var(--font-sans);padding:0 4px}
+.nav{display:flex;align-items:center;gap:12px;min-height:44px;border-radius:8px;padding:0 12px;color:var(--c-text-muted);width:240px;font-weight:500}
+.nav.on{background:var(--c-surface);color:var(--c-text);box-shadow:var(--shadow-sm);outline:1px solid var(--rule)}.nav.on svg{color:var(--c-accent)}
+.rad{display:flex;gap:16px}.rad div{width:110px;height:70px;background:var(--c-surface);border:1px solid var(--rule);display:grid;place-items:center;font-size:.8rem}
+.sh{display:flex;gap:28px}.sh div{width:150px;height:70px;border-radius:12px;background:var(--c-surface);display:grid;place-items:center;font-size:.8rem}
+.type p{margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<p class="rotulo">Design system · sincronizado de app/globals.css y bars/<bar>/theme.ts</p>
+<h1>Design system</h1>
+
+<h2>Colores — día</h2>
+<div class="grid" id="dia"></div>
+<h2>Colores — noche</h2>
+<div class="noche" data-clima="noche"><div class="grid" id="noche"></div></div>
+
+<h2>Tipografía</h2>
+<div class="type">
+<p style="font-family:var(--font-display);font-size:2.4rem;line-height:1.08">Venta rápida (display · DM Serif Display)</p>
+<p style="font-size:1.06rem">Texto base 17px — Archivo, con fallback system-ui. Milanesa jugosa $ 8.500</p>
+<p class="rotulo">Rótulo · 0.75rem · 600 · 0.14em</p>
+<p style="font-variant-numeric:tabular-nums;font-size:1.4rem;font-weight:700">$ 148.300 · cifras tabulares</p>
+</div>
+
+<h2>Radios</h2>
+<div class="rad"><div style="border-radius:.5rem">sm .5rem</div><div style="border-radius:.75rem">md .75rem</div><div style="border-radius:1rem">lg 1rem</div><div style="border-radius:1.25rem">xl 1.25rem</div><div style="border-radius:1.5rem">2xl 1.5rem</div></div>
+
+<h2>Sombras</h2>
+<div class="sh"><div style="box-shadow:var(--shadow-sm)">sm</div><div style="box-shadow:var(--shadow-md)">md</div><div style="box-shadow:var(--shadow-lg)">lg</div></div>
+
+<h2>Espaciado</h2>
+<div class="row"><span>Escala Tailwind (0.25rem):</span>
+<i style="width:4px;height:16px;background:var(--c-ornament)"></i><i style="width:8px;height:16px;background:var(--c-ornament)"></i><i style="width:16px;height:16px;background:var(--c-ornament)"></i><i style="width:24px;height:16px;background:var(--c-ornament)"></i><i style="width:48px;height:16px;background:var(--c-ornament)"></i>
+<span>Targets: 44 / 48 / 64 px</span></div>
+
+<h2>Componentes</h2>
+<div class="row">
+<div class="card"><p class="rotulo">Tarjeta .papel</p><p style="font-family:var(--font-display);font-size:1.6rem;margin:6px 0">Hoy</p><span class="ins">Insignia</span> <span class="dot">3</span></div>
+<button class="btn">Botón primario</button>
+<button class="btn danger">Botón peligro</button>
+<button class="pill on">Pestaña activa</button><button class="pill">Pestaña</button>
+</div>
+<div class="noche" data-clima="noche" style="width:300px">
+<div class="nav on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18v9H3zM6 11V5h12v6M9 8h6M10 15h4"/></svg>Item activo</div>
+<div class="nav"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>Item inactivo</div>
+</div>
+</main>
+<script>
+var D=[["bg","#EDE2CC"],["surface","#F8F1E3"],["text","#2A1A12"],["text-muted","#6B5443"],["primary","#6E1F1F"],["on-primary","#F8F1E3"],["accion","#6E1F1F"],["on-accion","#F8F1E3"],["danger","#A3261F"],["success","#2C6449"],["info","#285F8F"],["ornament","#8C6A4A"],["accent","#935B05"],["on-accent","#FBF5E8"]];
+var N=[["bg","#1F1511"],["surface","#2E211A"],["text","#EFE4D0"],["text-muted","#C4AD8C"],["primary","#E0A040"],["on-primary","#1F1511"],["accion","#9B2F2F"],["on-accion","#F8F1E3"],["danger","#EC7A70"],["success","#6FBF8F"],["info","#7DB3E3"],["ornament","#B08A5E"],["accent","#E0A040"],["on-accent","#1F1511"]];
+function fill(id,a){document.getElementById(id).innerHTML=a.map(function(c){return '<div class="sw"><i style="background:'+c[1]+'"></i><div><b>--c-'+c[0]+'</b>'+c[1]+'</div></div>'}).join('')}
+fill('dia',D);fill('noche',N);
+</script>
+</body>
+</html>
