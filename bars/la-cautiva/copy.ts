@@ -629,6 +629,7 @@ export const copy = {
       "audit.read": "Ver la auditoría",
       "users.manage": "Gestionar personal y roles",
       "settings.manage": "Cambiar la configuración",
+      "quickSales.manage": "Usar venta rápida",
     },
   },
   usuarios: {

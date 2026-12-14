@@ -969,4 +969,32 @@ export default defineSchema({
     // T7 (S8): bounded reads of what the reconciliation retries or purges.
     .index("by_estado_intentos", ["estado", "intentos"])
     .index("by_estado_recibido", ["estado", "recibidoEn"]),
+
+  /**
+   * Venta rápida (docs: odd/tasks/venta-rapida.md): the bar counter used after table service.
+   * One shift ("turno") is open at a time (`abrir` enforces it); closed shifts are history.
+   * `lineas` snapshot name, category and unit price (cents) when the product first enters the
+   * shift, so a later menu change never alters it. `acciones` is the ordered log of the adds
+   * still in effect (one productId per unit), which `deshacer` walks back. `total` and
+   * `cantidadItems` are kept in step with `lineas` on every write and frozen on close.
+   */
+  ventaRapidaTurnos: defineTable({
+    estado: v.union(v.literal("abierto"), v.literal("cerrado")),
+    abiertoEn: v.number(),
+    abiertoPor: v.id("users"),
+    cerradoEn: v.optional(v.number()),
+    cerradoPor: v.optional(v.id("users")),
+    lineas: v.array(
+      v.object({
+        productId: v.id("products"),
+        nombre: v.string(),
+        categoria: v.string(),
+        precioUnitario: v.number(),
+        cantidad: v.number(),
+      }),
+    ),
+    acciones: v.array(v.id("products")),
+    total: v.number(),
+    cantidadItems: v.number(),
+  }).index("by_estado_abiertoEn", ["estado", "abiertoEn"]),
 });

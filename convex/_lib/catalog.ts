@@ -28,6 +28,8 @@ export const PERMISSIONS = [
   "audit.read",
   "users.manage",
   "settings.manage",
+  // venta-rapida: the bar counter (open/sell/close shifts and read their history).
+  "quickSales.manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -83,6 +85,7 @@ export const DEFAULT_ROLES: readonly DefaultRole[] = [
       "cash.open",
       "cash.close",
       "reservations.manage",
+      "quickSales.manage",
     ],
   },
   {

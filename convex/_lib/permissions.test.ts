@@ -12,7 +12,7 @@ const MATRIX: Record<string, string[]> = {
     "products.read", "products.availability", "orders.read", "orders.create", "orders.cancel",
     "orders.prepare", "tables.open", "tables.close", "calls.attend", "payments.register",
     "payments.refund", "payments.void", "discounts.apply", "discounts.approve", "coupons.redeem", "cash.open",
-    "cash.close", "reservations.manage",
+    "cash.close", "reservations.manage", "quickSales.manage",
   ],
   cocina: ["products.read", "products.availability", "orders.read", "orders.prepare"],
 };
@@ -25,7 +25,7 @@ describe("S3/S18: permission catalog and default roles", () => {
         "orders.cancel", "orders.prepare", "tables.open", "tables.close", "calls.attend",
         "payments.register", "payments.refund", "payments.void", "discounts.apply", "discounts.approve", "coupons.redeem",
         "cash.open", "cash.close", "reservations.manage", "promos.manage", "points.manage", "reports.read",
-        "audit.read", "users.manage", "settings.manage",
+        "audit.read", "users.manage", "settings.manage", "quickSales.manage",
       ].sort(),
     );
     expect(isPermission("tables.open")).toBe(true);
