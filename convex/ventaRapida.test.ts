@@ -93,6 +93,19 @@ describe("permission: quickSales.manage (Risk item 2)", () => {
     }
   });
 
+  it("a deactivated encargado is rejected (NOT_FOUND, as resolveMember) and nothing is written", async () => {
+    const { f, a } = await barra();
+    await f.as("dueno").mutation(api.abrir, {});
+    await f.as("dueno").mutation(api.agregar, { productId: a });
+    await f.t.run((ctx) => ctx.db.patch(f.memberships.encargado, { estado: "desactivada" }));
+    const baja = () => f.as("encargado");
+    await rechazado(f, () => baja().mutation(api.agregar, { productId: a }), "NOT_FOUND");
+    await rechazado(f, () => baja().mutation(api.cerrar, {}), "NOT_FOUND");
+    await rechazado(f, () => baja().mutation(api.abrir, {}), "NOT_FOUND");
+    await rechazado(f, () => baja().query(api.actual, {}), "NOT_FOUND");
+    expect((await turnos(f)).map((t) => [t.estado, t.cantidadItems])).toEqual([["abierto", 1]]);
+  });
+
   it("the encargado and the dueno hold it; mozo and cocina do not", async () => {
     const f = await setup();
     const roles = await f.t.run((ctx) => ctx.db.query("roles").collect());
