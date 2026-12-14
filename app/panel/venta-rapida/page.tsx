@@ -9,7 +9,7 @@ export default function VentaRapidaPage() {
   const { bar, copy } = currentBar();
   return (
     <RequierePermiso permiso="quickSales.manage" textos={copy.acceso.sinAcceso}>
-      <PantallaVentaRapida zonaHoraria={bar.zonaHoraria} mensajes={copy.erroresApi} />
+      <PantallaVentaRapida zonaHoraria={bar.zonaHoraria} mensajes={copy.erroresApi} nombreBar={bar.nombre} />
     </RequierePermiso>
   );
 }

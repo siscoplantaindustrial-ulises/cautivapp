@@ -10,23 +10,28 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { formatearHora } from "@/lib/listos/hora";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { anuncioSuma, cantidadesPorProducto, rellenar, textoItems } from "@/lib/venta-rapida/resumen";
+import { cerrarYMostrar } from "@/lib/venta-rapida/listado";
+import { type Cierre, vistaPantalla } from "@/lib/venta-rapida/vista";
+import { DetalleTurno } from "./detalle-turno";
+import { DialogoCierre } from "./dialogo-cierre";
 import { EstadoSinTurno } from "./estado-sin-turno";
 import { GrillaCarta } from "./grilla-carta";
+import { PestanasVentaRapida } from "./pestanas";
 import { TicketVivo } from "./ticket-vivo";
 
 /**
  * `/panel/venta-rapida` (venta-rapida S1-S3 S7 S9): contador de la barra. Todo sale de `actual` y `carta`
- * en vivo: si otro dispositivo cierra la venta, la pantalla vuelve a "Abrir". `alCerrar` es el enganche
- * del diálogo de cierre (T4); sin él, "Cerrar" no hace nada todavía.
+ * en vivo: si otro dispositivo cierra la venta, la pantalla vuelve a "Abrir". Cerrar (S4): diálogo de confirmación → `cerrar` →
+ * listado final cargado con `detalle` (horario de cierre real) con Imprimir / CSV / PDF; "Volver" deja la venta en "Abrir".
  */
 export function PantallaVentaRapida({
   zonaHoraria,
   mensajes,
-  alCerrar,
+  nombreBar,
 }: {
   zonaHoraria: string;
   mensajes: MensajesApi;
-  alCerrar?: () => void;
+  nombreBar: string;
 }) {
   const turno = useQuery(api.ventaRapida.actual, {});
   const carta = useQuery(api.ventaRapida.carta, {});
@@ -34,9 +39,13 @@ export function PantallaVentaRapida({
   const agregar = useMutation(api.ventaRapida.agregar);
   const quitar = useMutation(api.ventaRapida.quitar);
   const deshacer = useMutation(api.ventaRapida.deshacer);
+  const cerrar = useMutation(api.ventaRapida.cerrar);
   const accion = useAccion(mensajes);
   const [categoriaId, setCategoriaId] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
+  const [confirmando, setConfirmando] = useState(false);
+  /** Cierre confirmado: manda sobre `actual` (ya null) hasta Volver; ver `vistaPantalla`. */
+  const [cierre, setCierre] = useState<Cierre>(null);
 
   const sumar = (p: { _id: string; nombre: string; precio: number }) => {
     if (!turno) return;
@@ -44,18 +53,45 @@ export function PantallaVentaRapida({
     void accion.correr(() => agregar({ productId: p._id as Id<"products"> }), "").then((ok) => ok && setAnuncio(aviso));
   };
 
+  const confirmarCierre = (resumen: string) => {
+    setConfirmando(false);
+    setCierre({ fase: "cerrando" });
+    void accion
+      .correr(() => cerrarYMostrar(() => cerrar({}), (turnoId) => setCierre({ fase: "cerrado", turnoId })), "")
+      .then((ok) => {
+        if (ok) setAnuncio(resumen);
+        else setCierre(null);
+      });
+  };
+
+  const vista = vistaPantalla({ cierre, turno, carta });
+
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
         <h1 className="cartel text-4xl">{t.titulo}</h1>
-        {turno && <span className="text-text-muted">{rellenar(t.desde, { hora: formatearHora(turno.abiertoEn, zonaHoraria) })}</span>}
+        <PestanasVentaRapida activa="vender" t={t} />
+        {cierre === null && turno && <span className="text-text-muted">{rellenar(t.desde, { hora: formatearHora(turno.abiertoEn, zonaHoraria) })}</span>}
       </div>
       <Avisos error={accion.error} hecho={null} />
-      {turno === undefined || carta === undefined ? (
+      {vista === "cerrando" ? (
+        <p role="status" className="text-text-muted">
+          {t.listado.cerrando}
+        </p>
+      ) : vista === "listado" && cierre?.fase === "cerrado" ? (
+        <DetalleTurno
+          turnoId={cierre.turnoId}
+          zonaHoraria={zonaHoraria}
+          nombreBar={nombreBar}
+          etiquetaVolver={t.exportar.volver}
+          onVolver={() => setCierre(null)}
+          titulo={t.listado.titulo}
+        />
+      ) : vista === "cargando" || turno === undefined || carta === undefined ? (
         <p role="status" className="text-text-muted">
           {t.cargando}
         </p>
-      ) : turno === null ? (
+      ) : vista === "abrir" || turno === null ? (
         <EstadoSinTurno
           t={t.sinTurno}
           abriendo={accion.pendiente}
@@ -86,10 +122,21 @@ export function PantallaVentaRapida({
                   .then((ok) => ok && l && setAnuncio(rellenar(t.anuncios.resta, { nombre: l.nombre })));
               }}
               onDeshacer={() => void accion.correr(() => deshacer({}), "").then((ok) => ok && setAnuncio(t.anuncios.deshacer))}
-              onCerrar={() => alCerrar?.()}
+              onCerrar={() => setConfirmando(true)}
             />
           </div>
           <ResumenFijo total={turno.total} items={turno.cantidadItems} />
+          <DialogoCierre
+            abierto={confirmando}
+            cerrando={accion.pendiente}
+            datos={{ ...turno, cerradoEn: null, cerradoPor: null }}
+            zonaHoraria={zonaHoraria}
+            t={t}
+            onCancelar={() => setConfirmando(false)}
+            onConfirmar={() =>
+              confirmarCierre(rellenar(t.anuncios.cerrada, { total: formatearPesos(turno.total), items: textoItems(turno.cantidadItems, t.items) }))
+            }
+          />
         </>
       )}
       <div role="status" aria-live="polite" className="sr-only">
