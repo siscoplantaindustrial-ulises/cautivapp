@@ -22,7 +22,7 @@ Phase 1 (done) was an interactive canvas prototype; phase 2 implements the chose
 - T2 [S1-S3, S5, S7, S9] Convex backend: shift (turno) model, open/add/remove/undo/close mutations, current-shift + history queries, panel permission guard — route: gentle-ai-worker — Risk: item 2 (new permission guard) — done — commit: 5113167 — independent verify: PASS (gentle-ai-verify; advisory: add deactivated-member rejection test)
 - T3 [S1-S3, S7, S9, S10] Panel page `/panel/venta-rapida`: nav entry, "Abrir" state, product grid with category filter, live ticket with −/+ and Deshacer, footer total + item count — route: gentle-ai-worker — done — commit: eb70c86 (+ 43619fa deactivated-staff test for T2)
 - T4 [S4, S5, S8, S10] "Cerrar": sold list with Imprimir / CSV / PDF; Historial view with detail and the same exports — route: gentle-ai-worker — done — commit: 31a24e7
-- T5 [S1-S9] User docs (docs/guia-de-uso or equivalent) + design handoff "implemented" — route: gentle-ai-worker — commit: pending (docs written, see L8)
+- T5 [S1-S9] User docs (docs/guia-de-uso or equivalent) + design handoff "implemented" — route: gentle-ai-worker — done — commit: 6a95239 (docs, see L8); design handoff reported "implemented" without previewUrl (needs Clerk + live Convex). Pending outside the repo flow: regenerate docs/features/dependencias.svg with mermaid-cli; grant quickSales.manage to existing encargado roles on the Roles screen; manual browser test signed in.
 
 ## Log
 
