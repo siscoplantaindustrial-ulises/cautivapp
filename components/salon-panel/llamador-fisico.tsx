@@ -5,18 +5,11 @@ import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { botonPrincipal, botonSecundario, campo, etiqueta, insignia } from "@/components/acceso/estilos";
+import { BOTONES, Emparejamiento, MOTIVOS, MOTIVOS_POR_DEFECTO, type BotonLetra, type Motivo } from "./llamador-emparejamiento";
 
-const BOTONES = ["A", "B", "C", "D"] as const;
-const MOTIVOS = [
-  { value: "pedir_cuenta", label: "Pedir la cuenta" },
-  { value: "quiero_pedir", label: "Quiero pedir" },
-  { value: "necesito_algo", label: "Necesito algo" },
-  { value: "otro", label: "Otro" },
-] as const;
-type Motivo = (typeof MOTIVOS)[number]["value"];
-type Boton = { boton: (typeof BOTONES)[number]; codigo: string; motivo: Motivo };
+type Boton = { boton: BotonLetra; codigo: string; motivo: Motivo };
 
-const botonesVacios = (): Boton[] => BOTONES.map((boton) => ({ boton, codigo: "", motivo: boton === "A" ? "pedir_cuenta" : boton === "B" ? "quiero_pedir" : boton === "C" ? "necesito_algo" : "otro" }));
+const botonesVacios = (): Boton[] => BOTONES.map((boton) => ({ boton, codigo: "", motivo: MOTIVOS_POR_DEFECTO[boton] }));
 
 /** Configuration for ESP32 gateways and the RF remotes assigned to tables. */
 export function LlamadorFisico() {
@@ -26,6 +19,7 @@ export function LlamadorFisico() {
   const crearDispositivo = useMutation(api.llamadores.crearDispositivo);
   const actualizarDispositivo = useMutation(api.llamadores.actualizarDispositivo);
   const guardarRemoto = useMutation(api.llamadores.guardarRemoto);
+  const iniciarEmparejamiento = useMutation(api.llamadores.iniciarEmparejamiento);
   const eliminarRemoto = useMutation(api.llamadores.eliminarRemoto);
 
   const [nombreGateway, setNombreGateway] = useState("Gateway salón");
@@ -36,6 +30,21 @@ export function LlamadorFisico() {
   const [remotoId, setRemotoId] = useState<Id<"waiterRemotes"> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [manual, setManual] = useState(false);
+  const [emparejamientoId, setEmparejamientoId] = useState<Id<"waiterPairings"> | null>(null);
+
+  function limpiar() {
+    setNombreRemoto(""); setMesaId(""); setBotones(botonesVacios()); setRemotoId(null); setManual(false); setEmparejamientoId(null);
+  }
+
+  async function emparejar() {
+    setError(null);
+    try {
+      setEmparejamientoId(await iniciarEmparejamiento({ nombre: nombreRemoto, tableId: mesaId as Id<"tables">, ...(remotoId ? { remotoId } : {}) }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo iniciar el emparejamiento.");
+    }
+  }
 
   async function altaGateway(e: React.FormEvent) {
     e.preventDefault(); setError(null);
@@ -55,7 +64,7 @@ export function LlamadorFisico() {
         tableId: mesaId as Id<"tables">,
         botones,
       });
-      setNombreRemoto(""); setMesaId(""); setBotones(botonesVacios()); setRemotoId(null);
+      limpiar();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar el control.");
     } finally { setGuardando(false); }
@@ -97,8 +106,13 @@ export function LlamadorFisico() {
       </div>
 
       <div className="papel flex flex-col gap-3 p-4">
-        <h3 className="font-semibold">{remotoId ? "Editar control remoto" : "Agregar control remoto"}</h3>
-        <form onSubmit={guardar} className="flex flex-col gap-3">
+        <h3 className="font-semibold">{remotoId ? "Editar control remoto" : "Agregar control"}</h3>
+        {emparejamientoId ? <Emparejamiento
+          emparejamientoId={emparejamientoId}
+          motivosIniciales={{ A: botones[0].motivo, B: botones[1].motivo, C: botones[2].motivo, D: botones[3].motivo }}
+          onTerminar={limpiar}
+          onReintentar={emparejar}
+        /> : <form onSubmit={(e) => { if (manual) void guardar(e); else { e.preventDefault(); void emparejar(); } }} className="flex flex-col gap-3">
           <label className={etiqueta}>Nombre identificatorio
             <input className={campo} value={nombreRemoto} onChange={(e) => setNombreRemoto(e.target.value)} placeholder="Ej. Control mesa 1" required maxLength={60} />
           </label>
@@ -108,7 +122,7 @@ export function LlamadorFisico() {
               {mesas.filter((m) => m.activa).map((m) => <option key={m._id} value={m._id}>Mesa {m.numero}</option>)}
             </select>
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {manual && <div className="grid gap-3 sm:grid-cols-2">
             {botones.map((b, i) => <div key={b.boton} className="rounded-lg border border-rule p-3">
               <p className="mb-2 font-semibold">Botón {b.boton}</p>
               <label className={etiqueta}>Código RF (6 caracteres hex)
@@ -120,12 +134,16 @@ export function LlamadorFisico() {
                 </select>
               </label>
             </div>)}
-          </div>
+          </div>}
           <div className="flex flex-wrap gap-2">
-            <button className={botonPrincipal} type="submit" disabled={guardando || !mesaId}>{guardando ? "Guardando…" : remotoId ? "Guardar cambios" : "Agregar control"}</button>
-            {remotoId && <button className={botonSecundario} type="button" onClick={() => { setRemotoId(null); setNombreRemoto(""); setMesaId(""); setBotones(botonesVacios()); }}>Cancelar edición</button>}
+            {manual
+              ? <button className={botonPrincipal} type="submit" disabled={guardando || !mesaId}>{guardando ? "Guardando…" : remotoId ? "Guardar cambios" : "Agregar control"}</button>
+              : <button className={botonPrincipal} type="submit" disabled={!mesaId || !nombreRemoto.trim()}>Emparejar</button>}
+            {remotoId && <button className={botonSecundario} type="button" disabled={!mesaId || !nombreRemoto.trim()} onClick={() => void emparejar()}>Volver a emparejar</button>}
+            {!manual && <button className={botonSecundario} type="button" onClick={() => setManual(true)}>Cargar códigos a mano</button>}
+            {(remotoId || manual) && <button className={botonSecundario} type="button" onClick={limpiar}>{remotoId ? "Cancelar edición" : "Cancelar"}</button>}
           </div>
-        </form>
+        </form>}
         {error && <p role="alert" className="text-sm font-semibold text-danger">{error}</p>}
       </div>
 
@@ -134,7 +152,7 @@ export function LlamadorFisico() {
         {remotos.length === 0 ? <p className="text-sm text-text-muted">Todavía no hay controles configurados.</p> : remotos.map((r) => <article key={r._id} className="papel flex flex-col gap-3 p-3">
           <div className="flex flex-wrap items-center gap-2">
             <strong className="flex-1">{r.nombre} · Mesa {r.mesaNumero ?? "?"}</strong>
-            <button type="button" className={botonSecundario} onClick={() => { setRemotoId(r._id); setNombreRemoto(r.nombre); setMesaId(r.tableId); setBotones(BOTONES.map((b) => { const actual = r.botones.find((x) => x.boton === b); return { boton: b, codigo: actual?.codigo ?? "", motivo: actual?.motivo ?? "necesito_algo" }; })); }}>Editar</button>
+            <button type="button" className={botonSecundario} onClick={() => { setManual(true); setRemotoId(r._id); setNombreRemoto(r.nombre); setMesaId(r.tableId); setBotones(BOTONES.map((b) => { const actual = r.botones.find((x) => x.boton === b); return { boton: b, codigo: actual?.codigo ?? "", motivo: actual?.motivo ?? "necesito_algo" }; })); }}>Editar</button>
             <button type="button" className={botonSecundario} onClick={async () => { if (window.confirm("¿Eliminar este control y sus códigos?")) await eliminarRemoto({ remotoId: r._id }); }}>Eliminar</button>
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
