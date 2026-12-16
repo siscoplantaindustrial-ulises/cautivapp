@@ -767,6 +767,8 @@ export const copy = {
       "payments.void": "Anuló un cobro manual",
       "salonSectors.configure": "Configuró un sector del salón",
       "tables.configure": "Configuró una mesa",
+      "tables.delete": "Eliminó una mesa",
+      "salonSectors.delete": "Eliminó un sector del salón",
       "tables.open": "Abrió una mesa",
       "tables.close": "Cerró una mesa",
       "tables.acceptAccess": "Aceptó el ingreso de un dispositivo",
@@ -797,6 +799,7 @@ export const copy = {
       "configuracion.viandas": "Cambió la franja y el cierre de viandas",
       "viandas.priceChange": "Cambió el precio de un plato de vianda",
       "waiterDevices.configure": "Configuró un gateway de llamador físico",
+      "waiterDevices.delete": "Eliminó un gateway de llamador físico",
       "waiterRemotes.configure": "Configuró un control remoto físico",
     },
     entidades: {

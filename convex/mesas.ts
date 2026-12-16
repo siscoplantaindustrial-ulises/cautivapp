@@ -27,6 +27,7 @@ import {
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
+import { viva } from "./_lib/salon";
 import { asociarReserva } from "./_lib/reservasMesa";
 import { personasDeSesion } from "./_lib/personas";
 import { asegurarSinPagoEnCurso, PAGOS_MESA_MSG } from "./_lib/pagosMesa";
@@ -44,8 +45,7 @@ export const abrir = authMutation({
   args: { mesaId: v.id("tables"), comensales: v.number(), reservaId: v.optional(v.id("reservations")) },
   permission: "tables.open",
   handler: async (ctx, args) => {
-    const mesa = await ctx.db.get(args.mesaId);
-    if (mesa === null) throw accessError("NOT_FOUND");
+    const mesa = viva(await ctx.db.get(args.mesaId));
     if (!mesa.activa) throw accessError("INVALID_INPUT", MESAS_MSG.inactiva);
     if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
       throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
@@ -81,8 +81,7 @@ export const cambiarComensales = authMutation({
   args: { mesaId: v.id("tables"), comensales: v.number() },
   permission: "tables.open",
   handler: async (ctx, args) => {
-    const mesa = await ctx.db.get(args.mesaId);
-    if (mesa === null) throw accessError("NOT_FOUND");
+    const mesa = viva(await ctx.db.get(args.mesaId));
     if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
       throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
     }

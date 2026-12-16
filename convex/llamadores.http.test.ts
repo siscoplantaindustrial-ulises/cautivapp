@@ -19,6 +19,8 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   crearDispositivo: mut<{ id: Id<"waiterDevices">; secreto: string }>("llamadores:crearDispositivo"),
   actualizarDispositivo: mut("llamadores:actualizarDispositivo"),
+  eliminarDispositivo: mut("llamadores:eliminarDispositivo"),
+  dispositivos: qry<{ _id: Id<"waiterDevices"> }[]>("llamadores:dispositivos"),
   guardarRemoto: mut<{ id: Id<"waiterRemotes"> }>("llamadores:guardarRemoto"),
   voyMesa: mut<{ atendidos: number }>("llamados:voyMesa"),
 };
@@ -102,6 +104,25 @@ describe("POST /llamador/evento: rechazos", () => {
     await sinLlamados(s);
     await s.f.as("dueno").mutation(api.actualizarDispositivo, { dispositivoId: s.dispositivoId, activo: true });
     await esperar(s, await evento(s, "3182D4"), 200, { ok: true, estado: "creado" });
+  });
+
+  it("gateway eliminado → desaparece de la lista, audita, 401 sin llamados ni ultimoUsoEn; eliminar o editar de nuevo es NOT_FOUND", async () => {
+    const s = await preparar();
+    await s.f.as("dueno").mutation(api.eliminarDispositivo, { dispositivoId: s.dispositivoId });
+    expect(await s.f.as("dueno").query(api.dispositivos, {})).toEqual([]);
+    expect(await s.f.t.run((ctx) => ctx.db.get(s.dispositivoId))).toBeNull();
+    const aud = await s.f.t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((r) => r.accion === "waiterDevices.delete"));
+    expect(aud).toHaveLength(1);
+    expect(aud[0]).toMatchObject({ entidad: "waiterDevices", entidadId: s.dispositivoId, antes: { nombre: "Gateway test", activo: true }, despues: null });
+    await esperar(s, await evento(s, "3182D4"), 401, { error: "unauthorized" });
+    await sinLlamados(s);
+    await expectRejectedUnchanged(s.f, () => s.f.as("dueno").mutation(api.eliminarDispositivo, { dispositivoId: s.dispositivoId }), "NOT_FOUND");
+    await expectRejectedUnchanged(s.f, () => s.f.as("dueno").mutation(api.actualizarDispositivo, { dispositivoId: s.dispositivoId, activo: true }), "NOT_FOUND");
+  });
+
+  it("eliminar un gateway necesita settings.manage y no cambia nada sin permiso", async () => {
+    const s = await preparar();
+    await expectRejectedUnchanged(s.f, () => s.f.as("encargado").mutation(api.eliminarDispositivo, { dispositivoId: s.dispositivoId }), "FORBIDDEN", MSG.noPermission);
   });
 
   it("JSON inválido → 400 invalid_json", async () => {

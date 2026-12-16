@@ -53,11 +53,13 @@ export async function sha256Hex(texto: string): Promise<string> {
   return hex(new Uint8Array(digest));
 }
 
-export function mesaPorQr(db: DatabaseReader, qrId: string) {
-  return db
+/** eliminar-entidades S5: a soft-deleted table reads as missing. */
+export async function mesaPorQr(db: DatabaseReader, qrId: string) {
+  const mesa = await db
     .query("tables")
     .withIndex("by_qr", (q) => q.eq("qrId", qrId))
     .first();
+  return mesa === null || mesa.eliminada === true ? null : mesa;
 }
 
 /** R9: the only open session of a table, if any. */

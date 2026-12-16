@@ -72,6 +72,10 @@ export const AUDIT_CATALOG = {
   // mesas-y-sesiones S1: salon configuration (auditoria RF1: configuración).
   "salonSectors.configure": { entidad: "salonSectors", motivoObligatorio: false },
   "tables.configure": { entidad: "tables", motivoObligatorio: false },
+  // eliminar-entidades S5/S6: soft deletes of tables and salon sectors (row as it was in `antes`), hard delete of a gateway.
+  "tables.delete": { entidad: "tables", motivoObligatorio: false },
+  "salonSectors.delete": { entidad: "salonSectors", motivoObligatorio: false },
+  "waiterDevices.delete": { entidad: "waiterDevices", motivoObligatorio: false },
   // mesas-y-sesiones: openings and closings (auditoria RF1). R10 demands a motivo only
   // when the table has a pending balance, so the catalog cannot make it mandatory.
   "tables.open": { entidad: "tableSessions", motivoObligatorio: false },

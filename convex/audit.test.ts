@@ -78,6 +78,7 @@ describe("S9: closed catalog", () => {
         "roles.create",
         "roles.update",
         "salonSectors.configure",
+        "salonSectors.delete",
         "staff.activateInvitation",
         "staff.changeRole",
         "staff.deactivate",
@@ -90,6 +91,7 @@ describe("S9: closed catalog", () => {
         "tables.acceptAccess",
         "tables.close",
         "tables.configure",
+        "tables.delete",
         "tables.linkReservation",
         "tables.open",
         "tables.rejectAccess",
@@ -98,6 +100,7 @@ describe("S9: closed catalog", () => {
         "users.delete",
         "viandas.priceChange",
         "waiterDevices.configure",
+        "waiterDevices.delete",
         "waiterRemotes.configure",
       ].sort(),
     );

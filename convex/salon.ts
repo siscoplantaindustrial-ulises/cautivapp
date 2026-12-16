@@ -11,6 +11,8 @@ import {
   nombreSector,
   nuevoQrId,
   sectorAsignable,
+  sectorPorNombreClave,
+  viva,
   validarNumero,
 } from "./_lib/salon";
 import { authMutation, authQuery } from "./_lib/wrappers";
@@ -26,6 +28,7 @@ export const sectores = authQuery({
   handler: async (ctx) => {
     const todos = await ctx.db.query("salonSectors").collect();
     return todos
+      .filter((s) => s.eliminada !== true)
       .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"))
       .map((s) => ({ _id: s._id, nombre: s.nombre, activo: s.activo }));
   },
@@ -36,10 +39,7 @@ export const crearSector = authMutation({
   permission: "settings.manage",
   handler: async (ctx, args) => {
     const { nombre, nombreClave } = nombreSector(args.nombre);
-    const existente = await ctx.db
-      .query("salonSectors")
-      .withIndex("by_nombre_clave", (q) => q.eq("nombreClave", nombreClave))
-      .first();
+    const existente = await sectorPorNombreClave(ctx.db, nombreClave);
     if (existente !== null) throw accessError("CONFLICT", SALON_MSG.sectorRepetido);
     const doc = { nombre, nombreClave, activo: true };
     const id = await ctx.db.insert("salonSectors", doc);
@@ -52,15 +52,11 @@ export const actualizarSector = authMutation({
   args: { sectorId: v.id("salonSectors"), nombre: v.optional(v.string()), activo: v.optional(v.boolean()) },
   permission: "settings.manage",
   handler: async (ctx, args) => {
-    const antes = await ctx.db.get(args.sectorId);
-    if (antes === null) throw accessError("NOT_FOUND");
+    const antes = viva(await ctx.db.get(args.sectorId));
     const cambios: { nombre?: string; nombreClave?: string; activo?: boolean } = {};
     if (args.nombre !== undefined) {
       const { nombre, nombreClave } = nombreSector(args.nombre);
-      const otro = await ctx.db
-        .query("salonSectors")
-        .withIndex("by_nombre_clave", (q) => q.eq("nombreClave", nombreClave))
-        .first();
+      const otro = await sectorPorNombreClave(ctx.db, nombreClave);
       if (otro !== null && otro._id !== antes._id) throw accessError("CONFLICT", SALON_MSG.sectorRepetido);
       cambios.nombre = nombre;
       cambios.nombreClave = nombreClave;
@@ -78,12 +74,31 @@ export const actualizarSector = authMutation({
   },
 });
 
+/**
+ * eliminar-entidades S5/S6: soft delete. A sector that a live table still uses is CONFLICT (nothing changes); deleting
+ * twice is NOT_FOUND. Writes `salonSectors.delete` with the sector as it was in `antes`.
+ */
+export const eliminarSector = authMutation({
+  args: { sectorId: v.id("salonSectors") },
+  permission: "settings.manage",
+  handler: async (ctx, args) => {
+    const antes = viva(await ctx.db.get(args.sectorId));
+    const mesas = await ctx.db.query("tables").collect();
+    if (mesas.some((m) => m.eliminada !== true && m.sectorId === antes._id)) {
+      throw accessError("CONFLICT", SALON_MSG.sectorConMesas);
+    }
+    await ctx.db.patch(antes._id, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
+    await audit(ctx, { accion: "salonSectors.delete", entidad: "salonSectors", id: antes._id, antes, despues: null });
+    return null;
+  },
+});
+
 export const mesas = authQuery({
   args: {},
   permission: "tables.open",
   handler: async (ctx) => {
-    const sectores = new Map((await ctx.db.query("salonSectors").collect()).map((s) => [s._id, s.nombre]));
-    const todas = await ctx.db.query("tables").withIndex("by_numero").collect();
+    const sectores = new Map((await ctx.db.query("salonSectors").collect()).filter((s) => s.eliminada !== true).map((s) => [s._id, s.nombre]));
+    const todas = (await ctx.db.query("tables").withIndex("by_numero").collect()).filter((m) => m.eliminada !== true);
     const ahora = Date.now();
     return Promise.all(
       todas.map(async (m) => {
@@ -149,8 +164,7 @@ export const actualizarMesa = authMutation({
   args: { mesaId: v.id("tables"), numero: v.number(), sectorId: v.union(v.id("salonSectors"), v.null()) },
   permission: "settings.manage",
   handler: async (ctx, args) => {
-    const antes = await ctx.db.get(args.mesaId);
-    if (antes === null) throw accessError("NOT_FOUND");
+    const antes = viva(await ctx.db.get(args.mesaId));
     validarNumero(args.numero);
     const sectorId = args.sectorId ?? undefined;
     if (sectorId !== antes.sectorId) await sectorAsignable(ctx.db, sectorId);
@@ -172,8 +186,7 @@ export const setMesaActiva = authMutation({
   args: { mesaId: v.id("tables"), activa: v.boolean() },
   permission: "settings.manage",
   handler: async (ctx, args) => {
-    const antes = await ctx.db.get(args.mesaId);
-    if (antes === null) throw accessError("NOT_FOUND");
+    const antes = viva(await ctx.db.get(args.mesaId));
     if (!args.activa && (await sesionAbierta(ctx.db, antes._id)) !== null) {
       throw accessError("CONFLICT", MESAS_MSG.abierta);
     }
@@ -185,6 +198,36 @@ export const setMesaActiva = authMutation({
       antes,
       despues: { ...antes, activa: args.activa },
     });
+    return null;
+  },
+});
+
+/**
+ * eliminar-entidades S5/S6: soft delete, with the same open-session guard as deactivating. Its llamador remotes and their
+ * buttons are deleted with it; sessions and calls keep pointing at the row. Writes `tables.delete` (and one
+ * `waiterRemotes.configure` per remote). Deleting twice is NOT_FOUND.
+ */
+export const eliminarMesa = authMutation({
+  args: { mesaId: v.id("tables") },
+  permission: "settings.manage",
+  handler: async (ctx, args) => {
+    const antes = viva(await ctx.db.get(args.mesaId));
+    if ((await sesionAbierta(ctx.db, antes._id)) !== null) throw accessError("CONFLICT", MESAS_MSG.abierta);
+    const remotos = await ctx.db.query("waiterRemotes").withIndex("by_table", (q) => q.eq("tableId", antes._id)).collect();
+    for (const remoto of remotos) {
+      const botones = await ctx.db.query("waiterRemoteButtons").withIndex("by_remote", (q) => q.eq("remoteId", remoto._id)).collect();
+      for (const b of botones) await ctx.db.delete(b._id);
+      await ctx.db.delete(remoto._id);
+      await audit(ctx, {
+        accion: "waiterRemotes.configure",
+        entidad: "waiterRemotes",
+        id: remoto._id,
+        antes: { nombre: remoto.nombre, tableId: remoto.tableId, activo: remoto.activo, botones },
+        despues: null,
+      });
+    }
+    await ctx.db.patch(antes._id, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
+    await audit(ctx, { accion: "tables.delete", entidad: "tables", id: antes._id, antes, despues: null });
     return null;
   },
 });

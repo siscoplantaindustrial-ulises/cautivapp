@@ -201,6 +201,10 @@ export default defineSchema({
     nombre: v.string(),
     nombreClave: v.string(),
     activo: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_nombre_clave", ["nombreClave"]),
 
   /**
@@ -213,6 +217,10 @@ export default defineSchema({
     sectorId: v.optional(v.id("salonSectors")),
     qrId: v.string(),
     activa: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_numero", ["numero"])
     .index("by_qr", ["qrId"]),
