@@ -50,6 +50,25 @@ export const dispositivos = authQuery({
       .map((d) => ({ _id: d._id, nombre: d.nombre, activo: d.activo, creadoEn: d.creadoEn, ultimoUsoEn: d.ultimoUsoEn ?? null })),
 });
 
+/** eliminar-entidades S6: hard delete (nothing references a gateway by id); its bearer secret stops working (401). */
+export const eliminarDispositivo = authMutation({
+  args: { dispositivoId: v.id("waiterDevices") },
+  permission: "settings.manage",
+  handler: async (ctx, args) => {
+    const antes = await ctx.db.get(args.dispositivoId);
+    if (antes === null) throw accessError("NOT_FOUND");
+    await ctx.db.delete(antes._id);
+    await audit(ctx, {
+      accion: "waiterDevices.delete",
+      entidad: "waiterDevices",
+      id: antes._id,
+      antes: { nombre: antes.nombre, activo: antes.activo },
+      despues: null,
+    });
+    return null;
+  },
+});
+
 export const crearDispositivo = authMutation({
   args: { nombre: v.string() },
   permission: "settings.manage",
@@ -172,7 +191,7 @@ export const guardarRemoto = authMutation({
   handler: async (ctx, args) => {
     const nombre = nombreValido(args.nombre);
     const mesa = await ctx.db.get(args.tableId);
-    if (mesa === null || !mesa.activa) throw accessError("NOT_FOUND");
+    if (mesa === null || mesa.eliminada === true || !mesa.activa) throw accessError("NOT_FOUND");
     if (args.emparejamientoId !== undefined && (await ctx.db.get(args.emparejamientoId)) === null) throw accessError("NOT_FOUND");
     let remotoId = args.remotoId;
     let antes: unknown = null;
@@ -322,7 +341,7 @@ export const registrarEvento = internalWebhookMutation({
     }
     await ctx.db.patch(boton._id, { ultimoEventoEn: ahora });
     const mesa = await ctx.db.get(remoto.tableId);
-    if (mesa === null || !mesa.activa) return { estado: "mesa_inactiva" as const };
+    if (mesa === null || mesa.eliminada === true || !mesa.activa) return { estado: "mesa_inactiva" as const };
     const sesion = await sesionAbierta(ctx.db, mesa._id);
     if (sesion === null) return { estado: "mesa_cerrada" as const };
     const existente = (await llamadosActivosDe(ctx.db, sesion._id)).find((c) => c.motivo === boton.motivo && c.pagoId === undefined);

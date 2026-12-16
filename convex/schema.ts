@@ -201,6 +201,10 @@ export default defineSchema({
     nombre: v.string(),
     nombreClave: v.string(),
     activo: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_nombre_clave", ["nombreClave"]),
 
   /**
@@ -213,6 +217,10 @@ export default defineSchema({
     sectorId: v.optional(v.id("salonSectors")),
     qrId: v.string(),
     activa: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_numero", ["numero"])
     .index("by_qr", ["qrId"]),
@@ -402,6 +410,10 @@ export default defineSchema({
     orden: v.number(),
     activa: v.boolean(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 
   /**
@@ -425,6 +437,10 @@ export default defineSchema({
     agotadoHasta: v.optional(v.number()),
     orden: v.number(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_category_orden", ["categoryId", "orden"])
     .index("by_foto", ["fotoId"]),
@@ -1020,5 +1036,9 @@ export default defineSchema({
     precio: v.number(),
     activo: v.boolean(),
     orden: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos` (past shifts keep the atajo's lines as snapshots).
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 });

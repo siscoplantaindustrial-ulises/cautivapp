@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { textosSalon } from "@/bars/la-cautiva/textos-salon";
 import { useAcceso } from "@/components/acceso/contexto";
-import { botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -18,6 +18,17 @@ type Sector = FunctionReturnType<typeof api.salon.sectores>[number];
 type Mesa = FunctionReturnType<typeof api.salon.mesas>[number];
 
 /** `/panel/salon` (mesas-y-sesiones S1): sectores, mesas y hoja de QR. */
+/** eliminar-entidades: textos del botón "Eliminar" y su confirmación (sectores y mesas). */
+const TEXTO_ELIMINAR = {
+  boton: "Eliminar",
+  si: "Sí, eliminar",
+  volver: "Volver",
+  sector: "¿Eliminar este sector? Va a dejar de aparecer en el panel.",
+  mesa: "¿Eliminar esta mesa? Va a dejar de aparecer y se borran sus controles del llamador. El historial se conserva.",
+  sectorHecho: "Sector eliminado.",
+  mesaHecho: "Mesa eliminada.",
+} as const;
+
 export function PantallaSalon({ mensajes }: { mensajes: MensajesApi }) {
   const sectores = useQuery(api.salon.sectores, {});
   const mesas = useQuery(api.salon.mesas, {});
@@ -90,7 +101,9 @@ function SeccionSectores({ sectores, puedeEditar, mensajes }: { sectores: Sector
 function FilaSector({ sector, puedeEditar, mensajes }: { sector: Sector; puedeEditar: boolean; mensajes: MensajesApi }) {
   const t = textosSalon.sectores;
   const actualizar = useMutation(api.salon.actualizarSector);
+  const eliminar = useMutation(api.salon.eliminarSector);
   const accion = useAccion(mensajes);
+  const [confirmando, setConfirmando] = useState(false);
   const [editando, setEditando] = useState(false);
   const [nombre, setNombre] = useState(sector.nombre);
   return (
@@ -139,6 +152,28 @@ function FilaSector({ sector, puedeEditar, mensajes }: { sector: Sector; puedeEd
                 >
                   {sector.activo ? t.desactivar : t.activar}
                 </button>
+                {confirmando ? (
+                  <>
+                    <span className="font-semibold">{TEXTO_ELIMINAR.sector}</span>
+                    <button
+                      type="button"
+                      className={botonPeligro}
+                      disabled={accion.pendiente}
+                      onClick={async () => {
+                        if (await accion.correr(() => eliminar({ sectorId: sector._id }), TEXTO_ELIMINAR.sectorHecho)) setConfirmando(false);
+                      }}
+                    >
+                      {TEXTO_ELIMINAR.si}
+                    </button>
+                    <button type="button" className={botonSecundario} onClick={() => setConfirmando(false)}>
+                      {TEXTO_ELIMINAR.volver}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => setConfirmando(true)}>
+                    {TEXTO_ELIMINAR.boton}
+                  </button>
+                )}
               </>
             )}
           </>
@@ -229,7 +264,9 @@ function FilaMesa({ mesa, sectores, puedeEditar, mensajes }: { mesa: Mesa; secto
   const t = textosSalon.mesas;
   const actualizar = useMutation(api.salon.actualizarMesa);
   const setActiva = useMutation(api.salon.setMesaActiva);
+  const eliminar = useMutation(api.salon.eliminarMesa);
   const accion = useAccion(mensajes);
+  const [confirmando, setConfirmando] = useState(false);
   const [editando, setEditando] = useState(false);
   const [numero, setNumero] = useState(String(mesa.numero));
   const [sectorId, setSectorId] = useState<string>(mesa.sectorId ?? "");
@@ -285,6 +322,28 @@ function FilaMesa({ mesa, sectores, puedeEditar, mensajes }: { mesa: Mesa; secto
               >
                 {mesa.activa ? t.desactivar : t.activar}
               </button>
+              {confirmando ? (
+                <>
+                  <span className="w-full font-semibold">{TEXTO_ELIMINAR.mesa}</span>
+                  <button
+                    type="button"
+                    className={botonPeligro}
+                    disabled={accion.pendiente}
+                    onClick={async () => {
+                      if (await accion.correr(() => eliminar({ mesaId: mesa._id }), TEXTO_ELIMINAR.mesaHecho)) setConfirmando(false);
+                    }}
+                  >
+                    {TEXTO_ELIMINAR.si}
+                  </button>
+                  <button type="button" className={botonSecundario} onClick={() => setConfirmando(false)}>
+                    {TEXTO_ELIMINAR.volver}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => setConfirmando(true)}>
+                  {TEXTO_ELIMINAR.boton}
+                </button>
+              )}
             </div>
           )}
         </>

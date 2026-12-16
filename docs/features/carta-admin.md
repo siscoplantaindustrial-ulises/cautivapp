@@ -25,7 +25,7 @@ Stock por unidades (stock). Recetas.
 - R1. Precios en centavos enteros, mayores a cero.
 - R2. El aumento masivo redondea a la unidad configurada del bar (por defecto $10).
 - R3. Todo cambio de precio queda en auditoría.
-- R4. Un producto con ventas no se borra: se desactiva.
+- R4. Un producto con ventas no se borra de verdad: "Borrar" lo elimina lógicamente (`eliminada`/`eliminadaEn`/`eliminadaPor`, como las promos) y conserva la fila, sus grupos, opciones y foto para que los pedidos pasados lo sigan mostrando. Sin ventas se borra de verdad. En ambos casos queda un registro de auditoría `products.delete`. Un producto eliminado desaparece de listas, carta pública, venta rápida, aumento masivo y selectores de promo, no se puede vender y responde `NOT_FOUND` al editarlo o borrarlo otra vez. (eliminar-entidades S5/S6; antes se desactivaba.)
 - R5. Cambiar la carta no modifica ítems de pedidos existentes.
 - R6. "Agotado" vence solo al cierre del día del bar, salvo que se elija "hasta nuevo aviso".
 
@@ -47,7 +47,7 @@ Reglas con test; carta real de La Cautiva cargada en staging.
 
 ## 11. Escenarios de prueba
 - Aumento del 12 % sobre una categoría con redondeo.
-- Desactivar un producto con ventas; intentar borrarlo.
+- Desactivar un producto con ventas; borrarlo (queda eliminado lógicamente y el historial lo sigue mostrando).
 - Cocina marca agotado; al día siguiente vuelve a estar disponible.
 
 ## 12. Dependencias
@@ -61,7 +61,7 @@ Sectores de producción reales (por defecto: cocina y barra).
 
 ## 15. Implementación (backend)
 - **R5 (pedidos-core)**: pedidos-core guarda en cada ítem un snapshot (nombre, descripción, variantes, precio unitario), nunca una referencia viva al producto: así cambiar la carta (precio, nombre, borrado de grupos u opciones) no modifica ítems de pedidos existentes. Este módulo no escribe ítems.
-- **R4 (ventas)**: `convex/_lib/ventas.ts` expone `productoTieneVentas(ctx, productId)`, la única pregunta de carta-admin sobre ventas. Busca en `orderItems` por producto (índice `by_product`): hay ventas si existe cualquier ítem, anulado o no. Con ventas, `products:eliminar` responde `CONFLICT` y se desactiva con `products:setActivo`. En los tests se puede forzar la respuesta con `setVentasOverrideForTest`.
+- **R4 (ventas)**: `convex/_lib/ventas.ts` expone `productoTieneVentas(ctx, productId)`, la única pregunta de carta-admin sobre ventas. Busca en `orderItems` por producto (índice `by_product`): hay ventas si existe cualquier ítem, anulado o no. Con ventas, `products:eliminar` lo elimina lógicamente (el `CONFLICT` queda solo para el producto de una promo viva); desactivar sigue disponible con `products:setActivo`. En los tests se puede forzar la respuesta con `setVentasOverrideForTest`.
 - **Tablas**: `configuracion` (fila única: `zonaHoraria`, `moneda`, `redondeoCentavos`, `cierreDia`), `productionSectors`, `categories`, `products`, `modifierGroups`, `modifierOptions`, sin `tenantId`. `getConfiguracion` devuelve la fila o los valores por defecto (America/Argentina/Buenos_Aires, ARS, 1000 centavos, "04:00"). No hay pantalla ni mutation de configuración todavía.
 - **Sectores**: cocina, parrilla y barra, sembrados sin duplicar por `bootstrapOwner` y por `sectores:asegurar` (`products.write`) para un bar ya inicializado. Los productos referencian los ids (`sectores:listar`).
 - **Versión (S14)**: cada categoría, producto, grupo y opción tiene `version` (empieza en 1, +1 por `actualizar*`). Las `actualizar*` reciben `versionVista`; si no coincide con la guardada, igual gana la última y responde `{ sobrescribio: true, version }`. Reordenar, activar/desactivar y disponibilidad no cambian `version`.
@@ -70,5 +70,5 @@ Sectores de producción reales (por defecto: cocina y barra).
 - **Auditoría (R3, S9)**: todo cambio de precio escribe una fila en la misma transacción: `products.priceChange` (edición de producto y aumento masivo) y `modifierOptions.priceChange` (cambio de un adicional). Crear un producto u opción no audita (no hay precio anterior).
 - **Fotos (S7)**: `fotos:generarUrlSubida` y `fotos:asignarFoto` (action, `products.write`). Flujo: el navegador revisa el original (jpg/png/webp, hasta 5 MB), lo achica a un máximo de 1280 px en el lado más largo (sin agrandar) y lo re-codifica como WebP calidad 0.8 (JPEG si el navegador no sabe codificar WebP); si sigue pesando más de 1 MB reintenta con calidad 0.6 y 0.4. Si el original ya entra en medidas y peso y re-codificar no lo achica, se sube tal cual. Si no se puede procesar la imagen, se muestra `carta.foto.noProcesada` y no se sube nada. El servidor valida el archivo guardado con los metadatos de `_storage`: `image/jpeg`, `image/png` o `image/webp`, hasta 1 MB. Si no cumple, `INVALID_INPUT` y se borra el archivo subido (solo si se subió hace menos de 10 minutos y ningún producto lo usa, para no borrar archivos ajenos). Al reemplazar la foto o borrar el producto se borra el archivo anterior.
 - **Validaciones**: nombre requerido (recortado, hasta 100 caracteres); precio entero en centavos > 0 y hasta 10.000.000.000; adicional entero ≥ 0; mínimo ≥ 0, máximo ≥ 1 y mínimo ≤ máximo; etiquetas solo `sin TACC`, `vegetariano`, `clásico de la casa`; los sectores deben existir. Un producto nuevo no se guarda sin sector (`INVALID_INPUT`, "Elegí en qué sector se prepara el plato."; el formulario del panel lo avisa antes de enviar). Al editar un producto que ya tiene sector tampoco se puede dejar sin ninguno; los productos viejos sin sector no se tocan, siguen pudiendo editarse y la carta del panel los marca con "⚠ Sin sector" (hoy sus ítems llegan a la pantalla de barra por `SECTOR_POR_DEFECTO`, regla sin cambios).
-- **Borrados**: una categoría se borra solo si no tiene productos (`CONFLICT`); borrar un producto borra sus grupos, opciones y foto; borrar un grupo borra sus opciones.
+- **Borrados**: una categoría con algún producto vivo no se borra (`CONFLICT`); sin productos se borra de verdad; si solo tiene productos eliminados lógicamente, se elimina lógicamente (`categories.delete` en la auditoría) y deja de verse en todos lados. Borrar un producto sin ventas borra sus grupos, opciones y foto (con ventas los conserva); borrar un grupo borra sus opciones. `getOrNotFound` trata una fila eliminada como inexistente.
 - Fuera de este módulo: lectura pública de la carta para el comensal (carta-publica) y la pantalla `/panel/carta`.

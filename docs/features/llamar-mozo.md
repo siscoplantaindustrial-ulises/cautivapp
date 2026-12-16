@@ -88,6 +88,7 @@ Ver `odd/tasks/llamar-mozo.md`.
 - El gateway envía el código hexadecimal por HTTPS a `/llamador/evento`; el backend resuelve el mapeo, verifica mesa/sesión abierta y crea `waiterCalls` con `origen: dispositivo`.
 - Antirrebote de 1,5 s por botón y deduplicación por motivo activo de la sesión. El flujo de push y el botón «Voy» son los existentes.
 - Las credenciales (Wi-Fi, URL y secreto) se cargan en `config.h`, un archivo local ignorado por Git que se crea a partir de `config.example.h`. TLS se valida con el paquete de CA de Mozilla incluido en el ESP32 (`useBuiltinCACertBundle`): no hay que cargar ningún certificado.
+- Eliminar gateway (eliminar-entidades S6): "Eliminar" con confirmación junto a "Desactivar" (`llamadores:eliminarDispositivo`, `settings.manage`, auditoría `waiterDevices.delete`). Es un borrado duro: la fila desaparece del panel y el gateway recibe 401 como si nunca hubiera existido; volver a usarlo exige registrarlo de nuevo y cargar el secreto nuevo. Al eliminar una mesa se borran también sus controles y botones (`salon:eliminarMesa`).
 
 ### Emparejamiento rápido de controles
 - Panel → Salón → Llamador físico → Agregar control: nombre, mesa y **Emparejar**. El panel guía A → B → C → D y muestra cada código al llegar; con los cuatro, el admin ajusta motivos (por defecto A `pedir_cuenta`, B `quiero_pedir`, C `necesito_algo`, D `otro`) y guarda. La carga manual de códigos sigue disponible. Editar un control permite **Volver a emparejar**.

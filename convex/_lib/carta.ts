@@ -95,13 +95,13 @@ export async function validSectores(
   return out;
 }
 
-/** The document, or NOT_FOUND (an id that does not exist anymore). */
+/** The document, or NOT_FOUND (an id that does not exist anymore, or a soft-deleted product/category: eliminar-entidades S5). */
 export async function getOrNotFound<T extends TableNames>(
   ctx: { db: DatabaseReader },
   id: Id<T>,
 ): Promise<Doc<T>> {
   const doc = await ctx.db.get(id);
-  if (doc === null) throw accessError("NOT_FOUND");
+  if (doc === null || (doc as { eliminada?: boolean }).eliminada === true) throw accessError("NOT_FOUND");
   return doc;
 }
 
@@ -127,6 +127,9 @@ export async function aplicarOrden<T extends "categories" | "products">(
     if (byId.get(id)!.orden !== i + 1) await ctx.db.patch(id, { orden: i + 1 } as unknown as Partial<Doc<T>>);
   }
 }
+
+/** eliminar-entidades S5: keeps only the rows that are not soft-deleted. */
+export const vivas = <T extends { eliminada?: boolean }>(rows: readonly T[]): T[] => rows.filter((r) => r.eliminada !== true);
 
 /** Next `orden` at the end of a category's products. */
 export async function ordenAlFinalDeCategoria(ctx: { db: DatabaseReader }, categoryId: Id<"categories">) {

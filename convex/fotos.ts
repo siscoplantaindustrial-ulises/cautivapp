@@ -43,7 +43,7 @@ export const aplicarFoto = internalAuthMutation({
     const borrar = reciente && users.length === 0;
 
     const product = await ctx.db.get(productId);
-    if (product === null) return { ok: false, code: "NOT_FOUND", borrar };
+    if (product === null || product.eliminada === true) return { ok: false, code: "NOT_FOUND", borrar };
     if (enUso) return { ok: false, code: "INVALID_INPUT", borrar: false };
     if (product.fotoId === storageId) return { ok: true };
     if (meta.contentType === undefined || !TIPOS.includes(meta.contentType) || meta.size > MAX_BYTES_FOTO) {
