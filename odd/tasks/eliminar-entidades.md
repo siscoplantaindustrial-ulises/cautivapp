@@ -29,8 +29,8 @@ Branch `feature/eliminar-entidades` (from `feature/llamador-fisico-e2e` 990f756)
 
 - T1 [S1-S3, S5, S6 salón] Tables, salon sectors and llamador gateways: backend eliminar mutations + filtering + audit + tests; Eliminar buttons in `pantalla-salon.tsx` and `llamador-fisico.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: 7cb82f5
 - T2 [S1-S3, S5, S6 carta] Products and categories: eliminar soft/hard + filtering in every reader + tests; UI in `productos.tsx`/`categorias.tsx` (no more "only deactivate" dead end); docs — route: gentle-ai-worker — Risk: item 1, item 3 — done — commit: 2627137
-- T3 [S1-S3, S5, S6 atajos] Venta rápida atajos: eliminar + filtering + tests + UI in `gestion-atajos.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: see feat(venta-rapida)
-- T4 [S1-S6] Independent verify of T1-T3 — route: gentle-ai-verify — pending
+- T3 [S1-S3, S5, S6 atajos] Venta rápida atajos: eliminar + filtering + tests + UI in `gestion-atajos.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: bd7689d
+- T4 [S1-S6] Independent verify of T1-T3 — route: gentle-ai-verify — done — PASS S1-S3, S5, S6 (3 low findings: comandas.mesa/remotos read a deleted table by id; no sell path)
 - T5 [S4] Merge into `staging` and push — route: parent — pending
 
 ## Log
@@ -43,3 +43,4 @@ Branch `feature/eliminar-entidades` (from `feature/llamador-fisico-e2e` 990f756)
   - Tables, salon sectors, gateways (`waiterDevices`) and atajos have only Desactivar.
   - Promos already soft-delete (`convex/promos.ts:268`).
   Decision S5/S6 taken by the agent.
+- L4: Independent verify (T4) PASS on S1-S3, S5, S6; typecheck OK, lint 0 errors, npm test 187 files / 3448 tests passed. Slice boundary: one commit per entity group (7cb82f5, 2627137, bd7689d).
