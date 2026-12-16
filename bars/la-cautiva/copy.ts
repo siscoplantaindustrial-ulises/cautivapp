@@ -804,6 +804,7 @@ export const copy = {
       "ventaRapidaAtajos.delete": "Eliminó un atajo de venta rápida",
       "waiterDevices.delete": "Eliminó un gateway de llamador físico",
       "waiterRemotes.configure": "Configuró un control remoto físico",
+      "waiterRemotes.pair": "Emparejó un control remoto físico",
     },
     entidades: {
       memberships: "Personal",
@@ -827,6 +828,7 @@ export const copy = {
       viandaPlatos: "Platos de viandas",
       waiterDevices: "Gateways de llamadores",
       waiterRemotes: "Controles remotos",
+      waiterPairings: "Emparejamientos de controles",
       ventaRapidaAtajos: "Atajos de venta rápida",
     },
     claves: {

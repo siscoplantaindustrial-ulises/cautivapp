@@ -87,5 +87,12 @@ Ver `odd/tasks/llamar-mozo.md`.
 - Cada control RF se asocia a una mesa y tiene cuatro códigos completos (A/B/C/D), cada uno asignado a un motivo. Los códigos no se derivan ni se separan en ID/botón.
 - El gateway envía el código hexadecimal por HTTPS a `/llamador/evento`; el backend resuelve el mapeo, verifica mesa/sesión abierta y crea `waiterCalls` con `origen: dispositivo`.
 - Antirrebote de 1,5 s por botón y deduplicación por motivo activo de la sesión. El flujo de push y el botón «Voy» son los existentes.
-- Requiere cargar manualmente el secreto en el firmware y configurar un certificado CA raíz válido para TLS.
+- Las credenciales (Wi-Fi, URL y secreto) se cargan en `config.h`, un archivo local ignorado por Git que se crea a partir de `config.example.h`. TLS se valida con el paquete de CA de Mozilla incluido en el ESP32 (`useBuiltinCACertBundle`): no hay que cargar ningún certificado.
 - Eliminar gateway (eliminar-entidades S6): "Eliminar" con confirmación junto a "Desactivar" (`llamadores:eliminarDispositivo`, `settings.manage`, auditoría `waiterDevices.delete`). Es un borrado duro: la fila desaparece del panel y el gateway recibe 401 como si nunca hubiera existido; volver a usarlo exige registrarlo de nuevo y cargar el secreto nuevo. Al eliminar una mesa se borran también sus controles y botones (`salon:eliminarMesa`).
+
+### Emparejamiento rápido de controles
+- Panel → Salón → Llamador físico → Agregar control: nombre, mesa y **Emparejar**. El panel guía A → B → C → D y muestra cada código al llegar; con los cuatro, el admin ajusta motivos (por defecto A `pedir_cuenta`, B `quiero_pedir`, C `necesito_algo`, D `otro`) y guarda. La carga manual de códigos sigue disponible. Editar un control permite **Volver a emparejar**.
+- Solo `settings.manage` puede iniciar, ver o cancelar un emparejamiento. Ventana de 2 minutos; luego expira (el panel cuenta hacia atrás y ofrece **Reintentar**). Hay uno activo a la vez: iniciar otro cancela el anterior; cerrar la vista lo cancela (mejor esfuerzo).
+- Solo captura códigos de `POST /llamador/evento` de un gateway autenticado y activo (responde 2xx al ESP32). El mismo código dos veces no ocupa dos letras.
+- Un código que ya es de **otro** control no se captura: el panel avisa "Ese botón ya es del control X" y el evento sigue el flujo normal de llamado de su mesa. Al re-emparejar, los códigos del propio control sí se capturan.
+- Fuera de un emparejamiento activo, el endpoint se comporta como siempre (404 `unknown_code`, etc.). El firmware no cambia.

@@ -105,6 +105,7 @@ describe("S9: closed catalog", () => {
         "ventaRapidaAtajos.delete",
         "waiterDevices.delete",
         "waiterRemotes.configure",
+        "waiterRemotes.pair",
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".

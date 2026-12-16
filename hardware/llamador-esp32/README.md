@@ -54,7 +54,20 @@ La validación TLS usa el bundle de CAs incluido en el core (`useBuiltinCACertBu
 
 ## Alta de controles
 
-En **Panel → Salón → Llamador físico**, agregá un control remoto, elegí su mesa y cargá los códigos A, B, C y D. Cada código tiene que ser hexadecimal de 6 caracteres (24 bits). Elegí el motivo de cada botón.
+### Emparejamiento (recomendado)
+
+Registrá el gateway una sola vez por bar (Panel → Salón → Llamador físico → Registrar gateway) y cargá su secreto en el firmware. Después no hace falta el Arduino IDE para leer códigos:
+
+1. En **Panel → Salón → Llamador físico → Agregar control**, escribí el nombre y elegí la mesa.
+2. Tocá **Emparejar**. El panel muestra "Presioná A".
+3. Apretá cada botón del control, de a uno y en orden A, B, C, D. Cada código aparece en el panel apenas llega.
+4. Con los cuatro capturados, ajustá la acción de cada botón (por defecto A pedir la cuenta, B quiero pedir, C necesito algo, D otro) y tocá **Guardar control**.
+
+Reglas: dispone de 2 minutos (si se termina, **Reintentar**); sólo captura códigos que llegan desde un gateway activo; si apretás el mismo botón dos veces no ocupa dos letras; si el botón ya es de otro control el panel avisa "Ese botón ya es del control X" y el llamado de esa mesa sigue su curso normal. Para reemplazar un control perdido, **Editar → Volver a emparejar**.
+
+### Carga manual (alternativa)
+
+Si no podés emparejar, en el mismo lugar tocá **Cargar códigos a mano**, elegí la mesa y cargá los códigos A, B, C y D. Cada código tiene que ser hexadecimal de 6 caracteres (24 bits), que podés leer del monitor serie. Elegí el motivo de cada botón.
 
 Los dos controles ya medidos durante el prototipo:
 
