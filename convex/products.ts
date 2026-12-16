@@ -14,8 +14,8 @@ import {
   validNombre,
   validPrecio,
   validSectores,
+  vivas,
 } from "./_lib/carta";
-import { accessError } from "./_lib/errors";
 import { SIN_VENCIMIENTO, estaDisponible } from "./_lib/tiempo";
 import { productoTieneVentas } from "./_lib/ventas";
 import { authMutation, authQuery } from "./_lib/wrappers";
@@ -35,7 +35,7 @@ export const listar = authQuery({
         .collect();
     } else {
       products = [];
-      for (const category of await ctx.db.query("categories").withIndex("by_orden").collect()) {
+      for (const category of vivas(await ctx.db.query("categories").withIndex("by_orden").collect())) {
         products.push(
           ...(await ctx.db
             .query("products")
@@ -46,7 +46,7 @@ export const listar = authQuery({
     }
     const now = Date.now();
     return Promise.all(
-      products.map(async (p) => ({
+      vivas(products).map(async (p) => ({
         ...p,
         agotadoHasta: p.agotadoHasta ?? null,
         hastaNuevoAviso: p.agotadoHasta === SIN_VENCIMIENTO,
@@ -147,7 +147,7 @@ export const reordenar = authMutation({
       .query("products")
       .withIndex("by_category_orden", (q) => q.eq("categoryId", categoryId))
       .collect();
-    await aplicarOrden(ctx, current, ids);
+    await aplicarOrden(ctx, vivas(current), ids);
     return null;
   },
 });
@@ -164,16 +164,21 @@ export const setActivo = authMutation({
 });
 
 /**
- * S10/R4: a product with sales is not deleted (CONFLICT): deactivate it instead.
- * Otherwise it goes with its groups, options and photo.
+ * S10/R4 (eliminar-entidades S5/S6): a product a live promo covers is not deleted (CONFLICT). One with sales is
+ * soft-deleted: the row, its groups, options and photo stay so past orders keep rendering. Otherwise it goes with
+ * its groups, options and photo. Both write `products.delete` (the row as it was in `antes`); deleting twice is NOT_FOUND.
  */
 export const eliminar = authMutation({
   args: { productId: v.id("products") },
   permission: "products.write",
   handler: async (ctx, { productId }) => {
     const product = await getOrNotFound(ctx, productId);
-    if (await productoTieneVentas(ctx, productId)) throw accessError("CONFLICT");
     await assertProductoSinPromo(ctx, productId);
+    await audit(ctx, { accion: "products.delete", entidad: "products", id: productId, antes: product, despues: null });
+    if (await productoTieneVentas(ctx, productId)) {
+      await ctx.db.patch(productId, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
+      return null;
+    }
     const groups = await ctx.db
       .query("modifierGroups")
       .withIndex("by_product", (q) => q.eq("productId", productId))

@@ -209,14 +209,15 @@ describe("S5/S10/S15: activo, delete vs deactivate", () => {
     expect(left).toEqual([0, 0, 0]);
   });
 
-  it("S15: deactivate a product with sales (allowed); try to delete it (CONFLICT, nothing changes)", async () => {
+  it("S15 (eliminar-entidades S6): deactivate a product with sales (allowed); deleting it soft-deletes the row instead of CONFLICT", async () => {
     const f = await setup();
     const id = await producto(f, await categoria(f));
     setVentasOverrideForTest(async (_ctx, productId) => productId === id);
     await f.as("dueno").mutation(carta.products.setActivo, { productId: id, activo: false });
     expect((await getDoc(f, "products", id))?.activo).toBe(false);
-    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(carta.products.eliminar, { productId: id }), "CONFLICT");
-    expect(await getDoc(f, "products", id)).not.toBeNull();
+    await f.as("dueno").mutation(carta.products.eliminar, { productId: id });
+    expect(await getDoc(f, "products", id)).toMatchObject({ eliminada: true });
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(carta.products.eliminar, { productId: id }), "NOT_FOUND");
   });
 });
 

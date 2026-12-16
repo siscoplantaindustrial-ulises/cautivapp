@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { botonPrincipal, botonSecundario, campo, etiqueta, insignia } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario, campo, etiqueta, insignia, botonPeligro } from "@/components/acceso/estilos";
 
 const BOTONES = ["A", "B", "C", "D"] as const;
 const MOTIVOS = [
@@ -25,6 +25,8 @@ export function LlamadorFisico() {
   const mesas = useQuery(api.salon.mesas, {});
   const crearDispositivo = useMutation(api.llamadores.crearDispositivo);
   const actualizarDispositivo = useMutation(api.llamadores.actualizarDispositivo);
+  const eliminarDispositivo = useMutation(api.llamadores.eliminarDispositivo);
+  const [confirmandoGateway, setConfirmandoGateway] = useState<Id<"waiterDevices"> | null>(null);
   const guardarRemoto = useMutation(api.llamadores.guardarRemoto);
   const eliminarRemoto = useMutation(api.llamadores.eliminarRemoto);
 
@@ -92,6 +94,15 @@ export function LlamadorFisico() {
             <span className={insignia}>{d.activo ? "Activo" : "Desactivado"}</span>
             <span className="text-xs text-text-muted">{d.ultimoUsoEn ? "Última conexión: " + new Date(d.ultimoUsoEn).toLocaleString("es-AR") : "Sin conexiones todavía"}</span>
             <button type="button" className={botonSecundario} onClick={() => actualizarDispositivo({ dispositivoId: d._id, activo: !d.activo })}>{d.activo ? "Desactivar" : "Activar"}</button>
+            {confirmandoGateway === d._id ? <>
+              <span className="w-full font-semibold">¿Eliminar este gateway? El dispositivo deja de funcionar y hay que volver a registrarlo para usarlo.</span>
+              <button type="button" className={botonPeligro} onClick={async () => {
+                setError(null);
+                try { await eliminarDispositivo({ dispositivoId: d._id }); setConfirmandoGateway(null); }
+                catch (e) { setError(e instanceof Error ? e.message : "No se pudo eliminar el gateway."); }
+              }}>Sí, eliminar</button>
+              <button type="button" className={botonSecundario} onClick={() => setConfirmandoGateway(null)}>Volver</button>
+            </> : <button type="button" className={botonPeligro} onClick={() => setConfirmandoGateway(d._id)}>Eliminar</button>}
           </li>)}
         </ul>}
       </div>

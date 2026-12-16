@@ -59,7 +59,7 @@ export async function armarItem(ctx: { db: DatabaseReader }, input: ItemInput, n
   const cantidad = validCantidad(input.cantidad);
   const notas = validNotas(input.notas);
   const product = await ctx.db.get(input.productId);
-  if (product === null) throw accessError("NOT_FOUND");
+  if (product === null || product.eliminada === true) throw accessError("NOT_FOUND");
   const category = await ctx.db.get(product.categoryId);
   if (!product.activo || category === null || !category.activa) {
     throw accessError("CONFLICT", PEDIDO_MSG.noDisponible(product.nombre));

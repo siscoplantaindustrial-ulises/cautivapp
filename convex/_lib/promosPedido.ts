@@ -117,7 +117,7 @@ export async function productosConDosPorUno(db: DatabaseReader, ahora: number): 
   );
   if (activas.length === 0) return [];
   const { zonaHoraria } = await getConfiguracion({ db });
-  const productos = (await db.query("products").collect()).filter((p) => p.activo);
+  const productos = (await db.query("products").collect()).filter((p) => p.activo && p.eliminada !== true);
   return productos
     .filter((prod) => activas.some((p) => dosPorUnoAplica(aMotor(p, p.usosUsados), prod._id, prod.categoryId, ahora, zonaHoraria)))
     .map((prod) => prod._id);

@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
-import { botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
 import { rellenar } from "@/lib/venta-rapida/resumen";
 
@@ -90,6 +90,9 @@ export function GestionAtajos({
   onGuardar,
   onEditar,
   onEditandoId,
+  confirmandoEliminarId,
+  onConfirmarEliminar,
+  onEliminar,
 }: {
   atajos: readonly AtajoGestion[];
   editandoId?: string | null;
@@ -100,6 +103,10 @@ export function GestionAtajos({
   onGuardar?: (id: string, nombre: string, precio: string) => Promise<boolean> | boolean;
   onEditar: (id: string, cambios: { activo: boolean }) => void;
   onEditandoId?: (id: string | null) => void;
+  /** Atajo que espera confirmación para eliminarse (lo maneja `PantallaAtajos`). */
+  confirmandoEliminarId?: string | null;
+  onConfirmarEliminar?: (id: string | null) => void;
+  onEliminar?: (id: string) => void;
 }) {
   const g = t.gestionAtajos;
   return (
@@ -151,6 +158,21 @@ export function GestionAtajos({
                   >
                     {a.activo ? g.desactivar : g.activar}
                   </button>
+                  {confirmandoEliminarId === a._id ? (
+                    <>
+                      <span className="font-semibold">{rellenar(g.confirmarEliminar, { nombre: a.nombre })}</span>
+                      <button type="button" className={botonPeligro} disabled={pendiente} onClick={() => onEliminar?.(a._id)}>
+                        {g.siEliminar}
+                      </button>
+                      <button type="button" className={botonSecundario} onClick={() => onConfirmarEliminar?.(null)}>
+                        {g.volver}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className={botonPeligro} disabled={pendiente} aria-label={rellenar(g.eliminarAtajo, { nombre: a.nombre })} onClick={() => onConfirmarEliminar?.(a._id)}>
+                      {g.eliminar}
+                    </button>
+                  )}
                 </div>
               )}
             </li>

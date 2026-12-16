@@ -53,3 +53,6 @@ next-env.d.ts
 # convex local
 .convex/
 .clerk/
+
+# firmware llamador: credenciales locales
+hardware/llamador-esp32/config.h

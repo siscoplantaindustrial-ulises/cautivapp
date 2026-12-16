@@ -27,6 +27,13 @@ const salon = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
   actualizarMesa: mut("salon:actualizarMesa"),
   setMesaActiva: mut("salon:setMesaActiva"),
+  eliminarMesa: mut("salon:eliminarMesa"),
+  eliminarSector: mut("salon:eliminarSector"),
+  abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
+  cerrar: mut("mesas:cerrar"),
+  porQr: qry<{ numero: number; abierta: boolean } | null>("mesas:porQr"),
+  guardarRemoto: mut<{ id: Id<"waiterRemotes"> }>("llamadores:guardarRemoto"),
+  remotos: qry<unknown[]>("llamadores:remotos"),
 };
 
 const auditDe = (f: Fixture, accion: string) =>
@@ -143,5 +150,101 @@ describe("S1 + S7: tables", () => {
       MSG.noPermission,
     );
     await expectRejectedUnchanged(f, () => f.as("cocina").query(salon.mesas, {}), "FORBIDDEN", MSG.noPermission);
+  });
+});
+
+describe("eliminar-entidades: sectores y mesas", () => {
+  it("eliminarSector: soft delete, sale de la lista, audita, libera el nombre y no se puede editar ni repetir", async () => {
+    const f = await setup();
+    const { id } = await f.as("dueno").mutation(salon.crearSector, { nombre: "Patio" });
+    await f.as("dueno").mutation(salon.eliminarSector, { sectorId: id });
+    expect(await f.as("mozo").query(salon.sectores, {})).toEqual([]);
+    const fila = await f.t.run((ctx) => ctx.db.get(id));
+    expect(fila).toMatchObject({ eliminada: true, eliminadaPor: f.users.dueno });
+    expect(typeof fila?.eliminadaEn).toBe("number");
+    const [aud] = await auditDe(f, "salonSectors.delete");
+    expect(aud).toMatchObject({ entidad: "salonSectors", entidadId: id, despues: null });
+    expect(aud.antes).toMatchObject({ nombre: "Patio", activo: true });
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(salon.eliminarSector, { sectorId: id }), "NOT_FOUND");
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(salon.actualizarSector, { sectorId: id, activo: true }), "NOT_FOUND");
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(salon.crearMesas, { numeros: [1], sectorId: id }), "NOT_FOUND");
+    const { id: nuevo } = await f.as("dueno").mutation(salon.crearSector, { nombre: "patio" });
+    expect(nuevo).not.toBe(id);
+    expect((await f.as("mozo").query(salon.sectores, {})).map((s) => s.nombre)).toEqual(["patio"]);
+  });
+
+  it("eliminarSector: con una mesa viva es CONFLICT y no cambia nada; con la mesa eliminada se puede", async () => {
+    const f = await setup();
+    const { id: sectorId } = await f.as("dueno").mutation(salon.crearSector, { nombre: "Patio" });
+    const { ids } = await f.as("dueno").mutation(salon.crearMesas, { numeros: [1], sectorId });
+    await expectRejectedUnchanged(
+      f,
+      () => f.as("dueno").mutation(salon.eliminarSector, { sectorId }),
+      "CONFLICT",
+      "El sector tiene mesas: pasalas a otro sector o eliminalas primero.",
+    );
+    await f.as("dueno").mutation(salon.eliminarMesa, { mesaId: ids[0] });
+    await f.as("dueno").mutation(salon.eliminarSector, { sectorId });
+    expect(await f.as("mozo").query(salon.sectores, {})).toEqual([]);
+  });
+
+  it("eliminarMesa: soft delete, sale de la lista, audita, libera el número, QR como inexistente y NOT_FOUND al reeditar", async () => {
+    const f = await setup();
+    const { ids } = await f.as("dueno").mutation(salon.crearMesas, { numeros: [1, 2] });
+    const [m1] = await f.as("mozo").query(salon.mesas, {});
+    expect(await f.t.query(salon.porQr, { qrId: m1.qrId })).toEqual({ numero: 1, abierta: false });
+    await f.as("dueno").mutation(salon.eliminarMesa, { mesaId: ids[0] });
+    expect((await f.as("mozo").query(salon.mesas, {})).map((m) => m.numero)).toEqual([2]);
+    expect(await f.t.query(salon.porQr, { qrId: m1.qrId })).toBeNull();
+    const fila = await f.t.run((ctx) => ctx.db.get(ids[0]));
+    expect(fila).toMatchObject({ eliminada: true, eliminadaPor: f.users.dueno });
+    const [aud] = await auditDe(f, "tables.delete");
+    expect(aud).toMatchObject({ entidad: "tables", entidadId: ids[0], despues: null });
+    expect(aud.antes).toMatchObject({ numero: 1, activa: true });
+    const call = (name: "eliminarMesa" | "setMesaActiva" | "actualizarMesa" | "abrir", extra: Args = {}) => () =>
+      f.as("dueno").mutation(salon[name] as typeof salon.eliminarMesa, { mesaId: ids[0], ...extra });
+    await expectRejectedUnchanged(f, call("eliminarMesa"), "NOT_FOUND");
+    await expectRejectedUnchanged(f, call("setMesaActiva", { activa: false }), "NOT_FOUND");
+    await expectRejectedUnchanged(f, call("actualizarMesa", { numero: 9, sectorId: null }), "NOT_FOUND");
+    await expectRejectedUnchanged(f, call("abrir", { comensales: 2 }), "NOT_FOUND");
+    const { ids: nuevas } = await f.as("dueno").mutation(salon.crearMesas, { numeros: [1] });
+    expect(nuevas[0]).not.toBe(ids[0]);
+    expect((await f.as("mozo").query(salon.mesas, {})).map((m) => m.numero)).toEqual([1, 2]);
+  });
+
+  it("eliminarMesa con la mesa abierta es CONFLICT sin cambios; cerrada se elimina, borra sus controles y deja el historial", async () => {
+    const f = await setup();
+    const { ids } = await f.as("dueno").mutation(salon.crearMesas, { numeros: [1] });
+    const { sessionId } = await f.as("mozo").mutation(salon.abrir, { mesaId: ids[0], comensales: 2 });
+    await f.as("dueno").mutation(salon.guardarRemoto, {
+      nombre: "Control 1",
+      tableId: ids[0],
+      botones: [
+        { boton: "A", codigo: "3182D4", motivo: "pedir_cuenta" },
+        { boton: "B", codigo: "3182D1", motivo: "quiero_pedir" },
+        { boton: "C", codigo: "3182D2", motivo: "necesito_algo" },
+        { boton: "D", codigo: "3182D8", motivo: "otro" },
+      ],
+    });
+    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(salon.eliminarMesa, { mesaId: ids[0] }), "CONFLICT", "La mesa está abierta.");
+    await f.as("mozo").mutation(salon.cerrar, { sessionId });
+    await f.as("dueno").mutation(salon.eliminarMesa, { mesaId: ids[0] });
+    expect(await f.as("mozo").query(salon.mesas, {})).toEqual([]);
+    expect(await f.as("dueno").query(salon.remotos, {})).toEqual([]);
+    const { remotos, botones, sesion } = await f.t.run(async (ctx) => ({
+      remotos: await ctx.db.query("waiterRemotes").collect(),
+      botones: await ctx.db.query("waiterRemoteButtons").collect(),
+      sesion: await ctx.db.get(sessionId),
+    }));
+    expect([remotos, botones]).toEqual([[], []]);
+    expect(sesion).toMatchObject({ tableId: ids[0], estado: "cerrada" });
+  });
+
+  it("eliminar sector y mesa necesita settings.manage", async () => {
+    const f = await setup();
+    const { id } = await f.as("dueno").mutation(salon.crearSector, { nombre: "Patio" });
+    const { ids } = await f.as("dueno").mutation(salon.crearMesas, { numeros: [1] });
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(salon.eliminarMesa, { mesaId: ids[0] }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(salon.eliminarSector, { sectorId: id }), "FORBIDDEN", MSG.noPermission);
   });
 });
