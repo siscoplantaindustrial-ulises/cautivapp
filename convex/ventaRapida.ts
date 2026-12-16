@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
+import { audit } from "./_lib/audit";
 import { validNombre, validPrecio } from "./_lib/carta";
 import { accessError } from "./_lib/errors";
 import { estaDisponible } from "./_lib/tiempo";
@@ -32,14 +33,14 @@ import { authMutation, authQuery } from "./_lib/wrappers";
  * - `detalle({ turnoId })` -> closed shift         S5. Full detail.
  * - T7 (S12) atajos: shortcut items only this screen sees ("Fernet 2x1"), table `ventaRapidaAtajos`.
  *   `atajos()` -> all, in order (the grid shows the active ones); `crearAtajo({ nombre, precio })` -> { atajoId };
- *   `editarAtajo({ atajoId, nombre?, precio?, activo? })` -> null; `agregarAtajo({ atajoId })` / `quitarAtajo({ atajoId })`
+ *   `editarAtajo({ atajoId, nombre?, precio?, activo? })` -> null; `eliminarAtajo({ atajoId })` -> null (soft delete, audited); `agregarAtajo({ atajoId })` / `quitarAtajo({ atajoId })`
  *   work as `agregar` / `quitar` (line with `atajoId` instead of `productId`, category "Atajos"; same undo log).
- *   Invalid nombre/precio -> INVALID_INPUT; unknown or inactive atajo when selling -> NOT_FOUND.
+ *   Invalid nombre/precio -> INVALID_INPUT; unknown, deleted or inactive atajo when selling -> NOT_FOUND; deleted atajo on edit/delete -> NOT_FOUND.
  * Errors: no open shift -> INVALID_TRANSITION; product not sellable or line not in the ticket
  * -> NOT_FOUND; nothing to undo -> INVALID_TRANSITION. Messages: `VENTA_RAPIDA_MSG`.
  *
- * Not audited: the shift itself records who opened/closed it and when, and a tap is a
- * counter, not a sensitive operation (a new audit action would also need its copy text).
+ * Not audited: shift operations (the shift itself records who opened/closed it and when, and a tap is a
+ * counter, not a sensitive operation). Only `eliminarAtajo` writes an audit row.
  */
 
 /** S9: opens the shift. Two simultaneous opens conflict on the index read: one wins, the other fails. */
@@ -100,7 +101,7 @@ export const agregarAtajo = authMutation({
   handler: async (ctx, { atajoId }) => {
     const turno = await turnoAbierto(ctx.db);
     const atajo = await ctx.db.get(atajoId);
-    if (atajo === null || !atajo.activo) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
+    if (atajo === null || atajo.eliminada === true || !atajo.activo) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
     const lineas = sumarUnidad(turno.lineas, {
       atajoId,
       nombre: atajo.nombre,
@@ -135,7 +136,7 @@ export const atajos = authQuery({
   args: {},
   permission: "quickSales.manage",
   handler: async (ctx) => {
-    const todos = await ctx.db.query("ventaRapidaAtajos").withIndex("by_orden").collect();
+    const todos = (await ctx.db.query("ventaRapidaAtajos").withIndex("by_orden").collect()).filter((a) => a.eliminada !== true);
     return todos.map((a) => ({ _id: a._id, nombre: a.nombre, precio: a.precio, activo: a.activo, orden: a.orden }));
   },
 });
@@ -173,8 +174,27 @@ export const editarAtajo = authMutation({
       ...(precio === undefined ? {} : { precio: validPrecio(precio) }),
       ...(activo === undefined ? {} : { activo }),
     };
-    if ((await ctx.db.get(atajoId)) === null) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
+    const atajo = await ctx.db.get(atajoId);
+    if (atajo === null || atajo.eliminada === true) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
     await ctx.db.patch(atajoId, nuevo);
+    return null;
+  },
+});
+
+/**
+ * eliminar-entidades S5/S6: soft delete of an atajo (shifts reference it by id). It leaves the management list and
+ * the grid, and edit / sell / delete again are NOT_FOUND. Lines already in a shift (open or closed) are snapshots and
+ * stay as they are: they render, can still be removed with `quitarAtajo`, and the shift closes normally.
+ * Writes `ventaRapidaAtajos.delete` with the atajo as it was in `antes`.
+ */
+export const eliminarAtajo = authMutation({
+  args: { atajoId: v.id("ventaRapidaAtajos") },
+  permission: "quickSales.manage",
+  handler: async (ctx, { atajoId }) => {
+    const antes = await ctx.db.get(atajoId);
+    if (antes === null || antes.eliminada === true) throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinAtajo);
+    await ctx.db.patch(atajoId, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
+    await audit(ctx, { accion: "ventaRapidaAtajos.delete", entidad: "ventaRapidaAtajos", id: atajoId, antes, despues: null });
     return null;
   },
 });

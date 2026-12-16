@@ -424,6 +424,7 @@ const api7 = {
   editarAtajo: mut<null>("editarAtajo"),
   agregarAtajo: mut<null>("agregarAtajo"),
   quitarAtajo: mut<null>("quitarAtajo"),
+  eliminarAtajo: mut<null>("eliminarAtajo"),
 };
 const atajosDb = (f: Fixture) => f.t.run((ctx) => ctx.db.query("ventaRapidaAtajos").collect());
 const estado7 = async (f: Fixture) => ({ turnos: await turnos(f), atajos: await atajosDb(f) });
@@ -609,5 +610,76 @@ describe("S12 atajos: isolation", () => {
     expect(JSON.stringify(publica)).not.toContain("Fernet");
     expect(JSON.stringify(await f.as("encargado").query(api.carta, {}))).not.toContain("Fernet");
     expect((await f.t.run((ctx) => ctx.db.query("products").collect())).map((p) => p.nombre)).not.toContain("Fernet 2x1");
+  });
+});
+
+describe("eliminar-entidades S5/S6: eliminarAtajo", () => {
+  const auditAtajo = (f: Fixture) => f.t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).filter((r) => r.accion === "ventaRapidaAtajos.delete"));
+  async function conFernet() {
+    const b = await barra();
+    const { atajoId } = await b.f.as("encargado").mutation(api7.crearAtajo, { nombre: "Fernet 2x1", precio: FERNET });
+    await b.f.as("encargado").mutation(api.abrir, {});
+    return { ...b, atajoId };
+  }
+
+  it("soft deletes: out of the management list and the grid, audited, NOT_FOUND on edit/sell/delete again, row kept", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    const { atajoId: otro } = await e.mutation(api7.crearAtajo, { nombre: "Gin 2x1", precio: 1800000 });
+    await e.mutation(api7.eliminarAtajo, { atajoId });
+    expect((await e.query(api7.atajos, {})).map((a) => a.nombre)).toEqual(["Gin 2x1"]);
+    const fila = (await atajosDb(f)).find((a) => a._id === atajoId)!;
+    expect(fila).toMatchObject({ nombre: "Fernet 2x1", precio: FERNET, eliminada: true, eliminadaPor: f.users.encargado });
+    expect(typeof fila.eliminadaEn).toBe("number");
+    const [aud] = await auditAtajo(f);
+    expect(aud).toMatchObject({ entidad: "ventaRapidaAtajos", entidadId: atajoId, despues: null });
+    expect(aud.antes).toMatchObject({ nombre: "Fernet 2x1", precio: FERNET, activo: true });
+    for (const call of [
+      () => e.mutation(api7.eliminarAtajo, { atajoId }),
+      () => e.mutation(api7.editarAtajo, { atajoId, activo: true }),
+      () => e.mutation(api7.editarAtajo, { atajoId, nombre: "X" }),
+      () => e.mutation(api7.agregarAtajo, { atajoId }),
+    ]) {
+      await rechazado7(f, call, "NOT_FOUND", MSG_VR.sinAtajo);
+    }
+    expect(await auditAtajo(f)).toHaveLength(1);
+    await e.mutation(api7.agregarAtajo, { atajoId: otro });
+    expect((await actual(f))!.lineas.map((l) => l.nombre)).toEqual(["Gin 2x1"]);
+  });
+
+  it("needs quickSales.manage: mozo and anonymous are rejected and nothing changes", async () => {
+    const { f, atajoId } = await conFernet();
+    await rechazado7(f, () => f.as("mozo").mutation(api7.eliminarAtajo, { atajoId }), "FORBIDDEN", MSG.noPermission);
+    await rechazado7(f, () => f.t.mutation(api7.eliminarAtajo, { atajoId }), "UNAUTHENTICATED");
+    expect(await auditAtajo(f)).toEqual([]);
+  });
+
+  it("an atajo already on the open ticket keeps its line (snapshot): it renders, can be removed and the shift closes with it", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    await e.mutation(api7.eliminarAtajo, { atajoId });
+    expect((await actual(f))!).toMatchObject({ total: 2 * FERNET, cantidadItems: 2 });
+    expect((await actual(f))!.lineas[0]).toMatchObject({ nombre: "Fernet 2x1", cantidad: 2 });
+    await e.mutation(api7.quitarAtajo, { atajoId });
+    expect((await actual(f))!).toMatchObject({ total: FERNET, cantidadItems: 1 });
+    const { turnoId } = await e.mutation(api.cerrar, {});
+    const d = await e.query(api.detalle, { turnoId });
+    expect(d).toMatchObject({ total: FERNET, cantidadItems: 1 });
+    expect((d.lineas as unknown as LineaT7[]).map((l) => [l.nombre, l.atajoId])).toEqual([["Fernet 2x1", atajoId]]);
+  });
+
+  it("past closed shifts still show a deleted atajo's lines in historial and detalle", async () => {
+    const { f, atajoId } = await conFernet();
+    const e = f.as("encargado");
+    await e.mutation(api7.agregarAtajo, { atajoId });
+    const { turnoId } = await e.mutation(api.cerrar, {});
+    await e.mutation(api7.eliminarAtajo, { atajoId });
+    const d = await e.query(api.detalle, { turnoId });
+    expect(d.total).toBe(FERNET);
+    expect((d.lineas as unknown as LineaT7[])[0]).toMatchObject({ nombre: "Fernet 2x1", atajoId, cantidad: 1, subtotal: FERNET });
+    const h = await e.query(api.historial, { paginationOpts: { numItems: 5, cursor: null } });
+    expect([h.page[0].total, h.page[0].cantidadItems]).toEqual([FERNET, 1]);
   });
 });

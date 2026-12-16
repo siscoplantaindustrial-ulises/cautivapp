@@ -16,8 +16,10 @@ export function PantallaAtajos({ mensajes }: { mensajes: MensajesApi }) {
   const atajos = useQuery(api.ventaRapida.atajos, {});
   const crear = useMutation(api.ventaRapida.crearAtajo);
   const editar = useMutation(api.ventaRapida.editarAtajo);
+  const eliminar = useMutation(api.ventaRapida.eliminarAtajo);
   const accion = useAccion(mensajes);
   const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [eliminandoId, setEliminandoId] = useState<string | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const g = t.gestionAtajos;
@@ -59,6 +61,16 @@ export function PantallaAtajos({ mensajes }: { mensajes: MensajesApi }) {
           onCrear={(n, p) => guardar(null, n, p)}
           onGuardar={(id, n, p) => guardar(id as Id<"ventaRapidaAtajos">, n, p)}
           onEditandoId={setEditandoId}
+          confirmandoEliminarId={eliminandoId}
+          onConfirmarEliminar={setEliminandoId}
+          onEliminar={(id) =>
+            void accion.correr(() => eliminar({ atajoId: id as Id<"ventaRapidaAtajos"> }), "").then((ok) => {
+              if (ok) {
+                setEliminandoId(null);
+                setAnuncio(g.eliminado);
+              }
+            })
+          }
           onEditar={(id, cambios) =>
             void accion
               .correr(() => editar({ atajoId: id as Id<"ventaRapidaAtajos">, ...cambios }), "")

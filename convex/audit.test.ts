@@ -102,6 +102,7 @@ describe("S9: closed catalog", () => {
         "users.delete",
         "viandas.priceChange",
         "waiterDevices.configure",
+        "ventaRapidaAtajos.delete",
         "waiterDevices.delete",
         "waiterRemotes.configure",
       ].sort(),

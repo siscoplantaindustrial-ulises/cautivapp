@@ -801,6 +801,7 @@ export const copy = {
       "configuracion.viandas": "Cambió la franja y el cierre de viandas",
       "viandas.priceChange": "Cambió el precio de un plato de vianda",
       "waiterDevices.configure": "Configuró un gateway de llamador físico",
+      "ventaRapidaAtajos.delete": "Eliminó un atajo de venta rápida",
       "waiterDevices.delete": "Eliminó un gateway de llamador físico",
       "waiterRemotes.configure": "Configuró un control remoto físico",
     },
@@ -826,6 +827,7 @@ export const copy = {
       viandaPlatos: "Platos de viandas",
       waiterDevices: "Gateways de llamadores",
       waiterRemotes: "Controles remotos",
+      ventaRapidaAtajos: "Atajos de venta rápida",
     },
     claves: {
       email: "Email",

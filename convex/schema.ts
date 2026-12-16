@@ -1027,5 +1027,9 @@ export default defineSchema({
     precio: v.number(),
     activo: v.boolean(),
     orden: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos` (past shifts keep the atajo's lines as snapshots).
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 });

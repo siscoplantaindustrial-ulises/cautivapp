@@ -28,8 +28,8 @@ Branch `feature/eliminar-entidades` (from `feature/llamador-fisico-e2e` 990f756)
 ## Tasks
 
 - T1 [S1-S3, S5, S6 salón] Tables, salon sectors and llamador gateways: backend eliminar mutations + filtering + audit + tests; Eliminar buttons in `pantalla-salon.tsx` and `llamador-fisico.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: 7cb82f5
-- T2 [S1-S3, S5, S6 carta] Products and categories: eliminar soft/hard + filtering in every reader + tests; UI in `productos.tsx`/`categorias.tsx` (no more "only deactivate" dead end); docs — route: gentle-ai-worker — Risk: item 1, item 3 — done — commit: see feat(carta)
-- T3 [S1-S3, S5, S6 atajos] Venta rápida atajos: eliminar + filtering + tests + UI in `gestion-atajos.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — pending
+- T2 [S1-S3, S5, S6 carta] Products and categories: eliminar soft/hard + filtering in every reader + tests; UI in `productos.tsx`/`categorias.tsx` (no more "only deactivate" dead end); docs — route: gentle-ai-worker — Risk: item 1, item 3 — done — commit: 2627137
+- T3 [S1-S3, S5, S6 atajos] Venta rápida atajos: eliminar + filtering + tests + UI in `gestion-atajos.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: see feat(venta-rapida)
 - T4 [S1-S6] Independent verify of T1-T3 — route: gentle-ai-verify — pending
 - T5 [S4] Merge into `staging` and push — route: parent — pending
 
