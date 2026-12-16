@@ -424,15 +424,13 @@ function FormularioProducto({
   );
 }
 
-/** R4: con ventas el servidor responde CONFLICT; se explica y se ofrece desactivar. */
+/** Con ventas el servidor lo oculta y conserva el historial; el CONFLICT que queda es el de una promo viva (trae su mensaje). */
 function Eliminar({ producto, copy }: { producto: Producto; copy: BarCopy }) {
   const textos = copy.carta;
   const t = textos.productos;
   const eliminar = useMutation(api.products.eliminar);
-  const setActivo = useMutation(api.products.setActivo);
   const accion = useAccionCarta(copy.erroresApi, textos.sobrescribio);
   const [confirmando, setConfirmando] = useState(false);
-  const [conVentas, setConVentas] = useState(false);
 
   if (!confirmando) {
     return (
@@ -447,39 +445,17 @@ function Eliminar({ producto, copy }: { producto: Producto; copy: BarCopy }) {
   return (
     <div role="alertdialog" aria-label={pregunta} className={`${tarjeta} flex flex-col gap-3`}>
       <p className="font-bold">{pregunta}</p>
-      {conVentas ? (
-        <p role="alert" className="font-semibold text-danger">
-          {t.conVentas}
-        </p>
-      ) : (
-        <p className="text-text-muted">{t.confirmarEliminar.aviso}</p>
-      )}
-      <AvisosCarta error={conVentas ? null : accion.error} hecho={accion.hecho} aviso={null} />
+      <p className="text-text-muted">{t.confirmarEliminar.aviso}</p>
+      <AvisosCarta error={accion.error} hecho={accion.hecho} aviso={null} />
       <div className="flex flex-wrap gap-2">
-        {conVentas ? (
-          producto.activo && (
-            <button
-              type="button"
-              className={botonPrincipal}
-              disabled={accion.pendiente}
-              onClick={() => accion.correr(() => setActivo({ productId: producto._id, activo: false }), t.hecho.desactivado)}
-            >
-              {t.desactivar}
-            </button>
-          )
-        ) : (
-          <button
-            type="button"
-            className={botonPeligro}
-            disabled={accion.pendiente}
-            onClick={async () => {
-              const r = await accion.correr(() => eliminar({ productId: producto._id }), t.hecho.eliminado);
-              if (!r.ok && r.codigo === "CONFLICT") setConVentas(true);
-            }}
-          >
-            {t.confirmarEliminar.si}
-          </button>
-        )}
+        <button
+          type="button"
+          className={botonPeligro}
+          disabled={accion.pendiente}
+          onClick={() => accion.correr(() => eliminar({ productId: producto._id }), t.hecho.eliminado)}
+        >
+          {t.confirmarEliminar.si}
+        </button>
         <button type="button" className={botonSecundario} onClick={() => setConfirmando(false)}>
           {textos.comunes.cancelar}
         </button>

@@ -79,7 +79,7 @@ export const agregar = authMutation({
     const turno = await turnoAbierto(ctx.db);
     const product = await ctx.db.get(productId);
     const category = product === null ? null : await ctx.db.get(product.categoryId);
-    if (product === null || !product.activo || category === null || !category.activa) {
+    if (product === null || product.eliminada === true || !product.activo || category === null || !category.activa || category.eliminada === true) {
       throw accessError("NOT_FOUND", VENTA_RAPIDA_MSG.sinProducto);
     }
     const lineas = sumarUnidad(turno.lineas, {
@@ -266,14 +266,14 @@ export const carta = authQuery({
     const now = Date.now();
     const out = [];
     for (const c of await ctx.db.query("categories").withIndex("by_orden").collect()) {
-      if (!c.activa) continue;
+      if (!c.activa || c.eliminada === true) continue;
       const products = await ctx.db
         .query("products")
         .withIndex("by_category_orden", (q) => q.eq("categoryId", c._id))
         .collect();
       const productos = await Promise.all(
         products
-          .filter((p) => p.activo)
+          .filter((p) => p.activo && p.eliminada !== true)
           .map(async (p) => ({
             _id: p._id,
             nombre: p.nombre,

@@ -525,12 +525,14 @@ describe("PANEL carta: productos", () => {
     expect(await dueno(f).query(carta.products.listar, { categoryId: cat })).toHaveLength(2);
   });
 
-  it("no se borra un producto con ventas (anulado o no); se desactiva", async () => {
+  it("un producto con ventas se elimina sin perder el historial; se desactiva igual", async () => {
     const f = await setup();
     const c = await cartaDePrueba(f);
-    await dueno(f).mutation(pedidos.crear, { canal: "mesa", items: [{ productId: c.flan, opciones: [], cantidad: 1 }] });
-    await expectRejectedUnchanged(f, () => dueno(f).mutation(carta.products.eliminar, { productId: c.flan }), "CONFLICT");
+    const { id } = await dueno(f).mutation(pedidos.crear, { canal: "mesa", items: [{ productId: c.flan, opciones: [], cantidad: 1 }] });
     await dueno(f).mutation(carta.products.setActivo, { productId: c.flan, activo: false });
+    await dueno(f).mutation(carta.products.eliminar, { productId: c.flan });
+    expect((await dueno(f).query(carta.products.listar, {})).map((p) => p.nombre)).not.toContain("Flan");
+    expect((await dueno(f).query(pedidos.obtener, { orderId: id })).items.map((i) => i.nombre)).toEqual(["Flan"]);
   });
 
   it("desactivar o agotar un producto que está en un pedido abierto no toca el pedido existente", async () => {

@@ -286,7 +286,6 @@ export interface TextosCarta {
     };
     etiquetas: Record<Etiqueta, string>;
     confirmarEliminar: { pregunta: string; aviso: string; si: string };
-    conVentas: string;
     hecho: { creado: string; guardado: string; activado: string; desactivado: string; eliminado: string };
   };
   disponibilidad: {

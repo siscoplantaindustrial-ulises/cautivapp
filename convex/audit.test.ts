@@ -43,6 +43,7 @@ describe("S9: closed catalog", () => {
     expect([...AUDIT_ACCIONES].sort()).toEqual(
       [
         "bootstrap.owner",
+        "categories.delete",
         "configuracion.discountLimits",
         "configuracion.reservas",
         "configuracion.takeAway",
@@ -63,6 +64,7 @@ describe("S9: closed catalog", () => {
         "payments.void",
         "payments.revision",
         "payments.revisionResolve",
+        "products.delete",
         "products.priceChange",
         "promos.activate",
         "promos.create",

@@ -17,8 +17,8 @@ Todas las tablas llevan fechas de creación y modificación. Cada repo tiene un 
 
 | Tabla | Campos clave |
 | --- | --- |
-| `categories` | nombre, orden, activa |
-| `products` | categoryId, nombre, descripción, precio, etiquetas, sectores de producción, fotoId opcional, modelo3dId opcional, controlaStock, activo, agotadoHasta |
+| `categories` | nombre, orden, activa, eliminada/eliminadaEn/eliminadaPor opcionales. `eliminada` es un borrado lógico (como `promos`): solo se aplica a una categoría que ya solo tenía productos eliminados; sin productos se borra de verdad |
+| `products` | categoryId, nombre, descripción, precio, etiquetas, sectores de producción, fotoId opcional, modelo3dId opcional, controlaStock, activo, agotadoHasta, eliminada/eliminadaEn/eliminadaPor opcionales. `eliminada` es un borrado lógico (como `promos`) para productos con ventas: sale de listas, carta pública, venta rápida y aumentos, y los pedidos pasados siguen apuntando a la fila |
 | `modifierGroups` | productId, nombre, obligatorio, mínimo, máximo |
 | `modifierOptions` | groupId, nombre, precioAdicional, activa |
 | `productionSectors` | nombre (cocina, barra, otros) |

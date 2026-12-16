@@ -90,6 +90,9 @@ const viva = (p: Doc<"promos"> | null): Doc<"promos"> => {
   return p;
 };
 
+/** eliminar-entidades S5: a soft-deleted product or category cannot be put in a promo. */
+const existeViva = (fila: { eliminada?: boolean } | null) => fila !== null && fila.eliminada !== true;
+
 const unicos = <T extends string>(xs: readonly T[] | undefined) => (xs === undefined ? undefined : [...new Set(xs)]);
 
 /**
@@ -103,8 +106,8 @@ async function normalizar(ctx: QueryCtx, c: Campos) {
   const entrada: EntradaPromo = { ...c, nombre: c.nombre, valor, productIds, categoryIds };
   const problema = validarPromo(entrada);
   if (problema !== null) throw accessError("INVALID_INPUT", problema);
-  for (const id of productIds ?? []) if ((await ctx.db.get(id)) === null) throw accessError("INVALID_INPUT", MENSAJES_PROMO.productoInexistente);
-  for (const id of categoryIds ?? []) if ((await ctx.db.get(id)) === null) throw accessError("INVALID_INPUT", MENSAJES_PROMO.categoriaInexistente);
+  for (const id of productIds ?? []) if (!existeViva(await ctx.db.get(id))) throw accessError("INVALID_INPUT", MENSAJES_PROMO.productoInexistente);
+  for (const id of categoryIds ?? []) if (!existeViva(await ctx.db.get(id))) throw accessError("INVALID_INPUT", MENSAJES_PROMO.categoriaInexistente);
   return {
     nombre: c.nombre.trim(),
     tipo: c.tipo,
@@ -122,7 +125,7 @@ async function normalizar(ctx: QueryCtx, c: Campos) {
 }
 
 async function productosDelBar(ctx: QueryCtx): Promise<ProductoPromo[]> {
-  return (await ctx.db.query("products").collect()).map((p) => ({ id: p._id, nombre: p.nombre, categoryId: p.categoryId, precio: p.precio }));
+  return (await ctx.db.query("products").collect()).filter((p) => p.eliminada !== true).map((p) => ({ id: p._id, nombre: p.nombre, categoryId: p.categoryId, precio: p.precio }));
 }
 
 /** The warnings (never blocking) of a promo about to be saved against the others still alive. */

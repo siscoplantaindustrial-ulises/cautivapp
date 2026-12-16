@@ -16,6 +16,7 @@ export const AUDIT_ENTIDADES = [
   "customers",
   "users",
   "products",
+  "categories",
   "modifierOptions",
   "orders",
   "orderItems",
@@ -53,6 +54,9 @@ export const AUDIT_CATALOG = {
   "users.delete": { entidad: "users", motivoObligatorio: false },
   // carta-admin (R3): every price change, single edit or mass increase.
   "products.priceChange": { entidad: "products", motivoObligatorio: false },
+  // eliminar-entidades S5/S6: hard or soft delete of a product / category (the row as it was in `antes`).
+  "products.delete": { entidad: "products", motivoObligatorio: false },
+  "categories.delete": { entidad: "categories", motivoObligatorio: false },
   "modifierOptions.priceChange": { entidad: "modifierOptions", motivoObligatorio: false },
   // pedidos-core (R5): voiding and cancelling always carry a motivo.
   "orderItems.void": { entidad: "orderItems", motivoObligatorio: true },

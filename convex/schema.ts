@@ -401,6 +401,10 @@ export default defineSchema({
     orden: v.number(),
     activa: v.boolean(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 
   /**
@@ -424,6 +428,10 @@ export default defineSchema({
     agotadoHasta: v.optional(v.number()),
     orden: v.number(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_category_orden", ["categoryId", "orden"])
     .index("by_foto", ["fotoId"]),

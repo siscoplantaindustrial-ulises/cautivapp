@@ -748,6 +748,8 @@ export const copy = {
       "staff.revokeInvitation": "Revocó una invitación",
       "staff.discardInvitation": "Descartó una invitación repetida",
       "products.priceChange": "Cambió un precio",
+      "products.delete": "Eliminó un producto",
+      "categories.delete": "Eliminó una categoría",
       "modifierOptions.priceChange": "Cambió el precio de un adicional",
       "staff.setExtraPermissions": "Cambió los permisos extra",
       "staff.setSectors": "Cambió los sectores asignados",
@@ -805,6 +807,7 @@ export const copy = {
     entidades: {
       memberships: "Personal",
       products: "Productos",
+      categories: "Categorías",
       modifierOptions: "Adicionales",
       roles: "Roles",
       customers: "Clientes",
@@ -910,10 +913,9 @@ export const copy = {
       etiquetas: { "sin TACC": "Sin TACC", vegetariano: "Vegetariano", "clásico de la casa": "Clásico de la casa" },
       confirmarEliminar: {
         pregunta: "¿Borrar {nombre}?",
-        aviso: "Se borran también sus variantes y su foto. No se puede deshacer.",
+        aviso: "Deja de verse en la carta y en el panel. Si ya se vendió, el historial de ventas se conserva. No se puede deshacer.",
         si: "Sí, borrar",
       },
-      conVentas: "Este plato tiene ventas y no se puede borrar. Desactivalo y deja de verse en la carta.",
       hecho: {
         creado: "Plato creado.",
         guardado: "Plato guardado.",
