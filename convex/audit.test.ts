@@ -99,6 +99,7 @@ describe("S9: closed catalog", () => {
         "viandas.priceChange",
         "waiterDevices.configure",
         "waiterRemotes.configure",
+        "waiterRemotes.pair",
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".
