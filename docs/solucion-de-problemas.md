@@ -9,6 +9,7 @@ Manual para cuando algo sale mal en La Cautiva. Cada entrada tiene tres partes f
 3. Seguí los pasos en orden. Si el paso dice "avisá a…", paraste de ser tu parte.
 4. Si nada alcanza, escalá a quien mantiene la app con: **hora**, **mesa o número de pedido**, **qué tocaste** y **el texto exacto del mensaje** (mejor con captura). Nunca mandes claves, tokens ni el contenido de `.env`.
 5. Para saber qué se hizo antes del problema, el dueño mira **Panel → Auditoría** (quién, qué y cuándo; no se puede editar ni borrar).
+6. Si lo que necesitás es saber cómo se hace algo (no por qué falló), mirá la [Guía de uso](guia-de-uso.md).
 
 **Quién lo resuelve**
 
