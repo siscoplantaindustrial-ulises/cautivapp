@@ -106,7 +106,7 @@ export function CartaPublica({
                   onClick={() => setElegida(c._id)}
                   className={`flex min-h-11 items-center rounded-full border px-5 font-sans font-semibold transition ${
                     activa
-                      ? "border-accion bg-accion text-on-accion shadow-md"
+                      ? "border-on-seleccion bg-seleccion text-on-seleccion shadow-md"
                       : "border-rule bg-surface text-text hover:border-primary"
                   }`}
                 >

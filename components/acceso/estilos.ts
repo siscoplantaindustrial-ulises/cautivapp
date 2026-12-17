@@ -1,4 +1,4 @@
-export { botonPrincipal, botonSecundario } from "@/components/pagina-aviso";
+export { botonPrincipal, botonSecundario, botonSeleccionado } from "@/components/pagina-aviso";
 
 export const botonPeligro =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-danger bg-surface/70 px-5 font-semibold text-danger transition hover:bg-surface active:scale-[0.97] disabled:opacity-50";

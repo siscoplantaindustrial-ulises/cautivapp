@@ -9,7 +9,7 @@ import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COBRO_MESA } from "@/bars/la-cautiva/textos-cobro-mesa";
 import { TEXTOS_COMANDAS as t } from "@/bars/la-cautiva/textos-comandas";
 import { useAcceso } from "@/components/acceso/contexto";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
 import { ANombreDe } from "@/components/comandas/a-nombre-de";
@@ -134,7 +134,7 @@ function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; s
             role="tab"
             aria-selected={pestana === p}
             onClick={() => setPestana(p)}
-            className={`${pestana === p ? botonPrincipal : botonSecundario} min-h-12`}
+            className={`${pestana === p ? botonSeleccionado : botonSecundario} min-h-12`}
           >
             {p === "cuenta" ? TEXTOS_CUENTA.pestana : t.pestanas[p]}
           </button>

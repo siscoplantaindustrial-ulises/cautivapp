@@ -21,7 +21,7 @@ export default function ComensalLayout({ children }: LayoutProps<"/">) {
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 pt-4 pb-28">{children}</main>
 
       {/* Cream paper bar: hairline on top, soft upward shadow, rounded top corners that follow the content width. */}
-      <div className="papel fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl rounded-b-none rounded-t-3xl border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-8px_rgb(0_0_0/0.28)] sm:border-x">
+      <div className="papel sin-tarjeta fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-3xl rounded-b-none rounded-t-3xl border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_-8px_rgb(0_0_0/0.28)] sm:border-x">
         <Navegacion items={copy.comensal.nav} variante="inferior" etiqueta={bar.nombre} />
       </div>
     </div>

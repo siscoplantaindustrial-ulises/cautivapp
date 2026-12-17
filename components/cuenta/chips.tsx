@@ -37,7 +37,7 @@ export function Chips({
             disabled={deshabilitado || o.deshabilitada}
             onClick={() => alElegir(o.id)}
             className={`inline-flex min-h-12 min-w-12 flex-col items-center justify-center rounded-full border px-4 text-base font-semibold transition active:scale-[0.97] disabled:opacity-50 ${
-              activa ? "border-primary bg-primary text-on-primary shadow-sm" : "border-rule bg-surface text-text"
+              activa ? "border-on-seleccion bg-seleccion text-on-seleccion shadow-sm" : "border-rule bg-surface text-text"
             }`}
           >
             <span>{o.texto}</span>

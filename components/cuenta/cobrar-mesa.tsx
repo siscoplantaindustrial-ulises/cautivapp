@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COBRO_MESA as t } from "@/bars/la-cautiva/textos-cobro-mesa";
-import { botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
 import { ElegirItemsCobro, ElegirPersonaCobro } from "@/components/cuenta/cobrar-detalle";
 import { api } from "@/convex/_generated/api";
@@ -238,7 +238,7 @@ export function CobrarMesa({
               cambia();
               setMedio(m);
             }}
-            className={`${medio === m ? botonPrincipal : botonSecundario} min-h-12`}
+            className={`${medio === m ? botonSeleccionado : botonSecundario} min-h-12`}
           >
             {t.cobrar[m]}
           </button>
@@ -257,7 +257,7 @@ export function CobrarMesa({
               setForma(f);
               setTomados([]);
             }}
-            className={`${forma === f ? botonPrincipal : botonSecundario} min-h-12 w-full px-4`}
+            className={`${forma === f ? botonSeleccionado : botonSecundario} min-h-12 w-full px-4`}
           >
             {t.cobrar.formas[f]}
           </button>
@@ -363,7 +363,7 @@ export function CobrarMesa({
                 cambia();
                 setOpcionPropina(o);
               }}
-              className={`${opcionPropina === o ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+              className={`${opcionPropina === o ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
             >
               {t.cobrar.propinas[o]}
             </button>

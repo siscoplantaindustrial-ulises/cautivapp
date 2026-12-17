@@ -37,10 +37,9 @@ export function MarcoStaff({
     return (
       <div className="flex flex-1 flex-col md:flex-row">
         <aside
-          data-clima="noche"
           // Never taller than the screen: the nav scrolls inside and the user/sign-out block stays at the foot,
           // so the dark wood always covers the whole column and nothing spills onto the paper.
-          className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:gap-5 md:self-start md:overflow-hidden md:border-r md:border-rule md:p-5"
+          className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:gap-5 md:self-start md:overflow-hidden md:border-r md:border-rule md:p-5 barra"
         >
           {cabecera && <div className="hidden shrink-0 md:block">{cabecera}</div>}
           <div className="md:-mx-2 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-2 md:[scrollbar-width:thin]">

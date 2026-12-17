@@ -24,7 +24,17 @@ export type ColorToken =
   | "info"
   | "ornament"
   | "accent"
-  | "on-accent";
+  | "on-accent"
+  | "barra"
+  | "on-barra"
+  | "seleccion"
+  | "on-seleccion"
+  | "tarjeta"
+  | "on-tarjeta"
+  | "danger-tarjeta"
+  | "success-tarjeta"
+  | "info-tarjeta"
+  | "on-tarjeta-muted";
 
 export type Paleta = Record<ColorToken, `#${string}`>;
 
@@ -48,7 +58,7 @@ export interface BarIdentity {
 export type FotoAmbiente = "portada" | "carta" | "bodegon" | "parrilla";
 
 export interface BarTheme {
-  /** Fixed climas (rediseno-ui S4): día is the page default, noche marks the staff sidebar and the kitchen. */
+  /** Fixed climas (rediseno-ui S4): día is the page default; noche paints the Portada photo band. */
   colores: Record<Clima, Paleta>;
   /** Ambience photos as public paths (`/bars/<bar>/fotos/<slot>.jpg`). */
   fotos: Record<FotoAmbiente, string>;

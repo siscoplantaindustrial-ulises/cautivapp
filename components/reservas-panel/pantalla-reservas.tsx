@@ -54,7 +54,7 @@ export function PantallaReservas({
             aria-selected={pestana === o.clave}
             onClick={() => setPestana(o.clave)}
             className={`min-h-12 rounded-full px-2 text-sm font-semibold transition sm:text-base ${
-              pestana === o.clave ? "bg-accion text-on-accion" : "border border-rule bg-surface text-text"
+              pestana === o.clave ? "border border-on-seleccion bg-seleccion text-on-seleccion" : "border border-rule bg-surface text-text"
             }`}
           >
             {o.texto}

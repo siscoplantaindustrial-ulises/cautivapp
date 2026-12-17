@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonSecundario, botonSeleccionado, campo, etiqueta } from "@/components/acceso/estilos";
 import { OTRO, resolverMotivo } from "@/lib/motivos/motivos";
 
 /**
@@ -34,7 +34,7 @@ export function SelectorMotivo({
             key={m}
             type="button"
             aria-pressed={seleccion === m}
-            className={seleccion === m ? botonPrincipal : botonSecundario}
+            className={seleccion === m ? botonSeleccionado : botonSecundario}
             onClick={() => elegir(m)}
           >
             {m}

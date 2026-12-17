@@ -228,7 +228,7 @@ function Opcion({ activa, onClick, children }: { activa: boolean; onClick: () =>
       type="button"
       aria-pressed={activa}
       onClick={onClick}
-      className={`min-h-12 rounded-full px-4 text-sm font-semibold transition ${activa ? "bg-accion text-on-accion" : "border border-rule bg-surface text-text"}`}
+      className={`min-h-12 rounded-full px-4 text-sm font-semibold transition ${activa ? "border border-on-seleccion bg-seleccion text-on-seleccion" : "border border-rule bg-surface text-text"}`}
     >
       {children}
     </button>
