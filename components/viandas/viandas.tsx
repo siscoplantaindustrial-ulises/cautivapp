@@ -53,7 +53,7 @@ export function Viandas({ zona, foto, recibo }: { zona: string; foto?: string; r
                 aria-selected={m.fecha === dia?.fecha}
                 onClick={() => setElegido(m.fecha)}
                 className={`min-h-12 flex-1 rounded-full border px-4 font-sans font-semibold transition ${
-                  m.fecha === dia?.fecha ? "border-accion bg-accion text-on-accion shadow-md" : "border-rule bg-surface text-text"
+                  m.fecha === dia?.fecha ? "border-on-seleccion bg-seleccion text-on-seleccion shadow-md" : "border-rule bg-surface text-text"
                 }`}
               >
                 {(ahora === null ? null : diaRotulo(m.fecha, ahora, zona)) ?? m.etiqueta}

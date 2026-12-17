@@ -10,7 +10,7 @@ export function PestanasVentaRapida({ activa, t }: { activa: "vender" | "histori
     <Link
       href={href}
       aria-current={activa === clave ? "page" : undefined}
-      className={`${base} ${activa === clave ? "border-accent bg-accent text-on-accent" : "border-rule bg-surface hover:border-ornament"}`}
+      className={`${base} ${activa === clave ? "border-on-seleccion bg-seleccion text-on-seleccion" : "border-rule bg-surface hover:border-ornament"}`}
     >
       {etiqueta}
     </Link>

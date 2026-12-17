@@ -9,7 +9,7 @@ type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?:
 const TONOS = ["border-l-ornament", "border-l-info", "border-l-accent", "border-l-primary"] as const;
 
 const chip =
-  "inline-flex min-h-11 items-center rounded-full border border-rule px-4 font-semibold text-text-muted transition hover:border-ornament aria-pressed:border-accion aria-pressed:bg-accion aria-pressed:text-on-accion";
+  "inline-flex min-h-11 items-center rounded-full border border-rule px-4 font-semibold text-text-muted transition hover:border-ornament aria-pressed:border-on-seleccion aria-pressed:bg-seleccion aria-pressed:text-on-seleccion";
 
 /** S1 S2: filtro por categoría y tarjetas de texto; tocar una tarjeta suma una unidad. */
 export function GrillaCarta({

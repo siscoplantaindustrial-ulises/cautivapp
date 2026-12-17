@@ -61,7 +61,7 @@ export function ElegirItemsCobro({
           const neto = i.subtotal - i.descuento;
           const motivo = elegible ? null : neto <= 0 ? t.cobrar.items.bonificado : estado === "pagado" ? t.cobrar.items.pagado : t.cobrar.items.tomado;
           return (
-            <li key={i.itemId} className={`flex flex-col gap-2 rounded-xl border p-3 ${elegido ? "border-primary ring-2 ring-primary/25" : "border-rule"}`}>
+            <li key={i.itemId} className={`flex flex-col gap-2 rounded-xl border p-3 ${elegido ? "border-seleccion bg-seleccion/30" : "border-rule"}`}>
               <button
                 type="button"
                 aria-pressed={elegido}

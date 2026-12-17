@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Alegreya, Archivo, DM_Serif_Display } from "next/font/google";
+import { Libre_Baskerville } from "next/font/google";
 import { MarcaClienteProvider } from "@/components/marca-cliente";
 import { Providers } from "@/components/providers";
 import { ServiceWorkerRegister } from "@/components/sw-register";
@@ -7,24 +7,10 @@ import { currentBar } from "@/lib/brand/current";
 import { themeCss } from "@/lib/brand/css";
 import "./globals.css";
 
-const archivo = Archivo({
-  variable: "--font-archivo",
+const libreBaskerville = Libre_Baskerville({
+  variable: "--font-libre-baskerville",
   subsets: ["latin"],
-  axes: ["wdth"],
-  display: "swap",
-});
-
-const alegreya = Alegreya({
-  variable: "--font-alegreya",
-  subsets: ["latin"],
-  style: ["normal", "italic"],
-  display: "swap",
-});
-
-const dmSerif = DM_Serif_Display({
-  variable: "--font-dm-serif",
-  subsets: ["latin"],
-  weight: "400",
+  weight: ["400", "700"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -56,9 +42,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={bar.idioma}
-      // rediseno-ui S4: paper by default; the staff sidebar and the kitchen mark themselves noche.
+      // rediseno-ui S4: paper by default; every screen (staff sidebar and kitchen included) stays on paper; only the Portada band is noche.
       data-clima="dia"
-      className={`${archivo.variable} ${alegreya.variable} ${dmSerif.variable}`}
+      className={libreBaskerville.variable}
     >
       <head>
         <style dangerouslySetInnerHTML={{ __html: themeCss(theme) }} />

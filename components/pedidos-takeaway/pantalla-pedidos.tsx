@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { MensajesApi } from "@/bars";
-import { botonPeligro, botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, botonSeleccionado } from "@/components/acceso/estilos";
 import { useAcceso } from "@/components/acceso/contexto";
 import { SelectorMotivo } from "@/components/motivos/selector-motivo";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
@@ -149,7 +149,7 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
                 type="button"
                 role="tab"
                 aria-selected={pestanaActiva === s.clave}
-                className={`${pestanaActiva === s.clave ? botonPrincipal : botonSecundario} shrink-0 rounded-full px-5 tabular-nums`}
+                className={`${pestanaActiva === s.clave ? botonSeleccionado : botonSecundario} shrink-0 rounded-full px-5 tabular-nums`}
                 onClick={() => setPestana(s.clave)}
               >
                 {s.titulo} ({cola[s.clave].length})

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta } from "@/components/acceso/estilos";
 import { useAcceso } from "@/components/acceso/contexto";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { ReimprimirRecibo } from "@/components/recibos/lista-recibos";
@@ -52,7 +52,7 @@ export function PantallaPagos({ zonaHoraria, mensajes, recibo }: { zonaHoraria: 
             <button
               type="button"
               aria-pressed={soloRevision}
-              className={soloRevision ? botonPrincipal : botonSecundario}
+              className={soloRevision ? botonSeleccionado : botonSecundario}
               onClick={() => setSoloRevision((v) => !v)}
             >
               Solo en revisión

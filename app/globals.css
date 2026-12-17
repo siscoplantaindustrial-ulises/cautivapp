@@ -21,12 +21,16 @@
   --color-ornament: var(--c-ornament);
   --color-accent: var(--c-accent);
   --color-on-accent: var(--c-on-accent);
+  --color-barra: var(--c-barra);
+  --color-on-barra: var(--c-on-barra);
+  --color-seleccion: var(--c-seleccion);
+  --color-on-seleccion: var(--c-on-seleccion);
   --color-rule: color-mix(in oklab, var(--c-text) 22%, transparent);
 
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  /* Display serif: titles (.cartel) and the logotype. Alegreya stays for descriptive italics. */
-  --font-display: var(--font-dm-serif), "DM Serif Display", ui-serif, Georgia, serif;
-  --font-serif: var(--font-alegreya), ui-serif, Georgia, serif;
+  /* One typeface for all text: Libre Baskerville (regular and italic; bold where a weight is asked). */
+  --font-sans: var(--font-libre-baskerville), ui-serif, Georgia, serif;
+  --font-display: var(--font-libre-baskerville), ui-serif, Georgia, serif;
+  --font-serif: var(--font-libre-baskerville), ui-serif, Georgia, serif;
 
   /* Softer corners everywhere (rediseno-ui S1): `rounded-md` is the app's default radius. */
   --radius-sm: 0.5rem;
@@ -35,9 +39,9 @@
   --radius-xl: 1.25rem;
   --radius-2xl: 1.5rem;
 
-  --shadow-sm: 0 1px 2px color-mix(in oklab, var(--c-text) 10%, transparent);
-  --shadow-md: 0 6px 16px -8px color-mix(in oklab, var(--c-text) 30%, transparent);
-  --shadow-lg: 0 14px 32px -12px color-mix(in oklab, var(--c-text) 40%, transparent);
+  --shadow-sm: 0 1px 2px color-mix(in oklab, black 40%, transparent);
+  --shadow-md: 0 6px 16px -8px color-mix(in oklab, black 60%, transparent);
+  --shadow-lg: 0 14px 32px -12px color-mix(in oklab, black 70%, transparent);
 }
 
 @layer base {
@@ -55,21 +59,14 @@
   }
 
   /*
-   * Día (default): aged paper. Warm vignette, faint foxing stains (radial gradients)
-   * and a fine fiber grain. Painted from --textura on body and any [data-clima].
+   * Día (default): flat dark background (the bar's bg). Only a faint fiber grain remains; the
+   * vignette and foxing stains of the light theme are gone. Painted from --textura on body and any [data-clima].
    */
   :root,
   [data-clima="dia"] {
     --grano-papel: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .25  0 0 0 0 .15  0 0 0 0 .08  0 0 0 .10 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>");
     --fibra-papel: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.012 .7' numOctaves='2' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .1  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23f)'/></svg>");
-    --textura:
-      radial-gradient(34rem 22rem at 12% 18%, color-mix(in oklab, var(--c-ornament) 9%, transparent), transparent 70%),
-      radial-gradient(26rem 18rem at 88% 62%, color-mix(in oklab, var(--c-ornament) 8%, transparent), transparent 70%),
-      radial-gradient(14rem 10rem at 70% 8%, color-mix(in oklab, var(--c-ornament) 7%, transparent), transparent 70%),
-      radial-gradient(18rem 12rem at 22% 92%, color-mix(in oklab, var(--c-ornament) 8%, transparent), transparent 70%),
-      radial-gradient(130% 95% at 50% 40%, transparent 58%, color-mix(in oklab, var(--c-ornament) 20%, transparent)),
-      var(--fibra-papel),
-      var(--grano-papel);
+    --textura: var(--fibra-papel), var(--grano-papel);
   }
 
   /*
@@ -127,7 +124,7 @@
 }
 
 @layer components {
-  /* Headings: display serif (DM Serif Display, single weight) in title case. */
+  /* Headings: Libre Baskerville regular in title case (no synthetic bold). */
   .cartel {
     font-family: var(--font-display);
     font-weight: 400;
@@ -171,10 +168,57 @@
       var(--shadow-md);
   }
 
-  /* Kraft paper card: warmer beige with a coarser fiber grain. */
+  /*
+   * Panel sidebar and its mobile bar (barra, gold). Inside it the text, surface and ornament tokens
+   * point to the dark on-barra, so the shared classes (text-text, hover:bg-surface, ...) read dark on gold.
+   */
+  .barra {
+    background-color: var(--c-barra);
+    background-image: none;
+    color: var(--c-on-barra);
+    --c-text: var(--c-on-barra);
+    --c-text-muted: var(--c-on-barra);
+    --c-ornament: var(--c-on-barra);
+    --c-surface: color-mix(in oklab, var(--c-barra) 78%, white);
+  }
+
+  /*
+   * Card scope (yellow cards): a card (.papel, .filete, .kraft, or a non-control element with bg-surface)
+   * is the yellow tarjeta with black text. Everything inside inherits the inverted palette: filled actions and
+   * the selected state go black with gold text, muted text and ornaments go black, and danger, success and info
+   * take their darker *-tarjeta variants. Controls with bg-surface (buttons, inputs) only take the card look
+   * when they sit inside a card; on the black page they keep the dark surface. The noche wood panels and the
+   * diner bottom bar (.sin-tarjeta) are excluded.
+   */
+  :is(.papel, .filete, .kraft, [class~="bg-surface"]:not(button, input, select, textarea, a, label)):not(
+      .sin-tarjeta,
+      [data-clima="noche"],
+      [data-clima="noche"] *
+    ) {
+    --c-surface: var(--c-tarjeta);
+    --c-bg: var(--c-tarjeta);
+    --c-text: var(--c-on-tarjeta);
+    --c-text-muted: var(--c-on-tarjeta-muted);
+    /* Set the color itself: without it, headings inherit the page's text color and ignore the remapped variable. */
+    color: var(--c-text);
+    --c-ornament: var(--c-on-tarjeta);
+    --c-primary: var(--c-on-tarjeta);
+    --c-on-primary: var(--c-tarjeta);
+    --c-accion: var(--c-on-tarjeta);
+    --c-on-accion: var(--c-tarjeta);
+    --c-seleccion: var(--c-on-tarjeta);
+    --c-on-seleccion: var(--c-tarjeta);
+    --c-accent: var(--c-on-tarjeta);
+    --c-on-accent: var(--c-tarjeta);
+    --c-danger: var(--c-danger-tarjeta);
+    --c-success: var(--c-success-tarjeta);
+    --c-info: var(--c-info-tarjeta);
+  }
+
+  /* Kraft paper card: a yellow card with a coarser fiber grain. */
   .kraft {
     @apply rounded-2xl shadow-md;
-    background-color: color-mix(in oklab, var(--c-bg) 85%, var(--c-ornament));
+    background-color: var(--c-surface);
     background-image: var(--fibra-papel), var(--grano-papel);
     border: 1px solid color-mix(in oklab, var(--c-ornament) 40%, transparent);
     box-shadow:

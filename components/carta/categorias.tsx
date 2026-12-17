@@ -135,7 +135,7 @@ function FilaCategoria({
           onClick={onSeleccionar}
           className={`min-h-12 min-w-40 flex-1 rounded-md border border-l-4 px-3 text-left font-semibold transition-colors ${
             elegida
-              ? "border-accion bg-accion text-on-accion"
+              ? "border-on-seleccion bg-seleccion text-on-seleccion"
               : `border-rule border-l-ornament bg-surface hover:border-primary ${categoria.activa ? "" : "text-text-muted"}`
           }`}
         >

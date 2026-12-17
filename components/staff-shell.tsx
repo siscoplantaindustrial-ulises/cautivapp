@@ -20,7 +20,6 @@ export function StaffShell({
   nav,
   requiere,
   lateral = false,
-  noche = false,
   children,
 }: {
   titulo: string;
@@ -30,8 +29,6 @@ export function StaffShell({
   requiere?: string;
   /** Owner panel: dark sidebar on wide screens, paper content. */
   lateral?: boolean;
-  /** The whole entry on the dark palette (kitchen). */
-  noche?: boolean;
   children: ReactNode;
 }) {
   const { bar, copy } = currentBar();
@@ -40,7 +37,7 @@ export function StaffShell({
   const cabecera = (
     <Link href={inicio} className="flex flex-col items-center gap-2 border-b border-ornament/50 pb-4 text-center">
       <Logotipo nombre={bar.nombre} tamano="sm" />
-      <span className="rotulo text-accent">{titulo}</span>
+      <span className="rotulo text-on-barra">{titulo}</span>
     </Link>
   );
   // panel-contadores S1: the push preferences live with the account controls (sidebar foot on desktop, "Más" sheet on phones).
@@ -54,13 +51,11 @@ export function StaffShell({
 
   return (
     <div
-      data-clima={noche ? "noche" : undefined}
       className={`flex min-h-dvh flex-col ${lateral ? "bg-bg" : ""}`}
     >
       <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={copy.conexion.detalle} />
       <header
-        data-clima={lateral ? "noche" : undefined}
-        className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "md:hidden" : "flex-wrap"}`}
+        className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "barra md:hidden" : "flex-wrap"}`}
       >
         <Link href={inicio} className="flex min-w-0 items-baseline gap-3">
           <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
