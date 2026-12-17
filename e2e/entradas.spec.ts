@@ -22,8 +22,7 @@ test.describe("RF1: the four entries load with their layout and navigation", () 
   });
 
   test("Hoy fills tall screens: content is vertically centered and grows with the screen", async ({ page }) => {
-    const tamanoLogo = () =>
-      page.getByRole("heading", { level: 1 }).locator("span").first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    const tamanoLogo = async () => (await page.getByTestId("hoy").locator("img").first().boundingBox())!.height;
 
     await page.setViewportSize({ width: 360, height: 640 });
     await page.goto("/");

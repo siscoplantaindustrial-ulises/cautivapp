@@ -44,7 +44,7 @@ export const theme = {
   },
   // Provisional free-license photos, added under public/bars/la-cautiva/fotos/ (credits in CREDITOS.md).
   fotos: {
-    portada: "/bars/la-cautiva/fotos/portada.jpg",
+    portada: "/bars/la-cautiva/fotos/portada-logo.jpg",
     carta: "/bars/la-cautiva/fotos/carta.jpg",
     bodegon: "/bars/la-cautiva/fotos/bodegon.jpg",
     parrilla: "/bars/la-cautiva/fotos/parrilla.jpg",
