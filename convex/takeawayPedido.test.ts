@@ -155,6 +155,32 @@ describe("S1 S3 S4 S5: takeaway:confirmar", () => {
     await expectRejectedUnchanged(f, () => confirmar(f, pedido(c, { telefono: "1234" })), "INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.telefono);
   });
 
+  it("the phone is optional: without it (or blank) the order is stored with no phone", async () => {
+    const { f, c } = await abierto();
+    await confirmar(f, pedido(c, { telefono: undefined, redSocial: "@ana.perez" }));
+    await confirmar(f, pedidoN(c, 1, { telefono: "   " }));
+    const { orders } = await ordersOf(f);
+    expect(orders).toHaveLength(2);
+    expect(orders[0].takeAway?.telefono).toBeUndefined();
+    expect(orders[0].takeAway?.redSocial).toBe("@ana.perez");
+    expect(orders[1].takeAway?.telefono).toBeUndefined();
+    expect(orders[1].takeAway?.redSocial).toBeUndefined();
+  });
+
+  it("the Instagram/Facebook user is optional, trimmed, and rejected when it has spaces or is too long", async () => {
+    const { f, c } = await abierto();
+    await confirmar(f, pedido(c, { redSocial: "  ana.perez " }));
+    expect((await ordersOf(f)).orders[0].takeAway?.redSocial).toBe("ana.perez");
+    for (const redSocial of ["ana perez", "x".repeat(101)]) {
+      await expectRejectedUnchanged(
+        f,
+        () => confirmar(f, pedidoN(c, 2, { redSocial })),
+        "INVALID_INPUT",
+        MENSAJES_PEDIDO_TAKE_AWAY.redSocial,
+      );
+    }
+  });
+
   it("S13 §9: a sold-out product → rejected naming it, nothing stored", async () => {
     const { f, c } = await abierto();
     await f.as("dueno").mutation(carta.disponibilidad.marcarAgotado, { productId: c.flan, hastaNuevoAviso: true });

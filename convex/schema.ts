@@ -484,13 +484,15 @@ export default defineSchema({
     motivoCancelacion: v.optional(v.string()),
     /**
      * take-away S3 S4 S5 S6: customer data and pickup of a public order. `token` is the
-     * random tracking token (R4); `telefono` is normalized ("+54" + 10 digits, R6).
+     * random tracking token (R4); `telefono` is optional and normalized ("+54" + 10 digits,
+     * R6); `redSocial` is an optional Instagram or Facebook user, another way to reach them.
      */
     takeAway: v.optional(
       v.object({
         token: v.string(),
         nombre: v.string(),
-        telefono: v.string(),
+        telefono: v.optional(v.string()),
+        redSocial: v.optional(v.string()),
         retiroEn: v.number(),
         loAntesPosible: v.boolean(),
         /**

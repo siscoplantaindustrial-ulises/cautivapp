@@ -68,6 +68,7 @@ export function Checkout({ zona }: { zona: string }) {
 
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
+  const [redSocial, setRedSocial] = useState("");
   const [retiro, setRetiro] = useState("ya"); // "ya" or the franja timestamp
   const [pago, setPago] = useState<MedioPago>("al_retirar");
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +105,8 @@ export function Checkout({ zona }: { zona: string }) {
           ...(l.notas === "" ? {} : { notas: l.notas }),
         })),
         nombre,
-        telefono,
+        ...(telefono.trim() === "" ? {} : { telefono }),
+        ...(redSocial.trim() === "" ? {} : { redSocial }),
         ...(pagoDisponible ? { pago } : {}),
         retiro: retiro === "ya" ? { tipo: "lo_antes_posible" } : { tipo: "franja", en: Number(retiro) },
       });
@@ -212,9 +214,10 @@ export function Checkout({ zona }: { zona: string }) {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="font-semibold">Teléfono</span>
+              <span className="font-semibold">
+                Teléfono <span className="font-normal text-text-muted">(opcional)</span>
+              </span>
               <input
-                required
                 type="tel"
                 autoComplete="tel"
                 inputMode="tel"
@@ -224,6 +227,21 @@ export function Checkout({ zona }: { zona: string }) {
                 className={campo}
               />
             </label>
+            <label className="flex flex-col gap-2">
+              <span className="font-semibold">
+                Usuario de Instagram o Facebook <span className="font-normal text-text-muted">(opcional)</span>
+              </span>
+              <input
+                autoComplete="off"
+                autoCapitalize="none"
+                maxLength={100}
+                placeholder="Ej.: @lacautiva"
+                value={redSocial}
+                onChange={(e) => setRedSocial(e.target.value)}
+                className={campo}
+              />
+            </label>
+            <p className="text-sm text-text-muted">Dejanos al menos uno si querés que podamos contactarte por tu pedido.</p>
           </fieldset>
 
           <label className="flex flex-col gap-2">

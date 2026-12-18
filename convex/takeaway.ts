@@ -31,6 +31,7 @@ import {
   LIMITE_SIN_PAGAR,
   MENSAJES_PEDIDO_TAKE_AWAY,
   normalizarNombre,
+  normalizarRedSocial,
   normalizarTelefono,
   nuevoToken,
   pedidoRepetido,
@@ -114,7 +115,8 @@ export const confirmar = publicMutation({
   args: {
     items: v.array(itemInput),
     nombre: v.string(),
-    telefono: v.string(),
+    telefono: v.optional(v.string()),
+    redSocial: v.optional(v.string()),
     retiro: v.union(v.object({ tipo: v.literal("lo_antes_posible") }), v.object({ tipo: v.literal("franja"), en: v.number() })),
     pago: v.optional(v.union(v.literal("al_retirar"), v.literal("online"))),
   },
@@ -124,8 +126,12 @@ export const confirmar = publicMutation({
     if (pago === "online" && !pagoOnlineDisponible()) throw accessError("CONFLICT", MENSAJES_PAGO_ONLINE.noDisponible);
     const nombre = normalizarNombre(args.nombre);
     if (nombre === null) throw accessError("INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.nombre);
-    const telefono = normalizarTelefono(args.telefono);
+    // Phone and social user are both optional; what is given must be valid.
+    const telefonoDado = (args.telefono ?? "").trim() !== "";
+    const telefono = telefonoDado ? normalizarTelefono(args.telefono!) : undefined;
     if (telefono === null) throw accessError("INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.telefono);
+    const redSocial = normalizarRedSocial(args.redSocial);
+    if (redSocial === null) throw accessError("INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.redSocial);
 
     const { zonaHoraria, cierreDia } = await getConfiguracion(ctx);
     const retiro = resolverRetiro(now, zonaHoraria, cierreDia, await getTakeAway(ctx), args.retiro);
@@ -142,14 +148,14 @@ export const confirmar = publicMutation({
       items: armados,
     });
     if (repetido?.takeAway !== undefined) return { token: repetido.takeAway.token };
-    if ((await sinPagarAbiertos(ctx, telefono)) >= LIMITE_SIN_PAGAR) throw accessError("CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
+    if (telefono !== undefined && (await sinPagarAbiertos(ctx, telefono)) >= LIMITE_SIN_PAGAR) throw accessError("CONFLICT", MENSAJES_PEDIDO_TAKE_AWAY.limite);
 
     const items = await rutearItems(ctx, armados);
     const token = nuevoToken();
     const id = await ctx.db.insert("orders", {
       canal: "takeaway",
       estado: "pendiente",
-      takeAway: { token, nombre, telefono, retiroEn: retiro.retiroEn, loAntesPosible: args.retiro.tipo === "lo_antes_posible", pago },
+      takeAway: { token, nombre, ...(telefono === undefined ? {} : { telefono }), ...(redSocial === undefined ? {} : { redSocial }), retiroEn: retiro.retiroEn, loAntesPosible: args.retiro.tipo === "lo_antes_posible", pago },
     });
     for (const item of items) await ctx.db.insert("orderItems", { ...item, orderId: id });
     // avisos S4: enqueued only; the send never reverts the order. An online order is
