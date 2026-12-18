@@ -105,11 +105,14 @@ function Tarjeta({
       >
         {vertical ? (
           <>
-            <span className="grid aspect-[3/4] w-full place-items-center bg-on-seleccion/10 px-2.5 pt-2.5">
-              {p.fotoUrl && (
-                // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Convex Storage, sin dominio fijo para next/image
-                <img src={p.fotoUrl} alt="" className="size-full object-contain" loading="lazy" />
-              )}
+            {/* Recuadro cuadrado fijo: la foto se ajusta adentro (absoluta) para que su tamaño original no cambie el de la tarjeta. */}
+            <span className="block p-3 pb-0">
+              <span className={`relative block aspect-square w-full overflow-hidden ${p.fotoUrl ? "bg-white" : "bg-on-seleccion/10"}`}>
+                {p.fotoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Convex Storage, sin dominio fijo para next/image
+                  <img src={p.fotoUrl} alt="" className="absolute inset-0 size-full object-contain" loading="lazy" />
+                )}
+              </span>
             </span>
             <span className="flex flex-1 flex-col gap-1 p-3">
               <span className="line-clamp-2 min-h-[2.3em] leading-tight font-semibold">{p.nombre}</span>
