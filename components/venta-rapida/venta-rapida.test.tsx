@@ -244,4 +244,21 @@ describe("S12: gestión de atajos", () => {
     (boton(arbol, "Activar Gin 2x1").props.onClick as () => void)();
     expect(a.onEditar).toHaveBeenLastCalledWith("x2", { activo: true });
   });
+  it("Eliminar convive con Desactivar y pide confirmación: pregunta, Sí, eliminar y Volver", () => {
+    const a = { ...acciones(), onEliminar: vi.fn(), onConfirmarEliminar: vi.fn() };
+    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...a }));
+    for (const s of ["Eliminar Fernet 2x1", "Desactivar Fernet 2x1"]) expect(h).toContain(s);
+    expect(h).not.toContain("Sí, eliminar");
+    (boton(expandir(createElement(GestionAtajos, { atajos: lista, t, ...a })), "Eliminar Fernet 2x1").props.onClick as () => void)();
+    expect(a.onConfirmarEliminar).toHaveBeenLastCalledWith("x1");
+    expect(a.onEliminar).not.toHaveBeenCalled();
+    const conf = { ...a, confirmandoEliminarId: "x1" };
+    const arbol = expandir(createElement(GestionAtajos, { atajos: lista, t, ...conf }));
+    const hc = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...conf }));
+    expect(hc).toContain("¿Eliminar Fernet 2x1?");
+    (boton(arbol, "Sí, eliminar").props.onClick as () => void)();
+    expect(a.onEliminar).toHaveBeenCalledWith("x1");
+    (boton(arbol, "Volver").props.onClick as () => void)();
+    expect(a.onConfirmarEliminar).toHaveBeenLastCalledWith(null);
+  });
 });

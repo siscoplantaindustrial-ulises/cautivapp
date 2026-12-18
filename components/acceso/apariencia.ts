@@ -19,7 +19,7 @@ export const apariencia: Apariencia = {
     colorDanger: "var(--c-danger)",
     colorSuccess: "var(--c-success)",
     colorPrimaryForeground: "var(--c-on-primary)",
-    fontFamily: "var(--font-archivo), ui-sans-serif, system-ui, sans-serif",
+    fontFamily: "var(--font-libre-baskerville), ui-serif, Georgia, serif",
     fontSize: "1rem",
     borderRadius: "0.75rem",
   },

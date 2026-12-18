@@ -201,6 +201,10 @@ export default defineSchema({
     nombre: v.string(),
     nombreClave: v.string(),
     activo: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_nombre_clave", ["nombreClave"]),
 
   /**
@@ -213,6 +217,10 @@ export default defineSchema({
     sectorId: v.optional(v.id("salonSectors")),
     qrId: v.string(),
     activa: v.boolean(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_numero", ["numero"])
     .index("by_qr", ["qrId"]),
@@ -359,6 +367,15 @@ export default defineSchema({
     activo: v.boolean(), ultimoEventoEn: v.optional(v.number()),
   }).index("by_remote", ["remoteId"]).index("by_codigo", ["codigo"]),
 
+  /** Guided RF remote pairing (2-minute window): codes arriving from an authenticated gateway are captured A -> D. */
+  waiterPairings: defineTable({
+    nombre: v.string(), tableId: v.id("tables"), remotoId: v.optional(v.id("waiterRemotes")),
+    iniciadoEn: v.number(), expiraEn: v.number(),
+    estado: v.union(v.literal("activo"), v.literal("completo"), v.literal("cancelado")),
+    capturas: v.array(v.object({ boton: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")), codigo: v.string() })),
+    aviso: v.optional(v.string()),
+  }).index("by_estado", ["estado"]),
+
   promos: defineTable({
     nombre: v.string(),
     tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"), v.literal("libre")),
@@ -393,6 +410,10 @@ export default defineSchema({
     orden: v.number(),
     activa: v.boolean(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 
   /**
@@ -416,6 +437,10 @@ export default defineSchema({
     agotadoHasta: v.optional(v.number()),
     orden: v.number(),
     version: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos`.
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   })
     .index("by_category_orden", ["categoryId", "orden"])
     .index("by_foto", ["fotoId"]),
@@ -459,13 +484,15 @@ export default defineSchema({
     motivoCancelacion: v.optional(v.string()),
     /**
      * take-away S3 S4 S5 S6: customer data and pickup of a public order. `token` is the
-     * random tracking token (R4); `telefono` is normalized ("+54" + 10 digits, R6).
+     * random tracking token (R4); `telefono` is optional and normalized ("+54" + 10 digits,
+     * R6); `redSocial` is an optional Instagram or Facebook user, another way to reach them.
      */
     takeAway: v.optional(
       v.object({
         token: v.string(),
         nombre: v.string(),
-        telefono: v.string(),
+        telefono: v.optional(v.string()),
+        redSocial: v.optional(v.string()),
         retiroEn: v.number(),
         loAntesPosible: v.boolean(),
         /**
@@ -1011,5 +1038,9 @@ export default defineSchema({
     precio: v.number(),
     activo: v.boolean(),
     orden: v.number(),
+    // eliminar-entidades S5: soft delete, same shape as `promos` (past shifts keep the atajo's lines as snapshots).
+    eliminada: v.optional(v.boolean()),
+    eliminadaEn: v.optional(v.number()),
+    eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
 });

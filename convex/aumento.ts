@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader } from "./_generated/server";
 import { audit } from "./_lib/audit";
 import { calcularAumento, validPorcentaje } from "./_lib/aumento";
-import { PRECIO_MAX, getOrNotFound } from "./_lib/carta";
+import { PRECIO_MAX, getOrNotFound, vivas } from "./_lib/carta";
 import { getConfiguracion } from "./_lib/configuracion";
 import { accessError } from "./_lib/errors";
 import { authMutation, authQuery } from "./_lib/wrappers";
@@ -30,12 +30,14 @@ async function productosDelAlcance(ctx: { db: DatabaseReader }, categoryId?: Id<
       ? await ctx.db.query("categories").withIndex("by_orden").collect()
       : [await getOrNotFound(ctx, categoryId)];
   const out: Doc<"products">[] = [];
-  for (const category of categories) {
+  for (const category of vivas(categories)) {
     out.push(
-      ...(await ctx.db
-        .query("products")
-        .withIndex("by_category_orden", (q) => q.eq("categoryId", category._id))
-        .collect()),
+      ...vivas(
+        await ctx.db
+          .query("products")
+          .withIndex("by_category_orden", (q) => q.eq("categoryId", category._id))
+          .collect(),
+      ),
     );
   }
   return out;

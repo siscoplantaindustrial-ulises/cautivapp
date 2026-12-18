@@ -1129,7 +1129,7 @@ describe("take-away", () => {
     for (const nombre of ["", "   ", "A", "x".repeat(61)]) {
       await expectRejectedUnchanged(f, () => confirmar(f, pedido(c, { nombre })), "INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.nombre);
     }
-    for (const telefono of ["", "abc", "12345", "+1 202 555 0100", "11 1234-5678 ext 2"]) {
+    for (const telefono of ["abc", "12345", "+1 202 555 0100", "11 1234-5678 ext 2"]) {
       await expectRejectedUnchanged(f, () => confirmar(f, pedido(c, { telefono })), "INVALID_INPUT", MENSAJES_PEDIDO_TAKE_AWAY.telefono);
     }
     await confirmar(f, pedido(c, { nombre: "<b>Ana</b> 🍕" }));

@@ -209,14 +209,16 @@ describe("S17: permisos", () => {
 });
 
 describe("S24: productoTieneVentas answers from orderItems", () => {
-  it("true only for a product with order items; that product can no longer be deleted", async () => {
+  it("true only for a product with order items; deleting it soft-deletes, the other hard-deletes", async () => {
     const f = await setup();
     const c = await cartaDePrueba(f);
     await crearMilanesa(f, c);
     const ventas = (id: Id<"products">) => f.t.run((ctx) => productoTieneVentas(ctx, id));
     expect(await ventas(c.milanesa)).toBe(true);
     expect(await ventas(c.flan)).toBe(false);
-    await expectRejectedUnchanged(f, () => f.as("dueno").mutation(carta.products.eliminar, { productId: c.milanesa }), "CONFLICT");
+    await f.as("dueno").mutation(carta.products.eliminar, { productId: c.milanesa });
+    expect(await f.t.run((ctx) => ctx.db.get(c.milanesa))).toMatchObject({ eliminada: true });
     await f.as("dueno").mutation(carta.products.eliminar, { productId: c.flan });
+    expect(await f.t.run((ctx) => ctx.db.get(c.flan))).toBeNull();
   });
 });

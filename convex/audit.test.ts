@@ -43,6 +43,7 @@ describe("S9: closed catalog", () => {
     expect([...AUDIT_ACCIONES].sort()).toEqual(
       [
         "bootstrap.owner",
+        "categories.delete",
         "configuracion.discountLimits",
         "configuracion.reservas",
         "configuracion.takeAway",
@@ -63,6 +64,7 @@ describe("S9: closed catalog", () => {
         "payments.void",
         "payments.revision",
         "payments.revisionResolve",
+        "products.delete",
         "products.priceChange",
         "promos.activate",
         "promos.create",
@@ -78,6 +80,7 @@ describe("S9: closed catalog", () => {
         "roles.create",
         "roles.update",
         "salonSectors.configure",
+        "salonSectors.delete",
         "staff.activateInvitation",
         "staff.changeRole",
         "staff.deactivate",
@@ -90,6 +93,7 @@ describe("S9: closed catalog", () => {
         "tables.acceptAccess",
         "tables.close",
         "tables.configure",
+        "tables.delete",
         "tables.linkReservation",
         "tables.open",
         "tables.rejectAccess",
@@ -98,7 +102,10 @@ describe("S9: closed catalog", () => {
         "users.delete",
         "viandas.priceChange",
         "waiterDevices.configure",
+        "ventaRapidaAtajos.delete",
+        "waiterDevices.delete",
         "waiterRemotes.configure",
+        "waiterRemotes.pair",
       ].sort(),
     );
     // pedidos-core R5: "se anulan con motivo y auditoría".

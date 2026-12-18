@@ -13,6 +13,7 @@ export const SALON_MSG = {
   sectorRepetido: "Ya existe un sector con ese nombre.",
   sectorInactivo: "Ese sector no está activo.",
   numeroInvalido: `El número de mesa tiene que ser un entero entre 1 y ${NUMERO_MAX}.`,
+  sectorConMesas: "El sector tiene mesas: pasalas a otro sector o eliminalas primero.",
   sinMesas: "Indicá al menos una mesa.",
   mesaRepetida: (n: number) => `Ya existe la mesa ${n}.`,
 } as const;
@@ -43,15 +44,31 @@ export async function sectorAsignable(
 ): Promise<Doc<"salonSectors"> | null> {
   if (sectorId === undefined) return null;
   const sector = await db.get(sectorId);
-  if (sector === null) throw accessError("NOT_FOUND");
+  if (sector === null || sector.eliminada === true) throw accessError("NOT_FOUND");
   if (!sector.activo) throw accessError("INVALID_INPUT", SALON_MSG.sectorInactivo);
   return sector;
 }
 
-/** The table with that number, if any (`by_numero`). */
+/** eliminar-entidades S5: a soft-deleted table or sector does not exist for the panel, selectors, QR or devices. */
+export function viva<T extends { eliminada?: boolean }>(fila: T | null): T {
+  if (fila === null || fila.eliminada === true) throw accessError("NOT_FOUND");
+  return fila;
+}
+
+/** The live table with that number, if any (`by_numero`); a deleted table does not hold its number. */
 export function mesaPorNumero(db: DatabaseReader, numero: number) {
   return db
     .query("tables")
     .withIndex("by_numero", (q) => q.eq("numero", numero))
+    .filter((q) => q.neq(q.field("eliminada"), true))
+    .first();
+}
+
+/** The live sector with that `nombreClave`, if any; a deleted sector does not hold its name. */
+export function sectorPorNombreClave(db: DatabaseReader, nombreClave: string) {
+  return db
+    .query("salonSectors")
+    .withIndex("by_nombre_clave", (q) => q.eq("nombreClave", nombreClave))
+    .filter((q) => q.neq(q.field("eliminada"), true))
     .first();
 }

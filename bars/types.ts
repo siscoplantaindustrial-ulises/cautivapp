@@ -24,7 +24,17 @@ export type ColorToken =
   | "info"
   | "ornament"
   | "accent"
-  | "on-accent";
+  | "on-accent"
+  | "barra"
+  | "on-barra"
+  | "seleccion"
+  | "on-seleccion"
+  | "tarjeta"
+  | "on-tarjeta"
+  | "danger-tarjeta"
+  | "success-tarjeta"
+  | "info-tarjeta"
+  | "on-tarjeta-muted";
 
 export type Paleta = Record<ColorToken, `#${string}`>;
 
@@ -45,13 +55,15 @@ export interface BarIdentity {
 }
 
 /** Ambience photo slots (rediseno-ui S11). Public paths; the files may be missing, nothing breaks without them. */
-export type FotoAmbiente = "portada" | "carta" | "bodegon" | "parrilla";
+export type FotoAmbiente = "portada" | "carta" | "mesa" | "reservas" | "takeAway" | "bodegon" | "parrilla";
 
 export interface BarTheme {
-  /** Fixed climas (rediseno-ui S4): día is the page default, noche marks the staff sidebar and the kitchen. */
+  /** Fixed climas (rediseno-ui S4): día is the page default; noche paints the Portada photo band. */
   colores: Record<Clima, Paleta>;
   /** Ambience photos as public paths (`/bars/<bar>/fotos/<slot>.jpg`). */
   fotos: Record<FotoAmbiente, string>;
+  /** Transparent moon-style mark (PNG, square, tight crop). `app/icon.tsx` and `app/apple-icon.tsx` paint it on the night background. */
+  icono: string;
 }
 
 export type Icono =
@@ -286,7 +298,6 @@ export interface TextosCarta {
     };
     etiquetas: Record<Etiqueta, string>;
     confirmarEliminar: { pregunta: string; aviso: string; si: string };
-    conVentas: string;
     hecho: { creado: string; guardado: string; activado: string; desactivado: string; eliminado: string };
   };
   disponibilidad: {

@@ -15,9 +15,9 @@ import { publicQuery } from "./_lib/wrappers";
 /** R1: a product is public when it and its category are active. */
 async function productoPublico(ctx: QueryCtx, productId: Id<"products">): Promise<Doc<"products"> | null> {
   const product = await ctx.db.get(productId);
-  if (product === null || !product.activo) return null;
+  if (product === null || !product.activo || product.eliminada === true) return null;
   const category = await ctx.db.get(product.categoryId);
-  return category !== null && category.activa ? product : null;
+  return category !== null && category.activa && category.eliminada !== true ? product : null;
 }
 
 async function gruposDe(ctx: QueryCtx, productId: Id<"products">) {
@@ -62,13 +62,13 @@ export const carta = publicQuery({
     const now = Date.now();
     const out = [];
     for (const category of await ctx.db.query("categories").withIndex("by_orden").collect()) {
-      if (!category.activa) continue;
+      if (!category.activa || category.eliminada === true) continue;
       const products = (
         await ctx.db
           .query("products")
           .withIndex("by_category_orden", (q) => q.eq("categoryId", category._id))
           .collect()
-      ).filter((p) => p.activo);
+      ).filter((p) => p.activo && p.eliminada !== true);
       if (products.length === 0) continue;
       out.push({
         _id: category._id,

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
-import { botonPrincipal, botonSecundario, insigniaAcento } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario, botonSeleccionado, insigniaAcento } from "@/components/acceso/estilos";
 import { EtiquetaLibre } from "@/components/cuenta/etiqueta-libre";
 import { Portada } from "@/components/portada";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
@@ -146,7 +146,7 @@ function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy
                   key={s.id}
                   type="button"
                   aria-pressed={clave === s.id}
-                  className={`${clave === s.id ? botonPrincipal : botonSecundario} min-h-12 rounded-full px-6`}
+                  className={`${clave === s.id ? botonSeleccionado : botonSecundario} min-h-12 rounded-full px-6`}
                   onClick={() => guardarSector(s.id)}
                 >
                   {s.nombre}

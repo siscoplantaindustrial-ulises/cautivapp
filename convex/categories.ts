@@ -1,6 +1,7 @@
 import { v } from "convex/values";
+import { audit } from "./_lib/audit";
 import { accessError } from "./_lib/errors";
-import { aplicarOrden, assertCategoriaSinPromo, getOrNotFound, sobrescribio, validNombre } from "./_lib/carta";
+import { aplicarOrden, assertCategoriaSinPromo, getOrNotFound, sobrescribio, validNombre, vivas } from "./_lib/carta";
 import { authMutation, authQuery } from "./_lib/wrappers";
 
 /** Categories of the carta (S2, S12, S13, S14). Edit = `products.write`. */
@@ -8,7 +9,7 @@ import { authMutation, authQuery } from "./_lib/wrappers";
 export const listar = authQuery({
   args: {},
   permission: "products.read",
-  handler: async (ctx) => ctx.db.query("categories").withIndex("by_orden").collect(),
+  handler: async (ctx) => vivas(await ctx.db.query("categories").withIndex("by_orden").collect()),
 });
 
 export const crear = authMutation({
@@ -40,7 +41,7 @@ export const reordenar = authMutation({
   args: { ids: v.array(v.id("categories")) },
   permission: "products.write",
   handler: async (ctx, { ids }) => {
-    await aplicarOrden(ctx, await ctx.db.query("categories").collect(), ids);
+    await aplicarOrden(ctx, vivas(await ctx.db.query("categories").collect()), ids);
     return null;
   },
 });
@@ -55,19 +56,25 @@ export const setActiva = authMutation({
   },
 });
 
-/** Only an empty category can be deleted (CONFLICT otherwise). */
+/**
+ * eliminar-entidades S5/S6: a category with a live product is not deleted (CONFLICT). One with no products at all is
+ * hard-deleted; one that only holds soft-deleted products is soft-deleted (they still point at it). Writes
+ * `categories.delete`; deleting twice is NOT_FOUND.
+ */
 export const eliminar = authMutation({
   args: { categoryId: v.id("categories") },
   permission: "products.write",
   handler: async (ctx, { categoryId }) => {
-    await getOrNotFound(ctx, categoryId);
-    const anyProduct = await ctx.db
+    const category = await getOrNotFound(ctx, categoryId);
+    const products = await ctx.db
       .query("products")
       .withIndex("by_category_orden", (q) => q.eq("categoryId", categoryId))
-      .first();
-    if (anyProduct !== null) throw accessError("CONFLICT");
+      .collect();
+    if (vivas(products).length > 0) throw accessError("CONFLICT");
     await assertCategoriaSinPromo(ctx, categoryId);
-    await ctx.db.delete(categoryId);
+    await audit(ctx, { accion: "categories.delete", entidad: "categories", id: categoryId, antes: category, despues: null });
+    if (products.length === 0) await ctx.db.delete(categoryId);
+    else await ctx.db.patch(categoryId, { eliminada: true, eliminadaEn: Date.now(), eliminadaPor: ctx.user._id });
     return null;
   },
 });

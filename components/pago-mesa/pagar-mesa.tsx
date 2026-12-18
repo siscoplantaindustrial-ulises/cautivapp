@@ -4,7 +4,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { TEXTOS_PAGO_MESA as t } from "@/bars/la-cautiva/textos-pago-mesa";
-import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -439,7 +439,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                   aria-pressed={forma === f}
                   disabled={ocupado}
                   onClick={() => elegirForma(f)}
-                  className={`${forma === f ? botonPrincipal : botonSecundario} min-h-14 px-4`}
+                  className={`${forma === f ? botonSeleccionado : botonSecundario} min-h-14 px-4`}
                 >
                   {t.formas[f]}
                 </button>
@@ -520,7 +520,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                         type="button"
                         aria-pressed={activa}
                         onClick={() => setPropina({ tipo: "pct", pct })}
-                        className={`${activa ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+                        className={`${activa ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
                       >
                         {pct === 0 ? t.propina.sin : t.propina.pct(pct)}
                       </button>
@@ -530,7 +530,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                     type="button"
                     aria-pressed={propina.tipo === "libre"}
                     onClick={() => setPropina({ tipo: "libre", texto: "" })}
-                    className={`${propina.tipo === "libre" ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+                    className={`${propina.tipo === "libre" ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
                   >
                     {t.propina.otra}
                   </button>
@@ -569,7 +569,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
                         setMedio(m);
                         setError(null);
                       }}
-                      className={`${medio === m ? botonPrincipal : botonSecundario} min-h-12 px-3`}
+                      className={`${medio === m ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
                     >
                       {t.medios[m]}
                     </button>
