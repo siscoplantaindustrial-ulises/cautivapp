@@ -1,13 +1,21 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import type { Bar } from "@/bars";
 
 /**
- * Typographic logotype icon (initials over the bar's night colors) until the
- * real logo arrives (spec §14). `margen` leaves the safe zone for maskable icons.
+ * Brand icon: the transparent moon mark from `theme.icono`, centred over the bar's night
+ * background when `fondo` is set. `margen` leaves the safe zone for maskable icons.
+ * Any-purpose icons pass no `fondo` and keep the transparency; maskable and apple icons
+ * must be opaque (iOS and Android fill transparent pixels), so they pass the night color.
  */
-export function iconoTipografico({ bar, theme }: Bar, lado: number, margen = 0) {
-  const c = theme.colores.noche;
+export async function iconoLuna(
+  { bar, theme }: Bar,
+  lado: number,
+  { margen = 0, fondo }: { margen?: number; fondo?: string } = {},
+) {
   const interior = lado * (1 - margen * 2);
+  const png = await readFile(join(process.cwd(), "public", theme.icono), "base64");
   return new ImageResponse(
     (
       <div
@@ -17,27 +25,12 @@ export function iconoTipografico({ bar, theme }: Bar, lado: number, margen = 0) 
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: c.bg,
+          background: fondo ?? "transparent",
         }}
       >
-        <div
-          style={{
-            width: interior,
-            height: interior,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: interior * 0.18,
-            border: `${Math.max(2, interior * 0.035)}px solid ${c.primary}`,
-            color: c.primary,
-            fontSize: interior * 0.48,
-            fontWeight: 900,
-            letterSpacing: -interior * 0.02,
-            fontFamily: "serif",
-          }}
-        >
-          {bar.iniciales}
-        </div>
+        {/* ImageResponse renders its own <img> (Satori), not the DOM one; next/image does not apply. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`data:image/png;base64,${png}`} width={interior} height={interior} alt={bar.nombre} />
       </div>
     ),
     { width: lado, height: lado },

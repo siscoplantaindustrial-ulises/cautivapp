@@ -1,10 +1,11 @@
 import { currentBar } from "@/lib/brand/current";
-import { iconoTipografico } from "@/lib/brand/icono";
+import { iconoLuna } from "@/lib/brand/icono";
 
+/** any: transparent moon; maskable: opaque night background with the moon inside the 80% safe zone. */
 const ICONOS = {
-  "192": { lado: 192, margen: 0 },
-  "512": { lado: 512, margen: 0 },
-  maskable: { lado: 512, margen: 0.12 },
+  "192": { lado: 192, margen: 0, fondo: false },
+  "512": { lado: 512, margen: 0, fondo: false },
+  maskable: { lado: 512, margen: 0.12, fondo: true },
 } as const;
 type IconoId = keyof typeof ICONOS;
 
@@ -17,6 +18,7 @@ export function generateImageMetadata() {
 }
 
 export default async function Icon({ id }: { id: Promise<string> }) {
-  const { lado, margen } = ICONOS[(await id) as IconoId] ?? ICONOS["192"];
-  return iconoTipografico(currentBar(), lado, margen);
+  const { lado, margen, fondo } = ICONOS[(await id) as IconoId] ?? ICONOS["192"];
+  const bar = currentBar();
+  return iconoLuna(bar, lado, { margen, fondo: fondo ? bar.theme.colores.noche.bg : undefined });
 }

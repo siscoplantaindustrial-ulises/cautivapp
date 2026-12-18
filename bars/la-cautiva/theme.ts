@@ -68,12 +68,16 @@ export const theme = {
       "info-tarjeta": "#15396A",
     },
   },
-  // Provisional free-license photos, added under public/bars/la-cautiva/fotos/ (credits in CREDITOS.md).
+  // The bar's own photos are under public/bars/la-cautiva/fotos/ (credits in CREDITOS.md). bodegon and parrilla stay provisional.
   fotos: {
     portada: "/bars/la-cautiva/fotos/portada-logo.jpg",
     carta: "/bars/la-cautiva/fotos/carta.jpg",
+    mesa: "/bars/la-cautiva/fotos/mesa.jpg",
+    reservas: "/bars/la-cautiva/fotos/reservas.jpg",
+    takeAway: "/bars/la-cautiva/fotos/take-away.jpg",
     bodegon: "/bars/la-cautiva/fotos/bodegon.jpg",
     parrilla: "/bars/la-cautiva/fotos/parrilla.jpg",
   },
+  icono: "/bars/la-cautiva/icono-luna.png",
   // Default until the tenant configuration exists (ADR-005).
 } satisfies BarTheme;

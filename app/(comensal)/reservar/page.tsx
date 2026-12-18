@@ -13,7 +13,7 @@ export default function ReservarPage() {
   const { bar, copy, theme } = currentBar();
   return (
     <>
-      <Portada foto={theme.fotos.bodegon} titulo={copy.reservas.titulo} subtitulo={copy.reservas.subtitulo} nivel={1}>
+      <Portada foto={theme.fotos.reservas} titulo={copy.reservas.titulo} subtitulo={copy.reservas.subtitulo} nivel={1}>
         <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-20" />
       </Portada>
       <Reservar t={copy.reservas} zona={bar.zonaHoraria} />

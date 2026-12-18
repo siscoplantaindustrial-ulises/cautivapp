@@ -10,5 +10,5 @@ export function generateMetadata(): Metadata {
 
 export default function MesaPage() {
   const { copy, theme } = currentBar();
-  return <MiMesa titulo={item().label} vacio={copy.comensal.vacio.mesa} foto={theme.fotos.bodegon} erroresApi={copy.erroresApi} />;
+  return <MiMesa titulo={item().label} vacio={copy.comensal.vacio.mesa} foto={theme.fotos.mesa} erroresApi={copy.erroresApi} />;
 }
