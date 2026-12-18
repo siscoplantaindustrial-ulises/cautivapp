@@ -1,6 +1,6 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
+import { esCategoriaConFoto, FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
 
 type Textos = typeof textosVentaRapida;
 type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
@@ -89,20 +89,40 @@ function Tarjeta({
   onAgregar: Agregar;
   t: Pick<Textos, "grilla">;
 }) {
+  const vertical = !p.atajo && esCategoriaConFoto(p.categoria);
   return (
     <li
-      className={`relative rounded-xl border border-rule border-l-[6px] bg-surface shadow-sm ${TONOS[p.tono % TONOS.length]} ${
+      className={`relative rounded-xl border border-rule bg-surface shadow-sm ${vertical ? "overflow-hidden" : `border-l-[6px] ${TONOS[p.tono % TONOS.length]}`} ${
         cantidad > 0 ? "ring-2 ring-accion shadow-md" : ""
       } ${p.disponible ? "" : "border-dashed"}`}
     >
       <button
         type="button"
         onClick={() => onAgregar({ _id: p._id, nombre: p.nombre, precio: p.precio, ...(p.atajo ? { atajo: true as const } : {}) })}
-        className="flex min-h-28 w-full touch-manipulation flex-col gap-0.5 rounded-xl p-3 text-left transition-transform active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+        className={`flex w-full touch-manipulation flex-col text-left transition-transform active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+          vertical ? "h-full" : "min-h-28 gap-0.5 rounded-xl p-3"
+        }`}
       >
-        <span className="rotulo">{p.categoria}</span>
-        <span className="line-clamp-3 flex-1 leading-tight font-semibold">{p.nombre}</span>
-        <span className="text-lg font-extrabold tabular-nums">{formatearPesos(p.precio)}</span>
+        {vertical ? (
+          <>
+            <span className="grid aspect-[3/4] w-full place-items-center bg-on-seleccion/10 px-2.5 pt-2.5">
+              {p.fotoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Convex Storage, sin dominio fijo para next/image
+                <img src={p.fotoUrl} alt="" className="size-full object-contain" loading="lazy" />
+              )}
+            </span>
+            <span className="flex flex-1 flex-col gap-1 p-3">
+              <span className="line-clamp-2 min-h-[2.3em] leading-tight font-semibold">{p.nombre}</span>
+              <span className="mt-auto text-lg font-extrabold tabular-nums">{formatearPesos(p.precio)}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="rotulo">{p.categoria}</span>
+            <span className="line-clamp-3 flex-1 leading-tight font-semibold">{p.nombre}</span>
+            <span className="text-lg font-extrabold tabular-nums">{formatearPesos(p.precio)}</span>
+          </>
+        )}
         {!p.disponible && (
           <span className="text-sm font-semibold text-danger">
             {t.grilla.agotado}

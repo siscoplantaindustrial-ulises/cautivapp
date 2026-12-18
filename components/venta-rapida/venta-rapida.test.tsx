@@ -102,6 +102,37 @@ describe("S1 S2: grilla de la carta", () => {
   it("sin productos avisa", () => {
     expect(renderToStaticMarkup(grilla({ carta: [] }))).toContain(t.grilla.sinProductos);
   });
+
+  describe("cervezas: tarjeta vertical con la foto de la carta", () => {
+    const conFoto = { ...prod("m", "Cerveza Miller 1LT", 1100000), fotoUrl: "https://ejemplo.test/miller.jpg" };
+    const sinFoto = prod("h", "Cerveza Amstel", 700000);
+    const cartaCervezas = [...carta, { categoryId: "c3", nombre: "Cervezas", productos: [conFoto, sinFoto] }];
+    const cervezas = (extra: Partial<Parameters<typeof GrillaCarta>[0]> = {}) => grilla({ carta: cartaCervezas, categoriaId: "c3", ...extra });
+
+    it("muestra la foto, el nombre y el precio, sin la etiqueta de categoría", () => {
+      const h = renderToStaticMarkup(cervezas());
+      expect(h).toContain('src="https://ejemplo.test/miller.jpg"');
+      expect(h).toContain("Cerveza Miller 1LT");
+      expect(h).toContain("$ 11.000");
+      expect(h).not.toContain("rotulo");
+    });
+    it("un producto sin foto sigue mostrando nombre y precio, sin imagen", () => {
+      const h = renderToStaticMarkup(cervezas({ carta: [{ categoryId: "c3", nombre: "Cervezas", productos: [sinFoto] }] }));
+      expect(h).toContain("Cerveza Amstel");
+      expect(h).toContain("$ 7.000");
+      expect(h).not.toContain("<img");
+    });
+    it("tocar la tarjeta sigue sumando el producto", () => {
+      const onAgregar = vi.fn();
+      (boton(expandir(cervezas({ onAgregar })), "Cerveza Miller").props.onClick as () => void)();
+      expect(onAgregar).toHaveBeenCalledWith(expect.objectContaining({ _id: "m" }));
+    });
+    it("las demás categorías conservan la tarjeta de texto con su etiqueta", () => {
+      const h = renderToStaticMarkup(grilla({ carta: cartaCervezas, categoriaId: "c1" }));
+      expect(h).toContain("rotulo");
+      expect(h).not.toContain("<img");
+    });
+  });
 });
 
 describe("S3 S7: ticket en vivo", () => {
