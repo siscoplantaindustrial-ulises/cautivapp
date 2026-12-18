@@ -3,13 +3,13 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
-import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
+import { categoriasVentaRapida, textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatearHora } from "@/lib/listos/hora";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { anuncioSuma, cantidadesPorProducto, rellenar, textoItems } from "@/lib/venta-rapida/resumen";
+import { anuncioSuma, cantidadesPorProducto, rellenar, soloCategorias, textoItems } from "@/lib/venta-rapida/resumen";
 import { cerrarYMostrar } from "@/lib/venta-rapida/listado";
 import { type Cierre, vistaPantalla } from "@/lib/venta-rapida/vista";
 import { DetalleTurno } from "./detalle-turno";
@@ -69,6 +69,7 @@ export function PantallaVentaRapida({
   };
 
   const vista = vistaPantalla({ cierre, turno, carta });
+  const cartaVisible = carta ? soloCategorias(carta, categoriasVentaRapida) : [];
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
@@ -105,13 +106,13 @@ export function PantallaVentaRapida({
         <>
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <GrillaCarta
-              carta={carta}
+              carta={cartaVisible}
               atajos={atajos.filter((a) => a.activo)}
               cantidades={cantidadesPorProducto(turno.lineas)}
               categoriaId={categoriaId}
               onCategoria={(id) => {
                 setCategoriaId(id);
-                setAnuncio(rellenar(t.anuncios.categoria, { nombre: carta.find((c) => c.categoryId === id)?.nombre ?? t.filtros.todo }));
+                setAnuncio(rellenar(t.anuncios.categoria, { nombre: cartaVisible.find((c) => c.categoryId === id)?.nombre ?? t.filtros.todo }));
               }}
               onAgregar={sumar}
               t={t}

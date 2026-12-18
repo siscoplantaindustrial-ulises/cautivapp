@@ -38,6 +38,19 @@ export function tarjetasAtajos(atajos: readonly { _id: string; nombre: string; p
   return atajos.map((a) => ({ _id: a._id, nombre: a.nombre, precio: a.precio, fotoUrl: null, disponible: true, categoria, tono: 0, atajo: true }));
 }
 
+const normalizar = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+/** Deja solo las categorías permitidas (sin distinguir mayúsculas ni tildes), conservando el orden de la carta. */
+export function soloCategorias(carta: readonly CategoriaCarta[], nombres: readonly string[]): CategoriaCarta[] {
+  const permitidas = new Set(nombres.map(normalizar));
+  return carta.filter((c) => permitidas.has(normalizar(c.nombre)));
+}
+
 /** Productos a mostrar: los de la categoría elegida o, sin elegir (`null`), toda la carta en orden. */
 export function productosVisibles(carta: readonly CategoriaCarta[], categoryId: string | null): TarjetaProducto[] {
   return carta.flatMap((c, tono) =>

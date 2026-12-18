@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
-import { anuncioSuma, cantidadesPorProducto, productosVisibles, rellenar, textoItems } from "./resumen";
+import { anuncioSuma, cantidadesPorProducto, productosVisibles, rellenar, soloCategorias, textoItems } from "./resumen";
 
 const p = (id: string, nombre: string, precio: number, disponible = true) => ({ _id: id, nombre, precio, fotoUrl: null, disponible });
 const carta = [
@@ -24,6 +24,11 @@ describe("resumen de venta rápida", () => {
   it("con categoría elegida solo muestra esa", () => {
     expect(productosVisibles(carta, "c2").map((x) => x._id)).toEqual(["c"]);
     expect(productosVisibles(carta, "no-existe")).toEqual([]);
+  });
+  it("deja solo las categorías permitidas, sin distinguir tildes ni mayúsculas, en el orden de la carta", () => {
+    expect(soloCategorias(carta, ["bebidás"]).map((c) => c.categoryId)).toEqual(["c2"]);
+    expect(soloCategorias(carta, ["Bebidas", "Cafetería"]).map((c) => c.categoryId)).toEqual(["c1", "c2"]);
+    expect(soloCategorias(carta, [])).toEqual([]);
   });
   it("cuenta unidades por producto", () => {
     expect(cantidadesPorProducto([{ productId: "a", cantidad: 2 }, { productId: "c", cantidad: 1 }])).toEqual({ a: 2, c: 1 });
