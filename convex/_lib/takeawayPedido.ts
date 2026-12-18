@@ -17,6 +17,7 @@ export const LIMITE_SIN_PAGAR = 2;
 export const MENSAJES_PEDIDO_TAKE_AWAY = {
   nombre: `Ingresá un nombre de ${NOMBRE_MIN} a ${NOMBRE_MAX} caracteres.`,
   telefono: "Ingresá un teléfono argentino válido, con código de área.",
+  redSocial: `Ingresá un usuario de Instagram o Facebook sin espacios, de hasta 100 caracteres.`,
   limite: `Ya hay ${LIMITE_SIN_PAGAR} pedidos sin pagar abiertos con este teléfono. Retiralos o esperá a que se cierren para pedir otro.`,
   yaCancelado: "Este pedido ya está cancelado.",
   noCancelable: "El bar ya aceptó tu pedido. Para cancelarlo, comunicate con el bar.",
@@ -68,6 +69,18 @@ export function normalizarTelefono(telefono: string): string | null {
   return /^[1-3]\d{9}$/.test(d) ? `+54${d}` : null;
 }
 
+export const RED_SOCIAL_MAX = 100;
+
+/**
+ * The optional Instagram or Facebook user (or profile link), trimmed. Empty → `undefined`
+ * (not given); longer than 100 characters or with spaces inside → `null` (invalid).
+ */
+export function normalizarRedSocial(redSocial: string | undefined): string | null | undefined {
+  const limpio = redSocial?.trim() ?? "";
+  if (limpio === "") return undefined;
+  return [...limpio].length <= RED_SOCIAL_MAX && !/\s/.test(limpio) ? limpio : null;
+}
+
 /** How long an identical order from the same phone counts as a double tap (C2). */
 const REPETIDO_MS = 30_000;
 
@@ -86,12 +99,15 @@ function firmaDeItems(items: ReadonlyArray<{ productId?: unknown; variantes: Rea
 export async function pedidoRepetido(
   ctx: { db: DatabaseReader },
   now: number,
-  nuevo: { telefono: string; pago: "al_retirar" | "online"; loAntesPosible: boolean; retiroEn: number; items: Parameters<typeof firmaDeItems>[0] },
+  nuevo: { telefono: string | undefined; pago: "al_retirar" | "online"; loAntesPosible: boolean; retiroEn: number; items: Parameters<typeof firmaDeItems>[0] },
 ) {
+  // Without a phone there is nothing to match the order on.
+  if (nuevo.telefono === undefined) return null;
+  const telefono = nuevo.telefono;
   const firma = firmaDeItems(nuevo.items);
   const orders = await ctx.db
     .query("orders")
-    .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", nuevo.telefono))
+    .withIndex("by_takeaway_telefono", (q) => q.eq("takeAway.telefono", telefono))
     .collect();
   for (const o of orders) {
     const t = o.takeAway;

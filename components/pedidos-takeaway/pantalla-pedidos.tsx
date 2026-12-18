@@ -248,9 +248,19 @@ function TarjetaPedido({
         <p className="cartel text-xl">{pedido.nombre}</p>
         <p className="text-sm text-text-muted">{ahora === null ? "" : tiempoTranscurrido(pedido.creadoEn, ahora)}</p>
       </div>
-      <a href={`tel:${pedido.telefono}`} className="font-semibold underline">
-        {pedido.telefono}
-      </a>
+      {pedido.telefono !== null && (
+        <a href={`tel:${pedido.telefono}`} className="font-semibold underline">
+          {pedido.telefono}
+        </a>
+      )}
+      {pedido.redSocial !== null && (
+        <p>
+          <span className="font-semibold">Instagram / Facebook:</span> {pedido.redSocial}
+        </p>
+      )}
+      {pedido.telefono === null && pedido.redSocial === null && (
+        <p className="text-sm text-text-muted">Sin datos de contacto.</p>
+      )}
       <p>
         <span className="font-semibold">Retiro:</span> {etiquetaRetiro(pedido, zonaHoraria)}
       </p>
