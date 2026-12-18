@@ -45,6 +45,11 @@ const normalizar = (s: string) =>
     .trim()
     .toLowerCase();
 
+/** Las cervezas se muestran en tarjeta vertical con la foto de la carta (sin distinguir mayúsculas ni tildes). */
+export function esCategoriaConFoto(nombre: string): boolean {
+  return normalizar(nombre) === "cervezas";
+}
+
 /** Deja solo las categorías permitidas (sin distinguir mayúsculas ni tildes), conservando el orden de la carta. */
 export function soloCategorias(carta: readonly CategoriaCarta[], nombres: readonly string[]): CategoriaCarta[] {
   const permitidas = new Set(nombres.map(normalizar));
