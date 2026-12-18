@@ -31,7 +31,7 @@ Branch `feature/eliminar-entidades` (from `feature/llamador-fisico-e2e` 990f756)
 - T2 [S1-S3, S5, S6 carta] Products and categories: eliminar soft/hard + filtering in every reader + tests; UI in `productos.tsx`/`categorias.tsx` (no more "only deactivate" dead end); docs — route: gentle-ai-worker — Risk: item 1, item 3 — done — commit: 2627137
 - T3 [S1-S3, S5, S6 atajos] Venta rápida atajos: eliminar + filtering + tests + UI in `gestion-atajos.tsx`; docs — route: gentle-ai-worker — Risk: item 1 — done — commit: bd7689d
 - T4 [S1-S6] Independent verify of T1-T3 — route: gentle-ai-verify — done — PASS S1-S3, S5, S6 (3 low findings: comandas.mesa/remotos read a deleted table by id; no sell path)
-- T5 [S4] Merge into `staging` and push — route: parent — pending
+- T5 [S4] Merge into `staging` and push — route: parent — done — merge 890e4bd, CI run 49781054559 green
 
 ## Log
 

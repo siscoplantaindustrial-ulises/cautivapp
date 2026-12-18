@@ -17,7 +17,7 @@ export default function TakeAwayPage() {
   return (
     <>
       <Portada
-        foto={theme.fotos.parrilla}
+        foto={theme.fotos.takeAway}
         titulo={item().label}
         subtitulo="Pedí para retirar en el local. Si estás sentado en el bar, pedile al mozo."
         nivel={1}

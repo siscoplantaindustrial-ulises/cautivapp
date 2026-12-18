@@ -165,7 +165,7 @@ export function BarraInferior({
                     <Link
                       href={item.href}
                       aria-current={activo ? "page" : undefined}
-                      className={`${base} hover:bg-surface/60 hover:text-text ${activo ? "bg-seleccion text-on-seleccion ring-2 ring-on-seleccion [&>svg]:text-on-seleccion" : ""}`}
+                      className={`${base} hover:bg-surface/60 hover:text-text ${activo ? "bg-seleccion text-on-seleccion! ring-2 ring-on-seleccion hover:text-on-seleccion! [&>svg]:text-on-seleccion" : ""}`}
                     >
                       {contenido}
                     </Link>

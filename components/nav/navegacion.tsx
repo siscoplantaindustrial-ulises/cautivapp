@@ -20,13 +20,13 @@ const estilos: Record<Variante, { lista: string; item: string; activo: string }>
   pestanas: {
     lista: "flex gap-2 overflow-x-auto py-2",
     item: "flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-rule px-4 font-semibold text-text-muted [&>svg]:size-5",
-    activo: "border-on-seleccion bg-seleccion text-on-seleccion shadow-sm hover:text-on-seleccion",
+    activo: "border-on-seleccion bg-seleccion text-on-seleccion! shadow-sm hover:text-on-seleccion!",
   },
   // Owner panel sidebar (barra): icon + label, the selected item filled with an outline.
   lateral: {
     lista: "flex gap-1 overflow-x-auto md:flex-col md:overflow-visible",
     item: "flex min-h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-[0.95rem] whitespace-nowrap font-medium text-text-muted hover:bg-surface/60 [&>svg]:size-5 [&>svg]:shrink-0",
-    activo: "bg-seleccion text-on-seleccion shadow-sm ring-2 ring-on-seleccion [&>svg]:text-on-seleccion",
+    activo: "bg-seleccion text-on-seleccion! shadow-sm ring-2 ring-on-seleccion hover:text-on-seleccion! [&>svg]:text-on-seleccion",
   },
 };
 

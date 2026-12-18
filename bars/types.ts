@@ -55,13 +55,15 @@ export interface BarIdentity {
 }
 
 /** Ambience photo slots (rediseno-ui S11). Public paths; the files may be missing, nothing breaks without them. */
-export type FotoAmbiente = "portada" | "carta" | "bodegon" | "parrilla";
+export type FotoAmbiente = "portada" | "carta" | "mesa" | "reservas" | "takeAway" | "bodegon" | "parrilla";
 
 export interface BarTheme {
   /** Fixed climas (rediseno-ui S4): día is the page default; noche paints the Portada photo band. */
   colores: Record<Clima, Paleta>;
   /** Ambience photos as public paths (`/bars/<bar>/fotos/<slot>.jpg`). */
   fotos: Record<FotoAmbiente, string>;
+  /** Transparent moon-style mark (PNG, square, tight crop). `app/icon.tsx` and `app/apple-icon.tsx` paint it on the night background. */
+  icono: string;
 }
 
 export type Icono =
