@@ -5,9 +5,6 @@ import { esCategoriaConFoto, FILTRO_ATAJOS, productosVisibles, rellenar, tarjeta
 type Textos = typeof textosVentaRapida;
 type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
 
-/** Un borde de color por categoría (artboard 03): solo colores semánticos. */
-const TONOS = ["border-l-ornament", "border-l-info", "border-l-accent", "border-l-primary"] as const;
-
 const chip =
   "inline-flex min-h-11 items-center rounded-full border border-rule px-4 font-semibold text-text-muted transition hover:border-ornament aria-pressed:border-on-seleccion aria-pressed:bg-seleccion aria-pressed:text-on-seleccion";
 
@@ -92,7 +89,7 @@ function Tarjeta({
   const vertical = !p.atajo && esCategoriaConFoto(p.categoria);
   return (
     <li
-      className={`relative rounded-xl border border-rule bg-surface shadow-sm ${vertical ? "overflow-hidden" : `border-l-[6px] ${TONOS[p.tono % TONOS.length]}`} ${
+      className={`relative rounded-xl border border-l-[6px] border-rule border-l-info bg-surface shadow-sm ${vertical ? "overflow-hidden" : ""} ${
         cantidad > 0 ? "ring-2 ring-accion shadow-md" : ""
       } ${p.disponible ? "" : "border-dashed"}`}
     >

@@ -102,6 +102,11 @@ describe("S1 S2: grilla de la carta", () => {
   it("sin productos avisa", () => {
     expect(renderToStaticMarkup(grilla({ carta: [] }))).toContain(t.grilla.sinProductos);
   });
+  it("todas las tarjetas llevan el mismo borde izquierdo, sea cual sea la categoría", () => {
+    const h = renderToStaticMarkup(grilla());
+    expect(h.match(/border-l-info/g)).toHaveLength(3);
+    for (const otro of ["border-l-ornament", "border-l-accent", "border-l-primary"]) expect(h).not.toContain(otro);
+  });
 
   describe("cervezas: tarjeta vertical con la foto de la carta", () => {
     const conFoto = { ...prod("m", "Cerveza Miller 1LT", 1100000), fotoUrl: "https://ejemplo.test/miller.jpg" };
