@@ -1,3 +1,6 @@
+/** Categorías de la carta que se ofrecen en la venta rápida (en el orden de la carta). El resto no aparece como filtro ni en la grilla. */
+export const categoriasVentaRapida = ["Empanadas", "El toque Dulce", "Cervezas", "Bebida sin alcohol", "Vinos", "Tragos"] as const;
+
 /** venta-rapida T3-T4: textos de `/panel/venta-rapida` (S1-S5, S7-S9) y de su historial. */
 export const textosVentaRapida = {
   titulo: "Venta rápida",
