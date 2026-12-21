@@ -71,11 +71,12 @@ export function MarcoStaff({
   return (
     <>
       {nav && (
-        <div className="border-b border-ornament/50 px-2">
+        // On a computer the tabs share the header row (`h-16` in StaffShell) instead of taking a second one.
+        <div className="border-b border-ornament/50 px-2 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-0 lg:flex lg:h-16 lg:items-center lg:justify-center lg:border-0 lg:[&_a]:pointer-events-auto">
           <Navegacion items={nav} variante="pestanas" etiqueta={titulo} />
         </div>
       )}
-      <main className={`flex flex-1 flex-col gap-6 p-4 ${titulosDePagina}`}>{children}</main>
+      <main className={`mx-auto flex w-full max-w-[120rem] flex-1 flex-col gap-6 p-4 lg:px-8 lg:pb-8 ${titulosDePagina}`}>{children}</main>
     </>
   );
 }

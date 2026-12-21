@@ -106,7 +106,7 @@ Ley 25.326. Datos mínimos por operación (take away: nombre y teléfono; cuenta
 
 | Falla | Qué pasa |
 | --- | --- |
-| Internet del bar | Indicador visible de "sin conexión" en mozo, cocina y panel. Procedimiento en papel. Al volver: conciliación manual asistida que detecta pedidos y pagos ya cargados. |
+| Internet del bar | Indicador visible de "sin conexión" en mozo, cocina y panel. El mozo sigue abriendo mesas y tomando comandas en el celular; salen solas al volver, sin duplicarse (ADR-015). La cocina no recibe nada hasta entonces: lo urgente se avisa de palabra. Los cobros se anotan en papel y se registran al volver. |
 | Mercado Pago | Se ofrece pago en efectivo o transferencia registrada por el personal. Los pagos en curso se reconsultan al volver. |
 | Resend o push | El pago y el pedido siguen; los avisos se reintentan. |
 | Convex o Netlify | El salón pasa a papel. Se monitorea y se alerta. |

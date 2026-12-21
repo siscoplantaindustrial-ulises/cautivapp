@@ -6,7 +6,7 @@ import type { BarCopy } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { ETIQUETAS, SECTOR_OBLIGATORIO_MSG, type Etiqueta } from "@/convex/_lib/carta";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { accionesDeFila, botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { centavosATexto, formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 import { etiquetaDisponibilidad } from "@/lib/carta/disponibilidad";
@@ -184,7 +184,7 @@ function FilaProducto({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className={accionesDeFila}>
         {puedeDisponibilidad && (
           <>
             <button

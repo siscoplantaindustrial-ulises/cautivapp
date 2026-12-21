@@ -36,6 +36,20 @@ async function gruposDe(ctx: QueryCtx, productId: Id<"products">) {
   );
 }
 
+/** A product's groups with their active options, as the diner and the waiter choose them. */
+export async function gruposParaElegir(ctx: QueryCtx, productId: Id<"products">) {
+  return (await gruposDe(ctx, productId)).map(({ group, opciones }) => ({
+    _id: group._id,
+    nombre: group.nombre,
+    obligatorio: group.obligatorio,
+    minimo: group.minimo,
+    maximo: group.maximo,
+    opciones: opciones
+      .filter((o) => o.activa)
+      .map((o) => ({ _id: o._id, nombre: o.nombre, precioAdicional: o.precioAdicional })),
+  }));
+}
+
 async function tarjeta(ctx: QueryCtx, p: Doc<"products">, now: number) {
   const tieneVariantes =
     (await ctx.db
@@ -91,19 +105,9 @@ export const plato = publicQuery({
     if (productId === null) return null;
     const product = await productoPublico(ctx, productId);
     if (product === null) return null;
-    const grupos = await gruposDe(ctx, productId);
     return {
       ...(await tarjeta(ctx, product, Date.now())),
-      grupos: grupos.map(({ group, opciones }) => ({
-        _id: group._id,
-        nombre: group.nombre,
-        obligatorio: group.obligatorio,
-        minimo: group.minimo,
-        maximo: group.maximo,
-        opciones: opciones
-          .filter((o) => o.activa)
-          .map((o) => ({ _id: o._id, nombre: o.nombre, precioAdicional: o.precioAdicional })),
-      })),
+      grupos: await gruposParaElegir(ctx, productId),
     };
   },
 });

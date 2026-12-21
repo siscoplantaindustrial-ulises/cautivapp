@@ -95,7 +95,7 @@ export function ANombreDe({
           </div>
         </div>
       )}
-      <p className="text-sm text-text-muted">{t.cargar.aNombreDeAyuda}</p>
+      {destino !== null && <p className="text-sm text-text-muted">{t.cargar.aNombreDeAyuda}</p>}
     </section>
   );
 }

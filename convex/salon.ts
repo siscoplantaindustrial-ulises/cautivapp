@@ -109,6 +109,7 @@ export const mesas = authQuery({
             : {
                 _id: s._id,
                 comensales: s.comensales,
+                referencia: s.referencia ?? null,
                 abiertaEn: s.abiertaEn,
                 dispositivos: (await accesosDe(ctx.db, s._id)).filter((a) => a.estado === "activo").length,
                 pendientes: (await pendientesDe(ctx.db, s._id, ahora)).length,

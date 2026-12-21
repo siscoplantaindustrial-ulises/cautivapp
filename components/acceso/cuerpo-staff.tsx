@@ -10,6 +10,10 @@ import { MarcoStaff } from "@/components/staff-marco";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { filtrarNav, puedeEntrar } from "@/lib/acceso/nav";
+import { EnvioDeCola } from "@/components/sin-conexion/envio-de-cola";
+import { useAccesoLocal, useRecordarAcceso } from "@/components/sin-conexion/use-acceso-local";
+import { VueltaRapida } from "@/components/sin-conexion/vuelta-rapida";
+import type { AccesoGuardado } from "@/lib/sin-conexion/acceso";
 import { AccesoProvider } from "./contexto";
 import { SinAcceso } from "./sin-acceso";
 import { asegurarUsuario, type DatosPropios } from "./sesion";
@@ -31,6 +35,8 @@ interface Props {
   textosMas?: BarCopy["panel"]["mas"];
   /** Etiqueta accesible de los contadores del panel, con `{n}`. */
   paraRevisar?: string;
+  /** modo-offline: the entry opens without connection for whoever was using it on this device (mozo). */
+  sinRed?: boolean;
   children: ReactNode;
 }
 
@@ -99,6 +105,18 @@ function ConSesion(props: Props) {
     </main>
   );
 
+  const listo = isAuthenticated && asegurado !== null && asegurado.userId === userId ? asegurado : null;
+  const activa = listo !== null && "datos" in listo && listo.datos.estado === "activa";
+  // modo-offline: without connection there is nobody to confirm the session; the last one on this device keeps working.
+  const local = useAccesoLocal(props.sinRed === true, listo !== null);
+  if (activa || local !== null) {
+    return (
+      <LimiteSinAcceso key={activa ? userId : local!.userId} fallback={sinAcceso}>
+        <ConMe {...props} userId={activa ? userId! : null} local={local} verificando={verificando} sinAcceso={sinAcceso} />
+      </LimiteSinAcceso>
+    );
+  }
+
   if (isLoading) return verificando;
   if (!isAuthenticated) {
     return (
@@ -111,7 +129,6 @@ function ConSesion(props: Props) {
       </main>
     );
   }
-  const listo = asegurado && asegurado.userId === userId ? asegurado : null;
   if (!listo) return verificando;
   if ("error" in listo) {
     return (
@@ -123,13 +140,7 @@ function ConSesion(props: Props) {
       </main>
     );
   }
-  if (listo.datos.estado !== "activa") return sinAcceso;
-
-  return (
-    <LimiteSinAcceso key={userId} fallback={sinAcceso}>
-      <ConMe {...props} verificando={verificando} sinAcceso={sinAcceso} />
-    </LimiteSinAcceso>
-  );
+  return sinAcceso;
 }
 
 /** `users:me` falla para quien ya no es miembro activo (p. ej. lo desactivaron con la sesión abierta). */
@@ -142,15 +153,29 @@ function ConMe({
   salir,
   textosMas,
   paraRevisar = "{n}",
+  sinRed = false,
+  erroresApi,
   children,
+  userId,
+  local,
   verificando,
   sinAcceso,
-}: Props & { verificando: ReactNode; sinAcceso: ReactNode }) {
-  const me = useQuery(api.users.me);
+}: Props & { /** Null while the session is not confirmed. */ userId: string | null; local: AccesoGuardado | null; verificando: ReactNode; sinAcceso: ReactNode }) {
+  const confirmado = useQuery(api.users.me, userId === null ? "skip" : {});
+  useRecordarAcceso(
+    sinRed && userId !== null && confirmado !== undefined
+      ? { userId, nombre: confirmado.nombre, email: confirmado.email, rolNombre: confirmado.rolNombre, permisos: [...confirmado.permisos] }
+      : null,
+  );
+  // The copy also covers the instant between the session being confirmed and its data arriving: the screen never blinks.
+  const [previo] = useState(local);
+  const me = confirmado ?? local ?? previo ?? undefined;
   if (me === undefined) return verificando;
   if (!puedeEntrar(me.permisos, { requiere, nav })) return sinAcceso;
   return (
     <AccesoProvider valor={{ nombre: me.nombre, email: me.email, rolNombre: me.rolNombre, permisos: me.permisos }}>
+      <EnvioDeCola mensajes={erroresApi} />
+      <VueltaRapida />
       <ConContadores activo={lateral} plantilla={paraRevisar}>
         <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir} textosMas={textosMas}>
           {children}

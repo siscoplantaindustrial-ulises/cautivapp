@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorSector, esSaldoPendiente, hace, mesasConPedidos, tiempoAbierta, MENSAJE_SALDO_PENDIENTE } from "./mesas";
+import { agruparPorSector, esSaldoPendiente, filtrarMesas, FILTROS_MESAS, hace, mesasConPedidos, tiempoAbierta, MENSAJE_SALDO_PENDIENTE } from "./mesas";
 
 const mesa = (numero: number, sector: string | null) => ({ _id: `m${numero}`, numero, sector, sesion: null });
 
@@ -15,6 +15,25 @@ describe("agruparPorSector", () => {
   it("sin mesas sin sector no hay grupo extra y sin mesas no hay grupos", () => {
     expect(agruparPorSector([mesa(1, "A")], "x").map((g) => g.nombre)).toEqual(["A"]);
     expect(agruparPorSector([], "x")).toEqual([]);
+  });
+});
+
+describe("filtrarMesas", () => {
+  const con = (numero: number, sesion: { pendientes: number; listos: number; llamadosMotivos: unknown[] } | null) => ({ numero, sesion });
+  const mesas = [
+    con(1, null),
+    con(2, { pendientes: 0, listos: 0, llamadosMotivos: [] }),
+    con(3, { pendientes: 1, listos: 0, llamadosMotivos: [] }),
+    con(4, { pendientes: 0, listos: 2, llamadosMotivos: [] }),
+    con(5, { pendientes: 0, listos: 0, llamadosMotivos: [{}] }),
+  ];
+  it("cada filtro deja las mesas que le tocan, en el mismo orden", () => {
+    expect(Object.fromEntries(FILTROS_MESAS.map((f) => [f, filtrarMesas(mesas, f).map((m) => m.numero)]))).toEqual({
+      todas: [1, 2, 3, 4, 5],
+      avisos: [3, 4, 5],
+      ocupadas: [2, 3, 4, 5],
+      libres: [1],
+    });
   });
 });
 

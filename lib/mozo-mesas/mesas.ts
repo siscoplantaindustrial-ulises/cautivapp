@@ -41,6 +41,24 @@ export function agruparPorSector<T extends ConPedidos & { sector: string | null 
   return grupos;
 }
 
+/** Filtros del tablero de mesas (computadora). `avisos`: hay algo para hacer en la mesa. */
+export const FILTROS_MESAS = ["todas", "avisos", "ocupadas", "libres"] as const;
+export type FiltroMesas = (typeof FILTROS_MESAS)[number];
+
+type Filtrable = { sesion: { pendientes: number; listos: number; llamadosMotivos: readonly unknown[] } | null };
+
+/** La mesa pide atención: alguien quiere entrar, hay pedidos listos o un llamado sin atender. */
+export const tieneAvisos = ({ sesion: s }: Filtrable): boolean => s !== null && (s.pendientes > 0 || s.listos > 0 || s.llamadosMotivos.length > 0);
+
+const PASA: Record<FiltroMesas, (m: Filtrable) => boolean> = {
+  todas: () => true,
+  avisos: tieneAvisos,
+  ocupadas: (m) => m.sesion !== null,
+  libres: (m) => m.sesion === null,
+};
+
+export const filtrarMesas = <T extends Filtrable>(mesas: readonly T[], filtro: FiltroMesas): T[] => mesas.filter(PASA[filtro]);
+
 /** "menos de 1 min", "5 min", "1 h", "2 h 15 min". */
 export function tiempoAbierta(abiertaEn: number, ahora: number): string {
   const min = Math.max(0, Math.floor((ahora - abiertaEn) / 60_000));

@@ -516,6 +516,23 @@ describe("fixed defects cocina y barra", () => {
     expect(typeof (p as { mesa?: unknown }).mesa).toBe("number");
   });
 
+  it("two comandas of one table share the session in the queue; a take-away order has none", async () => {
+    const f = await setup();
+    const c = await cartaDePrueba(f);
+    const { id, sessionId, mesaId } = await pedidoDeMesa(f, c);
+    const otra = await f.as("mozo").mutation(enviarComanda, {
+      mesaId,
+      clave: "envio-qa-0002-abcdefgh",
+      items: [{ productId: c.flan, opciones: [], cantidad: 1 }],
+    });
+    const llevar = await mixto(f, c, "takeaway");
+    expect((await ver(f)).pedidos.map((p) => [p._id, (p as { sessionId?: unknown }).sessionId])).toEqual([
+      [id, sessionId],
+      [otra.id, sessionId],
+      [llevar, null],
+    ]);
+  });
+
   it("prepararPedido 'listo' on an order with pending items marks them listo too", async () => {
     const f = await setup();
     const c = await cartaDePrueba(f);

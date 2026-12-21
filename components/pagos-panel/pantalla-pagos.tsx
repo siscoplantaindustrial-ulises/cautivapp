@@ -63,7 +63,7 @@ export function PantallaPagos({ zonaHoraria, mensajes, recibo }: { zonaHoraria: 
               Ningún pago coincide con la búsqueda.
             </p>
           ) : (
-            <ul className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <ul className="grid min-w-0 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
               {visibles.map((p) => (
                 <TarjetaPago key={p._id} pago={p} zonaHoraria={zonaHoraria} mensajes={mensajes} recibo={recibo} />
               ))}

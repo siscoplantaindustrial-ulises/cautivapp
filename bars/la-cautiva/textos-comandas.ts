@@ -18,6 +18,12 @@ export const TEXTOS_COMANDAS = {
     hecho: (n: number) => (n === 1 ? "Ahora la mesa tiene 1 comensal." : `Ahora la mesa tiene ${n} comensales.`),
   },
   pestanas: { cargar: "Cargar pedido", items: "Ítems de la mesa" },
+  repetir: {
+    ronda: "Repetir la última ronda",
+    sumado: "Sumado a la comanda. Falta enviarlo a cocina.",
+    irAComanda: "Ver y enviar",
+    sinSumar: (nombres: string) => `No se sumó, está agotado o fuera de carta: ${nombres}.`,
+  },
   items: {
     vacio: "Todavía no hay ítems en esta mesa.",
     estados: {
@@ -34,10 +40,18 @@ export const TEXTOS_COMANDAS = {
     cancelar: "Cancelar",
     hechoEntregado: "Ítem entregado.",
     hechoAnulado: "Ítem anulado.",
+    otra: "Otra",
+    otraDe: (nombre: string) => `Sumar otra vez ${nombre} a la comanda`,
   },
   cargar: {
     buscar: "Buscar producto",
     buscarAyuda: "Escribí parte del nombre.",
+    categorias: "Filtrar por categoría",
+    todas: "Todo",
+    enComanda: (n: number) => `${n} en la comanda`,
+    frecuentes: "Lo que más cargás",
+    verComanda: "Ver",
+    verComandaEtiqueta: "Ver la comanda antes de enviarla",
     sinResultados: "No hay productos con ese nombre.",
     agotado: "Agotado",
     elegir: "Elegir",
@@ -67,9 +81,6 @@ export const TEXTOS_COMANDAS = {
     comandaVacia: "Tocá un producto para sumarlo.",
     enviar: (n: number) => `Enviar a cocina (${n})`,
     enviando: "Enviando…",
-    reintentar: "Reintentar envío",
-    sinConexion: "Sin conexión: el envío no está confirmado. Se reintenta solo con la misma clave; no lo cargues de nuevo.",
-    noConfirmado: "No pudimos confirmar el envío. Reintentá: no se duplica.",
     enviado: "Pedido enviado a cocina.",
   },
 } as const;

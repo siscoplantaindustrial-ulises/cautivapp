@@ -18,6 +18,7 @@ import {
   esDispositivo,
   esQrId,
   mesaPorQr,
+  normalizarReferencia,
   pendientesDe,
   sesionAbierta,
   sesionAuditable,
@@ -41,20 +42,44 @@ import { anularItemVivo } from "./orders";
  * `tables.open` accepts or rejects it. `solicitar` never throws on business outcomes.
  */
 
+/** The waiter's device generates it once per opening and reuses it on every retry (modo-offline). */
+const CLAVE_APERTURA = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** modo-offline: with `clave`, a retry of an opening already stored returns the same session. */
 export const abrir = authMutation({
-  args: { mesaId: v.id("tables"), comensales: v.number(), reservaId: v.optional(v.id("reservations")) },
+  args: {
+    mesaId: v.id("tables"),
+    comensales: v.number(),
+    referencia: v.optional(v.string()),
+    reservaId: v.optional(v.id("reservations")),
+    clave: v.optional(v.string()),
+  },
   permission: "tables.open",
   handler: async (ctx, args) => {
+    if (args.clave !== undefined) {
+      if (!CLAVE_APERTURA.test(args.clave)) throw accessError("INVALID_INPUT", MESAS_MSG.claveApertura);
+      const previa = await ctx.db
+        .query("tableSessions")
+        .withIndex("by_clave_apertura", (q) => q.eq("claveApertura", args.clave))
+        .first();
+      if (previa !== null) {
+        if (previa.tableId !== args.mesaId) throw accessError("CONFLICT", MESAS_MSG.claveAperturaUsada);
+        return { sessionId: previa._id };
+      }
+    }
     const mesa = viva(await ctx.db.get(args.mesaId));
     if (!mesa.activa) throw accessError("INVALID_INPUT", MESAS_MSG.inactiva);
     if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
       throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
     }
+    const referencia = normalizarReferencia(args.referencia);
     if ((await sesionAbierta(ctx.db, mesa._id)) !== null) throw accessError("CONFLICT", MESAS_MSG.yaAbierta);
     const sessionId = await ctx.db.insert("tableSessions", {
       tableId: mesa._id,
       estado: "abierta",
       comensales: args.comensales,
+      ...(referencia !== undefined ? { referencia } : {}),
+      ...(args.clave !== undefined ? { claveApertura: args.clave } : {}),
       abiertaPor: ctx.user._id,
       abiertaEn: Date.now(),
     });
@@ -101,6 +126,31 @@ export const cambiarComensales = authMutation({
       despues: sesionAuditable((await ctx.db.get(antes._id))!),
     });
     return { comensales: args.comensales };
+  },
+});
+
+/**
+ * The waiter sets, changes or clears the optional referencia of an open table (e.g. "Cordero", who asked
+ * for it). Same permission and audit as opening (`tables.open`, with the previous state in `antes`).
+ */
+export const cambiarReferencia = authMutation({
+  args: { mesaId: v.id("tables"), referencia: v.string() },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const mesa = viva(await ctx.db.get(args.mesaId));
+    const referencia = normalizarReferencia(args.referencia);
+    const antes = await sesionAbierta(ctx.db, mesa._id);
+    if (antes === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
+    // Patching a field with `undefined` removes it, which is how a cleared referencia is stored.
+    await ctx.db.patch(antes._id, { referencia });
+    await audit(ctx, {
+      accion: "tables.open",
+      entidad: "tableSessions",
+      id: antes._id,
+      antes: sesionAuditable(antes),
+      despues: sesionAuditable((await ctx.db.get(antes._id))!),
+    });
+    return { referencia: referencia ?? null };
   },
 });
 

@@ -39,7 +39,11 @@ export function Agenda({
   const reservas = agenda === undefined ? [] : ordenarPorHora(agenda.reservas);
 
   return (
-    <section className="flex flex-col gap-4" aria-label={t.pestanas.agenda}>
+    // On a computer: the day and how full it is on the left, its reservations on the right.
+    <section
+      className="flex flex-col gap-4 xl:grid xl:grid-cols-[24rem_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:items-start xl:gap-x-8 xl:[&>:nth-child(n+3)]:col-start-2 xl:[&>:nth-child(n+3)]:row-span-2 xl:[&>:nth-child(n+3)]:row-start-1"
+      aria-label={t.pestanas.agenda}
+    >
       <div className="grid grid-cols-[3rem_1fr_3rem] items-end gap-2 sm:grid-cols-[auto_1fr_auto_auto]">
         <button type="button" className={`${botonSecundario} px-0`} aria-label={t.agenda.anterior} onClick={() => onFecha(moverDia(fecha, -1))}>
           ‹
@@ -85,7 +89,7 @@ export function Agenda({
               {t.agenda.vacio}
             </p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3 2xl:grid 2xl:grid-cols-2">
               {reservas.map((r) => (
                 <FilaReserva key={r.id} r={r} ahora={ahora} t={t} mensajes={mensajes} />
               ))}

@@ -759,6 +759,7 @@ export const copy = {
       "bootstrap.owner": "Alta del primer Dueño",
       "customers.anonymize": "Anonimizó a un cliente",
       "users.delete": "Eliminó una cuenta",
+      "orderItems.charge": "Agregó un ítem comodín a una cuenta",
       "orderItems.void": "Anuló un ítem de un pedido",
       "orders.cancel": "Canceló un pedido",
       "orders.accept": "Aceptó un pedido take away",

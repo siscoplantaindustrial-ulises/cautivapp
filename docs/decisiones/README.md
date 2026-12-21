@@ -10,7 +10,7 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 | 002 | Stack | Aceptada (hosting reemplazado por ADR-014) |
 | 003 | Sesiones de mesa | Aceptada |
 | 004 | Pagos | Aceptada |
-| 005 | Decisiones técnicas del scaffold | Aceptada |
+| 005 | Decisiones técnicas del scaffold | Aceptada (service worker enmendado por ADR-015) |
 | 006 | Decisiones técnicas de tenancy | Reemplazada por ADR-008 |
 | 007 | Roles y acceso del personal | Aceptada |
 | 008 | Un bar por repo | Aceptada |
@@ -20,3 +20,4 @@ Cada ADR tiene: contexto, problema, alternativas, decisión, justificación y co
 | 012 | Reservas: cupo por franja, token y no presentada automática | Aceptada |
 | 013 | Promos: motor puro, sin acumulación, 2x1 por unidades | Aceptada |
 | 014 | Hosting en Netlify y cuentas de la empresa | Aceptada |
+| 015 | Modo sin conexión para el mozo | Aceptada |

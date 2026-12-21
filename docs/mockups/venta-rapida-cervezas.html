@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Venta rápida · Cervezas — antes y después</title>
+<style>
+  :root { --bg:#0A0A0A; --card:#DDB03F; --ink:#0A0A0A; --muted:#3D3A33; --rule:rgba(10,10,10,.22); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#161616; color:#EFE4D0; font-family:"Libre Baskerville", Georgia, serif; padding:24px; }
+  h1 { font-size:1.1rem; font-weight:400; margin:0 0 4px; }
+  p.nota { margin:0 0 20px; font-size:.8rem; color:#b9ad96; max-width:70ch; line-height:1.5; }
+  h2 { font-size:.75rem; letter-spacing:.14em; text-transform:uppercase; color:#DDB03F; margin:28px 0 10px; font-weight:700; }
+  .marco { background:var(--bg); border-radius:12px; padding:16px; }
+  ul { list-style:none; margin:0; padding:0; display:grid; gap:12px; }
+
+  /* ANTES: igual a la app hoy */
+  .antes ul { grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr)); }
+  .antes li { background:var(--card); color:var(--ink); border-radius:12px; border:1px solid var(--rule); min-height:7rem; padding:12px; display:flex; flex-direction:column; gap:2px; }
+  .rotulo { font-size:.75rem; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .antes .nombre { flex:1; font-weight:700; line-height:1.15; }
+
+  /* DESPUÉS: vertical, foto arriba, sin categoría */
+  .despues ul { grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr)); }
+  .despues li { background:var(--card); color:var(--ink); border-radius:12px; border:1px solid var(--rule); overflow:hidden; display:flex; flex-direction:column; position:relative; }
+  .despues .foto { aspect-ratio:3/4; background:rgba(10,10,10,.12); display:grid; place-items:center; padding:10px 10px 0; }
+  .despues .foto svg, .despues .foto img { width:100%; height:100%; object-fit:contain; display:block; }
+  .despues .cuerpo { padding:10px 12px 12px; display:flex; flex-direction:column; gap:4px; flex:1; }
+  .despues .nombre { font-weight:700; line-height:1.15; font-size:.95rem; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.3em; }
+  .precio { font-size:1.125rem; font-weight:800; font-variant-numeric:tabular-nums; margin-top:auto; }
+  .despues li.sel { outline:2px solid #fff; }
+  .badge { position:absolute; top:8px; right:8px; min-width:30px; height:30px; border-radius:99px; background:var(--ink); color:var(--card); display:grid; place-items:center; font-weight:800; padding:0 8px; }
+  .sin-foto { font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+</style>
+</head>
+<body>
+<h1>Venta rápida · categoría Cervezas</h1>
+<p class="nota">Maqueta estática. Las botellas y latas dibujadas son ilustraciones de relleno: en la app se reemplazan por la foto de cada producto en la carta (<code>fotoUrl</code>). Si un producto no tiene foto, se muestra el recuadro vacío con la inicial de la categoría.</p>
+
+<h2>Antes (hoy)</h2>
+<div class="marco antes"><ul id="antes"></ul></div>
+
+<h2>Después (propuesta)</h2>
+<div class="marco despues"><ul id="despues"></ul></div>
+
+<script>
+const productos = [
+  { n:"Cerveza Miller 1LT",         p:11000, t:"botella", c:"#2f6b3a" },
+  { n:"Cerveza Heineken 1lt",       p:12000, t:"botella", c:"#1f7a3a" },
+  { n:"Cerveza Imperial 1lt",       p:9000,  t:"botella", c:"#b4372c" },
+  { n:"Cerveza Amstel",             p:7000,  t:"botella", c:"#a82a2a" },
+  { n:"Cerveza Heineken Lata",      p:6000,  t:"lata",    c:"#1f7a3a" },
+  { n:"Cerveza Imperial Stout lata",p:6000,  t:"lata",    c:"#3a2a1c", sel:2 },
+  { n:"Cervaza miller 330ml",       p:5000,  t:"botella", c:"#2f6b3a" },
+  { n:"Heineken 330 ml",            p:5500,  t:"botella", c:"#1f7a3a" },
+];
+const pesos = v => "$ " + v.toLocaleString("es-AR");
+
+const botella = c => `<svg viewBox="0 0 60 120" aria-hidden="true">
+  <rect x="25" y="2" width="10" height="8" rx="2" fill="#555"/>
+  <path d="M26 10h8v22c0 6 12 10 12 22v58a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V54c0-12 12-16 12-22z" fill="${c}"/>
+  <rect x="16" y="62" width="28" height="30" rx="2" fill="#f3ead2"/>
+  <rect x="21" y="72" width="18" height="3" fill="${c}"/><rect x="21" y="79" width="12" height="3" fill="${c}"/>
+</svg>`;
+const lata = c => `<svg viewBox="0 0 60 120" aria-hidden="true">
+  <rect x="12" y="20" width="36" height="88" rx="5" fill="${c}"/>
+  <rect x="14" y="16" width="32" height="6" rx="2" fill="#b8b8b8"/><rect x="14" y="106" width="32" height="5" rx="2" fill="#b8b8b8"/>
+  <rect x="16" y="50" width="28" height="30" rx="2" fill="#f3ead2"/>
+  <rect x="21" y="60" width="18" height="3" fill="${c}"/><rect x="21" y="67" width="12" height="3" fill="${c}"/>
+</svg>`;
+
+document.getElementById("antes").innerHTML = productos.map(x => `
+  <li><span class="rotulo">Cervezas</span><span class="nombre">${x.n}</span><span class="precio">${pesos(x.p)}</span></li>`).join("");
+
+document.getElementById("despues").innerHTML = productos.map(x => `
+  <li class="${x.sel ? "sel" : ""}">
+    <div class="foto">${x.t === "lata" ? lata(x.c) : botella(x.c)}</div>
+    <div class="cuerpo"><span class="nombre">${x.n}</span><span class="precio">${pesos(x.p)}</span></div>
+    ${x.sel ? `<span class="badge">${x.sel}</span>` : ""}
+  </li>`).join("");
+</script>
+</body>
+</html>

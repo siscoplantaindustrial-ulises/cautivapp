@@ -7,7 +7,7 @@ Dejar el proyecto andando en los tres entornos, vacío, con la marca del estable
 
 ## 2. Alcance
 - Next.js (App Router), TypeScript estricto, Tailwind, Convex y Clerk conectados.
-- PWA instalable: manifest, íconos, service worker solo para assets (sin modo offline).
+- PWA instalable: manifest, íconos, service worker solo para assets (sin modo offline; el del mozo llegó después, ver `modo-offline.md`).
 - Marca por establecimiento en `bars/<bar>/` (`bar.ts`, `theme.ts`, `copy.ts`, logo), elegida por `BAR_ID`.
 - Tokens de `docs/diseno.md` como tema de Tailwind; tipografías Archivo y Alegreya autoalojadas.
 - Clima fijo de noche.

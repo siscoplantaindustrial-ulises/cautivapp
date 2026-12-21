@@ -56,6 +56,7 @@ describe("S9: closed catalog", () => {
         "discounts.host",
         "discounts.void",
         "modifierOptions.priceChange",
+        "orderItems.charge",
         "orderItems.void",
         "orders.accept",
         "orders.cancel",

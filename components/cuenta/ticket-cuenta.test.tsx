@@ -77,3 +77,14 @@ describe("promo-libre T5 (L9a): la libre convive con las líneas por promo", () 
     expect(html).toContain("por la libre");
   });
 });
+
+describe("ítems idénticos en una sola línea", () => {
+  it("tres cervezas salteadas se ven como «3 × Cerveza» con la suma, y los totales no cambian", () => {
+    const item = (nombre: string, precio: number) => ({ anulado: false as const, nombre, opciones: [], cantidad: 1, precioUnitario: precio, subtotal: precio, descuento: 0, pagado: false });
+    const h = texto({ items: [item("Cerveza", 500000), item("Flan", 300000), item("Cerveza", 500000), item("Cerveza", 500000)], consumo: 1800000, descuentos: 0, pagado: 0, enProceso: 0, saldo: 1800000 });
+    expect(h.match(/Cerveza/g)).toHaveLength(1);
+    expect(h).toContain("3 × Cerveza");
+    expect(h).toContain("$ 15.000");
+    expect(h).toContain("$ 18.000");
+  });
+});

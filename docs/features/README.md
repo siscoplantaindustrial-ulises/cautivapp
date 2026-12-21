@@ -26,6 +26,7 @@ Cada spec tiene: objetivo, alcance, fuera de alcance, requisitos funcionales, re
 | 4 | pago-en-mesa | alto | Hecho |
 | 4 | pago-por-items | alto | Hecho |
 | 4 | descuentos-puntuales | alto | Hecho |
+| 4 | modo-offline | alto | Pendiente (implementada, sin mergear) |
 | 4 | venta-rapida | medio | Hecho (en la rama `feature/venta-rapida`) |
 | 5 | reservas | medio | Hecho |
 | 5 | promos | alto | Hecho |

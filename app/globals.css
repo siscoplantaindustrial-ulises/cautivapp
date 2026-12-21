@@ -215,6 +215,33 @@
     --c-info: var(--c-info-tarjeta);
   }
 
+  /*
+   * Mozo board on a computer: a free table is only an outline on the black page, so the busy (yellow) ones stand out.
+   * `inherit` gives back the page's tokens that the card scope above replaced.
+   */
+  @media (width >= 64rem) {
+    .papel.mesa-libre.mesa-libre {
+      --c-surface: inherit;
+      --c-bg: inherit;
+      --c-text: inherit;
+      --c-text-muted: inherit;
+      --c-ornament: inherit;
+      --c-accent: inherit;
+      --c-on-accent: inherit;
+      color: var(--c-text);
+      background: transparent;
+      border: 1px dashed color-mix(in oklab, var(--c-text) 40%, transparent);
+      box-shadow: none;
+    }
+    .papel.mesa-libre.mesa-libre [class~="bg-surface"] {
+      --c-text-muted: inherit;
+    }
+    .papel.mesa-libre.mesa-libre:hover {
+      border-color: var(--c-accion);
+      border-style: solid;
+    }
+  }
+
   /* Kraft paper card: a yellow card with a coarser fiber grain. */
   .kraft {
     @apply rounded-2xl shadow-md;

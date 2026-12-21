@@ -12,6 +12,9 @@ const qry = <R = unknown>(name: string) => makeFunctionReference<"query", Args, 
 type ItemMesa = {
   _id: Id<"orderItems">;
   orderId: Id<"orders">;
+  productId: Id<"products"> | null;
+  opciones: Id<"modifierOptions">[];
+  personaId: Id<"sessionPersons"> | null;
   nombre: string;
   variantes: string[];
   cantidad: number;
@@ -162,6 +165,37 @@ describe("S4: ver ítems de la mesa con su estado de preparación", () => {
       [b.id, "Agua", [], 3, null, "pendiente", false],
     ]);
     expect(JSON.stringify(vista)).not.toMatch(/precio|subtotal|total/i);
+  });
+
+  it("agilidad: tells product, options and the only person of each item, enough to send it again", async () => {
+    const { f, c, mesa3, items } = await salon();
+    await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: CLAVE, items: [{ ...items[0], persona: { nombre: "Ana" } }, items[1]] });
+    const vista = (await f.as("mozo").query(api.mesa, { mesaId: mesa3 }))!;
+    expect(vista.items.map((i) => [i.productId, i.opciones])).toEqual([
+      [c.milanesa, [c.jugosa]],
+      [c.flan, []],
+    ]);
+    const [mila, flan] = vista.items;
+    expect(mila.personaId).not.toBeNull();
+    expect(flan.personaId).toBeNull();
+    expect(JSON.stringify(vista)).not.toContain("Ana");
+    const { id } = await f.as("mozo").mutation(api.enviar, {
+      mesaId: mesa3,
+      clave: "envio-0002-abcdefgh",
+      items: [{ productId: mila.productId, opciones: mila.opciones, cantidad: mila.cantidad, persona: { id: mila.personaId } }],
+    });
+    expect((await itemsOf(f, id)).map((i) => [i.nombre, i.cantidad, i.personaIds])).toEqual([["Milanesa", 2, [mila.personaId]]]);
+  });
+
+  it("agilidad: the ready list says which table each order goes to", async () => {
+    const { f, mesa3, items } = await salon();
+    const { id } = await f.as("mozo").mutation(api.enviar, { mesaId: mesa3, clave: CLAVE, items });
+    for (const i of await itemsOf(f, id)) {
+      await f.as("dueno").mutation(pedidos.prepararItem, { itemId: i._id, estado: "en_preparacion" });
+      await f.as("dueno").mutation(pedidos.prepararItem, { itemId: i._id, estado: "listo" });
+    }
+    const listos = makeFunctionReference<"query", Args, { _id: Id<"orders">; mesa: number | null; cliente: string | null }[]>("cocina:listosParaEntregar");
+    expect((await f.as("mozo").query(listos, {})).map((p) => [p._id, p.mesa, p.cliente])).toEqual([[id, 3, null]]);
   });
 
   it("shows a voided item with its motivo, and the items of a cancelled order as voided", async () => {

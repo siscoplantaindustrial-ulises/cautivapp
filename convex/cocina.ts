@@ -91,8 +91,12 @@ export const cola = authQuery({
         canal: order.canal,
         estado: order.estado,
         creadoEn: order._creationTime,
+        // modo-offline: when the waiter took it, if it waited without connection (the kitchen may already know it by word).
+        tomadaEn: order.tomadaEn ?? null,
         // The table number of a mesa order (K2); usabilidad-personal S5: the customer's name only (never phone or amounts).
         mesa: mesa?.numero ?? null,
+        // The screen groups the comandas of one table by its open session.
+        sessionId: order.sessionId ?? null,
         cliente: order.takeAway?.nombre ?? order.vianda?.nombre ?? null,
         items: items.map(itemDeCola),
       });
@@ -114,14 +118,19 @@ export const listosParaEntregar = authQuery({
     // Viandas have no items and are handed over from the viandas panel.
     const delPiso = orders.filter((o) => o.vianda === undefined && !esperaPago(o)).sort(porAntiguedad);
     // M5: a table that already closed has nothing left to hand over.
-    const abiertas: typeof delPiso = [];
-    for (const o of delPiso) {
-      if (o.sessionId === undefined || (await ctx.db.get(o.sessionId))?.estado === "abierta") abiertas.push(o);
+    const abiertas: { order: Doc<"orders">; mesa: Doc<"tables"> | null }[] = [];
+    for (const order of delPiso) {
+      const sesion = order.sessionId === undefined ? null : await ctx.db.get(order.sessionId);
+      if (order.sessionId !== undefined && sesion?.estado !== "abierta") continue;
+      abiertas.push({ order, mesa: sesion === null ? null : await ctx.db.get(sesion.tableId) });
     }
     return Promise.all(
-      abiertas.map(async (order) => ({
+      abiertas.map(async ({ order, mesa }) => ({
         _id: order._id,
         canal: order.canal,
+        // Where to take it: the table number, or the take away customer's name (never phone or amounts).
+        mesa: mesa?.numero ?? null,
+        cliente: order.takeAway?.nombre ?? null,
         creadoEn: order._creationTime,
         // K4: what was already delivered is not offered again.
         items: (await itemsDelPedido(ctx, order._id)).filter((i) => i.estadoPreparacion !== "entregado").map((i) => ({

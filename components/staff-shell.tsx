@@ -20,6 +20,8 @@ export function StaffShell({
   nav,
   requiere,
   lateral = false,
+  sinRed = false,
+  detalleSinConexion,
   children,
 }: {
   titulo: string;
@@ -29,6 +31,10 @@ export function StaffShell({
   requiere?: string;
   /** Owner panel: dark sidebar on wide screens, paper content. */
   lateral?: boolean;
+  /** modo-offline: the entry keeps working without connection (mozo). */
+  sinRed?: boolean;
+  /** What the "sin conexión" banner says on this entry. */
+  detalleSinConexion?: ReactNode;
   children: ReactNode;
 }) {
   const { bar, copy } = currentBar();
@@ -53,32 +59,35 @@ export function StaffShell({
     <div
       className={`flex min-h-dvh flex-col ${lateral ? "bg-bg" : ""}`}
     >
-      <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={copy.conexion.detalle} />
-      <header
-        className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "barra md:hidden" : "flex-wrap"}`}
-      >
-        <Link href={inicio} className="flex min-w-0 items-baseline gap-3">
-          <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
-          <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
-          <span className="cartel truncate text-2xl text-text">{titulo}</span>
-        </Link>
-        {activo && !lateral && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
-      </header>
-      <CuerpoStaff
-        activo={activo}
-        titulo={titulo}
-        nav={nav}
-        lateral={lateral}
-        requiere={requiere}
-        textos={copy.acceso}
-        erroresApi={copy.erroresApi}
-        cabecera={cabecera}
-        salir={salir}
-        paraRevisar={copy.panel.paraRevisar}
-        textosMas={lateral ? copy.panel.mas : undefined}
-      >
-        {children}
-      </CuerpoStaff>
+      <ConnectionBanner titulo={copy.conexion.sinConexion} detalle={detalleSinConexion ?? copy.conexion.detalle} />
+      <div className="relative flex flex-1 flex-col">
+        <header
+          className={`flex items-center gap-3 border-b-2 border-accent/40 px-4 py-2 shadow-md ${lateral ? "barra md:hidden" : "flex-wrap lg:h-16 lg:flex-nowrap lg:justify-between lg:px-8"}`}
+        >
+          <Link href={inicio} className="flex min-w-0 items-baseline gap-3">
+            <Logotipo nombre={bar.nombre} tamano="sm" enLinea />
+            <span aria-hidden="true" className="text-2xl text-text-muted">·</span>
+            <span className="cartel truncate text-2xl text-text">{titulo}</span>
+          </Link>
+          {activo && !lateral && <CerrarSesion etiqueta={copy.acceso.cerrarSesion} />}
+        </header>
+        <CuerpoStaff
+          activo={activo}
+          titulo={titulo}
+          nav={nav}
+          lateral={lateral}
+          sinRed={sinRed}
+          requiere={requiere}
+          textos={copy.acceso}
+          erroresApi={copy.erroresApi}
+          cabecera={cabecera}
+          salir={salir}
+          paraRevisar={copy.panel.paraRevisar}
+          textosMas={lateral ? copy.panel.mas : undefined}
+        >
+          {children}
+        </CuerpoStaff>
+      </div>
     </div>
   );
 }
