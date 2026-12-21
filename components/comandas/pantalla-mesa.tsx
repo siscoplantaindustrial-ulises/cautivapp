@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COBRO_MESA } from "@/bars/la-cautiva/textos-cobro-mesa";
@@ -62,6 +62,8 @@ type Pestana = "cargar" | "items" | "cuenta";
 
 const NOTA_MAX = 140;
 const CANTIDAD_MAX = 99;
+/** Send messages stay next to the sticky button, over the products: they need their own card. */
+const avisoEnvio = "papel px-4 py-3 font-semibold text-danger";
 
 /** S2: `/mozo/mesa/[id]`: load the table's orders and follow their items. */
 export function PantallaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
@@ -326,6 +328,14 @@ function Cargador({
   const enCurso = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const bloqueada = comanda.clave !== null;
+  // A new line goes last: keep it in view inside the comanda's own scroll.
+  const lista = useRef<HTMLDivElement>(null);
+  const lineas = comanda.items.length;
+  const lineasAntes = useRef(lineas);
+  useEffect(() => {
+    if (lineas > lineasAntes.current) lista.current?.scrollTo({ top: lista.current.scrollHeight });
+    lineasAntes.current = lineas;
+  }, [lineas]);
 
   async function hacerEnvio() {
     if (enCurso.current || (comanda.items.length === 0 && (comanda.libres ?? []).length === 0)) return;
@@ -373,6 +383,91 @@ function Cargador({
             <input className={campo} type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)} />
             <span className="font-normal">{t.cargar.buscarAyuda}</span>
           </label>
+        </>
+      )}
+
+      {/* Between the search and the products, so loading never means scrolling to the end; long comandas scroll inside. */}
+      <section aria-label={t.cargar.comanda} className={`${tarjeta} flex flex-col gap-3`}>
+        <h2 className="cartel text-xl">{t.cargar.comanda}</h2>
+        {comanda.items.length === 0 && (comanda.libres ?? []).length === 0 && <p className="text-text-muted">{t.cargar.comandaVacia}</p>}
+        <div ref={lista} className="-mx-1 flex max-h-[35dvh] flex-col gap-3 overflow-y-auto overscroll-contain px-1">
+          {(comanda.libres ?? []).length > 0 && (
+            <ul className="flex flex-col gap-3">
+              {(comanda.libres ?? []).map((l) => (
+                <li key={l.id} className="flex flex-col gap-2 border-b border-rule pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{rellenar(copy.libre.comanda.linea, { nombre: l.nombre, monto: formatearPesos(l.precio) })}</span>
+                    {!bloqueada && (
+                      <button type="button" className={botonSecundario} onClick={() => cambiar(quitarLibre(comanda, l.id, libreEnMesa))}>
+                        {copy.libre.comanda.quitar}
+                      </button>
+                    )}
+                  </div>
+                  {l.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(l.persona.nombre)}</p>}
+                  <div className="flex items-center gap-3">
+                    <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad <= 1} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, -1))}>
+                      −
+                    </button>
+                    <span className="cifras min-w-8 text-center text-xl" aria-label={copy.libre.comanda.personas}>{l.cantidad}</span>
+                    <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, 1))}>
+                      +
+                    </button>
+                    <span className="text-sm text-text-muted">{rellenar(copy.libre.comanda.paraPersonas, { n: l.cantidad })}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="flex flex-col gap-3">
+            {comanda.items.map((i) => (
+              <li key={i.id} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{i.nombre}</span>
+                  {!bloqueada && (
+                    <button type="button" className={botonSecundario} onClick={() => cambiar(quitarItem(comanda, i.id))}>
+                      {t.cargar.quitar}
+                    </button>
+                  )}
+                </div>
+                {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
+                {i.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(i.persona.nombre)}</p>}
+                {puedeAlternarPorLaLibre(i, libres, i.productId, categoriaDe.get(i.productId) ?? "", hayLibre) && (
+                  <label className="flex min-h-12 items-center gap-3 font-semibold">
+                    <input type="checkbox" className="size-5 accent-primary" checked={i.porLaLibre === true} disabled={bloqueada} onChange={() => cambiar(alternarPorLaLibre(comanda, i.id))} />
+                    <span>{copy.libre.comanda.va}</span>
+                    <span className="text-sm font-normal text-text-muted">{copy.libre.comanda.vaAyuda}</span>
+                  </label>
+                )}
+                {i.porLaLibre === true && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
+                <div className="flex items-center gap-3">
+                  <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
+                    −
+                  </button>
+                  <span className="cifras min-w-8 text-center text-xl" aria-label={t.cargar.cantidad}>{i.cantidad}</span>
+                  <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidad(comanda, i.id, 1))}>
+                    +
+                  </button>
+                </div>
+                {bloqueada ? (
+                  i.notas && <p className="text-sm italic">{i.notas}</p>
+                ) : (
+                  <input
+                    className={campo}
+                    aria-label={t.cargar.notas}
+                    placeholder={t.cargar.notasEjemplo}
+                    maxLength={NOTA_MAX}
+                    value={i.notas}
+                    onChange={(e) => cambiar(cambiarNotas(comanda, i.id, e.target.value))}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {!bloqueada && (
+        <>
           {libres.length > 0 && (
             <section aria-label={copy.libre.comanda.titulo} className={`${tarjeta} flex flex-col gap-2`}>
               <h2 className="cartel text-xl">{copy.libre.comanda.titulo}</h2>
@@ -420,7 +515,7 @@ function Cargador({
                         avisoDosPorUno={conDosPorUno.has(p._id) ? copy.comensal.hoy.promos.dosPorUno : null}
                         alElegir={() =>
                           p.tieneVariantes
-                            ? setEligiendo(p)
+                            ? setEligiendo({ ...p }) // a new object each tap: tapping it again brings the open chooser back into view
                             : cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "", ...(persona ? { persona } : {}) }))
                         }
                       />
@@ -433,94 +528,19 @@ function Cargador({
         </>
       )}
 
-      <section aria-label={t.cargar.comanda} className={`${tarjeta} flex flex-col gap-3`}>
-        <h2 className="cartel text-xl">{t.cargar.comanda}</h2>
-        {comanda.items.length === 0 && (comanda.libres ?? []).length === 0 && <p className="text-text-muted">{t.cargar.comandaVacia}</p>}
-        {(comanda.libres ?? []).length > 0 && (
-          <ul className="flex flex-col gap-3">
-            {(comanda.libres ?? []).map((l) => (
-              <li key={l.id} className="flex flex-col gap-2 border-b border-rule pb-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{rellenar(copy.libre.comanda.linea, { nombre: l.nombre, monto: formatearPesos(l.precio) })}</span>
-                  {!bloqueada && (
-                    <button type="button" className={botonSecundario} onClick={() => cambiar(quitarLibre(comanda, l.id, libreEnMesa))}>
-                      {copy.libre.comanda.quitar}
-                    </button>
-                  )}
-                </div>
-                {l.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(l.persona.nombre)}</p>}
-                <div className="flex items-center gap-3">
-                  <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad <= 1} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, -1))}>
-                    −
-                  </button>
-                  <span className="cifras min-w-8 text-center text-xl" aria-label={copy.libre.comanda.personas}>{l.cantidad}</span>
-                  <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || l.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidadLibre(comanda, l.id, 1))}>
-                    +
-                  </button>
-                  <span className="text-sm text-text-muted">{rellenar(copy.libre.comanda.paraPersonas, { n: l.cantidad })}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ul className="flex flex-col gap-3">
-          {comanda.items.map((i) => (
-            <li key={i.id} className="flex flex-col gap-2 border-b border-rule pb-3 last:border-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{i.nombre}</span>
-                {!bloqueada && (
-                  <button type="button" className={botonSecundario} onClick={() => cambiar(quitarItem(comanda, i.id))}>
-                    {t.cargar.quitar}
-                  </button>
-                )}
-              </div>
-              {i.variantes.length > 0 && <p className="text-sm text-text-muted">{i.variantes.join(" · ")}</p>}
-              {i.persona && <p className="text-sm font-semibold text-primary">{t.cargar.paraNombre(i.persona.nombre)}</p>}
-              {puedeAlternarPorLaLibre(i, libres, i.productId, categoriaDe.get(i.productId) ?? "", hayLibre) && (
-                <label className="flex min-h-12 items-center gap-3 font-semibold">
-                  <input type="checkbox" className="size-5 accent-primary" checked={i.porLaLibre === true} disabled={bloqueada} onChange={() => cambiar(alternarPorLaLibre(comanda, i.id))} />
-                  <span>{copy.libre.comanda.va}</span>
-                  <span className="text-sm font-normal text-text-muted">{copy.libre.comanda.vaAyuda}</span>
-                </label>
-              )}
-              {i.porLaLibre === true && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
-              <div className="flex items-center gap-3">
-                <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
-                  −
-                </button>
-                <span className="cifras min-w-8 text-center text-xl" aria-label={t.cargar.cantidad}>{i.cantidad}</span>
-                <button type="button" aria-label={t.cargar.mas} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad >= CANTIDAD_MAX} onClick={() => cambiar(cambiarCantidad(comanda, i.id, 1))}>
-                  +
-                </button>
-              </div>
-              {bloqueada ? (
-                i.notas && <p className="text-sm italic">{i.notas}</p>
-              ) : (
-                <input
-                  className={campo}
-                  aria-label={t.cargar.notas}
-                  placeholder={t.cargar.notasEjemplo}
-                  maxLength={NOTA_MAX}
-                  value={i.notas}
-                  onChange={(e) => cambiar(cambiarNotas(comanda, i.id, e.target.value))}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {sinConexion && <p role="status" className="font-semibold text-danger">{t.cargar.sinConexion}</p>}
-      {bloqueada && !pendiente && <p role="alert" className="font-semibold text-danger">{t.cargar.noConfirmado}</p>}
-      {error && <p role="alert" className="font-semibold text-danger">{error}</p>}
-      <button
-        type="button"
-        className={`${botonPrincipal} sticky bottom-3 z-20 min-h-14 text-lg shadow-lg`}
-        disabled={pendiente || (comanda.items.length === 0 && (comanda.libres ?? []).length === 0)}
-        onClick={hacerEnvio}
-      >
-        {pendiente ? t.cargar.enviando : bloqueada ? t.cargar.reintentar : t.cargar.enviar(comanda.items.reduce((n, i) => n + i.cantidad, 0) + (comanda.libres ?? []).reduce((n, l) => n + l.cantidad, 0))}
-      </button>
+      <div className="sticky bottom-3 z-20 flex flex-col gap-2">
+        {sinConexion && <p role="status" className={avisoEnvio}>{t.cargar.sinConexion}</p>}
+        {bloqueada && !pendiente && <p role="alert" className={avisoEnvio}>{t.cargar.noConfirmado}</p>}
+        {error && <p role="alert" className={avisoEnvio}>{error}</p>}
+        <button
+          type="button"
+          className={`${botonPrincipal} min-h-14 text-lg shadow-lg`}
+          disabled={pendiente || (comanda.items.length === 0 && (comanda.libres ?? []).length === 0)}
+          onClick={hacerEnvio}
+        >
+          {pendiente ? t.cargar.enviando : bloqueada ? t.cargar.reintentar : t.cargar.enviar(comanda.items.reduce((n, i) => n + i.cantidad, 0) + (comanda.libres ?? []).reduce((n, l) => n + l.cantidad, 0))}
+        </button>
+      </div>
     </div>
   );
 }
@@ -541,6 +561,12 @@ function ElegirVariantes({
   const [cantidad, setCantidad] = useState(1);
   const [notas, setNotas] = useState("");
   const regla = copy.comensal.carta.plato.regla;
+  // The chooser opens above the products: bring it into view on each tap, once its options are loaded.
+  const cuadro = useRef<HTMLElement>(null);
+  const cargado = plato !== undefined;
+  useEffect(() => {
+    if (cargado) cuadro.current?.scrollIntoView({ block: "start" });
+  }, [producto, cargado]);
 
   if (plato === undefined) return <p role="status" className="text-text-muted">{t.cargando}</p>;
   if (plato === null) return <p className="text-text-muted">{t.cargar.sinResultados}</p>;
@@ -550,7 +576,7 @@ function ElegirVariantes({
   const nombres = plato.grupos.flatMap((g) => g.opciones.filter((o) => ids.includes(o._id)).map((o) => o.nombre));
 
   return (
-    <section aria-label={plato.nombre} className={`${tarjeta} flex flex-col gap-4 border-2 border-primary`}>
+    <section ref={cuadro} aria-label={plato.nombre} className={`${tarjeta} flex scroll-mt-4 flex-col gap-4 border-2 border-primary`}>
       <h2 className="cartel text-2xl">{plato.nombre}</h2>
       {plato.grupos.map((grupo) => {
         const actuales = seleccion[grupo._id] ?? [];
