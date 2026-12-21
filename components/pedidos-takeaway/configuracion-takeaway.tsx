@@ -65,7 +65,7 @@ function Formulario({
   }
 
   return (
-    <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6 xl:max-w-none">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h1 className="cartel text-4xl">Configurar take away</h1>
         <Link href="/panel/pedidos" className="font-semibold underline">
@@ -73,7 +73,7 @@ function Formulario({
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 xl:max-w-3xl">
         <label className={etiqueta}>
           Minutos de preparación
           <input className={campo} inputMode="numeric" value={preparacion} onChange={(e) => setPreparacion(e.target.value)} />
@@ -84,9 +84,9 @@ function Formulario({
         </label>
       </div>
 
-      <fieldset className="flex flex-col gap-4">
+      <fieldset className="flex flex-col gap-4 xl:grid xl:grid-cols-2 2xl:grid-cols-3">
         <legend className="text-lg font-bold">Horario de take away</legend>
-        <p className="text-sm text-text-muted">
+        <p className="text-sm text-text-muted xl:col-span-full">
           Sin franjas el take away queda cerrado. Una franja puede terminar después de la medianoche.
         </p>
         {ORDEN_DIAS.map((dia) => (

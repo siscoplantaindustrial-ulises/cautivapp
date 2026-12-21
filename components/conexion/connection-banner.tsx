@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useAvisoConexion } from "./use-aviso-conexion";
 
 /** Global "sin conexión" banner for staff screens (mozo, cocina, panel). */
-export function ConnectionBanner({ titulo, detalle }: { titulo: string; detalle: string }) {
+export function ConnectionBanner({ titulo, detalle }: { titulo: string; detalle: ReactNode }) {
   const avisar = useAvisoConexion();
 
   return (

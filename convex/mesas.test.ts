@@ -19,6 +19,7 @@ type MesaListada = {
   sesion: {
     _id: Id<"tableSessions">;
     comensales: number;
+    referencia: string | null;
     abiertaEn: number;
     dispositivos: number;
     pendientes: number;
@@ -30,6 +31,7 @@ const api = {
   mesas: qry<MesaListada[]>("salon:mesas"),
   setMesaActiva: mut("salon:setMesaActiva"),
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
+  cambiarReferencia: mut<{ referencia: string | null }>("mesas:cambiarReferencia"),
   cerrar: mut("mesas:cerrar"),
   dispositivos: qry<{ _id: Id<"tableAccesses">; estado: string; creadoEn: number }[]>("mesas:dispositivos"),
   revocar: mut("mesas:revocar"),
@@ -561,5 +563,45 @@ describe("S13 R8: no session data without a valid access", () => {
     expect(vistas).not.toContain(s.tokenHash);
     expect(vistas).not.toContain(token);
     await expectError(f.as("cocina").query(api.mesas, {}), "FORBIDDEN", MSG.noPermission);
+  });
+});
+
+describe("referencia de la mesa", () => {
+  it("se carga al abrir (recortada), se ve en la lista de mesas y queda auditada", async () => {
+    const { f, mesa3 } = await salon();
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2, referencia: "  Cordero  " });
+    const m = (await f.as("mozo").query(api.mesas, {})).find((x) => x._id === mesa3)!;
+    expect(m.sesion?.referencia).toBe("Cordero");
+    expect((await auditDe(f, "tables.open"))[0].despues).toMatchObject({ referencia: "Cordero" });
+  });
+
+  it("es opcional: sin referencia o en blanco la mesa queda sin ella", async () => {
+    const { f, mesa3, mesa5 } = await salon();
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2 });
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa5, comensales: 2, referencia: "   " });
+    const filas = await f.as("mozo").query(api.mesas, {});
+    expect(filas.map((x) => x.sesion?.referencia)).toEqual([null, null]);
+    expect((await sesiones(f)).some((s) => "referencia" in s)).toBe(false);
+  });
+
+  it("se cambia y se quita con la mesa abierta, auditado con el estado anterior", async () => {
+    const { f, mesa3 } = await salon();
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2 });
+    expect(await f.as("mozo").mutation(api.cambiarReferencia, { mesaId: mesa3, referencia: "Cordero" })).toEqual({ referencia: "Cordero" });
+    expect(await f.as("mozo").mutation(api.cambiarReferencia, { mesaId: mesa3, referencia: "" })).toEqual({ referencia: null });
+    expect((await sesiones(f))[0]).not.toHaveProperty("referencia");
+    const auditoria = await auditDe(f, "tables.open");
+    expect(auditoria[1].despues).toMatchObject({ referencia: "Cordero" });
+    expect(auditoria[2].antes).toMatchObject({ referencia: "Cordero" });
+  });
+
+  it("rechaza una referencia de más de 40 caracteres, sin mesa abierta o sin permiso, sin cambiar nada", async () => {
+    const { f, mesa3, mesa5 } = await salon();
+    const larga = "x".repeat(41);
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2 });
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cambiarReferencia, { mesaId: mesa3, referencia: larga }), "INVALID_INPUT", "La referencia no puede superar los 40 caracteres.");
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.abrir, { mesaId: mesa5, comensales: 2, referencia: larga }), "INVALID_INPUT", "La referencia no puede superar los 40 caracteres.");
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cambiarReferencia, { mesaId: mesa5, referencia: "Ana" }), "CONFLICT", "La mesa no está abierta.");
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(api.cambiarReferencia, { mesaId: mesa3, referencia: "Ana" }), "FORBIDDEN", MSG.noPermission);
   });
 });

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { TEXTOS_DESCUENTOS as t } from "@/bars/la-cautiva/textos-descuentos";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { useConsultaViva } from "@/components/sin-conexion/use-consulta";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatearPesos } from "@/lib/carta/dinero";
@@ -16,7 +17,7 @@ import { avisoDeResultado, puedeDescontar, textoValor, validarDescuento, type Ti
 /** S1 S2 S3 S7 S10: the "Descuento" action (on the bill or on one item) with its form and result notice. */
 export function AccionDescuento({ mesaId, itemId, copy }: { mesaId: string; itemId?: string; copy: BarCopy }) {
   const permisos = useAcceso()?.permisos ?? [];
-  const lista = useQuery(api.descuentos.deSesion, puedeDescontar(permisos) ? { mesaId } : "skip");
+  const lista = useConsultaViva(api.descuentos.deSesion, puedeDescontar(permisos) ? { mesaId } : "skip");
   const [abierto, setAbierto] = useState(false);
   const [ultimo, setUltimo] = useState<string | null>(null);
   if (!puedeDescontar(permisos)) return null;
@@ -66,7 +67,7 @@ function FormularioDescuento({
   cerrar: () => void;
   alAplicar: (id: string) => void;
 }) {
-  const autorizadores = useQuery(api.descuentos.autorizadores, {});
+  const autorizadores = useConsultaViva(api.descuentos.autorizadores, {});
   const aplicar = useMutation(api.descuentos.aplicar);
   const accion = useAccion(copy.erroresApi);
   // S6: one key per opening of the form, reused on retries and double taps.
@@ -154,7 +155,7 @@ function FormularioDescuento({
 /** Descuentos de la sesión en todos los estados, con "Anular" donde el servidor lo permite (S2, S10). */
 export function ListaDescuentos({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
   const permisos = useAcceso()?.permisos ?? [];
-  const lista = useQuery(api.descuentos.deSesion, puedeDescontar(permisos) ? { mesaId } : "skip");
+  const lista = useConsultaViva(api.descuentos.deSesion, puedeDescontar(permisos) ? { mesaId } : "skip");
   const anular = useMutation(api.descuentos.anular);
   const accion = useAccion(copy.erroresApi);
   const [anulando, setAnulando] = useState<string | null>(null);

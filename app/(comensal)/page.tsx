@@ -39,31 +39,37 @@ export default function HoyPage() {
     // No header on Hoy: the hero carries the bar name and sits right under the safe area.
     <div
       data-testid="hoy"
-      className="my-auto flex w-full flex-col gap-[clamp(1rem,2.8dvh,2.25rem)] pt-[env(safe-area-inset-top)]"
+      data-ancho
+      className="my-auto flex w-full flex-col gap-[clamp(1rem,2.8dvh,2.25rem)] pt-[env(safe-area-inset-top)] lg:grid lg:grid-cols-[1.2fr_1fr] lg:items-center lg:gap-10"
     >
       <h1 className="sr-only">{bar.nombre}</h1>
-      <Image
-        src={theme.fotos.portada}
-        alt=""
-        width={1600}
-        height={899}
-        priority
-        sizes="(min-width: 768px) 42rem, 100vw"
-        className="aspect-[1600/899] w-full rounded-2xl shadow-md"
-      />
-      <Link
-        href="/carta"
-        className={`${botonPrincipal} min-h-[clamp(3rem,6dvh,3.75rem)] self-center px-[clamp(1.5rem,4dvh,2.5rem)] text-[clamp(1rem,2dvh,1.25rem)]`}
-      >
-        {hoy.verCarta}
-        <span aria-hidden="true">→</span>
-      </Link>
-      <Seccion id="hoy-vianda" titulo={hoy.vianda.titulo}>
-        <HoyVianda vacio={hoy.vianda.vacio} zona={bar.zonaHoraria} />
-      </Seccion>
-      <Seccion id="hoy-promos" titulo={hoy.promos.titulo}>
-        <HoyPromos textos={hoy.promos} />
-      </Seccion>
+      {/* On a computer: the hero with its button on the left, today's sections on the right. */}
+      <div className="contents lg:flex lg:flex-col lg:gap-8">
+        <Image
+          src={theme.fotos.portada}
+          alt=""
+          width={1600}
+          height={899}
+          priority
+          sizes="(min-width: 768px) 42rem, 100vw"
+          className="aspect-[1600/899] w-full rounded-2xl shadow-md"
+        />
+        <Link
+          href="/carta"
+          className={`${botonPrincipal} min-h-[clamp(3rem,6dvh,3.75rem)] self-center px-[clamp(1.5rem,4dvh,2.5rem)] text-[clamp(1rem,2dvh,1.25rem)]`}
+        >
+          {hoy.verCarta}
+          <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <Seccion id="hoy-vianda" titulo={hoy.vianda.titulo}>
+          <HoyVianda vacio={hoy.vianda.vacio} zona={bar.zonaHoraria} />
+        </Seccion>
+        <Seccion id="hoy-promos" titulo={hoy.promos.titulo}>
+          <HoyPromos textos={hoy.promos} />
+        </Seccion>
+      </div>
     </div>
   );
 }

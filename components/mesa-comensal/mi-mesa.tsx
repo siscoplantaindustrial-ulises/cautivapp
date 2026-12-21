@@ -40,18 +40,21 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
   if (vista === "termino" || !sesion) return <TerminoAcceso />;
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="cartel text-5xl">{t.mesa(sesion.numero)}</h1>
-      <div className={`${tarjeta} flex flex-col items-start gap-3`}>
-        {sesion.sector !== null && <p className="font-semibold">{t.sesion.sector(sesion.sector)}</p>}
-        <p className="text-text-muted">{t.sesion.comensales(sesion.comensales)}</p>
-        <Link href={RUTA_CARTA} className={botonPrincipal}>
-          {t.sesion.carta}
-          <span aria-hidden="true">→</span>
-        </Link>
+    // On a computer: what the diner can do on the left, the table's bill on the right.
+    <div data-ancho className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
+      <h1 className="cartel text-5xl lg:col-span-2">{t.mesa(sesion.numero)}</h1>
+      <div className="contents lg:flex lg:flex-col lg:gap-6">
+        <div className={`${tarjeta} flex flex-col items-start gap-3`}>
+          {sesion.sector !== null && <p className="font-semibold">{t.sesion.sector(sesion.sector)}</p>}
+          <p className="text-text-muted">{t.sesion.comensales(sesion.comensales)}</p>
+          <Link href={RUTA_CARTA} className={botonPrincipal}>
+            {t.sesion.carta}
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+        {acceso && <LlamarMozo qrId={acceso.qrId} token={acceso.token} />}
+        {acceso && <PagarMesa qrId={acceso.qrId} token={acceso.token} erroresApi={erroresApi} />}
       </div>
-      {acceso && <LlamarMozo qrId={acceso.qrId} token={acceso.token} />}
-      {acceso && <PagarMesa qrId={acceso.qrId} token={acceso.token} erroresApi={erroresApi} />}
       {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
       {cuenta && acceso ? <TicketComensal qrId={acceso.qrId} token={acceso.token} cuenta={cuenta} erroresApi={erroresApi} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
     </div>

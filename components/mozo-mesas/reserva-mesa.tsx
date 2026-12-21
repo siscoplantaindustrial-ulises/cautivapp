@@ -1,10 +1,11 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useState } from "react";
 import type { BarCopy } from "@/bars";
 import { botonPeligro, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { useConsultaViva } from "@/components/sin-conexion/use-consulta";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
@@ -13,7 +14,7 @@ import { personasTexto } from "@/lib/mozo-mesas/reservas";
 /** reservas S6: las reservas confirmadas de hoy sin mesa (solo hora, nombre y personas) para elegir una. */
 export function SelectorReserva({ copy, valor, alElegir }: { copy: BarCopy; valor: string; alElegir: (id: string) => void }) {
   const t = copy.reservasMesa.elegir;
-  const reservas = useQuery(api.reservasMesa.delDia, {});
+  const reservas = useConsultaViva(api.reservasMesa.delDia, {});
   if (reservas === undefined || reservas.length === 0) return null;
   return (
     <label className={etiqueta}>

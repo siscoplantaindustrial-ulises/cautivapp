@@ -13,7 +13,8 @@ import { api } from "@/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useAlmacenado } from "@/lib/cocina/almacen";
-import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
+import { TEXTOS_SIN_CONEXION } from "@/bars/la-cautiva/textos-sin-conexion";
+import { agruparPorMesa, esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
 import { LimiteError } from "./limite-error";
 import { TEXTOS_COCINA_EXTRA as extra } from "./textos";
@@ -175,11 +176,11 @@ function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy
       ) : cola.pedidos.length === 0 ? (
         <Vacio {...textos.vacio} />
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {cola.pedidos.map((pedido) => (
-            <TarjetaPedido
-              key={pedido._id}
-              pedido={pedido}
+        <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          {agruparPorMesa(cola.pedidos).map((grupo) => (
+            <TarjetaMesa
+              key={grupo.clave}
+              pedidos={grupo.pedidos}
               sectorId={sectorId}
               ahora={ahora}
               demora={cola.demoraMinutos}
@@ -193,7 +194,36 @@ function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy
   );
 }
 
-function TarjetaPedido({
+/** One card per table with all its comandas, oldest first; take-away and vianda orders get a card of their own. */
+function TarjetaMesa({ pedidos, ...resto }: { pedidos: Pedido[] } & Omit<Parameters<typeof Comanda>[0], "pedido">) {
+  const { ahora, demora, textos } = resto;
+  const [primero] = pedidos;
+  const demorado = pedidos.some((p) => p.items.some((i) => esDemorado(i, ahora ?? p.creadoEn, demora)));
+  const titulo = primero.cliente ?? (primero.mesa === null ? null : `${textos.canales.mesa} ${primero.mesa}`);
+  return (
+    <li data-clima="dia" className={`papel flex flex-col p-5 ${demorado ? "border-2 border-danger" : ""}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 pb-3">
+        <div>
+          {/* K2: a mesa order shows its table number; take-away and vianda show the customer's name. */}
+          {titulo && <p className="cartel text-3xl break-words [overflow-wrap:anywhere]">{titulo}</p>}
+          <p className={titulo ? "rotulo text-text-muted" : "cartel text-3xl"}>{textos.canales[primero.canal]}</p>
+        </div>
+        {pedidos.length > 1 && (
+          <p className="rotulo text-text-muted">
+            {pedidos.length} {extra.comandas}
+          </p>
+        )}
+      </div>
+      <ul className="flex flex-col gap-5">
+        {pedidos.map((pedido) => (
+          <Comanda key={pedido._id} pedido={pedido} {...resto} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+function Comanda({
   pedido,
   sectorId,
   ahora,
@@ -220,25 +250,22 @@ function TarjetaPedido({
   const hayPendientes = vivos.some((i) => i.estadoPreparacion === "pendiente");
   const hayPorHacer = vivos.some((i) => i.estadoPreparacion === "pendiente" || i.estadoPreparacion === "en_preparacion");
   const args = { orderId: pedido._id, ...(sectorId === null ? {} : { sectorId }) };
-  const titulo = pedido.cliente ?? (pedido.mesa === null ? null : `${textos.canales.mesa} ${pedido.mesa}`);
+  const hora = formatoHora.format(pedido.creadoEn);
   return (
-    <li data-clima="dia" className={`papel flex flex-col gap-3 p-5 ${demorado ? "border-2 border-danger" : ""}`}>
+    <li aria-label={`${extra.comanda} ${hora}`} className="flex flex-col gap-3 border-t-2 border-ornament pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <div>
-          {/* K2: a mesa order shows its table number; take-away and vianda show the customer's name. */}
-          {titulo && <p className="cartel text-3xl break-words [overflow-wrap:anywhere]">{titulo}</p>}
-          <p className={titulo ? "rotulo text-text-muted" : "cartel text-3xl"}>{textos.canales[pedido.canal]}</p>
-        </div>
+        <p className="font-sans text-text-muted tabular-nums">
+          {hora} · {minutos < 1 ? textos.recien : haceMinutos(minutos)}
+          {demorado && (
+            <span className="ml-3 inline-block rounded-full border-2 border-danger px-3 py-0.5 text-sm font-bold text-danger">
+              {textos.demorado}
+            </span>
+          )}
+        </p>
         <p className="rotulo text-text-muted">{textos.estadosPedido[pedido.estado as keyof Textos["estadosPedido"]]}</p>
       </div>
-      <p className="border-b border-ornament/40 pb-3 font-sans text-text-muted tabular-nums">
-        {formatoHora.format(pedido.creadoEn)} · {minutos < 1 ? textos.recien : haceMinutos(minutos)}
-        {demorado && (
-          <span className="ml-3 inline-block rounded-full border-2 border-danger px-3 py-0.5 text-sm font-bold text-danger">
-            {textos.demorado}
-          </span>
-        )}
-      </p>
+      {/* modo-offline: it waited on the waiter's phone; the kitchen may already know it by word. */}
+      {pedido.tomadaEn !== null && <p className="font-semibold">{TEXTOS_SIN_CONEXION.tomadaAntes(formatoHora.format(pedido.tomadaEn))}</p>}
       {hayPorHacer && (
         <div className="flex flex-wrap gap-2">
           {hayPendientes && (

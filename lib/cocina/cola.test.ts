@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "./cola";
+import { agruparPorMesa, esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "./cola";
 
 const item = (estadoPreparacion: "pendiente" | "en_preparacion" | "listo" | "entregado", anulado = false) => ({
   estadoPreparacion,
@@ -24,6 +24,24 @@ describe("esDemorado", () => {
   });
   it("respeta el tiempo configurado", () => {
     expect(esDemorado(item("pendiente"), 1_000 + 5 * 60_000 + 1, 5)).toBe(true);
+  });
+});
+
+describe("agruparPorMesa", () => {
+  const p = (_id: string, sessionId: string | null) => ({ _id, sessionId });
+  const ids = (pedidos: ReturnType<typeof p>[]) => agruparPorMesa(pedidos).map((g) => g.pedidos.map((x) => x._id));
+
+  it("junta las comandas de una mesa en el lugar de la más antigua, en orden de llegada", () => {
+    expect(ids([p("a", "s1"), p("b", "s2"), p("c", "s1"), p("d", "s2"), p("e", "s1")])).toEqual([
+      ["a", "c", "e"],
+      ["b", "d"],
+    ]);
+  });
+  it("no junta los pedidos que no son de una mesa", () => {
+    expect(ids([p("a", null), p("b", "s1"), p("c", null)])).toEqual([["a"], ["b"], ["c"]]);
+  });
+  it("sin pedidos no hay grupos", () => {
+    expect(agruparPorMesa([])).toEqual([]);
   });
 });
 

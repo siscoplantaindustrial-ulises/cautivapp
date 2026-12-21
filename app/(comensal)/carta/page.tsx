@@ -14,7 +14,7 @@ export function generateMetadata(): Metadata {
 export default function CartaPage() {
   const { copy, theme } = currentBar();
   return (
-    <>
+    <div data-ancho className="flex flex-col gap-6">
       <Portada foto={theme.fotos.carta} titulo={item().label} nivel={1}>
         <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-20" />
       </Portada>
@@ -23,6 +23,6 @@ export default function CartaPage() {
         vacio={copy.comensal.vacio.carta}
         tarjeta={{ agotado: copy.comensal.carta.agotado, etiquetas: copy.carta.productos.etiquetas, fotoAlt: copy.carta.foto.alt }}
       />
-    </>
+    </div>
   );
 }

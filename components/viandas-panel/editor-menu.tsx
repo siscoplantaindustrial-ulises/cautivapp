@@ -93,7 +93,7 @@ function DiaMenu({ dia, editable, hoy, mensajes }: { dia: Dia; editable: boolean
         {dia.platos.length === 0 ? (
           <p className="text-text-muted">Todavía no hay platos cargados.</p>
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-3">
             {dia.platos.map((p) => (
               <FilaPlato key={`${p._id}-${JSON.stringify(p)}`} plato={p} editable={editable} mensajes={mensajes} />
             ))}

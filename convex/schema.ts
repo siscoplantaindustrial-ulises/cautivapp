@@ -235,6 +235,8 @@ export default defineSchema({
     tableId: v.id("tables"),
     estado: v.union(v.literal("abierta"), v.literal("cerrada")),
     comensales: v.number(),
+    /** Optional note to find the table at a glance besides its number (e.g. "Cordero"); trimmed, at most REFERENCIA_MAX characters. */
+    referencia: v.optional(v.string()),
     abiertaPor: v.id("users"),
     abiertaEn: v.number(),
     cerradaPor: v.optional(v.id("users")),
@@ -247,7 +249,10 @@ export default defineSchema({
     division: v.optional(v.object({ partes: v.number(), pagadas: v.number() })),
     /** reservas S6 (T5): the reservation of the party that sits here; one reservation links at most one session. */
     reservaId: v.optional(v.id("reservations")),
+    /** modo-offline: the waiter's client key of the opening; a retry returns this session instead of "ya está abierta". */
+    claveApertura: v.optional(v.string()),
   })
+    .index("by_clave_apertura", ["claveApertura"])
     .index("by_table_estado", ["tableId", "estado"])
     .index("by_estado", ["estado"])
     .index("by_reserva", ["reservaId"]),
@@ -539,6 +544,8 @@ export default defineSchema({
     sessionId: v.optional(v.id("tableSessions")),
     /** comandas-mozo S8 S11: the waiter's client key of one "Enviar"; a retry returns this order. */
     claveEnvio: v.optional(v.string()),
+    /** modo-offline: when the waiter took it, only for a comanda that waited without connection. Shown to the kitchen, never used for prices. */
+    tomadaEn: v.optional(v.number()),
   })
     .index("by_estado", ["estado"])
     .index("by_session", ["sessionId"])
@@ -557,7 +564,7 @@ export default defineSchema({
    */
   orderItems: defineTable({
     orderId: v.id("orders"),
-    /** Absent only on the libre item (promo-libre): it is not a menu product. */
+    /** Absent on the libre item (promo-libre) and on the ítem comodín (`comandas:agregarComodin`): they are not menu products. */
     productId: v.optional(v.id("products")),
     nombre: v.string(),
     descripcion: v.optional(v.string()),

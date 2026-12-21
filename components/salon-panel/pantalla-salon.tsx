@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { textosSalon } from "@/bars/la-cautiva/textos-salon";
 import { useAcceso } from "@/components/acceso/contexto";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento } from "@/components/acceso/estilos";
+import { accionesDeFila, botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, insignia, insigniaAcento } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -70,7 +70,7 @@ function SeccionSectores({ sectores, puedeEditar, mensajes }: { sectores: Sector
       {sectores.length === 0 ? (
         <p className="text-text-muted">{t.vacio}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] lg:items-start lg:gap-3">
           {sectores.map((s) => (
             <FilaSector key={s._id} sector={s} puedeEditar={puedeEditar} mensajes={mensajes} />
           ))}
@@ -108,7 +108,7 @@ function FilaSector({ sector, puedeEditar, mensajes }: { sector: Sector; puedeEd
   const [nombre, setNombre] = useState(sector.nombre);
   return (
     <li className="papel flex flex-col gap-2 p-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 lg:gap-2 lg:[&>button]:min-h-10 lg:[&>button]:px-3 lg:[&>button]:text-sm">
         {editando ? (
           <form
             className="flex flex-1 flex-wrap items-end gap-2"
@@ -199,7 +199,7 @@ function SeccionMesas({ mesas, sectores, puedeEditar, mensajes }: { mesas: Mesa[
       {grupos.map((g) => (
         <div key={g.sector ?? "sin-sector"} className="flex flex-col gap-2">
           <h3 className="font-semibold text-text-muted">{g.sector ?? t.sinSector}</h3>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] lg:gap-3">
             {g.mesas.map((m) => (
               <FilaMesa key={m._id} mesa={m} sectores={sectores} puedeEditar={puedeEditar} mensajes={mensajes} />
             ))}
@@ -310,7 +310,7 @@ function FilaMesa({ mesa, sectores, puedeEditar, mensajes }: { mesa: Mesa; secto
             {!mesa.activa && <span className={insignia}>{t.inactiva}</span>}
           </div>
           {puedeEditar && (
-            <div className="flex flex-wrap gap-2">
+            <div className={accionesDeFila}>
               <button type="button" className={botonSecundario} onClick={() => setEditando(true)}>
                 {t.editar}
               </button>

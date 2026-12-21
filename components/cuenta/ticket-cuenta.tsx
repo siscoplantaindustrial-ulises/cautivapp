@@ -2,7 +2,7 @@ import { TEXTOS_CUENTA as t } from "@/bars/la-cautiva/textos-cuenta";
 import { tarjeta } from "@/components/acceso/estilos";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { vistaCuenta, vistaPorPersona } from "@/lib/cuenta/cuenta";
+import { unirIguales, vistaCuenta, vistaPorPersona } from "@/lib/cuenta/cuenta";
 import { LibreEnCuenta } from "@/components/cuenta/etiqueta-libre";
 import { EtiquetaPromo } from "@/components/promos-panel/etiqueta-promo";
 import { CuentaPorPersona, type AccionesCuentaPorPersona } from "@/components/cuenta/cuenta-por-persona";
@@ -31,7 +31,9 @@ function libresPorItem(c: Cuenta) {
 }
 
 /** cuenta-en-vivo S1 S2 S12: la cuenta de la mesa como ticket. Sin datos de quién pagó (R3). */
-export function TicketCuenta({ cuenta, acciones, textoPromo }: { cuenta: Cuenta; /** promos RF2: solo el personal pasa el texto de la etiqueta; el comensal no (S12). */ textoPromo?: string; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
+export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuenta: Cuenta; /** promos RF2: solo el personal pasa el texto de la etiqueta; el comensal no (S12). */ textoPromo?: string; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
+  // Identical items in one line, never mixing people. With actions each row needs its own item, so nothing is joined.
+  const cuenta = acciones === undefined ? unirIguales(original) : original;
   const v = vistaCuenta(cuenta);
   // pago-por-items S4: with people on the table the items are grouped by name; without them the ticket is as it was.
   const porPersona = vistaPorPersona(cuenta);

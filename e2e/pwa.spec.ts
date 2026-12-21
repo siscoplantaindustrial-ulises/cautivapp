@@ -22,7 +22,7 @@ test.describe("RF2: installable PWA", () => {
     await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
   });
 
-  test("registers the assets-only service worker", async ({ page }) => {
+  test("registers the service worker", async ({ page }) => {
     await page.goto("/");
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     expect(scope).toMatch(/\/$/);

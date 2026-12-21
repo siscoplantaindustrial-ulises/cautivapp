@@ -94,7 +94,7 @@ export function CartaPublica({
         aria-label={t.categorias}
         className="sticky top-0 z-10 -mx-4 border-b border-rule/60 bg-bg/95 px-4 py-2 backdrop-blur"
       >
-        <ul className="flex gap-2 overflow-x-auto py-1">
+        <ul className="flex gap-2 overflow-x-auto py-1 lg:flex-wrap">
           {categorias.map((c) => {
             const activa = (elegida ?? categorias[0]._id) === c._id;
             return (
@@ -122,13 +122,13 @@ export function CartaPublica({
           key={c._id}
           id={`categoria-${c._id}`}
           aria-labelledby={`titulo-${c._id}`}
-          className="flex scroll-mt-20 flex-col gap-2"
+          className="flex scroll-mt-20 flex-col gap-2 lg:scroll-mt-36"
         >
           {i > 0 && <Guarda className="mb-4" />}
           <h2 id={`titulo-${c._id}`} className="cartel text-3xl">
             {c.nombre}
           </h2>
-          <ul className="flex flex-col">
+          <ul className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-4 xl:grid-cols-3">
             {c.productos.map((p) => (
               <TarjetaProducto key={p._id} producto={p} t={tarjeta} base={base} conAgregar={conAgregar} />
             ))}

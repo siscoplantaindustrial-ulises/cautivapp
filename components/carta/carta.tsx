@@ -64,7 +64,7 @@ export function PantallaCarta({ copy, zonaHoraria }: { copy: BarCopy; zonaHorari
             {textos.buscar.sinResultados}
           </p>
         )}
-        <div className="grid gap-8 lg:grid-cols-[minmax(16rem,22rem)_1fr]">
+        <div className="grid gap-8 lg:grid-cols-[minmax(16rem,18.5rem)_1fr] lg:gap-6 2xl:grid-cols-[22rem_1fr] 2xl:gap-8">
           <Categorias
             categorias={visibles}
             reordenable={!buscando}

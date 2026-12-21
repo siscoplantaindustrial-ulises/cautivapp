@@ -1,4 +1,4 @@
-import type { Cuenta } from "@/convex/_lib/cuenta";
+import type { Cuenta, ItemCuenta } from "@/convex/_lib/cuenta";
 
 /** cuenta-en-vivo S1 S12: qué líneas muestra el ticket de la cuenta. */
 export function vistaCuenta(c: Cuenta) {
@@ -66,6 +66,74 @@ export function vistaPorPersona(c: Cuenta): VistaPorPersona | null {
     sinAsignar: {
       total: r.sinAsignar.reduce((a, i) => a + i.neto, 0),
       items: r.sinAsignar.map(({ pagado, enProceso, ...i }) => ({ ...i, estado: estadoDeItem({ pagado, enProceso }) })),
+    },
+  };
+}
+
+/** Two items with the same key read the same in the ticket. The discount amount is left out: a discount on the whole bill is split in cents. */
+function claveDeItem(i: ItemCuenta): string {
+  if (i.anulado) return JSON.stringify(["anulado", i.nombre, i.opciones]);
+  const descuento = i.descuento === 0 ? "sin" : i.descuento >= i.subtotal ? "total" : "parcial";
+  return JSON.stringify([i.nombre, i.opciones, i.precioUnitario, estadoDeItem(i), descuento, i.promo?.nombre, i.promo?.tipo, i.promo?.valor, i.promoLibre?.nombre, i.promoLibre?.rol]);
+}
+
+/**
+ * The bill as the ticket shows it: identical items in one line («3 × Cerveza»), at the place of the first one. Items are joined
+ * only when they belong to exactly the same people (or to nobody), so María's never mix with the table's or with Juan's. Only for
+ * reading: a joined line keeps the id of its first item, so paying, assigning or voiding must use the original bill. No total changes.
+ */
+export function unirIguales(c: Cuenta): Cuenta {
+  const r = c.porPersona;
+  const items: ItemCuenta[] = [];
+  const lugar = new Map<string, number>();
+  /** Id of a joined item → id of the first item of its line. */
+  const primero = new Map<string, string>();
+  for (const i of c.items) {
+    const duenos = i.anulado || i.itemId === undefined ? [] : asignadasDe(c, i.itemId);
+    const clave = JSON.stringify([claveDeItem(i), duenos]);
+    const n = lugar.get(clave);
+    if (n === undefined) {
+      lugar.set(clave, items.length);
+      items.push(i);
+      continue;
+    }
+    const a = items[n];
+    if (a.anulado || i.anulado) {
+      items[n] = { ...a, cantidad: a.cantidad + i.cantidad };
+      continue;
+    }
+    if (a.itemId !== undefined && i.itemId !== undefined) primero.set(i.itemId, a.itemId);
+    items[n] = {
+      ...a,
+      cantidad: a.cantidad + i.cantidad,
+      subtotal: a.subtotal + i.subtotal,
+      descuento: a.descuento + i.descuento,
+      ...(a.promo && i.promo ? { promo: { ...a.promo, descuento: a.promo.descuento + i.promo.descuento } } : {}),
+      // They describe one single item; a joined line has no fraction to pick.
+      falta: undefined,
+      libre: undefined,
+    };
+  }
+  if (r === undefined) return { ...c, items };
+  /** Adds each joined row to the row of the first item of its line. */
+  function unirFilas<F extends { itemId: string }>(filas: readonly F[], sumar: (a: F, b: F) => F): F[] {
+    const out = new Map<string, F>();
+    for (const f of filas) {
+      const id = primero.get(f.itemId) ?? f.itemId;
+      const a = out.get(id);
+      out.set(id, a === undefined ? f : sumar(a, f));
+    }
+    return [...out.values()];
+  }
+  return {
+    ...c,
+    items,
+    porPersona: {
+      personas: r.personas.map((p) => ({
+        ...p,
+        items: unirFilas(p.items, (a, b) => ({ ...a, cantidad: a.cantidad + b.cantidad, monto: a.monto + b.monto, falta: a.falta + b.falta })),
+      })),
+      sinAsignar: unirFilas(r.sinAsignar, (a, b) => ({ ...a, cantidad: a.cantidad + b.cantidad, neto: a.neto + b.neto })),
     },
   };
 }

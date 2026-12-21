@@ -121,7 +121,7 @@ function ListaDelDia({ lista, permisos, mensajes }: { lista: Lista; permisos: re
       {lista.pedidos.length === 0 ? (
         <p className="text-text-muted">No hay pedidos para este día.</p>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2">
+        <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {lista.pedidos.map((p) => (
             <TarjetaPedido key={p._id} pedido={p} permisos={permisos} mensajes={mensajes} />
           ))}

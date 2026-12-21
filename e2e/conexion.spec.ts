@@ -14,6 +14,8 @@ test.describe("RF4: staff screens warn when the backend is unreachable", () => {
 
   test("going offline shows the banner immediately", async ({ page, context }) => {
     await page.goto("/panel");
+    // /panel redirects to its first tab: cutting the network in between leaves the browser's own error page.
+    await expect(page).toHaveURL(/\/panel\/.+/);
     await context.setOffline(true);
     await expect(page.getByText(copy.conexion.sinConexion)).toBeVisible({ timeout: 2_000 });
   });

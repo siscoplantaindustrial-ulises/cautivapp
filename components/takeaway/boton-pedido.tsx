@@ -19,7 +19,7 @@ export function BotonPedido() {
     <Link
       href={RUTA_CARRITO}
       aria-label={`Ver pedido · ${productos} ${total}`}
-      className="papel sticky bottom-24 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-primary/30 p-4 shadow-lg"
+      className="papel sticky bottom-24 z-20 lg:bottom-4 lg:ml-auto lg:w-full lg:max-w-md flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-primary/30 p-4 shadow-lg"
     >
       <span className="flex flex-col">
         <span className="rotulo">{productos}</span>

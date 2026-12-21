@@ -28,7 +28,7 @@ export function PantallaPromos({ textos: t, mensajes, sinAcceso }: { textos: Tex
     return <SinAcceso titulo={sinAcceso.titulo} texto={t.sinAcceso} enlace={{ href: "/", label: sinAcceso.volver }} />;
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <div className={`flex max-w-3xl flex-col gap-6 p-4 sm:p-6 ${editando === null ? "xl:max-w-none" : "xl:max-w-4xl"}`}>
       <h1 className="cartel text-4xl">{t.titulo}</h1>
       {editando === null ? (
         <Lista t={t} mensajes={mensajes} onNueva={() => setEditando("nueva")} onEditar={setEditando} />
@@ -72,7 +72,7 @@ function Lista({ t, mensajes, onNueva, onEditar }: { t: Textos; mensajes: Mensaj
               <h2 id={`promos-${g.estado}`} className="text-2xl font-bold">
                 {t.estados[g.estado]} <span className="text-base font-semibold text-text-muted">({g.promos.length})</span>
               </h2>
-              <ul className="flex flex-col gap-4">
+              <ul className="flex flex-col gap-4 xl:grid xl:grid-cols-2 2xl:grid-cols-3">
                 {g.promos.map((p) => (
                   <FilaPromo key={p.id} p={p} t={t} mensajes={mensajes} onEditar={onEditar} />
                 ))}

@@ -7,6 +7,7 @@ Que el comensal vea la cuenta de su mesa en el celular, al instante.
 
 ## 2. Alcance
 - Pantalla Mi mesa con la cuenta como ticket: ítems, descuentos, consumo, pagado, en proceso y saldo.
+- Ítems idénticos en una sola línea ("3 × Cerveza"), aunque se hayan pedido en momentos distintos: mismo nombre, opciones, precio, estado de pago, promo y tipo de descuento (sin, parcial o total). Con nombres en la mesa se unen solo los ítems que son exactamente de los mismos comensales, dentro de su tarjeta ("2 × Cerveza" en la de María), y los "De todos" entre sí: nunca se mezcla lo de un comensal con lo de otro ni con lo de la mesa. Es solo la vista del ticket (`unirIguales`, `lib/cuenta/cuenta.ts`): no cambia totales, ni el cobro por ítems, ni la asignación.
 - Marca de ítems ya pagados. Un ítem figura pagado cuando su pedido está cobrado por completo (neto de devoluciones). Los ítems con descuento llevan la marca "Descuento −$X" con el importe bruto tachado (descuentos-puntuales); los bonificados del anfitrión (reservas, hecho) se ven como cualquier ítem con descuento del 100 %; el pago por ítems los excluye (pago-por-items).
 - Los ítems anulados se muestran tachados, sin monto ni motivo, y no cuentan en el consumo.
 - Cobro manual simple de la mesa: el mozo registra efectivo o transferencia por el saldo completo, para que cerrar la mesa (mesas-y-sesiones R10) no pida siempre un motivo.

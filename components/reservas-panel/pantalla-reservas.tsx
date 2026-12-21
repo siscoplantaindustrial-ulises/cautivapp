@@ -43,9 +43,9 @@ export function PantallaReservas({
     { clave: "configuracion", texto: t.pestanas.configuracion },
   ];
   return (
-    <div className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6">
+    <div className={`flex max-w-3xl flex-col gap-6 p-4 sm:p-6 ${pestana === "agenda" ? "xl:max-w-none" : pestana === "mes" ? "xl:max-w-5xl" : ""}`}>
       <h1 className="cartel text-4xl">{t.titulo}</h1>
-      <div role="tablist" aria-label={t.pestanas.etiqueta} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div role="tablist" aria-label={t.pestanas.etiqueta} className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:max-w-3xl">
         {opciones.map((o) => (
           <button
             key={o.clave}

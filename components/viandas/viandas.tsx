@@ -30,7 +30,7 @@ export function Viandas({ zona, foto, recibo }: { zona: string; foto?: string; r
   const dia = menus?.find((m) => m.fecha === elegido) ?? menus?.[0];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div data-ancho className="flex flex-col gap-8">
       <Portada foto={foto} titulo="Viandas" nivel={1} />
 
       {menus === undefined || isLoading ? (
@@ -44,7 +44,7 @@ export function Viandas({ zona, foto, recibo }: { zona: string; foto?: string; r
         </div>
       ) : (
         <>
-          <div role="tablist" aria-label="Día" className="flex gap-2">
+          <div role="tablist" aria-label="Día" className="flex gap-2 lg:max-w-xl">
             {menus.map((m) => (
               <button
                 key={m.fecha}
@@ -97,7 +97,7 @@ function DiaMenu({ dia, autenticado }: { dia: Dia; autenticado: boolean }) {
               <span aria-hidden="true">→</span>
             </Link>
           </Aviso>
-          <ul className="flex flex-col gap-4">
+          <ul className="flex flex-col gap-4 lg:grid lg:grid-cols-2 xl:grid-cols-3">
             {dia.platos.map((p) => (
               <li key={p._id} className={`${tarjeta} flex flex-col gap-1`}>
                 <Cabecera plato={p} />
@@ -133,7 +133,7 @@ function PlatosConCuenta({ dia }: { dia: Dia }) {
   }
   if (yo === null) return <AvisoCuenta />;
   return (
-    <ul className="flex flex-col gap-4">
+    <ul className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-3">
       {dia.platos.map((p) => (
         <li key={p._id} className={`${tarjeta} flex flex-col gap-3`}>
           <Cabecera plato={p} />

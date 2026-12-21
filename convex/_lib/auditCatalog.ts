@@ -60,6 +60,8 @@ export const AUDIT_CATALOG = {
   "products.delete": { entidad: "products", motivoObligatorio: false },
   "categories.delete": { entidad: "categories", motivoObligatorio: false },
   "modifierOptions.priceChange": { entidad: "modifierOptions", motivoObligatorio: false },
+  // Ítem comodín: a charge outside the carta, with a price typed by staff.
+  "orderItems.charge": { entidad: "orderItems", motivoObligatorio: false },
   // pedidos-core (R5): voiding and cancelling always carry a motivo.
   "orderItems.void": { entidad: "orderItems", motivoObligatorio: true },
   "orders.cancel": { entidad: "orders", motivoObligatorio: true },

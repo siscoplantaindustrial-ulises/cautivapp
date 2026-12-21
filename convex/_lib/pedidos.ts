@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
+import { PRECIO_MAX } from "./carta";
 import { accessError } from "./errors";
 import { calcularPrecio } from "./precio";
 import { componerConDescuento } from "./promos";
@@ -25,6 +26,9 @@ export const NOTAS_MAX = 140;
 /** blindaje-qa C4: lines per order (a cart of hundreds of lines is never a real order). */
 export const LINEAS_MAX = 50;
 
+/** Ítem comodín: length of its free text, which is what the bill and the receipt show. */
+export const COMODIN_DESCRIPCION_MAX = 60;
+
 export const PEDIDO_MSG = {
   sinItems: "El pedido tiene que tener al menos un ítem.",
   cantidad: "La cantidad tiene que ser un número entero de 1 a 99.",
@@ -33,6 +37,8 @@ export const PEDIDO_MSG = {
   noDisponible: (nombre: string) => `"${nombre}" no está disponible.`,
   agotado: (nombre: string) => `"${nombre}" está agotado.`,
   incompleto: (nombre: string) => `Faltan elegir variantes de "${nombre}".`,
+  comodinDescripcion: `Indicá qué se cobra, en hasta ${COMODIN_DESCRIPCION_MAX} caracteres.`,
+  comodinMonto: "El importe tiene que ser mayor que cero.",
 } as const;
 
 export type NuevoItem = Omit<Doc<"orderItems">, "_id" | "_creationTime" | "orderId">;
@@ -129,6 +135,26 @@ export async function armarItems(ctx: { db: DatabaseReader }, inputs: readonly I
   const items: NuevoItem[] = [];
   for (const input of inputs) items.push(await armarItem(ctx, input, now));
   return items;
+}
+
+/**
+ * Ítem comodín: a charge that is not on the carta (e.g. "Préstamo del asador"). It is the only item whose
+ * name and price are typed by staff. It has no product and no sector and is born `entregado`, so it only
+ * reaches the bill, never the kitchen, and no promo applies to it.
+ */
+export function armarComodin(input: { descripcion: string; monto: number }): NuevoItem {
+  const nombre = input.descripcion.trim().replace(/\s+/g, " ");
+  if (nombre === "" || largoVisible(nombre) > COMODIN_DESCRIPCION_MAX) throw accessError("INVALID_INPUT", PEDIDO_MSG.comodinDescripcion);
+  if (!Number.isSafeInteger(input.monto) || input.monto <= 0 || input.monto > PRECIO_MAX) throw accessError("INVALID_INPUT", PEDIDO_MSG.comodinMonto);
+  return {
+    nombre,
+    variantes: [],
+    precioUnitario: input.monto,
+    cantidad: 1,
+    sectores: [],
+    estadoPreparacion: "entregado",
+    anulado: false,
+  };
 }
 
 export async function itemsDelPedido(ctx: { db: DatabaseReader }, orderId: Id<"orders">) {

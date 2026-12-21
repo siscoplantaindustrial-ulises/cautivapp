@@ -77,7 +77,7 @@ Ninguna se resuelve con supuestos durante la implementación. Mientras estén ab
 
 ## Contingencias
 
-La app necesita internet. Ante una caída: aviso visible al personal, el salón pasa a papel, se registran pagos manuales y al volver la conexión se concilia sin cargar como nuevos los pedidos que ya existan. Un fallo de email o de avisos nunca impide confirmar un pago ni consultar su estado. Detalle en `docs/arquitectura.md`.
+Ante una caída de internet: aviso visible al personal; los mozos siguen abriendo mesas y tomando comandas en el celular, que salen solas y sin duplicarse al volver la conexión (`docs/features/modo-offline.md`). La cocina y los cobros necesitan internet: lo urgente se avisa de palabra y los pagos se anotan en papel y se registran al volver. Un fallo de email o de avisos nunca impide confirmar un pago ni consultar su estado. Detalle en `docs/arquitectura.md`.
 
 ## Glosario
 
