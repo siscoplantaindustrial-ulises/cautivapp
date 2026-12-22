@@ -12,8 +12,18 @@ export const PENDIENTES_MAX = 10;
 /** L12: one push to the opener per table per minute. */
 export const AVISO_VENTANA_MS = 60_000;
 export const COMENSALES_MAX = 50;
+export const REFERENCIA_MAX = 40;
+
+/** The referencia of a table: trimmed; blank means none (`undefined`); over the limit is rejected. */
+export function normalizarReferencia(texto: string | undefined): string | undefined {
+  const t = texto?.trim() ?? "";
+  if (t === "") return undefined;
+  if (t.length > REFERENCIA_MAX) throw accessError("INVALID_INPUT", MESAS_MSG.referenciaLarga);
+  return t;
+}
 
 export const MESAS_MSG = {
+  referenciaLarga: `La referencia no puede superar los ${REFERENCIA_MAX} caracteres.`,
   comensales: `La cantidad de comensales tiene que ser un entero entre 1 y ${COMENSALES_MAX}.`,
   bajarPartes: (partes: number) => `La mesa ya está dividida en ${partes} partes: no se puede bajar de ${partes} comensales.`,
   bajarNombres: (nombres: number) =>
@@ -25,6 +35,9 @@ export const MESAS_MSG = {
   saldo: "La mesa tiene saldo pendiente: indicá el motivo para cerrarla.",
   accesoInactivo: "Ese acceso ya no está activo.",
   sinSesion: "La mesa no está abierta.",
+  otraSesion: "La mesa se cerró y se volvió a abrir: esta comanda era de la gente anterior.",
+  claveApertura: "La clave de apertura no es válida.",
+  claveAperturaUsada: "Esa clave de apertura ya se usó en otra mesa.",
   motivoLargo: "El motivo no puede superar los 500 caracteres.",
   /** S7: the motivo of the items voided when a table closes. */
   motivoAutomatico: "mesa cerrada",
@@ -101,6 +114,7 @@ export function sesionAuditable(s: Doc<"tableSessions">) {
     tableId: s.tableId,
     estado: s.estado,
     comensales: s.comensales,
+    ...(s.referencia !== undefined ? { referencia: s.referencia } : {}),
     abiertaPor: s.abiertaPor,
     abiertaEn: s.abiertaEn,
     cerradaPor: s.cerradaPor ?? null,

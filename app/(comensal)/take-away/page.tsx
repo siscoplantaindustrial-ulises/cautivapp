@@ -15,7 +15,7 @@ export function generateMetadata(): Metadata {
 export default function TakeAwayPage() {
   const { copy, theme } = currentBar();
   return (
-    <>
+    <div data-ancho className="flex flex-col gap-6">
       <Portada
         foto={theme.fotos.takeAway}
         titulo={item().label}
@@ -29,6 +29,6 @@ export default function TakeAwayPage() {
         vacio={copy.comensal.vacio.carta}
         tarjeta={{ agotado: copy.comensal.carta.agotado, etiquetas: copy.carta.productos.etiquetas, fotoAlt: copy.carta.foto.alt }}
       />
-    </>
+    </div>
   );
 }

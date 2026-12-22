@@ -69,6 +69,24 @@ export const TEXTOS_CUENTA = {
     grupo: (item: string) => `¿Quién pidió ${item}?`,
     bloqueado: "Ya tiene un pago: no se puede cambiar de quién es.",
   },
+  /** Ítem comodín: un cobro que no está en la carta. El comensal ve la descripción en su cuenta. */
+  comodin: {
+    boton: "Agregar ítem comodín",
+    titulo: "Ítem comodín",
+    ayuda: "Para cobrar algo que no está en la carta. Se suma a la cuenta y no va a cocina.",
+    descripcion: "Qué se cobra",
+    descripcionEjemplo: "Ej.: Préstamo del asador",
+    monto: "Importe en pesos",
+    montoEjemplo: "Ej.: 15.000",
+    agregar: "Agregar a la cuenta",
+    agregando: "Agregando…",
+    cancelar: "Cancelar",
+    hecho: (descripcion: string, monto: string) => `${descripcion} (${monto}) ya está en la cuenta.`,
+    errores: {
+      descripcion: "Escribí qué se cobra.",
+      monto: "Escribí un importe mayor que cero.",
+    },
+  },
   pestana: "Cuenta",
   cobrar: {
     boton: "Cobrar la mesa",

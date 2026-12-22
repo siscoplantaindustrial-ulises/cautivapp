@@ -75,12 +75,13 @@ export function PlatoPublico({
   }
 
   return (
-    <article className="flex flex-col gap-5">
+    // On a computer: the plato stays on the left and its options, total and action go on the right.
+    <article data-ancho className="flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:[&>:not(header):not([data-opciones])]:col-span-2">
       {volver}
       {sinConexion && <AvisoDesactualizada texto={t.desactualizada} />}
       <header
         className={
-          plato.fotoUrl === null ? "papel relative flex flex-col gap-2 overflow-hidden px-5 pt-5 pb-16" : "flex flex-col gap-3"
+          plato.fotoUrl === null ? "papel relative flex flex-col gap-2 overflow-hidden px-5 pt-5 pb-16 lg:sticky lg:top-4" : "flex flex-col gap-3 lg:sticky lg:top-4"
         }
       >
         {plato.fotoUrl === null && (
@@ -93,7 +94,7 @@ export function PlatoPublico({
             alt={rellenar(tarjeta.fotoAlt, { nombre: plato.nombre })}
             width={640}
             height={360}
-            className="aspect-[4/3] max-h-80 w-full rounded-3xl border border-rule object-cover shadow-xl"
+            className="aspect-[4/3] max-h-80 w-full lg:max-h-none rounded-3xl border border-rule object-cover shadow-xl"
           />
         )}
         <h1 className="cartel relative text-4xl">{plato.nombre}</h1>
@@ -110,58 +111,60 @@ export function PlatoPublico({
         )}
       </header>
 
-      {plato.grupos.map((grupo) => {
-        const actuales = seleccion[grupo._id] ?? [];
-        const tipo = grupo.maximo === 1 ? "radio" : "checkbox";
-        return (
-          <fieldset key={grupo._id} disabled={!plato.disponible} className="flex flex-col gap-2">
-            <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-2">
-              <span className="cartel text-2xl">{grupo.nombre}</span>
-              <span className="font-sans text-sm text-text-muted">{reglaGrupo(grupo, t.plato.regla)}</span>
-            </legend>
-            {grupo.opciones.map((opcion) => {
-              const elegida = actuales.includes(opcion._id);
-              const lleno = tipo === "checkbox" && !elegida && actuales.length >= grupo.maximo;
-              return (
-                <label
-                  key={opcion._id}
-                  className={`papel flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 font-sans transition has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25 ${lleno || !plato.disponible ? "text-text-muted" : ""}`}
-                >
-                  <input
-                    type={tipo}
-                    name={grupo._id}
-                    checked={elegida}
-                    disabled={lleno}
-                    onChange={() => setSeleccion((s) => alternarOpcion(s, grupo, opcion._id))}
-                    onClick={() => {
-                      // A checked radio fires no change event: let an optional single group clear it.
-                      if (tipo === "radio" && elegida) setSeleccion((s) => alternarOpcion(s, grupo, opcion._id));
-                    }}
-                    className="size-5 accent-primary"
-                  />
-                  <span className="flex-1">{opcion.nombre}</span>
-                  {opcion.precioAdicional > 0 && (
-                    <span className="cifras text-sm">+ {formatearPesos(opcion.precioAdicional)}</span>
-                  )}
-                </label>
-              );
-            })}
-          </fieldset>
-        );
-      })}
+      <div data-opciones className="flex flex-col gap-5">
+        {plato.grupos.map((grupo) => {
+          const actuales = seleccion[grupo._id] ?? [];
+          const tipo = grupo.maximo === 1 ? "radio" : "checkbox";
+          return (
+            <fieldset key={grupo._id} disabled={!plato.disponible} className="flex flex-col gap-2">
+              <legend className="mb-1 flex w-full flex-wrap items-baseline justify-between gap-2">
+                <span className="cartel text-2xl">{grupo.nombre}</span>
+                <span className="font-sans text-sm text-text-muted">{reglaGrupo(grupo, t.plato.regla)}</span>
+              </legend>
+              {grupo.opciones.map((opcion) => {
+                const elegida = actuales.includes(opcion._id);
+                const lleno = tipo === "checkbox" && !elegida && actuales.length >= grupo.maximo;
+                return (
+                  <label
+                    key={opcion._id}
+                    className={`papel flex min-h-12 items-center gap-3 rounded-2xl px-4 py-2 font-sans transition has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary/25 ${lleno || !plato.disponible ? "text-text-muted" : ""}`}
+                  >
+                    <input
+                      type={tipo}
+                      name={grupo._id}
+                      checked={elegida}
+                      disabled={lleno}
+                      onChange={() => setSeleccion((s) => alternarOpcion(s, grupo, opcion._id))}
+                      onClick={() => {
+                        // A checked radio fires no change event: let an optional single group clear it.
+                        if (tipo === "radio" && elegida) setSeleccion((s) => alternarOpcion(s, grupo, opcion._id));
+                      }}
+                      className="size-5 accent-primary"
+                    />
+                    <span className="flex-1">{opcion.nombre}</span>
+                    {opcion.precioAdicional > 0 && (
+                      <span className="cifras text-sm">+ {formatearPesos(opcion.precioAdicional)}</span>
+                    )}
+                  </label>
+                );
+              })}
+            </fieldset>
+          );
+        })}
 
-      <footer className="kraft sticky bottom-24 z-20 flex flex-col gap-3 p-4">
-        <p className="flex items-baseline justify-between gap-3">
-          <span className="rotulo">{t.plato.total}</span>
-          <span className="cifras font-sans text-3xl font-bold text-primary" aria-live="polite">
-            {formatearPesos(plato.disponible && mostrado ? mostrado.total : plato.precio)}
-          </span>
-        </p>
-        {plato.disponible && mostrado && !mostrado.completa && (
-          <p className="text-sm text-text-muted">{t.plato.incompleto}</p>
-        )}
-        {plato.disponible && accion?.({ plato, elegidas, precioUnitario: precio?.completa ? precio.total : null })}
-      </footer>
+        <footer className="kraft sticky bottom-24 z-20 lg:bottom-4 flex flex-col gap-3 p-4">
+          <p className="flex items-baseline justify-between gap-3">
+            <span className="rotulo">{t.plato.total}</span>
+            <span className="cifras font-sans text-3xl font-bold text-primary" aria-live="polite">
+              {formatearPesos(plato.disponible && mostrado ? mostrado.total : plato.precio)}
+            </span>
+          </p>
+          {plato.disponible && mostrado && !mostrado.completa && (
+            <p className="text-sm text-text-muted">{t.plato.incompleto}</p>
+          )}
+          {plato.disponible && accion?.({ plato, elegidas, precioUnitario: precio?.completa ? precio.total : null })}
+        </footer>
+      </div>
     </article>
   );
 }

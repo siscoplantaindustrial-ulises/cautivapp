@@ -1,7 +1,7 @@
 "use client";
 
 import { useConvexConnectionState } from "convex/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { GRACIA_MS, hayQueAvisar } from "@/lib/conexion";
 
 function suscribirOnline(onChange: () => void) {
@@ -13,6 +13,25 @@ function suscribirOnline(onChange: () => void) {
   };
 }
 
+/* The grace counts once for the page, not for each component: a screen opened later without connection knows it at once. */
+let graciaCumplida = false;
+let contando = false;
+const alCumplir = new Set<() => void>();
+
+function suscribirGracia(onChange: () => void) {
+  alCumplir.add(onChange);
+  if (!contando) {
+    contando = true;
+    window.setTimeout(() => {
+      graciaCumplida = true;
+      for (const f of alCumplir) f();
+    }, GRACIA_MS);
+  }
+  return () => {
+    alCumplir.delete(onChange);
+  };
+}
+
 /** Whether the screen must tell the user there is no connection (ADR-005 grace included). */
 export function useAvisoConexion(): boolean {
   const navegadorOnline = useSyncExternalStore(
@@ -21,17 +40,16 @@ export function useAvisoConexion(): boolean {
     () => true,
   );
   const { isWebSocketConnected, hasEverConnected } = useConvexConnectionState();
-  const [graciaCumplida, setGraciaCumplida] = useState(false);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setGraciaCumplida(true), GRACIA_MS);
-    return () => window.clearTimeout(timer);
-  }, []);
+  const cumplida = useSyncExternalStore(
+    suscribirGracia,
+    () => graciaCumplida,
+    () => false,
+  );
 
   return hayQueAvisar({
     navegadorOnline,
     socketConectado: isWebSocketConnected,
     algunaVezConecto: hasEverConnected,
-    msDesdeInicio: graciaCumplida ? GRACIA_MS : 0,
+    msDesdeInicio: cumplida ? GRACIA_MS : 0,
   });
 }

@@ -30,8 +30,8 @@ export function PantallaDescuentos({
     return <SinAcceso titulo={sinAcceso.titulo} texto={sinAcceso.texto} enlace={{ href: "/", label: sinAcceso.volver }} />;
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-8 p-4 sm:p-6">
-      <h1 className="cartel text-4xl">{t.titulo}</h1>
+    <div className="flex max-w-3xl flex-col gap-8 p-4 sm:p-6 xl:grid xl:max-w-none xl:grid-cols-2 xl:items-start xl:gap-x-12">
+      <h1 className="cartel text-4xl xl:col-span-2">{t.titulo}</h1>
       {permisos.includes("discounts.approve") && <Pendientes zonaHoraria={zonaHoraria} mensajes={mensajes} />}
       {permisos.includes("settings.manage") && <Limites mensajes={mensajes} />}
     </div>
@@ -205,8 +205,8 @@ function FormularioLimites({
       </label>
       <div className="flex flex-col gap-3">
         {filas.map((f) => (
-          <div key={f.rol} className={`${tarjeta} flex flex-wrap items-end gap-3`}>
-            <p className="min-w-32 font-semibold">{f.nombre}</p>
+          <div key={f.rol} className={`${tarjeta} flex flex-wrap items-end gap-3 lg:grid lg:grid-cols-[7rem_1fr_1fr]`}>
+            <p className="min-w-32 font-semibold lg:min-w-0 lg:self-center">{f.nombre}</p>
             <label className={etiqueta}>
               {t.limites.porcentaje}
               <input

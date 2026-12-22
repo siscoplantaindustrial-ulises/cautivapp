@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavItem } from "@/bars";
+import { navegarSinRed } from "@/lib/sin-conexion/rutas";
 import { etiquetaContador, textoContador } from "@/lib/panel/contador";
 import { useContadores } from "./contadores";
 import { IconoNav } from "./iconos";
 
-type Variante = "inferior" | "pestanas" | "lateral";
+type Variante = "inferior" | "superior" | "pestanas" | "lateral";
 
 const estilos: Record<Variante, { lista: string; item: string; activo: string }> = {
   // Diner bottom bar: big targets, icon over label; the active icon sits in a selected pill.
@@ -15,6 +16,12 @@ const estilos: Record<Variante, { lista: string; item: string; activo: string }>
     lista: "grid grid-flow-col auto-cols-fr",
     item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.72rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
     activo: "text-text [&>svg]:bg-seleccion [&>svg]:text-on-seleccion [&>svg]:ring-2 [&>svg]:ring-on-seleccion",
+  },
+  // Diner top nav (computer): the same sections as text links in the header.
+  superior: {
+    lista: "flex items-center justify-center gap-1",
+    item: "flex min-h-11 items-center gap-2 rounded-full px-3.5 font-semibold whitespace-nowrap text-text-muted xl:px-4 [&>svg]:hidden xl:[&>svg]:block xl:[&>svg]:size-5",
+    activo: "bg-seleccion text-on-seleccion! hover:text-on-seleccion!",
   },
   // Staff pill tabs under the header (selected: seleccion fill with an outline).
   pestanas: {
@@ -107,6 +114,8 @@ export function Navegacion({
             <li key={item.href}>
               <Link
                 href={item.href}
+                // modo-offline: between the waiter's screens the network is not needed; any other link navigates as usual.
+                onNavigate={(evento) => navegarSinRed(item.href, evento)}
                 aria-current={activo ? "page" : undefined}
                 className={`${e.item} transition-colors hover:text-text ${activo ? e.activo : ""}`}
               >

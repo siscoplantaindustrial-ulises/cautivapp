@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { BarCopy } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { accionesDeFila, botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { mover } from "@/lib/carta/orden";
 import { AvisosCarta, botonIcono, useAccionCarta } from "./use-accion-carta";
@@ -167,7 +167,7 @@ function FilaCategoria({
       </div>
 
       {puedeEditar && modo === null && (
-        <div className="flex flex-wrap gap-2">
+        <div className={accionesDeFila}>
           <button type="button" className={botonSecundario} onClick={() => {
               setNombre(categoria.nombre);
               setVersionVista(categoria.version);

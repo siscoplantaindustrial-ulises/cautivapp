@@ -1,10 +1,11 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { BarCopy } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPrincipal, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { useConsulta } from "@/components/sin-conexion/use-consulta";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
@@ -19,7 +20,7 @@ export function ListosParaEntregar({ copy, zonaHoraria }: { copy: BarCopy; zonaH
 
 function Listado({ copy, zonaHoraria }: { copy: BarCopy; zonaHoraria: string }) {
   const textos = copy.listos;
-  const pedidos = useQuery(api.cocina.listosParaEntregar);
+  const pedidos = useConsulta(api.cocina.listosParaEntregar, {});
   const entregar = useMutation(api.orders.atenderPedido);
   const accion = useAccion(copy.erroresApi);
 
@@ -45,7 +46,7 @@ function Listado({ copy, zonaHoraria }: { copy: BarCopy; zonaHoraria: string }) 
             <li key={pedido._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule/70 py-3 last:border-b-0">
               <div className="min-w-0 flex-1">
                 <p className="font-sans font-semibold">
-                  {copy.cocina.canales[pedido.canal]} · {formatearHora(pedido.creadoEn, zonaHoraria)}
+                  {[`${copy.cocina.canales[pedido.canal]}${pedido.mesa == null ? "" : ` ${pedido.mesa}`}`, pedido.cliente].filter(Boolean).join(" · ")} · {formatearHora(pedido.creadoEn, zonaHoraria)}
                 </p>
                 <ul className="text-sm text-text-muted">
                   {pedido.items

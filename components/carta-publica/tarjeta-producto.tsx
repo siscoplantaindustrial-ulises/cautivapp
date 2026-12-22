@@ -88,7 +88,7 @@ export function TarjetaProducto({
     </>
   );
 
-  const clase = "papel flex items-center gap-4 p-3";
+  const clase = "papel flex items-center gap-4 p-3 lg:h-full";
   return (
     <li className="py-1.5">
       {producto.disponible ? (

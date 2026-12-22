@@ -15,7 +15,7 @@ function esPersona(x: unknown): boolean {
   return esTexto(p.nombre) && (p.id === undefined || esTexto(p.id));
 }
 
-function esItem(x: unknown): x is ItemComanda {
+export function esItem(x: unknown): x is ItemComanda {
   if (typeof x !== "object" || x === null) return false;
   const i = x as Record<string, unknown>;
   return (
@@ -33,7 +33,7 @@ function esItem(x: unknown): x is ItemComanda {
   );
 }
 
-function esLibre(x: unknown): x is LibreComanda {
+export function esLibre(x: unknown): x is LibreComanda {
   if (typeof x !== "object" || x === null) return false;
   const l = x as Record<string, unknown>;
   return esTexto(l.id) && esTexto(l.promoId) && esTexto(l.nombre) && esPersona(l.persona) && typeof l.precio === "number" && typeof l.cantidad === "number";

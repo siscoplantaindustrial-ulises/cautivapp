@@ -124,7 +124,7 @@ export function Checkout({ zona }: { zona: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-8">
+    <div data-ancho={carrito.length > 0 ? "" : undefined} className="flex flex-col gap-8">
       {isAuthenticated && (
         <SinError>
           <Precarga onDatos={precargar} />
@@ -151,8 +151,9 @@ export function Checkout({ zona }: { zona: string }) {
           </Link>
         </div>
       ) : (
-        <form onSubmit={enviar} className="flex flex-col gap-8">
-          <ul className="flex flex-col gap-3">
+        // On a computer: what was ordered on the left; data, pickup and total on the right.
+        <form onSubmit={enviar} className="flex flex-col gap-8 lg:grid lg:grid-cols-2 lg:items-start lg:gap-12">
+          <ul className="flex flex-col gap-3 lg:sticky lg:top-4">
             {carrito.map((l) => {
               const agotada = agotadas.includes(l);
               return (
@@ -199,81 +200,82 @@ export function Checkout({ zona }: { zona: string }) {
             })}
           </ul>
 
-          <fieldset className="flex flex-col gap-4">
-            <legend className="cartel mb-2 text-2xl">Tus datos</legend>
-            <label className="flex flex-col gap-2">
-              <span className="font-semibold">Nombre</span>
-              <input
-                required
-                autoComplete="name"
-                minLength={2}
-                maxLength={60}
-                value={nombre}
-                onChange={(e) => setNombre(e.target.value)}
-                className={campo}
-              />
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className="font-semibold">
-                Teléfono <span className="font-normal text-text-muted">(opcional)</span>
-              </span>
-              <input
-                type="tel"
-                autoComplete="tel"
-                inputMode="tel"
-                placeholder="Ej.: 11 2345 6789"
-                value={telefono}
-                onChange={(e) => setTelefono(e.target.value)}
-                className={campo}
-              />
-            </label>
-            <label className="flex flex-col gap-2">
-              <span className="font-semibold">
-                Usuario de Instagram o Facebook <span className="font-normal text-text-muted">(opcional)</span>
-              </span>
-              <input
-                autoComplete="off"
-                autoCapitalize="none"
-                maxLength={100}
-                placeholder="Ej.: @lacautiva"
-                value={redSocial}
-                onChange={(e) => setRedSocial(e.target.value)}
-                className={campo}
-              />
-            </label>
-            <p className="text-sm text-text-muted">Dejanos al menos uno si querés que podamos contactarte por tu pedido.</p>
-          </fieldset>
+          <div className="flex flex-col gap-8">
+            <fieldset className="flex flex-col gap-4">
+              <legend className="cartel mb-2 text-2xl">Tus datos</legend>
+              <label className="flex flex-col gap-2">
+                <span className="font-semibold">Nombre</span>
+                <input
+                  required
+                  autoComplete="name"
+                  minLength={2}
+                  maxLength={60}
+                  value={nombre}
+                  onChange={(e) => setNombre(e.target.value)}
+                  className={campo}
+                />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="font-semibold">
+                  Teléfono <span className="font-normal text-text-muted">(opcional)</span>
+                </span>
+                <input
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  placeholder="Ej.: 11 2345 6789"
+                  value={telefono}
+                  onChange={(e) => setTelefono(e.target.value)}
+                  className={campo}
+                />
+              </label>
+              <label className="flex flex-col gap-2">
+                <span className="font-semibold">
+                  Usuario de Instagram o Facebook <span className="font-normal text-text-muted">(opcional)</span>
+                </span>
+                <input
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  maxLength={100}
+                  placeholder="Ej.: @lacautiva"
+                  value={redSocial}
+                  onChange={(e) => setRedSocial(e.target.value)}
+                  className={campo}
+                />
+              </label>
+              <p className="text-sm text-text-muted">Dejanos al menos uno si querés que podamos contactarte por tu pedido.</p>
+            </fieldset>
 
-          <label className="flex flex-col gap-2">
-            <span className="cartel text-2xl">Retiro</span>
-            <select value={retiro} onChange={(e) => setRetiro(e.target.value)} className={campo}>
-              <option value="ya">
-                Lo antes posible{estado !== undefined && ` (~${estado.preparacionMinutos} min)`}
-              </option>
-              {estado?.franjas.map((f) => (
-                <option key={f} value={f}>
-                  {franjaEtiqueta(f, zona)}
+            <label className="flex flex-col gap-2">
+              <span className="cartel text-2xl">Retiro</span>
+              <select value={retiro} onChange={(e) => setRetiro(e.target.value)} className={campo}>
+                <option value="ya">
+                  Lo antes posible{estado !== undefined && ` (~${estado.preparacionMinutos} min)`}
                 </option>
-              ))}
-            </select>
-          </label>
+                {estado?.franjas.map((f) => (
+                  <option key={f} value={f}>
+                    {franjaEtiqueta(f, zona)}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-          {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
+            {pagoDisponible && <EleccionPago valor={pago} onCambio={setPago} />}
 
-          <Guarda />
+            <Guarda />
 
-          {/* Ticket: kraft paper, corner flourishes and dashed separators. */}
-          <div className="kraft relative flex flex-col gap-3 p-6">
-            <Esquinas />
-            <p className="rotulo text-center">{online ? "Total a pagar online" : "Total a pagar al retirar"}</p>
-            <p className="cifras border-y border-dashed border-ornament/70 py-3 text-center font-sans text-4xl font-bold text-primary">
-              {formatearPesos(totalCarrito(carrito))}
-            </p>
-            <p className="text-center font-serif text-base text-text-muted italic">
-              {online
-                ? "Te llevamos a Mercado Pago para pagar. El pedido entra a la cocina cuando se aprueba el pago."
-                : "Pagás al retirar, en el local."}
-            </p>
+            {/* Ticket: kraft paper, corner flourishes and dashed separators. */}
+            <div className="kraft relative flex flex-col gap-3 p-6">
+              <Esquinas />
+              <p className="rotulo text-center">{online ? "Total a pagar online" : "Total a pagar al retirar"}</p>
+              <p className="cifras border-y border-dashed border-ornament/70 py-3 text-center font-sans text-4xl font-bold text-primary">
+                {formatearPesos(totalCarrito(carrito))}
+              </p>
+              <p className="text-center font-serif text-base text-text-muted italic">
+                {online
+                  ? "Te llevamos a Mercado Pago para pagar. El pedido entra a la cocina cuando se aprueba el pago."
+                  : "Pagás al retirar, en el local."}
+              </p>
           </div>
 
           {error !== null && (
@@ -290,6 +292,7 @@ export function Checkout({ zona }: { zona: string }) {
             {enviando ? "Confirmando…" : online ? "Confirmar y pagar" : "Confirmar pedido"}
             {!enviando && <span aria-hidden="true">→</span>}
           </button>
+          </div>
         </form>
       )}
 

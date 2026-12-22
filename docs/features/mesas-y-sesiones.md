@@ -33,6 +33,7 @@ Pedidos, cobros y llamados (otras specs).
 - R9. Una mesa no puede tener dos sesiones abiertas.
 - R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0 después de anular los ítems sin preparar que el cierre anula (S7), así que una mesa cuyo único saldo son ítems sin preparar también se cierra sin motivo, y una mesa cobrada por completo se cierra sin motivo.
 - R11. Cambiar los comensales (`mesas:cambiarComensales`, con `tables.open` como abrir): un entero de 1 a 50, solo con la mesa abierta, queda auditado como la apertura (`tables.open`, con el estado anterior). No se puede bajar por debajo de las partes ya fijadas ni de los nombres cargados (CONFLICT, no cambia nada). Los comensales limitan las partes iguales y los nombres de la mesa (pago-en-mesa R2, pago-por-items R7); subirlos sube esos límites.
+- R12. Referencia opcional de la mesa (`referencia` en la sesión, hasta 40 caracteres, recortada; en blanco = sin referencia): sirve para ubicar la mesa además del número (por ej. el nombre de quien está sentado). Se carga al abrir (`mesas:abrir`) y se cambia o quita con la mesa abierta (`mesas:cambiarReferencia`, con `tables.open`, auditada como `tables.open` con el estado anterior). Se ve en Mis mesas, en el detalle y en la pantalla de la mesa. Es de la sesión: al cerrar la mesa se va con ella.
 
 ## 6. Validaciones
 Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso.

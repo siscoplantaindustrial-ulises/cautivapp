@@ -20,7 +20,7 @@ Alternativa 2.
 - **Clima**: `lib/clima.ts` calcula día/noche con la zona horaria del bar (`Intl`), nunca la del dispositivo. Un script inline lo aplica antes de pintar y `ClimaAuto` lo recalcula cada minuto con la página abierta. No hay selector manual (decisión del dueño, 17/11/2026). El horario por defecto (07:00 día, 19:00 noche) está en `theme.ts` hasta que exista la configuración del bar. **Reemplazado (17/11/2026):** el clima es siempre noche; se quitaron `lib/clima.ts`, el script inline, `ClimaAuto` y `horario` de `theme.ts`, y `<html>` queda con `data-clima="noche"` fijo.
 - **Fuentes**: `next/font/google` descarga Archivo (eje de ancho) y Alegreya (con itálica) al compilar y las sirve desde el propio dominio.
 - **Íconos**: mientras no haya logo, `app/icon.tsx` y `app/apple-icon.tsx` generan un logotipo tipográfico con las iniciales y colores del bar (`next/og`).
-- **Service worker**: `public/sw.js` cachea solo `/_next/static`, íconos y manifest. Páginas y datos van siempre a la red.
+- **Service worker**: `public/sw.js` cachea solo `/_next/static`, íconos y manifest. Páginas y datos van siempre a la red. **Enmendado (21/12/2026, ADR-015):** también guarda una copia de la pantalla del mozo, para abrirla sin conexión.
 - **Conexión**: `ConnectionBanner` combina `navigator.onLine` con el estado del WebSocket de Convex; si nunca conectó, avisa tras 5 s.
 - **Clerk**: `ClerkProvider` + `ConvexProviderWithClerk`. El middleware de Clerk se agrega con `roles-y-acceso`, cuando haya rutas protegidas.
 - **Entornos**: `APP_ENV` (`development`, `staging`, `production`); las claves de Clerk son obligatorias fuera de desarrollo.

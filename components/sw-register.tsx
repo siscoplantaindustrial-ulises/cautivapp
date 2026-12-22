@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Registers public/sw.js (assets-only cache) in production builds. */
+/** Registers public/sw.js (assets, the waiter's screens without connection and push) in production builds. */
 export function ServiceWorkerRegister() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;

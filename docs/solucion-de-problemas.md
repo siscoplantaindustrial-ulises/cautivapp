@@ -128,7 +128,7 @@ El comensal escanea el QR de su mesa y **pide ingreso**; el mozo lo habilita des
 ### CO-7 · Carta con "Sin conexión" o precios viejos
 *Quién lo resuelve:* 🧑‍🍳 personal del bar (decirle al comensal)
 - **Problema:** "Sin conexión" con "No pudimos traer la carta. Revisá tu conexión y probá de nuevo." (botón "Reintentar"), o un cartel "Sin conexión: los precios pueden no estar al día."
-- **Causa:** el celular perdió internet. La app no tiene modo offline: muestra lo último que bajó.
+- **Causa:** el celular perdió internet. La carta del comensal necesita internet: muestra lo último que bajó.
 - **Solución:**
   1. Revisar wifi o datos y tocar "Reintentar".
   2. Si hay duda con un precio, confirmar con el mozo: el precio que vale es el del servidor, no el de la pantalla.
@@ -457,11 +457,15 @@ Se pide en `/take-away` (la carta del QR es solo de consulta). El carrito y la l
 - **Solución:** 1. Quitar el plato o elegir su variante. 2. Dividir comandas muy grandes. 3. Si el plato debería estar, el dueño lo pone "Disponible" ([PA-9](#pa-9)).
 
 <a id="mz-7"></a>
-### MZ-7 · "Sin conexión: el envío no está confirmado"
+### MZ-7 · Comandas "Por enviar" o "No salió: hay que revisar"
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** "Sin conexión: el envío no está confirmado. Se reintenta solo con la misma clave; no lo cargues de nuevo." / "No pudimos confirmar el envío. Reintentá: no se duplica." (botón "Reintentar envío"). Variantes: "La clave de envío no es válida." / "Esa clave de envío ya se usó en otra mesa."
-- **Causa:** se cortó internet en el envío. El envío es **idempotente**: cada comanda tiene una clave y repetirla no duplica.
-- **Solución:** 1. **No volver a cargar los ítems.** 2. Tocar "Reintentar envío" cuando vuelva la conexión. 3. Confirmar en la pestaña "Ítems de la mesa" que figuren una sola vez. 4. Si dice que la clave es inválida o de otra mesa, recargar la mesa y rearmar la comanda. La comanda a medio armar se guarda **en este dispositivo**.
+- **Problema:** la mesa muestra "Por enviar", o un recuadro rojo "No salió: hay que revisar".
+- **Causa:** "Por enviar": no hay conexión; la comanda está guardada en ese celular y la cocina todavía no la tiene. "No salió": llegó al servidor y la rechazó, con el motivo a la vista (un producto agotado, la mesa se cerró).
+- **Solución:**
+  1. "Por enviar": **no volver a cargarla**, sale sola al volver la conexión. Si es urgente, avisar a la cocina de palabra.
+  2. "No salió": tocar "Pasar a la comanda", corregir y enviar de nuevo. Si la mesa está cerrada, abrirla primero.
+  3. "No pudimos confirmar si llegó": tocar "Reintentar"; no se duplica.
+  4. No borrar los datos del navegador de ese celular mientras haya algo por enviar: vive solo ahí.
 
 <a id="mz-8"></a>
 ### MZ-8 · Anular un ítem
@@ -924,19 +928,21 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 <a id="cx-1"></a>
 ### CX-1 · Banner "Sin conexión" en mozo, cocina o panel
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** una franja roja: "Sin conexión" — "Los cambios no se están guardando. Revisá el wifi o los datos."
-- **Causa:** el dispositivo perdió internet. La app **no tiene modo offline** (las páginas y los datos siempre van a la red).
+- **Problema:** una franja roja "Sin conexión". En mozo: "Seguí tomando pedidos: se mandan solos cuando vuelva." En cocina y panel: "Los cambios no se están guardando. Revisá el wifi o los datos."
+- **Causa:** el dispositivo perdió internet. Solo las pantallas del mozo funcionan sin conexión; cocina y panel la necesitan.
 - **Solución:**
-  1. Revisar wifi o datos; acercarse al router.
-  2. Mientras no vuelva: no confiar en que lo tocado se guardó. Anotar a mano lo importante.
-  3. Al volver el banner desaparece solo. Confirmar en pantalla lo que tocaste. Una comanda enviada sin confirmar se reintenta sin duplicar ([MZ-7](#mz-7)).
-  4. Si el wifi funciona en otros equipos y este sigue igual: recargar la página.
+  1. Revisar wifi o datos; acercarse al router. En el celular del mozo, probar con los datos móviles.
+  2. **Mozo:** seguir trabajando. Se puede abrir mesas y tomar comandas; cobrar, cerrar, entregar y anular se habilitan al volver. La cocina no recibe nada hasta entonces: lo urgente, de palabra ([MZ-7](#mz-7)).
+  3. **Cocina y panel:** no confiar en que lo tocado se guardó.
+  4. Al volver el banner desaparece solo.
+  5. Si el wifi funciona en otros equipos y este sigue igual: recargar la página.
+  6. Si un celular no abre la app sin conexión: tiene que haber entrado antes a "Mis mesas" con internet, y se vuelve a pedir después de 24 horas sin conectarse.
 
 <a id="cx-2"></a>
 ### CX-2 · La app instalada (PWA) se ve vieja o no cambia
 *Quién lo resuelve:* 🧑‍🍳 personal del bar → 🛠️ quien mantiene la app
 - **Problema:** después de una actualización, la app instalada muestra algo viejo (ícono, colores, una pantalla).
-- **Causa:** el service worker solo guarda **archivos** (los hasheados, "para siempre"; los íconos y el manifest, con actualización en segundo plano): el cambio de marca llega **en la siguiente visita**. Las páginas y los datos nunca salen de la caché.
+- **Causa:** el service worker solo guarda **archivos** (los hasheados, "para siempre"; los íconos y el manifest, con actualización en segundo plano): el cambio de marca llega **en la siguiente visita**. Las páginas y los datos vienen de la red, salvo la pantalla del mozo, que tiene una copia para cuando no hay conexión.
 - **Solución:** 1. Cerrar la app del todo y volver a abrirla (una o dos veces). 2. Si sigue, recargar desde el navegador. 3. Último recurso: desinstalar y volver a agregarla a la pantalla de inicio. 4. Si es de todo el personal, avisar a quien mantiene la app: si cambió la estrategia de caché, se sube el nombre de la caché (`CACHE`) en `public/sw.js`.
 
 <a id="cx-3"></a>

@@ -75,7 +75,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
 
   return (
     <form onSubmit={enviar} noValidate className="flex flex-col gap-5" aria-label={t.titulo}>
-      <div className={`${tarjeta} flex flex-col gap-5`}>
+      <div className={`${tarjeta} flex flex-col gap-5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:p-8`}>
         <label className={etiqueta}>
           {t.form.fecha}
           <input
@@ -91,7 +91,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
           />
         </label>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 lg:order-first lg:col-span-2">
           {fecha === "" || cantidad === null ? (
             <p className="text-sm text-text-muted">{t.form.elegirFecha}</p>
           ) : disponibilidad === undefined ? (
@@ -152,7 +152,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
           <input className={campo} type="tel" inputMode="tel" maxLength={30} autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
           <span className="text-xs font-normal">{t.form.telefonoAyuda}</span>
         </label>
-        <label className={etiqueta}>
+        <label className={`${etiqueta} lg:col-span-2`}>
           {t.form.observaciones}
           <textarea className={`${campo} min-h-24 py-2`} maxLength={300} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} />
           <span className="text-xs font-normal">{t.form.observacionesAyuda}</span>
@@ -193,7 +193,7 @@ export function Reservar({ t, zona }: { t: Textos; zona: string }) {
         </p>
       )}
 
-      <button type="submit" className={`${botonPrincipal} min-h-14 text-lg`} disabled={enviando || rango === null}>
+      <button type="submit" className={`${botonPrincipal} min-h-14 text-lg lg:self-end lg:px-12`} disabled={enviando || rango === null}>
         {enviando ? t.form.reservando : t.form.reservar}
       </button>
     </form>

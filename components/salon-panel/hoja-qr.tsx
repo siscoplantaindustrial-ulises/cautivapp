@@ -33,7 +33,7 @@ export function HojaQr({ mesas }: { mesas: MesaQr[] }) {
       {mesas.length === 0 ? (
         <p className="text-text-muted print:hidden">{t.sinMesas}</p>
       ) : (
-        <ul data-imprimible className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 print:gap-3">
+        <ul data-imprimible className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 print:grid-cols-2 print:gap-3">
           {mesas.map((m) => {
             const qr = base ? datosQr(urlDeMesa(base, m.qrId)) : null;
             return (

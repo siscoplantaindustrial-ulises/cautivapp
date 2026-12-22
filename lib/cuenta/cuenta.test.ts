@@ -64,7 +64,7 @@ describe("puedeCobrar", () => {
   });
 });
 
-import { MSG_CAMBIO_ASIGNACION, esCambioAjeno, alternarPersona, asignadasDe, estadoDeItem, itemsAsignables, vistaPorPersona } from "./cuenta";
+import { MSG_CAMBIO_ASIGNACION, esCambioAjeno, alternarPersona, asignadasDe, estadoDeItem, itemsAsignables, unirIguales, vistaPorPersona } from "./cuenta";
 
 const vivo = (o: object = {}) => ({ ...item(), itemId: "i1", enProceso: false, falta: 100, libre: { numerador: 1, denominador: 1 }, ...o });
 const porPersona = {
@@ -158,5 +158,83 @@ describe("S3: el ítem lo cambió otro mientras se editaba", () => {
     expect(esCambioAjeno({ data: { code: "CONFLICT", message: "Ese ítem ya está pagado." } })).toBe(false);
     expect(esCambioAjeno(new Error(MSG_CAMBIO_ASIGNACION))).toBe(false);
     expect(esCambioAjeno(null)).toBe(false);
+  });
+});
+
+describe("ítems idénticos en una sola línea del ticket", () => {
+  const cerveza = (id: string, o: object = {}) => vivo({ itemId: id, nombre: "Cerveza", ...o });
+  const lineas = (items: object[], o: object = {}) => unirIguales({ ...base, items, ...o } as never).items.map((i) => [i.nombre, i.cantidad, i.anulado ? null : i.subtotal]);
+
+  it("une los iguales aunque estén salteados, en el lugar del primero, sin tocar los totales", () => {
+    const c = { ...base, items: [cerveza("1"), vivo({ itemId: "2" }), cerveza("3", { cantidad: 2, subtotal: 200 }), cerveza("4")], consumo: 500, saldo: 500 } as never;
+    const u = unirIguales(c);
+    expect(u.items.map((i) => [i.nombre, i.cantidad])).toEqual([["Cerveza", 4], ["Locro", 1]]);
+    expect(u.items[0]).toMatchObject({ subtotal: 400 });
+    expect(u).toMatchObject({ consumo: 500, saldo: 500 });
+  });
+
+  it("no une los que difieren en opciones, precio, pago, promo, libre o anulación", () => {
+    const promo = { nombre: "X", tipo: "monto", valor: 10, descuento: 10 };
+    const distintos = [
+      cerveza("1"),
+      cerveza("2", { opciones: ["Rubia"] }),
+      cerveza("3", { precioUnitario: 90, subtotal: 90 }),
+      cerveza("4", { pagado: true }),
+      cerveza("5", { enProceso: true }),
+      cerveza("6", { descuento: 10 }),
+      cerveza("7", { descuento: 100 }),
+      cerveza("8", { descuento: 10, promo }),
+      cerveza("9", { promoLibre: { nombre: "L", rol: "porLaLibre" } }),
+      { anulado: true, nombre: "Cerveza", opciones: [], cantidad: 1 },
+    ];
+    expect(lineas(distintos)).toHaveLength(distintos.length);
+  });
+
+  it("los descuentos se suman aunque el reparto difiera en centavos, y también la promo", () => {
+    const promo = (descuento: number) => ({ nombre: "X", tipo: "monto", valor: 10, descuento });
+    const u = unirIguales({ ...base, items: [cerveza("1", { descuento: 33, promo: promo(10) }), cerveza("2", { descuento: 34, promo: promo(10) })] } as never);
+    expect(u.items).toEqual([expect.objectContaining({ cantidad: 2, subtotal: 200, descuento: 67, promo: promo(20) })]);
+  });
+
+  it("los anulados se unen entre sí, no con los vivos", () => {
+    const anulado = { anulado: true, nombre: "Cerveza", opciones: [], cantidad: 1 };
+    expect(lineas([anulado, cerveza("1"), anulado])).toEqual([["Cerveza", 2, null], ["Cerveza", 1, 100]]);
+  });
+
+  const fila = (itemId: string, monto = 100) => ({ itemId, nombre: "Cerveza", opciones: [], cantidad: 1, monto, compartido: monto < 100, bonificado: false, pagado: false, enProceso: false, falta: monto });
+  const suelto = (itemId: string) => ({ itemId, nombre: "Cerveza", opciones: [], cantidad: 1, neto: 100, bonificado: false, pagado: false, enProceso: false });
+
+  it("con nombres une lo de cada comensal en su tarjeta y lo «De todos» aparte, sin mezclarlos", () => {
+    const c = {
+      ...base,
+      items: ["1", "2", "3", "4", "5"].map((id) => cerveza(id)),
+      porPersona: {
+        personas: [
+          { id: "a", nombre: "Ana", subtotal: 300, falta: 300, items: [fila("1"), fila("2", 50), fila("3"), fila("4", 50)] },
+          { id: "b", nombre: "Beto", subtotal: 200, falta: 200, items: [fila("2", 50), fila("4", 50), fila("5")] },
+        ],
+        sinAsignar: [suelto("2"), suelto("4")],
+      },
+    } as never;
+    const v = vistaPorPersona(unirIguales(c))!;
+    expect(v.personas.map((p) => p.items.map((i) => [i.itemId, i.cantidad, i.monto, i.falta]))).toEqual([[["1", 2, 200, 200]], [["5", 1, 100, 100]]]);
+    expect(v.personas.map((p) => [p.subtotal, p.falta])).toEqual([[300, 300], [200, 200]]);
+    expect(v.sinAsignar).toEqual({ total: 200, items: [expect.objectContaining({ cantidad: 2, neto: 200 })] });
+  });
+
+  it("lo compartido se une solo con lo compartido entre los mismos, sumando la parte de cada uno", () => {
+    const c = {
+      ...base,
+      items: ["1", "2", "3"].map((id) => cerveza(id)),
+      porPersona: {
+        personas: [
+          { id: "a", nombre: "Ana", subtotal: 200, falta: 200, items: [fila("1", 50), fila("2"), fila("3", 50)] },
+          { id: "b", nombre: "Beto", subtotal: 100, falta: 100, items: [fila("1", 50), fila("3", 50)] },
+        ],
+        sinAsignar: [],
+      },
+    } as never;
+    const v = vistaPorPersona(unirIguales(c))!;
+    expect(v.personas.map((p) => p.items.map((i) => [i.cantidad, i.monto, i.compartido]))).toEqual([[[2, 100, true], [1, 100, false]], [[2, 100, true]]]);
   });
 });

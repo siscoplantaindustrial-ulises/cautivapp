@@ -27,6 +27,24 @@ export function pedidosNuevos(previos: ReadonlySet<string> | null, actuales: rea
   return actuales.filter((id) => !previos.has(id));
 }
 
+/**
+ * Junta las comandas de una misma mesa (misma sesión abierta) en un solo grupo. Recibe la cola
+ * del más antiguo al más nuevo y conserva ese orden: cada mesa va en el lugar de su comanda más
+ * antigua. Lo que no es de una mesa (take away, vianda) queda en un grupo propio.
+ */
+export function agruparPorMesa<P extends { _id: string; sessionId: string | null }>(
+  pedidos: readonly P[],
+): { clave: string; pedidos: P[] }[] {
+  const grupos = new Map<string, P[]>();
+  for (const p of pedidos) {
+    const clave = p.sessionId ?? p._id;
+    const grupo = grupos.get(clave);
+    if (grupo) grupo.push(p);
+    else grupos.set(clave, [p]);
+  }
+  return [...grupos].map(([clave, delGrupo]) => ({ clave, pedidos: delGrupo }));
+}
+
 /** "hace 5 min" bajo una hora; desde 60 min "hace 2 h" o "hace 20 h 51 min". Compartido con el panel de take away. */
 export function haceMinutos(minutos: number): string {
   if (minutos < 60) return `hace ${minutos} min`;

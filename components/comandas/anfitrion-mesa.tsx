@@ -1,11 +1,12 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPrincipal, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { useConsultaViva } from "@/components/sin-conexion/use-consulta";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
@@ -21,7 +22,7 @@ import { alternarItem, presentesValidos } from "@/lib/mozo-mesas/reservas";
 export function AnfitrionMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }) {
   const t = copy.reservasMesa.anfitrion;
   const permisos = useAcceso()?.permisos ?? [];
-  const datos = useQuery(api.descuentos.anfitrion, puedeDescontar(permisos) ? { mesaId } : "skip");
+  const datos = useConsultaViva(api.descuentos.anfitrion, puedeDescontar(permisos) ? { mesaId } : "skip");
   const aplicar = useMutation(api.descuentos.aplicarAnfitrion);
   const accion = useAccion(copy.erroresApi);
   // One key per opening of the form, reused on retries and double taps (as the manual discount).
