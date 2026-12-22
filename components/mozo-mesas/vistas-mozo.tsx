@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { BarCopy } from "@/bars";
 import { PantallaMesa } from "@/components/comandas/pantalla-mesa";
+import { Novedades } from "@/components/novedades/novedades";
 import { ListosParaEntregar } from "@/components/listos/listos-para-entregar";
 import { ProblemasDeEnvio, ResumenPorEnviar } from "@/components/sin-conexion/cola-del-mozo";
 import { PrecargaMozo } from "@/components/sin-conexion/precarga";
@@ -26,6 +27,8 @@ export function VistasMozo({ copy, zonaHoraria }: { copy: BarCopy; zonaHoraria: 
   return (
     <>
       <PrecargaMozo />
+      {/* The key: moving between the two screens must not carry the "closed" of one to the other. */}
+      <Novedades key={vista.tipo} pantalla={vista.tipo} />
       {vista.tipo === "mesa" ? (
         <PantallaMesa key={vista.mesaId} mesaId={vista.mesaId} copy={copy} />
       ) : (
