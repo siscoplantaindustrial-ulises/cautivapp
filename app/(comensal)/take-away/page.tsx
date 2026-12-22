@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { Portada } from "@/components/portada";
 import { CartaTakeAway } from "@/components/takeaway/carta-takeaway";
 import { currentBar } from "@/lib/brand/current";
@@ -21,9 +20,7 @@ export default function TakeAwayPage() {
         titulo={item().label}
         subtitulo="Pedí para retirar en el local. Si estás sentado en el bar, pedile al mozo."
         nivel={1}
-      >
-        <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-20" />
-      </Portada>
+      />
       <CartaTakeAway
         t={copy.comensal.carta}
         vacio={copy.comensal.vacio.carta}

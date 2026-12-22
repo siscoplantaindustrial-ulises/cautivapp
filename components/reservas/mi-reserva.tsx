@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useState } from "react";
 import type { BarCopy } from "@/bars";
 import { botonPeligro, botonPrincipal, botonSecundario, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { api } from "@/convex/_generated/api";
 import { etiquetaEstado, mensajeDeReserva, rotuloFecha } from "@/lib/reservas/reservar";
 import { AvisarReserva } from "./avisar-reserva";
@@ -30,11 +29,10 @@ export function MiReserva({ token, nueva, t }: { token: string; nueva: boolean; 
   }
   if (r === null) {
     return (
-      <div className={`${tarjeta} relative flex flex-col items-start gap-4 overflow-hidden pb-20`}>
-        <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
-        <h1 className="cartel relative text-3xl">{t.noEncontrada.titulo}</h1>
-        <p className="relative font-serif text-lg text-text-muted italic">{t.noEncontrada.texto}</p>
-        <Link href="/reservar" className={`${botonPrincipal} relative min-h-14`}>
+      <div className={`${tarjeta} flex flex-col items-start gap-4`}>
+        <h1 className="cartel text-3xl">{t.noEncontrada.titulo}</h1>
+        <p className="font-serif text-lg text-text-muted italic">{t.noEncontrada.texto}</p>
+        <Link href="/reservar" className={`${botonPrincipal} min-h-14`}>
           {t.noEncontrada.accion}
           <span aria-hidden="true">→</span>
         </Link>

@@ -15,7 +15,6 @@ import { etiquetaEstado, franjaEtiqueta } from "@/lib/takeaway/seguimiento";
 import { campo, tarjeta } from "@/components/acceso/estilos";
 import { Guarda } from "@/components/guarda";
 import { Esquinas } from "@/components/ornamentos/esquinas";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { botonPrincipal } from "@/components/pagina-aviso";
 import { EleccionPago, type MedioPago } from "@/components/pagos/eleccion-pago";
 import { botonCantidad } from "./estilos";
@@ -141,11 +140,10 @@ export function Checkout({ zona }: { zona: string }) {
       )}
 
       {carrito.length === 0 ? (
-        <div className={`${tarjeta} relative flex flex-col items-start gap-4 overflow-hidden pb-20`}>
-          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
-          <p className="cartel relative text-2xl">Todavía no pediste nada</p>
-          <p className="relative font-serif text-lg text-text-muted italic">Elegí algo de la carta de take away y agregalo al pedido.</p>
-          <Link href={RUTA_TAKEAWAY} className={`${botonPrincipal} relative`}>
+        <div className={`${tarjeta} flex flex-col items-start gap-4`}>
+          <p className="cartel text-2xl">Todavía no pediste nada</p>
+          <p className="font-serif text-lg text-text-muted italic">Elegí algo de la carta de take away y agregalo al pedido.</p>
+          <Link href={RUTA_TAKEAWAY} className={botonPrincipal}>
             Ver la carta
             <span aria-hidden="true">→</span>
           </Link>

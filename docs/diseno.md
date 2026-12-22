@@ -1,6 +1,6 @@
 # Diseño
 
-Un bodegón argentino con identidad propia, no un template: fondo negro liso, tarjetas amarillas con texto negro, dorado como color de acción y de selección, madera oscura con luz ámbar para la portada, una sola tipografía serif (Libre Baskerville), grabados de la pampa y fotos de ambiente. La referencia son las imágenes del dueño (`odd/tasks/rediseno-ui.md`, S6–S13): muestran conceptos, no diseños definitivos; no se copian sus textos ni datos.
+Un bodegón argentino con identidad propia, no un template: fondo negro liso, tarjetas amarillas con texto negro, dorado como color de acción y de selección, madera oscura con luz ámbar para la portada, una sola tipografía serif (Libre Baskerville), fotos de ambiente. La referencia son las imágenes del dueño (`odd/tasks/rediseno-ui.md`, S6–S13): muestran conceptos, no diseños definitivos; no se copian sus textos ni datos.
 
 ## Climas (fijos)
 
@@ -71,7 +71,6 @@ Los valores viven en `bars/la-cautiva/theme.ts`, no en los componentes. Los comp
 
 Todo es SVG hecho a mano en `currentColor` (usar `text-ornament`), `aria-hidden`, que escala con el ancho. Un adorno por pantalla o por tarjeta, no más.
 
-- `Grabado` (`components/ornamentos/grabado.tsx`): grabado de paisaje pampeano para el borde inferior de portadas, tarjetas y paneles, con baja opacidad (30 % por defecto). `<Grabado variante="llanura" | "rancho" className="absolute inset-x-0 bottom-0" />`. `llanura`: llanura ondulada, ombú, molino, alambrado y pasto. `rancho`: rancho de adobe con techo de paja y un árbol.
 - `Guarda` de corte (`components/guarda.tsx`): filete doble con rombo y volutas, que separa secciones. `Guarda` de progreso: la guarda pampa escalonada que cuenta pasos (avance de un pedido, puntos).
 - `Esquinas` (`components/ornamentos/esquinas.tsx`): florones en las cuatro esquinas de una tarjeta `relative`. `<Esquinas />`.
 - Logotipo (`components/logotipo.tsx`): el nombre del bar en mayúsculas con tracking amplio, con filetes y flechas a los lados y un floron debajo. Es provisorio hasta que llegue el logo final y es el único lugar a reemplazar. `enLinea` y `sm` van sin adornos.

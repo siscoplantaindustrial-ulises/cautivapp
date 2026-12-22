@@ -9,7 +9,6 @@ import { RUTA_TAKEAWAY } from "@/lib/takeaway/rutas";
 import { demorado, etiquetaEstado, retiroEtiqueta } from "@/lib/takeaway/seguimiento";
 import { botonSecundario, botonPrincipal } from "@/components/pagina-aviso";
 import { insigniaAcento, tarjeta } from "@/components/acceso/estilos";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { EstadoPagoOnline } from "@/components/pagos/estado-pago-online";
 import { RecibosPorToken } from "@/components/recibos/lista-recibos";
 import type { ConfigRecibo } from "@/lib/recibos/pdf";
@@ -51,11 +50,10 @@ export function Seguimiento({ token, zona, recibo }: { token: string; zona: stri
   if (s === undefined) return <p className="text-text-muted">Cargando tu pedido…</p>;
   if (s === null) {
     return (
-      <div className={`${tarjeta} relative flex flex-col items-start gap-4 overflow-hidden pb-20`}>
-        <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
-        <p className="cartel relative text-2xl">Pedido no encontrado</p>
-        <p className="relative font-serif text-lg text-text-muted italic">Revisá que el enlace esté completo.</p>
-        <Link href={RUTA_TAKEAWAY} className={`${botonPrincipal} relative`}>
+      <div className={`${tarjeta} flex flex-col items-start gap-4`}>
+        <p className="cartel text-2xl">Pedido no encontrado</p>
+        <p className="font-serif text-lg text-text-muted italic">Revisá que el enlace esté completo.</p>
+        <Link href={RUTA_TAKEAWAY} className={botonPrincipal}>
           Ver la carta
           <span aria-hidden="true">→</span>
         </Link>
@@ -74,9 +72,8 @@ export function Seguimiento({ token, zona, recibo }: { token: string; zona: stri
     <div className="flex flex-col gap-6">
       <h1 className="cartel text-5xl">Tu pedido</h1>
 
-      {/* The order as a receipt: kraft ticket, amber state, dashed separators, an engraving at the foot. */}
-      <div className="kraft relative flex flex-col gap-4 overflow-hidden px-5 pt-5 pb-24">
-        <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-25" />
+      {/* The order as a receipt: kraft ticket, amber state, dashed separators. */}
+      <div className="kraft flex flex-col gap-4 p-5">
         <p
           role="status"
           className={`relative self-start rounded-full px-5 py-2 font-sans text-lg font-bold shadow-sm ${s.estado === "cancelado" ? "bg-danger text-bg" : "bg-accent text-on-accent"}`}

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Logotipo } from "./logotipo";
-import { Grabado } from "./ornamentos/grabado";
 
 /** Branded full-page message for errors and "not found". Never shows internals. */
 export function PaginaAviso({
@@ -15,12 +14,11 @@ export function PaginaAviso({
   children: ReactNode;
 }) {
   return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center gap-6 overflow-hidden px-6 py-12 text-center">
-      <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-25" />
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 px-6 py-12 text-center">
       <Logotipo nombre={nombre} tamano="md" />
       <h1 className="cartel max-w-lg text-4xl text-primary sm:text-5xl">{titulo}</h1>
-      <p className="relative max-w-md font-serif text-xl text-text-muted italic">{texto}</p>
-      <div className="relative flex flex-wrap justify-center gap-3">{children}</div>
+      <p className="max-w-md font-serif text-xl text-text-muted italic">{texto}</p>
+      <div className="flex flex-wrap justify-center gap-3">{children}</div>
     </main>
   );
 }
