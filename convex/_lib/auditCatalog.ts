@@ -33,6 +33,7 @@ export const AUDIT_ENTIDADES = [
   "viandaPlatos",
   "waiterDevices",
   "waiterRemotes",
+  "printDevices",
 ] as const;
 export type AuditEntidad = (typeof AUDIT_ENTIDADES)[number];
 
@@ -84,6 +85,8 @@ export const AUDIT_CATALOG = {
   "salonSectors.delete": { entidad: "salonSectors", motivoObligatorio: false },
   "ventaRapidaAtajos.delete": { entidad: "ventaRapidaAtajos", motivoObligatorio: false },
   "waiterDevices.delete": { entidad: "waiterDevices", motivoObligatorio: false },
+  "printDevices.configure": { entidad: "printDevices", motivoObligatorio: false },
+  "printDevices.delete": { entidad: "printDevices", motivoObligatorio: false },
   // mesas-y-sesiones: openings and closings (auditoria RF1). R10 demands a motivo only
   // when the table has a pending balance, so the catalog cannot make it mandatory.
   "tables.open": { entidad: "tableSessions", motivoObligatorio: false },

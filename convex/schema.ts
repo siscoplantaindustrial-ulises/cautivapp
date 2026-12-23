@@ -358,6 +358,30 @@ export default defineSchema({
     creadoEn: v.number(), ultimoUsoEn: v.optional(v.number()),
   }).index("by_secreto_hash", ["secretoHash"]),
 
+  /** Kitchen printer bridge (a PC of the bar). Only a SHA-256 digest of the bearer secret is stored. */
+  printDevices: defineTable({
+    nombre: v.string(), secretoHash: v.string(), activo: v.boolean(), creadoEn: v.number(),
+    /** Items of these production sectors go on paper. */
+    sectores: v.array(v.id("productionSectors")),
+    ultimoUsoEn: v.optional(v.number()),
+    /** What the bridge last reported about the printer (no paper, unreachable); absent = fine. */
+    error: v.optional(v.string()),
+  }).index("by_secreto_hash", ["secretoHash"]),
+
+  /** One ticket to print: which items of which order. The text is rendered when the bridge asks. */
+  printJobs: defineTable({
+    orderId: v.id("orders"),
+    tipo: v.union(v.literal("comanda"), v.literal("anulacion")),
+    itemIds: v.array(v.id("orderItems")),
+    impreso: v.boolean(),
+    impresoEn: v.optional(v.number()),
+    reimpresion: v.optional(v.boolean()),
+    creadoEn: v.number(),
+  })
+    .index("by_order", ["orderId"])
+    .index("by_creado", ["creadoEn"])
+    .index("by_impreso", ["impreso", "creadoEn"]),
+
   /** One RF remote is assigned to one table. */
   waiterRemotes: defineTable({
     nombre: v.string(), tableId: v.id("tables"), activo: v.boolean(), creadoEn: v.number(),
