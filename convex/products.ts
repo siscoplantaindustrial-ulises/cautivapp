@@ -12,7 +12,7 @@ import {
   validEtiquetas,
   validModelo3d,
   validNombre,
-  validPrecio,
+  validPrecioProducto,
   validSectores,
   vivas,
 } from "./_lib/carta";
@@ -75,7 +75,7 @@ export const crear = authMutation({
       categoryId: args.categoryId,
       nombre: validNombre(args.nombre),
       descripcion: args.descripcion === undefined ? undefined : validDescripcion(args.descripcion),
-      precio: validPrecio(args.precio),
+      precio: validPrecioProducto(args.precio),
       etiquetas: validEtiquetas(args.etiquetas),
       sectores: await validSectores(ctx, args.sectores),
       modelo3dId: args.modelo3dId === undefined ? undefined : validModelo3d(args.modelo3dId),
@@ -112,7 +112,7 @@ export const actualizar = authMutation({
     const patch: Partial<Doc<"products">> = { version };
     if (args.nombre !== undefined) patch.nombre = validNombre(args.nombre);
     if (args.descripcion !== undefined) patch.descripcion = validDescripcion(args.descripcion);
-    if (args.precio !== undefined) patch.precio = validPrecio(args.precio);
+    if (args.precio !== undefined) patch.precio = validPrecioProducto(args.precio);
     if (args.etiquetas !== undefined) patch.etiquetas = validEtiquetas(args.etiquetas);
     // S11: an edit never leaves a product without sector, but a legacy sectorless one may keep saving.
     if (args.sectores !== undefined && product.sectores.length > 0) assertConSector(args.sectores);

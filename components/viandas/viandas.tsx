@@ -6,7 +6,6 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { botonPrincipal, insignia, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { Portada } from "@/components/portada";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { formatearPesos } from "@/lib/carta/dinero";
@@ -38,9 +37,8 @@ export function Viandas({ zona, foto, recibo }: { zona: string; foto?: string; r
           Cargando…
         </p>
       ) : menus.length === 0 ? (
-        <div className={`${tarjeta} relative overflow-hidden pb-20`}>
-          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
-          <p className="relative font-serif text-lg text-text-muted italic">Todavía no hay viandas cargadas para hoy ni para mañana.</p>
+        <div className={tarjeta}>
+          <p className="font-serif text-lg text-text-muted italic">Todavía no hay viandas cargadas para hoy ni para mañana.</p>
         </div>
       ) : (
         <>

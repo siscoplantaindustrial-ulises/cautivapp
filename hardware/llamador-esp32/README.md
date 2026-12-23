@@ -32,19 +32,31 @@ La validación TLS usa el bundle de CAs incluido en el core (`useBuiltinCACertBu
 - `WiFi: conectando a "<ssid>"...`: estado inicial al arrancar (nunca se imprime la contraseña).
 - `WiFi conectado, IP <ip>` / `WiFi desconectado; reintentando...`: se informa una vez por cada cambio. La reconexión es automática.
 - `Recibido: 3182D4 (24 bits, protocolo 1)`: llegó un código RF válido (otras señales se ignoran).
-- `RF 3182D4 -> HTTP 200 (llamado registrado) {...}`: resultado del envío.
+- `RF 3182D4 -> HTTP 200 (<significado>) {...}`: resultado del envío. En 2xx el significado sale del `estado` de la respuesta:
+  - `creado` → `llamado registrado`
+  - `duplicado` → `ya habia un llamado activo de ese motivo`
+  - `repetido` → `pulsacion repetida (antirrebote)`
+  - `emparejado` → `boton emparejado X` (letra del botón)
+  - `emparejado_repetido` → `ya capturado en este emparejamiento`
 - `RF 3182D4 descartado tras 30 s sin respuesta`: no hubo respuesta del backend en la ventana de reintento.
+
+Latencia esperada: ~3-4 s entre apretar el botón y la respuesta, porque cada envío abre una conexión TLS nueva. No es una falla.
 
 ## Comportamiento ante fallas
 
 - Respuesta definitiva del backend (2xx o 4xx): no se reenvía el mismo código mientras el botón siga transmitiendo (el antirrebote se renueva con cada trama recibida y se re-arma recién tras 1,5 s sin señal).
 - Sin Wi-Fi, sin respuesta o error 5xx: queda **un** evento pendiente que se reintenta cada 4 s durante 30 s; pasado ese tiempo se descarta y se avisa por serie. Un botón nuevo reemplaza al pendiente.
 
+## Problemas al cargar o arrancar el ESP32
+
+- **`Failed to communicate with the flash chip`** al cargar, o bucle de arranque con `csum err`: en Arduino IDE (Herramientas) poné **Upload Speed 115200**, **Flash Mode DIO** y **Flash Frequency 40MHz**. Con arduino-cli: `--fqbn esp32:esp32:esp32:UploadSpeed=115200,FlashMode=dio,FlashFreq=40`. Si la carga sigue fallando, desconectá el receptor RF mientras cargás.
+- **`Brownout detector was triggered`** en bucle: es un problema de alimentación. Usá un cable USB corto y de datos, directo a la PC (sin hub), o una fuente de 5 V ≥ 1 A. No desactives el detector de brownout.
+
 ## Diagnóstico por estado HTTP
 
 | Estado | Significado | Qué revisar |
 |---|---|---|
-| 200 | Llamado registrado (o ya activo/repetido) | Mirá Mis mesas |
+| 200 | Llamado registrado, ya activo, repetido o botón emparejado (ver el texto entre paréntesis) | Mirá Mis mesas |
 | 400 | Pedido inválido | Código RF mal formado; revisá la versión del firmware |
 | 401 | Gateway no autorizado | `DEVICE_SECRET` incorrecto, o dispositivo desactivado en el panel |
 | 404 | Código no configurado | Cargá el código en el control correspondiente del panel |
@@ -54,7 +66,20 @@ La validación TLS usa el bundle de CAs incluido en el core (`useBuiltinCACertBu
 
 ## Alta de controles
 
-En **Panel → Salón → Llamador físico**, agregá un control remoto, elegí su mesa y cargá los códigos A, B, C y D. Cada código tiene que ser hexadecimal de 6 caracteres (24 bits). Elegí el motivo de cada botón.
+### Emparejamiento (recomendado)
+
+Registrá el gateway una sola vez por bar (Panel → Salón → Llamador físico → Registrar gateway) y cargá su secreto en el firmware. Después no hace falta el Arduino IDE para leer códigos:
+
+1. En **Panel → Salón → Llamador físico → Agregar control**, escribí el nombre y elegí la mesa.
+2. Tocá **Emparejar**. El panel muestra "Presioná A".
+3. Apretá cada botón del control, de a uno y en orden A, B, C, D. Cada código aparece en el panel apenas llega.
+4. Con los cuatro capturados, ajustá la acción de cada botón (por defecto A pedir la cuenta, B quiero pedir, C necesito algo, D otro) y tocá **Guardar control**.
+
+Reglas: dispone de 2 minutos (si se termina, **Reintentar**); sólo captura códigos que llegan desde un gateway activo; si apretás el mismo botón dos veces no ocupa dos letras; si el botón ya es de otro control el panel avisa "Ese botón ya es del control X" y el llamado de esa mesa sigue su curso normal. Para reemplazar un control perdido, **Editar → Volver a emparejar**.
+
+### Carga manual (alternativa)
+
+Si no podés emparejar, en el mismo lugar tocá **Cargar códigos a mano**, elegí la mesa y cargá los códigos A, B, C y D. Cada código tiene que ser hexadecimal de 6 caracteres (24 bits), que podés leer del monitor serie. Elegí el motivo de cada botón.
 
 Los dos controles ya medidos durante el prototipo:
 

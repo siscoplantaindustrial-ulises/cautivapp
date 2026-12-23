@@ -52,9 +52,23 @@ void informarWifi() {
   }
 }
 
-const char* significado(int status) {
+// Significado de un 2xx segun el "estado" del cuerpo JSON ({"ok":true,"estado":"..."}).
+String significado2xx(const String& respuesta) {
+  if (respuesta.indexOf("\"estado\":\"creado\"") >= 0) return "llamado registrado";
+  if (respuesta.indexOf("\"estado\":\"duplicado\"") >= 0) return "ya habia un llamado activo de ese motivo";
+  if (respuesta.indexOf("\"estado\":\"repetido\"") >= 0) return "pulsacion repetida (antirrebote)";
+  if (respuesta.indexOf("\"estado\":\"emparejado_repetido\"") >= 0) return "ya capturado en este emparejamiento";
+  if (respuesta.indexOf("\"estado\":\"emparejado\"") >= 0) {
+    const int i = respuesta.indexOf("\"boton\":\"");
+    if (i >= 0 && i + 9 < (int)respuesta.length()) return String("boton emparejado ") + respuesta.charAt(i + 9);
+    return "boton emparejado";
+  }
+  return "respuesta 2xx";
+}
+
+String significado(int status, const String& respuesta) {
   if (status <= 0) return "sin conexion con el backend";
-  if (status >= 200 && status < 300) return "llamado registrado";
+  if (status >= 200 && status < 300) return significado2xx(respuesta);
   switch (status) {
     case 400: return "pedido invalido";
     case 401: return "gateway no autorizado (revisar DEVICE_SECRET)";
@@ -99,7 +113,7 @@ int enviarCodigo(const String& codigo) {
   const String respuesta = status > 0 ? http.getString() : "";
   http.end();
 
-  Serial.printf("RF %s -> HTTP %d (%s) %s\n", codigo.c_str(), status, significado(status), respuesta.c_str());
+  Serial.printf("RF %s -> HTTP %d (%s) %s\n", codigo.c_str(), status, significado(status, respuesta).c_str(), respuesta.c_str());
   return status;
 }
 

@@ -186,3 +186,13 @@ describe("S13: permissions", () => {
     }
   });
 });
+
+describe("free dishes (R1)", () => {
+  it("stay free and do not block the increase", async () => {
+    const { f, platos } = await laCarta();
+    await producto(f, platos, { nombre: "Pan", precio: 0 });
+    const r = await aplicarVista(f, { porcentaje: 10, categoryId: platos });
+    expect(r.cambiados).toBe(2);
+    expect((await precios(f)).Pan).toBe(0);
+  });
+});

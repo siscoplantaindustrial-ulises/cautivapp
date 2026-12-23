@@ -8,7 +8,7 @@ import type { CSSProperties, ReactNode } from "react";
  * image simply does not load and the wood stays. The caller passes the real heading level.
  *
  * `foto` is a public path, usually `currentBar().theme.fotos.portada`.
- * Text sits at the bottom by default; `centrado` puts it mid-band and darkens the middle instead; extra content (buttons, a Grabado) goes in `children`.
+ * Text sits at the bottom by default; `centrado` puts it mid-band and darkens the middle instead; extra content (buttons) goes in `children`.
  */
 export function Portada({
   foto,

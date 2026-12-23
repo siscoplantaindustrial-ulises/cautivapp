@@ -396,6 +396,15 @@ export default defineSchema({
     activo: v.boolean(), ultimoEventoEn: v.optional(v.number()),
   }).index("by_remote", ["remoteId"]).index("by_codigo", ["codigo"]),
 
+  /** Guided RF remote pairing (2-minute window): codes arriving from an authenticated gateway are captured A -> D. */
+  waiterPairings: defineTable({
+    nombre: v.string(), tableId: v.id("tables"), remotoId: v.optional(v.id("waiterRemotes")),
+    iniciadoEn: v.number(), expiraEn: v.number(),
+    estado: v.union(v.literal("activo"), v.literal("completo"), v.literal("cancelado")),
+    capturas: v.array(v.object({ boton: v.union(v.literal("A"), v.literal("B"), v.literal("C"), v.literal("D")), codigo: v.string() })),
+    aviso: v.optional(v.string()),
+  }).index("by_estado", ["estado"]),
+
   promos: defineTable({
     nombre: v.string(),
     tipo: v.union(v.literal("porcentaje"), v.literal("monto"), v.literal("dosPorUno"), v.literal("libre")),

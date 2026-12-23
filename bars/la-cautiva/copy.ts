@@ -807,6 +807,7 @@ export const copy = {
       "waiterRemotes.configure": "Configuró un control remoto físico",
       "printDevices.configure": "Configuró la impresora de cocina",
       "printDevices.delete": "Eliminó la impresora de cocina",
+      "waiterRemotes.pair": "Emparejó un control remoto físico",
     },
     entidades: {
       memberships: "Personal",
@@ -831,6 +832,7 @@ export const copy = {
       waiterDevices: "Gateways de llamadores",
       waiterRemotes: "Controles remotos",
       printDevices: "Impresoras",
+      waiterPairings: "Emparejamientos de controles",
       ventaRapidaAtajos: "Atajos de venta rápida",
     },
     claves: {
@@ -909,7 +911,7 @@ export const copy = {
         descripcion: "Descripción",
         precio: "Precio en pesos",
         precioAyuda: "Por ejemplo 1500 o 1.500,50.",
-        precioInvalido: "Ingresá un precio mayor a cero, por ejemplo 1500 o 1.500,50.",
+        precioInvalido: "Ingresá un precio, por ejemplo 1500 o 1.500,50. Poné 0 si es sin cargo.",
         categoria: "Categoría",
         etiquetas: "Etiquetas",
         sectores: "Se prepara en",

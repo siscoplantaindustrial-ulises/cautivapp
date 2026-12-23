@@ -13,7 +13,7 @@ Que cada sector de producción vea su cola de trabajo y marque lo que prepara, s
 - Indicador de pedidos listos pendientes de entrega para mozos y mostrador.
 
 ## 3. Fuera de alcance
-Tiempos estimados por plato. (La comandera impresa se agregó después: §15.)
+Tiempos estimados por plato. (La comandera impresa se agregó después: §16.)
 
 ## 4. Requisitos funcionales
 - RF1. Cada sector ve solo sus ítems.
@@ -75,6 +75,7 @@ Sectores reales (por defecto: cocina y barra). Tiempo de demora.
 - **`orderItems.agregado` (RF3)**: booleano opcional que pone `orders:agregarItems`; la cola lo devuelve como `agregado` (verdadero/falso) para marcar los cambios posteriores a la creación del pedido.
 - **Pantallas**:
   - `/cocina` (`components/cocina/pantalla-cocina.tsx`, lógica pura en `lib/cocina/`): selector de sector (la elección y la del sonido se guardan en `localStorage`; un sector que ya no está disponible vuelve a "todos"), pedidos con hora, tiempo transcurrido (se refresca cada 30 s), canal, ítems con cantidad, variantes y notas, botones de ítem a `en_preparacion` y `listo` (con `orders:prepararItem`), demorados resaltados, anulados tachados con motivo y marca de agregado. Sin botones de anular ni importes. Aviso de pedido nuevo en pantalla; la primera lectura de cada sector (o el cambio de sector) es la línea de base y no avisa. El sonido se sintetiza con Web Audio y se activa con un botón (política de autoplay del navegador); el aviso en pantalla no depende de él (S15). El banner sin conexión es el `ConnectionBanner` existente de `StaffShell`.
+  - Ventana de avisos (`components/cocina/ventana-avisos.tsx`, reglas en `lib/cocina/alerta.ts`): botón que abre una ventana siempre visible sobre los demás programas (Document Picture-in-Picture, solo Chrome y Edge de escritorio; en otros el botón no aparece). Sin sonido. Titila una vez por segundo mientras haya ítems sin empezar que nadie marcó «Visto»; si a los 3 minutos siguen sin empezar, vuelve a avisar. Con «reducir movimiento» queda roja fija. Hay que abrirla a mano cada vez que se carga la pantalla y se cierra con la pestaña.
   - Indicador de listos (`components/listos/listos-para-entregar.tsx`): en `/mozo` (antes también en Hoy del panel, que se quitó en panel-contadores), solo se muestra con `orders.create`. Lista los pedidos `listo` y permite marcarlos entregados con `orders:atenderPedido`.
   - `/panel/usuarios` (`components/acceso/usuarios.tsx`, `selector-sectores.tsx`): asignación de sectores por miembro con `staff:setSectors`, usando `staff:sectores`.
   - Los textos están en `bars/types.ts` y `bars/la-cautiva/copy.ts` (`copy.cocina`, `copy.listos`, `copy.usuarios`).
@@ -83,7 +84,7 @@ Sectores reales (por defecto: cocina y barra). Tiempo de demora.
 - **Una tarjeta por mesa**: `/cocina` junta en una sola tarjeta todas las comandas de la misma sesión de mesa (`cocina:cola` devuelve `sessionId`; `agruparPorMesa` en `lib/cocina/cola.ts`). Las comandas van en lista, de la más antigua a la más nueva, cada una con su hora, estado, ítems y botones "Empezar todo" y "Todo listo", que siguen actuando sobre esa comanda. La tarjeta ocupa el lugar de su comanda más antigua. Take away y vianda siguen con una tarjeta por pedido.
 - **Blindaje QA (S4, S7)**: la tarjeta de cocina muestra "Mesa N" (`cocina:cola` devuelve `mesa`, el número de la mesa de la sesión; take away y vianda siguen mostrando el nombre del cliente). La cola no incluye pedidos de mesas cerradas (al cerrar se anulan los ítems sin preparar con motivo "mesa cerrada"). Un ítem sin sector o cuyos sectores ya no existen va al sector por defecto (`barra`) y, si tampoco existe, se ve en "Todos". `prepararPedido` a `listo` pasa también sus ítems pendientes o en preparación a `listo`; `atenderPedido` a `entregado` pasa sus ítems `listo` a `entregado`. `listosParaEntregar` no ofrece ítems ya entregados ni pedidos de mesas cerradas. En pantalla, "Todo listo" pide confirmación (en "Todos" avisa que alcanza a todos los sectores), "Listo" de un ítem sigue siendo un toque, un `INVALID_TRANSITION` de otro dispositivo que ya movió el ítem se ignora, un fallo de la consulta de la cola muestra un error local con "Reintentar" y los textos largos se parten.
 
-## 15. Comandera impresa
+## 16. Comandera impresa
 
 - Las comandas del mozo (y los ítems agregados) se imprimen en una impresora de red mediante un programa en una PC del local (`hardware/puente-impresora/README.md`).
 - Se configura en Panel → Salón → Impresora de cocina (`settings.manage`); por defecto, todos los sectores menos barra. Un plato sin sector cuenta como barra.
