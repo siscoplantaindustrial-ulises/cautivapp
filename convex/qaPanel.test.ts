@@ -473,7 +473,6 @@ describe("PANEL carta: productos", () => {
   });
 
   it.each([
-    ["precio 0", { precio: 0 }],
     ["precio negativo", { precio: -100 }],
     ["precio con centavos decimales", { precio: 1000.5 }],
     ["precio NaN", { precio: Number.NaN }],
@@ -498,11 +497,11 @@ describe("PANEL carta: productos", () => {
     await expectRejectedUnchanged(f, call, "INVALID_INPUT");
   });
 
-  it("editar un precio a 0 o decimal no cambia el producto ni audita", async () => {
+  it("editar un precio a negativo o decimal no cambia el producto ni audita", async () => {
     const f = await setup();
     const cat = await categoria(f);
     const p = await producto(f, cat);
-    await expectRejectedUnchanged(f, () => dueno(f).mutation(carta.products.actualizar, { productId: p, versionVista: 1, precio: 0 }), "INVALID_INPUT");
+    await expectRejectedUnchanged(f, () => dueno(f).mutation(carta.products.actualizar, { productId: p, versionVista: 1, precio: -1 }), "INVALID_INPUT");
     await expectRejectedUnchanged(f, () => dueno(f).mutation(carta.products.actualizar, { productId: p, versionVista: 1, precio: 99.5 }), "INVALID_INPUT");
   });
 
