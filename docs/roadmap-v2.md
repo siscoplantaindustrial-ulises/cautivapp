@@ -37,8 +37,22 @@ Prioridad: **A** = antes o justo después del lanzamiento, **B** = próxima etap
 | V2-22 | Logo en buena calidad | infra | C | S | `docs/features/project-scaffold.md:63`, `docs/producto.md` (Marca) |
 | V2-23 | Revisión manual con datos reales en celular de la carta pública | calidad | A | S | `odd/tasks/carta-publica.md` L12 |
 | V2-24 | Cierre del rediseño: T4 (verificación) y T12 (PRs) | calidad | A | S | `odd/tasks/rediseno-ui.md` T4, T12, L7 |
+| V2-25 | Pedir desde la mesa | feature | C | L | Idea nueva elegida por el dueño |
+| V2-26 | Botón "Agotado hoy" por plato | feature | B | S | Idea nueva elegida por el dueño |
+| V2-27 | Cartelera de peñas | feature | B | M | Idea nueva elegida por el dueño |
+| V2-28 | "A la gorra" digital para los músicos | feature | C | M | Idea nueva elegida por el dueño |
+| V2-29 | Etiquetas y filtros de la carta | feature | B | S | Idea nueva elegida por el dueño |
+| V2-30 | "Va bien con…" (maridaje) | feature | B | S | Idea nueva elegida por el dueño |
+| V2-31 | Opinión de 1 toque al cerrar la mesa | feature | B | S | Idea nueva elegida por el dueño |
+| V2-32 | Lista de espera con aviso | feature | C | M | Idea nueva elegida por el dueño |
+| V2-33 | Mapa del salón en vivo | feature | B | M | Idea nueva elegida por el dueño |
+| V2-34 | Cumpleaños en la reserva | feature | B | S | Idea nueva elegida por el dueño |
+| V2-35 | Carta de temporada (fechas patrias) | feature | B | S | Idea nueva elegida por el dueño |
+| V2-36 | "Hoy en vivo" para el dueño | feature | B | M | Idea nueva elegida por el dueño |
+| V2-37 | Tarjeta de regalo | feature | C | M | Idea nueva elegida por el dueño |
+| V2-38 | Pantalla "¿Qué hay de nuevo?" | feature | B | S | Idea nueva elegida por el dueño |
 
-24 items. Solo V2-06 nace de un pedido del dueño y no de una fuente previa del repo (el campo `modelo3dId` y `docs/producto.md:42` son antecedentes).
+38 items. V2-06 nace de un pedido del dueño y no de una fuente previa del repo (el campo `modelo3dId` y `docs/producto.md:42` son antecedentes). V2-25 a V2-38 son ideas nuevas propuestas por el agente y elegidas por el dueño; solo se listan, sin calendario ni ciclos de lanzamiento.
 
 ## Comensal
 
@@ -149,6 +163,25 @@ Descartado como base: three.js / react-three-fiber. Dan control total de escenas
 - Depende de: platos capturados y exportados con escala real, y de las pruebas en celulares iOS y Android reales.
 - **Riesgo principal:** que capturar buenos modelos de comida cueste más que el código. Empezar con 3–5 platos piloto.
 
+## Ideas nuevas (V2-25 a V2-38)
+
+Ideas propuestas para que la app siempre tenga novedades; el dueño las eligió. Solo lista: sin calendario ni orden de salida. Prioridades y tamaños son sugerencias (la A queda reservada para el lanzamiento).
+
+- **V2-25 Pedir desde la mesa.** El comensal manda su pedido desde el celular y el mozo lo confirma. Se apoya en mesas y sesiones y en promos: debe pasar por `aplicarPromosMesa` como el resto de los pedidos de mesa. Verificado: hoy el comensal **no** puede pedir. Agregar ítems exige el permiso `orders.create` del personal (`convex/orders.ts:62-63` `agregarItems`; `convex/comandas.ts:94-95` `enviar`; ambos llaman a `aplicarPromosMesa`: `convex/orders.ts:72`, `convex/comandas.ts:109`). Lo único público de la mesa es pedir el ingreso (`convex/mesas.ts:212` `solicitar`) y `app/(comensal)` no tiene mutaciones de pedidos. Abierto: ¿va directo a cocina o lo confirma el mozo?, ¿cualquier persona de la sesión puede pedir?
+- **V2-26 "Agotado hoy".** Botón por plato para marcarlo agotado, sin unidades (stock liviano; no reemplaza a V2-14). Se apoya en carta del panel y carta pública. Abierto: ¿se reinicia solo al día siguiente?, ¿quién puede marcarlo?
+- **V2-27 Cartelera de peñas.** Artistas, horarios y reserva desde el show. Amplía V2-01 (Próximo show) y se apoya en reservas. Abierto: ¿quién carga los shows?, ¿se vincula con las franjas de reserva?
+- **V2-28 "A la gorra" digital.** Aporte voluntario para los músicos con Mercado Pago. Depende de la cartelera (V2-27) y de pagos con Mercado Pago. Abierto: ¿a qué cuenta de MP va y cómo se reparte?; registrarlo aparte de la venta y consultar al contador.
+- **V2-29 Etiquetas y filtros.** Sin TACC, vegetariano, picante, alérgenos, cargados en la carta del panel y filtrables en la carta pública. Abierto: lista cerrada de etiquetas; responsabilidad del bar sobre los alérgenos.
+- **V2-30 "Va bien con…".** Sugerir un vino o postre al pedir, en la carta y en la comanda del mozo. Abierto: ¿sugerencias cargadas a mano por producto o automáticas?
+- **V2-31 Opinión de 1 toque.** Al cerrar la mesa, el comensal opina por plato y el dueño recibe aviso. Se apoya en la cuenta en vivo y en avisos. Abierto: ¿es anónima?, ¿solo la ve el dueño?
+- **V2-32 Lista de espera.** Aviso push cuando se libera una mesa. Se apoya en reservas y avisos. Abierto: ¿se anota desde un QR en la puerta?, ¿requiere push o teléfono?
+- **V2-33 Mapa del salón en vivo.** Mesas por color: libre, pidiendo, esperando, pagando. Se apoya en mesas y sesiones y en llamar al mozo. Abierto: ¿plano dibujado por el dueño o grilla por sector?
+- **V2-34 Cumpleaños en la reserva.** Campo en la reserva con aviso al mozo y postre o vela. Se apoya en reservas. Abierto: ¿beneficio fijo?
+- **V2-35 Carta de temporada.** Fechas patrias (25 de Mayo, 9 de Julio, Día de la Tradición) con platos típicos (locro, pastelitos). Se apoya en promos y carta del panel. Abierto: ¿qué fechas?, ¿plantillas de carta y promos por fecha?
+- **V2-36 "Hoy en vivo".** Para el dueño: ventas, mesas ocupadas y platos que salen. Se solapa con Reportes (V2-15), pero debe quedar liviano y **no depender de caja** (V2-13); se apoya solo en pedidos. Abierto: ¿qué métricas?
+- **V2-37 Tarjeta de regalo.** "Invitale una peña". Depende de pagos y de cupones (V2-03), y de la decisión D7. Abierto: vencimiento y aspectos legales.
+- **V2-38 "¿Qué hay de nuevo?".** Pantalla de novedades para personal y comensales; no depende de otra feature. Abierto: ¿quién escribe las notas?, ¿se muestra una sola vez por usuario?
+
 ## Decisiones abiertas para el dueño
 
 | # | Decisión | Afecta a |
@@ -168,6 +201,18 @@ Descartado como base: three.js / react-three-fiber. Dan control total de escenas
 | D13 | Procedimiento ante caídas de internet | V2-21 |
 | D14 | Política de cancelación con cargo (por defecto: sin cargo) (`docs/features/pedidos-core.md:61`) | pedidos |
 | D15 | Logo en buena calidad | V2-22 |
+| D16 | Pedir desde la mesa: ¿va directo a cocina o lo confirma el mozo? ¿Puede pedir cualquiera de la sesión? | V2-25 |
+| D17 | Agotado hoy: ¿se reinicia solo al día siguiente? ¿Quién puede marcarlo? | V2-26 |
+| D18 | Cartelera: ¿quién carga los shows y se vincula con las franjas de reserva? | V2-27 |
+| D19 | A la gorra: ¿a qué cuenta de MP va y cómo se reparte? Consultar al contador | V2-28 |
+| D20 | Etiquetas: lista cerrada y responsabilidad del bar sobre los alérgenos | V2-29 |
+| D21 | Opinión de 1 toque: ¿anónima? ¿Solo la ve el dueño? | V2-31 |
+| D22 | Lista de espera: ¿QR en la puerta? ¿Push o teléfono? | V2-32 |
+| D23 | Mapa del salón: ¿plano dibujado por el dueño o grilla por sector? | V2-33 |
+| D24 | Cumpleaños y carta de temporada: ¿beneficio fijo? ¿Qué fechas? | V2-34, V2-35 |
+| D25 | Hoy en vivo: ¿qué métricas? | V2-36 |
+| D26 | Tarjeta de regalo: vencimiento y aspectos legales | V2-37 |
+| D27 | Maridaje y novedades: ¿sugerencias a mano o automáticas? ¿Quién escribe las notas? | V2-30, V2-38 |
 
 ## Fuera de alcance declarado (no son v2 salvo que el dueño lo pida)
 

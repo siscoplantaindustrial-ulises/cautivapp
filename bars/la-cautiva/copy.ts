@@ -908,7 +908,7 @@ export const copy = {
         descripcion: "Descripción",
         precio: "Precio en pesos",
         precioAyuda: "Por ejemplo 1500 o 1.500,50.",
-        precioInvalido: "Ingresá un precio mayor a cero, por ejemplo 1500 o 1.500,50.",
+        precioInvalido: "Ingresá un precio, por ejemplo 1500 o 1.500,50. Poné 0 si es sin cargo.",
         categoria: "Categoría",
         etiquetas: "Etiquetas",
         sectores: "Se prepara en",

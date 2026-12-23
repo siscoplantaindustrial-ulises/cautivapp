@@ -10,7 +10,6 @@ import type { BarCopy, MensajesApi } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import { pedirBaja } from "@/app/(comensal)/cuenta/acciones";
 import { Esquinas } from "@/components/ornamentos/esquinas";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { MisRecibos } from "@/components/recibos/lista-recibos";
 import type { ConfigRecibo } from "@/lib/recibos/pdf";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
@@ -40,11 +39,10 @@ export function Cuenta(props: Props) {
 
 function SinSesion({ textos }: { textos: Textos }) {
   return (
-    <section className={`${tarjeta} relative flex flex-col items-start gap-3 overflow-hidden pb-24`}>
-      <Grabado variante="llanura" className="absolute inset-x-0 bottom-0 opacity-25" />
-      <h2 className="cartel relative text-3xl">{textos.sinSesion.titulo}</h2>
-      <p className="relative font-serif text-lg text-text-muted italic">{textos.sinSesion.texto}</p>
-      <Link href={RUTA_INGRESO} className={`${botonPrincipal} relative`}>
+    <section className={`${tarjeta} flex flex-col items-start gap-3`}>
+      <h2 className="cartel text-3xl">{textos.sinSesion.titulo}</h2>
+      <p className="font-serif text-lg text-text-muted italic">{textos.sinSesion.texto}</p>
+      <Link href={RUTA_INGRESO} className={botonPrincipal}>
         {textos.sinSesion.accion}
         <span aria-hidden="true">→</span>
       </Link>

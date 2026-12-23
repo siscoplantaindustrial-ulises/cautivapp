@@ -29,3 +29,4 @@ Environment variables are validated on startup; a missing or invalid one stops `
 ## Docs
 
 Product, design, decisions and specs are in [docs/](docs/). When something goes wrong in production, use the troubleshooting manual (Spanish): [docs/solucion-de-problemas.md](docs/solucion-de-problemas.md).
+To learn how to use the app (Spanish usage guide for diners, waiters, kitchen and owner): [docs/guia-de-uso.md](docs/guia-de-uso.md).

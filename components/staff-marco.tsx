@@ -2,7 +2,6 @@
 
 import type { ReactNode } from "react";
 import type { NavItem } from "@/bars";
-import { Grabado } from "./ornamentos/grabado";
 import { useAcceso } from "./acceso/contexto";
 import { BarraInferior } from "./nav/barra-inferior";
 import { Navegacion } from "./nav/navegacion";
@@ -57,12 +56,8 @@ export function MarcoStaff({
             </div>
           )}
         </aside>
-        <main className={`relative isolate flex min-w-0 flex-1 flex-col gap-6 overflow-hidden p-4 max-md:[overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-10 md:pb-40 ${titulosDePagina}`}>
+        <main className={`relative isolate flex min-w-0 flex-1 flex-col gap-6 overflow-hidden p-4 max-md:[overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-10 ${titulosDePagina}`}>
           {children}
-          <Grabado
-            variante="llanura"
-            className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 text-ornament opacity-20"
-          />
         </main>
         {textosMas && <BarraInferior items={nav} etiqueta={titulo} textos={textosMas} salir={salir} />}
       </div>

@@ -310,7 +310,7 @@ function FormularioProducto({
   async function enviar(e: FormEvent) {
     e.preventDefault();
     const centavos = parsearPesos(precio);
-    if (centavos === null || centavos <= 0) {
+    if (centavos === null || centavos < 0) {
       setPrecioMal(true);
       return;
     }

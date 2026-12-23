@@ -6,7 +6,6 @@ import type { FunctionReturnType } from "convex/server";
 import { useState, type ReactNode } from "react";
 import type { TextosCartaPublica } from "@/bars/types";
 import { useAvisoConexion } from "@/components/conexion/use-aviso-conexion";
-import { Grabado } from "@/components/ornamentos/grabado";
 import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
@@ -81,12 +80,9 @@ export function PlatoPublico({
       {sinConexion && <AvisoDesactualizada texto={t.desactualizada} />}
       <header
         className={
-          plato.fotoUrl === null ? "papel relative flex flex-col gap-2 overflow-hidden px-5 pt-5 pb-16 lg:sticky lg:top-4" : "flex flex-col gap-3 lg:sticky lg:top-4"
+          plato.fotoUrl === null ? "papel flex flex-col gap-2 p-5 lg:sticky lg:top-4" : "flex flex-col gap-3 lg:sticky lg:top-4"
         }
       >
-        {plato.fotoUrl === null && (
-          <Grabado variante="rancho" className="absolute inset-x-0 bottom-0 opacity-25" />
-        )}
         {plato.fotoUrl !== null && (
           // eslint-disable-next-line @next/next/no-img-element -- signed Convex storage URL
           <img

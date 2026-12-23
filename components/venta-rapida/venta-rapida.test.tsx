@@ -108,7 +108,7 @@ describe("S1 S2: grilla de la carta", () => {
     for (const otro of ["border-l-ornament", "border-l-accent", "border-l-primary"]) expect(h).not.toContain(otro);
   });
 
-  describe("cervezas: tarjeta vertical con la foto de la carta", () => {
+  describe("tarjeta vertical con la foto de la carta", () => {
     const conFoto = { ...prod("m", "Cerveza Miller 1LT", 1100000), fotoUrl: "https://ejemplo.test/miller.jpg" };
     const sinFoto = prod("h", "Cerveza Amstel", 700000);
     const cartaCervezas = [...carta, { categoryId: "c3", nombre: "Cervezas", productos: [conFoto, sinFoto] }];
@@ -132,10 +132,11 @@ describe("S1 S2: grilla de la carta", () => {
       (boton(expandir(cervezas({ onAgregar })), "Cerveza Miller").props.onClick as () => void)();
       expect(onAgregar).toHaveBeenCalledWith(expect.objectContaining({ _id: "m" }));
     });
-    it("las demás categorías conservan la tarjeta de texto con su etiqueta", () => {
-      const h = renderToStaticMarkup(grilla({ carta: cartaCervezas, categoriaId: "c1" }));
-      expect(h).toContain("rotulo");
-      expect(h).not.toContain("<img");
+    it("las demás categorías también muestran su foto", () => {
+      const cafe = { ...prod("a", "Café chico", 220000), fotoUrl: "https://ejemplo.test/cafe.jpg" };
+      const h = renderToStaticMarkup(grilla({ carta: [{ categoryId: "c1", nombre: "Cafetería", productos: [cafe] }] }));
+      expect(h).toContain('src="https://ejemplo.test/cafe.jpg"');
+      expect(h).not.toContain("rotulo");
     });
   });
 });

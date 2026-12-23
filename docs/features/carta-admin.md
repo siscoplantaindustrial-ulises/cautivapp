@@ -22,7 +22,7 @@ Stock por unidades (stock). Recetas.
 - RF3. Aumento masivo con vista previa de antes y después.
 
 ## 5. Reglas de negocio
-- R1. Precios en centavos enteros, mayores a cero.
+- R1. Precios en centavos enteros. Un plato de la carta puede valer 0 (sin cargo); un aumento masivo no lo cambia ni puede llevar a 0 un plato con precio.
 - R2. El aumento masivo redondea a la unidad configurada del bar (por defecto $10).
 - R3. Todo cambio de precio queda en auditoría.
 - R4. Un producto con ventas no se borra de verdad: "Borrar" lo elimina lógicamente (`eliminada`/`eliminadaEn`/`eliminadaPor`, como las promos) y conserva la fila, sus grupos, opciones y foto para que los pedidos pasados lo sigan mostrando. Sin ventas se borra de verdad. En ambos casos queda un registro de auditoría `products.delete`. Un producto eliminado desaparece de listas, carta pública, venta rápida, aumento masivo y selectores de promo, no se puede vender y responde `NOT_FOUND` al editarlo o borrarlo otra vez. (eliminar-entidades S5/S6; antes se desactivaba.)

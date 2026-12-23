@@ -18,6 +18,7 @@ import { agruparPorMesa, esDemorado, haceMinutos, minutosTranscurridos, pedidosN
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
 import { LimiteError } from "./limite-error";
 import { TEXTOS_COCINA_EXTRA as extra } from "./textos";
+import { VentanaAvisos } from "./ventana-avisos";
 
 type Textos = BarCopy["cocina"];
 type Cola = FunctionReturnType<typeof api.cocina.cola>;
@@ -164,6 +165,7 @@ function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy
         >
           {sonidoActivo ? textos.sonido.silenciar : textos.sonido.activar}
         </button>
+        <VentanaAvisos pedidos={cola?.pedidos} textos={textos} />
       </div>
       <p aria-live="polite" role="status" className="sr-only">
         {anuncio}
