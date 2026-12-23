@@ -55,8 +55,9 @@ async function calcularFilas(ctx: { db: DatabaseReader }, porcentaje: number, ca
     precioAntes: p.precio,
     precioDespues: calcularAumento(p.precio, porcentaje, redondeoCentavos),
   }));
-  // R1: a price never ends at zero or less (nor above the sanity cap): the whole operation is refused.
-  if (filas.some((f) => f.precioDespues <= 0 || f.precioDespues > PRECIO_MAX)) throw accessError("INVALID_INPUT");
+  // R1: an increase never takes a priced dish to zero or less (nor above the sanity cap): the whole
+  // operation is refused. A free dish stays free.
+  if (filas.some((f) => (f.precioAntes > 0 && f.precioDespues <= 0) || f.precioDespues > PRECIO_MAX)) throw accessError("INVALID_INPUT");
   return { filas, products };
 }
 

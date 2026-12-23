@@ -1,6 +1,6 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { esCategoriaConFoto, FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
+import { FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
 
 type Textos = typeof textosVentaRapida;
 type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
@@ -8,7 +8,7 @@ type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?:
 const chip =
   "inline-flex min-h-11 items-center rounded-full border border-rule px-4 font-semibold text-text-muted transition hover:border-ornament aria-pressed:border-on-seleccion aria-pressed:bg-seleccion aria-pressed:text-on-seleccion";
 
-/** S1 S2: filtro por categoría y tarjetas de texto; tocar una tarjeta suma una unidad. */
+/** S1 S2: filtro por categoría y tarjetas con foto (los atajos, solo texto); tocar una tarjeta suma una unidad. */
 export function GrillaCarta({
   carta,
   atajos = [],
@@ -86,10 +86,10 @@ function Tarjeta({
   onAgregar: Agregar;
   t: Pick<Textos, "grilla">;
 }) {
-  const vertical = !p.atajo && esCategoriaConFoto(p.categoria);
+  const vertical = !p.atajo;
   return (
     <li
-      className={`relative rounded-xl border border-l-[6px] border-rule border-l-info bg-surface shadow-sm ${vertical ? "overflow-hidden" : ""} ${
+      className={`relative rounded-xl border border-l-[6px] border-rule border-l-info bg-surface [--c-tarjeta:white] shadow-sm ${vertical ? "overflow-hidden" : ""} ${
         cantidad > 0 ? "ring-2 ring-accion shadow-md" : ""
       } ${p.disponible ? "" : "border-dashed"}`}
     >
@@ -104,7 +104,7 @@ function Tarjeta({
           <>
             {/* Recuadro cuadrado fijo: la foto se ajusta adentro (absoluta) para que su tamaño original no cambie el de la tarjeta. */}
             <span className="block p-3 pb-0">
-              <span className={`relative block aspect-square w-full overflow-hidden ${p.fotoUrl ? "bg-white" : "bg-on-seleccion/10"}`}>
+              <span className={`relative block aspect-square w-full overflow-hidden ${p.fotoUrl ? "bg-white" : "bg-text/10"}`}>
                 {p.fotoUrl && (
                   // eslint-disable-next-line @next/next/no-img-element -- URL firmada de Convex Storage, sin dominio fijo para next/image
                   <img src={p.fotoUrl} alt="" className="absolute inset-0 size-full object-contain" loading="lazy" />

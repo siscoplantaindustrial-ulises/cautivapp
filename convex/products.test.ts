@@ -51,7 +51,6 @@ describe("S3/S8/S12: create a product", () => {
 
   it.each([
     ["nombre blank", { nombre: "  " }],
-    ["precio 0", { precio: 0 }],
     ["precio negative", { precio: -100 }],
     ["precio with decimals", { precio: 100.5 }],
     ["precio Infinity", { precio: Infinity }],
@@ -125,7 +124,7 @@ describe("S2/S9/S14: update a product", () => {
     const id = await producto(f, await categoria(f));
     await expectRejectedUnchanged(
       f,
-      () => f.as("dueno").mutation(carta.products.actualizar, { productId: id, versionVista: 1, precio: 0 }),
+      () => f.as("dueno").mutation(carta.products.actualizar, { productId: id, versionVista: 1, precio: -1 }),
       "INVALID_INPUT",
     );
   });

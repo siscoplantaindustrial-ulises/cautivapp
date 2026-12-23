@@ -45,6 +45,12 @@ export function validPrecio(value: number): number {
   return value;
 }
 
+/** Carta dish price (R1): integer cents, zero or more (a dish can be free). */
+export function validPrecioProducto(value: number): number {
+  if (!Number.isSafeInteger(value) || value < 0 || value > PRECIO_MAX) throw accessError("INVALID_INPUT");
+  return value;
+}
+
 /** S12: integer cents, zero or more. */
 export function validPrecioAdicional(value: number): number {
   if (!Number.isSafeInteger(value) || value < 0 || value > PRECIO_MAX) throw accessError("INVALID_INPUT");
