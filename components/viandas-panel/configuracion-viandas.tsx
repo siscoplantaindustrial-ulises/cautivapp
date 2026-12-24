@@ -6,6 +6,7 @@ import type { MensajesApi } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPrincipal, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { EncabezadoSeccion } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import { convertirConfig, etiquetaFranja } from "@/lib/viandas-panel/logica";
 
@@ -20,10 +21,8 @@ export function ConfiguracionViandas({ mensajes }: { mensajes: MensajesApi }) {
   const config = useQuery(api.viandasMenu.configuracion, {});
 
   return (
-    <section aria-labelledby="horario-viandas" className="flex flex-col gap-4 papel p-5 sm:p-6">
-      <h2 id="horario-viandas" className="cartel text-2xl">
-        Horario de viandas
-      </h2>
+    <section aria-labelledby="horario-viandas" className="flex flex-col gap-4">
+      <EncabezadoSeccion id="horario-viandas" titulo="Horario de viandas" />
       {config === undefined ? (
         <p role="status" className="text-text-muted">
           Cargando horario…
@@ -70,7 +69,7 @@ function FormularioHorario({
         await accion.correr(() => guardar(r.valor), "Horario guardado.");
       }}
     >
-      <p className="text-sm text-text-muted">Vale para todos los días. Hasta que lo cambies rige retiro de 12:00 a 14:00 y cierre a las 11:00.</p>
+      <p className="text-sm text-text-muted">Vale para todos los días.</p>
       <div className="flex flex-wrap items-end gap-4">
         <label className={etiqueta}>
           Hora de cierre de pedidos
