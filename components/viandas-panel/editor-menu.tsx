@@ -6,9 +6,21 @@ import Link from "next/link";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
-import { ConfiguracionViandas } from "./configuracion-viandas";
+import {
+  botonFila,
+  botonTexto,
+  botonTextoPeligro,
+  EncabezadoPanel,
+  Estado,
+  filaPanel,
+  PanelLateral,
+  pantallaPanel,
+  PestanasVista,
+  PiePanel,
+  Ventana,
+} from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { etiquetaDia } from "@/convex/_lib/viandas";
@@ -23,220 +35,269 @@ import {
   quitarGuarnicion,
   type ValorPlato,
 } from "@/lib/viandas-panel/logica";
+import { ConfiguracionViandas } from "./configuracion-viandas";
 
 type Semana = FunctionReturnType<typeof api.viandasMenu.semana>;
 type Dia = Semana[number];
 type Plato = Dia["platos"][number];
+type Vista = "semana" | "horario";
 
-/** `/panel/viandas/menu`: horario de viandas (franja y cierre únicos, L20 L21) y platos por día, en vista de semana (S2, S11). */
+/** `/panel/viandas/menu`: platos por día en vista de semana (S2, S11) y, aparte, el horario (L20 L21). */
 export function EditorMenu({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
   const acceso = useAcceso();
   const puedeEditar = acceso?.permisos.includes("products.write") ?? false;
   const [hoy] = useState(() => hoyDelBar(Date.now(), zonaHoraria));
   const [desde, setDesde] = useState(hoy);
+  const [vista, setVista] = useState<Vista>("semana");
   const semana = useQuery(api.viandasMenu.semana, { desde });
+  const flecha = "flex size-11 flex-none items-center justify-center rounded-xl border border-rule";
 
   return (
-    <div className="flex flex-col gap-8 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="cartel text-4xl">Menú de viandas</h1>
-        <Link href="/panel/viandas" className={botonSecundario}>
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo="Menú de viandas">
+        <Link href="/panel/viandas" className={botonTexto}>
           Volver a la lista del día
         </Link>
-      </div>
+      </EncabezadoPanel>
       {!puedeEditar && <p className="text-text-muted">Solo podés ver el menú: no tenés permiso para cargarlo.</p>}
 
-      <ConfiguracionViandas mensajes={mensajes} />
+      <PestanasVista<Vista>
+        etiqueta="Vista"
+        opciones={[
+          { valor: "semana", texto: "Semana" },
+          { valor: "horario", texto: "Horario" },
+        ]}
+        valor={vista}
+        onCambio={setVista}
+      />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={botonSecundario} onClick={() => setDesde(moverFecha(desde, -7))}>
-          Semana anterior
-        </button>
-        <p className="min-w-56 text-center text-lg font-bold" aria-live="polite">
-          Desde {etiquetaDia(desde)}
-        </p>
-        <button type="button" className={botonSecundario} onClick={() => setDesde(moverFecha(desde, 7))}>
-          Semana siguiente
-        </button>
-        {desde !== hoy && (
-          <button type="button" className={botonSecundario} onClick={() => setDesde(hoy)}>
-            Ir a hoy
+      {/* Las dos quedan montadas: cambiar de vista no pierde lo que se venía escribiendo. */}
+      <div hidden={vista !== "semana"}>
+        <div className="flex flex-wrap items-center gap-3 border-b border-rule pb-3">
+          <button type="button" className={flecha} aria-label="Semana anterior" onClick={() => setDesde(moverFecha(desde, -7))}>
+            ‹
           </button>
+          <p className="min-w-44 text-center font-bold" aria-live="polite">
+            Desde {etiquetaDia(desde)}
+          </p>
+          <button type="button" className={flecha} aria-label="Semana siguiente" onClick={() => setDesde(moverFecha(desde, 7))}>
+            ›
+          </button>
+          {desde !== hoy && (
+            <button type="button" className={botonTexto} onClick={() => setDesde(hoy)}>
+              Ir a hoy
+            </button>
+          )}
+        </div>
+        {semana === undefined ? (
+          <p role="status" className="py-8 text-text-muted">
+            Cargando menú…
+          </p>
+        ) : (
+          <ul className="flex flex-col">
+            {semana.map((dia) => (
+              <FilaDia key={dia.fecha} dia={dia} hoy={hoy} puedeEditar={puedeEditar} mensajes={mensajes} />
+            ))}
+          </ul>
         )}
       </div>
-
-      {semana === undefined ? (
-        <p role="status" className="text-text-muted">
-          Cargando menú…
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-8">
-          {semana.map((dia) => (
-            <DiaMenu key={dia.fecha} dia={dia} editable={puedeEditar && esEditable(dia.fecha, hoy)} hoy={hoy} mensajes={mensajes} />
-          ))}
-        </ul>
-      )}
+      <div hidden={vista !== "horario"}>
+        <ConfiguracionViandas mensajes={mensajes} />
+      </div>
     </div>
   );
 }
 
-function DiaMenu({ dia, editable, hoy, mensajes }: { dia: Dia; editable: boolean; hoy: string; mensajes: MensajesApi }) {
-  return (
-    <li className="flex flex-col gap-6 papel p-5 sm:p-6">
-      <h2 className="cartel text-2xl">
-        {etiquetaDia(dia.fecha)}
-        {dia.fecha === hoy ? " (hoy)" : ""}
-        {!esEditable(dia.fecha, hoy) && <span className="ml-3 text-sm font-normal text-text-muted">Día pasado: solo lectura</span>}
-      </h2>
-      <section aria-label={`Platos del ${etiquetaDia(dia.fecha)}`} className="flex flex-col gap-4">
-        <h3 className="text-lg font-bold">Platos</h3>
-        {dia.platos.length === 0 ? (
-          <p className="text-text-muted">Todavía no hay platos cargados.</p>
-        ) : (
-          <ul className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start xl:grid-cols-3">
-            {dia.platos.map((p) => (
-              <FilaPlato key={`${p._id}-${JSON.stringify(p)}`} plato={p} editable={editable} mensajes={mensajes} />
-            ))}
-          </ul>
-        )}
-        {editable && <NuevoPlato fecha={dia.fecha} mensajes={mensajes} />}
-      </section>
-      {editable && dia.platos.length > 0 && <CopiarDia desde={dia.fecha} hoy={hoy} mensajes={mensajes} />}
-    </li>
-  );
-}
-
-function FilaPlato({ plato, editable, mensajes }: { plato: Plato; editable: boolean; mensajes: MensajesApi }) {
+/**
+ * Un día de la semana y su panel lateral. Las acciones viven acá, en la fila que no se desmonta:
+ * si el panel se cierra antes de que responda el servidor, el error se lee igual.
+ */
+function FilaDia({ dia, hoy, puedeEditar, mensajes }: { dia: Dia; hoy: string; puedeEditar: boolean; mensajes: MensajesApi }) {
+  const agregar = useMutation(api.viandasMenu.agregarPlato);
   const editar = useMutation(api.viandasMenu.editarPlato);
   const quitar = useMutation(api.viandasMenu.quitarPlato);
-  const accion = useAccion(mensajes);
-  const [editando, setEditando] = useState(false);
-  const [confirmandoQuitar, setConfirmandoQuitar] = useState(false);
-  const id: Id<"viandaPlatos"> = plato._id;
+  const guardado = useAccion(mensajes);
+  const quitado = useAccion(mensajes);
+  const copiado = useAccion(mensajes);
+  const [abierto, setAbierto] = useState(false);
+  /** Id del plato que se está editando, "nuevo", o `null` para ver la lista. */
+  const [formulario, setFormulario] = useState<Id<"viandaPlatos"> | "nuevo" | null>(null);
+  const [aQuitar, setAQuitar] = useState<Plato | null>(null);
+  const [copiando, setCopiando] = useState(false);
 
-  if (editando) {
-    return (
-      <li className={tarjeta}>
-        <FormularioPlato
-          inicial={plato}
-          textoGuardar="Guardar plato"
-          mensajes={mensajes}
-          onCancelar={() => setEditando(false)}
-          onGuardar={async (valor) => {
-            const ok = await accion.correr(() => editar({ platoId: id, ...valor }), "Plato guardado.");
-            if (ok) setEditando(false);
-            return ok;
-          }}
-          error={accion.error}
-        />
-      </li>
-    );
+  const pasado = !esEditable(dia.fecha, hoy);
+  const editable = puedeEditar && !pasado;
+  const nombreDia = `${etiquetaDia(dia.fecha)}${dia.fecha === hoy ? " (hoy)" : ""}`;
+  const enEdicion = dia.platos.find((p) => p._id === formulario);
+
+  function cerrar() {
+    setAbierto(false);
+    setFormulario(null);
+    setAQuitar(null);
+    setCopiando(false);
   }
+
   return (
-    <li className={`${tarjeta} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-lg font-bold">{plato.nombre}</p>
-        <p className="font-bold">{precioTexto(plato.precio)}</p>
+    <li className={`${filaPanel} grid gap-x-6 gap-y-1 md:grid-cols-[14rem_minmax(0,1fr)] md:items-start`}>
+      <div>
+        <button type="button" aria-label={`Abrir ${nombreDia}`} className={`${botonFila} min-h-11`} onClick={() => setAbierto(true)}>
+          <span className="block font-bold first-letter:uppercase">{nombreDia}</span>
+          {pasado && <span className="block text-sm text-text-muted">Día pasado: solo lectura</span>}
+        </button>
       </div>
-      {plato.descripcion && <p>{plato.descripcion}</p>}
-      <p>
-        <span className="font-semibold">Cupo:</span> {plato.cupo} · {plato.reservados} {plato.reservados === 1 ? "pedida" : "pedidas"}
-      </p>
-      <p>
-        <span className="font-semibold">Guarniciones:</span> {plato.guarniciones.length === 0 ? "sin guarnición" : plato.guarniciones.join(", ")}
-      </p>
-      {editable && (
-        <div className="mt-1 flex flex-wrap gap-3">
-          <button type="button" className={botonSecundario} onClick={() => setEditando(true)}>
-            Editar
-          </button>
-          <button
-            type="button"
-            className={botonPeligro}
-            disabled={plato.reservados > 0 || accion.pendiente}
-            title={plato.reservados > 0 ? "Ese plato ya tiene pedidos: no se puede quitar." : undefined}
-            onClick={() => setConfirmandoQuitar(true)}
-          >
-            Quitar
-          </button>
+      {dia.platos.length === 0 ? (
+        <p className="md:py-2.5">
+          <Estado tono="apagado">Sin platos</Estado>
+        </p>
+      ) : (
+        <ul className="flex min-w-0 flex-col gap-2 md:py-2.5">
+          {dia.platos.map((p) => (
+            <li key={p._id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_7rem_11rem]">
+              <span className="min-w-0 [overflow-wrap:anywhere]">{p.nombre}</span>
+              <span className="cifras text-right font-bold">{precioTexto(p.precio)}</span>
+              <span className="col-span-2 sm:col-span-1">
+                <EstadoPlato plato={p} pasado={pasado} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!abierto && (
+        <div className="col-span-full">
+          <Avisos error={guardado.error ?? quitado.error ?? copiado.error} hecho={null} />
         </div>
       )}
-      {editable && confirmandoQuitar && (
-        <div role="alertdialog" aria-label={`¿Quitar ${plato.nombre} del menú?`} className={`${tarjeta} flex flex-col gap-3`}>
-          <p className="font-bold">¿Quitar {plato.nombre} del menú de este día?</p>
-          <div className="flex flex-wrap gap-3">
+
+      {abierto && (
+        <PanelLateral titulo={nombreDia} cerrar="Cerrar" alCerrar={cerrar}>
+          {editable && (formulario === "nuevo" || enEdicion) ? (
+            <FormularioPlato
+              // Si otra persona cambia el plato se parte de lo nuevo; un pedido que entra no borra lo escrito.
+              key={enEdicion ? JSON.stringify({ ...enEdicion, reservados: 0 }) : "nuevo"}
+              inicial={enEdicion}
+              textoGuardar={enEdicion ? "Guardar plato" : "Agregar plato"}
+              pendiente={guardado.pendiente}
+              error={guardado.error}
+              onCancelar={() => setFormulario(null)}
+              onGuardar={async (valor) => {
+                const ok = enEdicion
+                  ? await guardado.correr(() => editar({ platoId: enEdicion._id, ...valor }), "Plato guardado.")
+                  : await guardado.correr(() => agregar({ fecha: dia.fecha, ...valor }), "Plato agregado.");
+                if (ok) setFormulario(null);
+              }}
+            />
+          ) : (
+            <>
+              <div className="flex flex-col px-5 py-2">
+                {pasado && <p className="py-2 text-sm text-text-muted">Día pasado: solo lectura</p>}
+                {dia.platos.length === 0 ? (
+                  <p className="py-6 text-text-muted">Todavía no hay platos cargados.</p>
+                ) : (
+                  <ul className="flex flex-col">
+                    {dia.platos.map((p) => (
+                      <li key={p._id} className="flex flex-col gap-1 border-b border-rule py-4">
+                        <div className="flex items-baseline justify-between gap-4">
+                          <p className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{p.nombre}</p>
+                          <p className="cifras font-bold">{precioTexto(p.precio)}</p>
+                        </div>
+                        {p.descripcion && <p className="text-text-muted">{p.descripcion}</p>}
+                        <p className="text-sm text-text-muted">
+                          Guarniciones: {p.guarniciones.length === 0 ? "sin guarnición" : p.guarniciones.join(", ")}
+                        </p>
+                        <EstadoPlato plato={p} pasado={pasado} />
+                        {editable && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <button type="button" className={botonSecundario} aria-label={`Editar ${p.nombre}`} onClick={() => setFormulario(p._id)}>
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              className={botonTextoPeligro}
+                              aria-label={`Quitar ${p.nombre}`}
+                              disabled={p.reservados > 0 || quitado.pendiente}
+                              title={p.reservados > 0 ? "Ese plato ya tiene pedidos: no se puede quitar." : undefined}
+                              onClick={() => setAQuitar(p)}
+                            >
+                              Quitar
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {editable && dia.platos.length > 0 && (
+                  <button type="button" className={`${botonTexto} self-start`} onClick={() => setCopiando(true)}>
+                    Copiar a…
+                  </button>
+                )}
+              </div>
+              {editable && (
+                <PiePanel avisos={<Avisos error={guardado.error ?? quitado.error} hecho={copiado.hecho ?? guardado.hecho} />}>
+                  <button type="button" className={`${botonPrincipal} w-full`} onClick={() => setFormulario("nuevo")}>
+                    Agregar plato
+                  </button>
+                </PiePanel>
+              )}
+            </>
+          )}
+        </PanelLateral>
+      )}
+
+      {/* Fuera del panel: así el Esc de la ventana no cierra también el panel. */}
+      {editable && aQuitar && (
+        <Ventana titulo={`¿Quitar ${aQuitar.nombre} del menú de este día?`} alCerrar={() => setAQuitar(null)}>
+          <div className="flex flex-wrap justify-between gap-2">
+            <button type="button" className={botonSecundario} onClick={() => setAQuitar(null)}>
+              Cancelar
+            </button>
             <button
               type="button"
               className={botonPeligro}
-              disabled={accion.pendiente}
+              disabled={quitado.pendiente}
               onClick={async () => {
-                await accion.correr(() => quitar({ platoId: id }), "");
-                setConfirmandoQuitar(false);
+                await quitado.correr(() => quitar({ platoId: aQuitar._id }), "");
+                setAQuitar(null);
               }}
             >
               Quitar
             </button>
-            <button type="button" className={botonSecundario} onClick={() => setConfirmandoQuitar(false)}>
-              Cancelar
-            </button>
           </div>
-        </div>
+        </Ventana>
       )}
-      <Avisos error={accion.error} hecho={accion.hecho} />
+      {editable && copiando && (
+        <Ventana titulo="Copiar a…" alCerrar={() => setCopiando(false)}>
+          <CopiarDia desde={dia.fecha} hoy={hoy} accion={copiado} onListo={() => setCopiando(false)} />
+        </Ventana>
+      )}
     </li>
   );
 }
 
-function NuevoPlato({ fecha, mensajes }: { fecha: string; mensajes: MensajesApi }) {
-  const agregar = useMutation(api.viandasMenu.agregarPlato);
-  const accion = useAccion(mensajes);
-  const [abierto, setAbierto] = useState(false);
-  // El formulario se remonta tras guardar para quedar en blanco.
-  const [version, setVersion] = useState(0);
-
-  if (!abierto) {
-    return (
-      <div>
-        <button type="button" className={botonSecundario} onClick={() => setAbierto(true)}>
-          Agregar plato
-        </button>
-      </div>
-    );
-  }
+function EstadoPlato({ plato, pasado }: { plato: Plato; pasado: boolean }) {
+  const completo = plato.reservados >= plato.cupo;
   return (
-    <div className={tarjeta}>
-      <FormularioPlato
-        key={version}
-        textoGuardar="Agregar plato"
-        mensajes={mensajes}
-        onCancelar={() => setAbierto(false)}
-        onGuardar={async (valor) => {
-          const ok = await accion.correr(() => agregar({ fecha, ...valor }), "Plato agregado.");
-          if (ok) setVersion((v) => v + 1);
-          return ok;
-        }}
-        error={accion.error}
-        hecho={accion.hecho}
-      />
-    </div>
+    <Estado tono={pasado ? "apagado" : completo ? "atento" : "bien"}>
+      {plato.reservados} de {plato.cupo} {plato.reservados === 1 ? "pedida" : "pedidas"}
+      {completo && !pasado ? " · completo" : ""}
+    </Estado>
   );
 }
 
 function FormularioPlato({
   inicial,
   textoGuardar,
+  pendiente,
+  error,
   onGuardar,
   onCancelar,
-  error,
-  hecho = null,
 }: {
   inicial?: Plato;
   textoGuardar: string;
-  mensajes: MensajesApi;
-  onGuardar: (valor: ValorPlato) => Promise<boolean>;
-  onCancelar: () => void;
+  pendiente: boolean;
   error: string | null;
-  hecho?: string | null;
+  onGuardar: (valor: ValorPlato) => Promise<void>;
+  onCancelar: () => void;
 }) {
   const [nombre, setNombre] = useState(inicial?.nombre ?? "");
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? "");
@@ -253,7 +314,8 @@ function FormularioPlato({
 
   return (
     <form
-      className="flex flex-col gap-4"
+      aria-label={textoGuardar}
+      className="flex flex-1 flex-col"
       onSubmit={async (e) => {
         e.preventDefault();
         setAviso(null);
@@ -267,40 +329,45 @@ function FormularioPlato({
         await onGuardar(r.valor);
       }}
     >
-      <label className={etiqueta}>
-        Nombre
-        <input className={campo} value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} required />
-      </label>
-      <label className={etiqueta}>
-        Descripción (opcional)
-        <input className={campo} value={descripcion} maxLength={300} onChange={(e) => setDescripcion(e.target.value)} />
-      </label>
-      <div className="flex flex-wrap gap-4">
-        <label className={`${etiqueta} w-full sm:w-48`}>
-          Precio (en pesos)
-          <input className={campo} inputMode="decimal" maxLength={12} value={precio} placeholder="Ej: 6500" onChange={(e) => setPrecio(e.target.value)} required />
+      <div className="flex flex-col gap-5 p-5">
+        <label className={etiqueta}>
+          Nombre
+          <input className={campo} value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)} required autoFocus={!inicial} />
         </label>
-        <label className={`${etiqueta} w-full sm:w-48`}>
-          Cupo (viandas)
-          <input className={campo} inputMode="numeric" maxLength={3} value={cupo} onChange={(e) => setCupo(e.target.value)} required />
+        <label className={etiqueta}>
+          Descripción (opcional)
+          <input className={campo} value={descripcion} maxLength={300} onChange={(e) => setDescripcion(e.target.value)} />
         </label>
-      </div>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="text-sm font-semibold text-text-muted">Guarniciones permitidas</legend>
-        {guarniciones.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {guarniciones.map((g, i) => (
-              <li key={g} className="flex items-center gap-2 rounded-full border border-rule px-3 py-1">
-                <span>{g}</span>
-                <button type="button" aria-label={`Quitar guarnición ${g}`} className="font-bold text-danger" onClick={() => setGuarniciones(quitarGuarnicion(guarniciones, i))}>
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex flex-wrap items-end gap-3">
-          <label className={`${etiqueta} w-full sm:w-64`}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className={etiqueta}>
+            Precio (en pesos)
+            <input className={`${campo} cifras`} inputMode="decimal" maxLength={12} value={precio} placeholder="Ej: 6500" onChange={(e) => setPrecio(e.target.value)} required />
+          </label>
+          <label className={etiqueta}>
+            Cupo (viandas)
+            <input className={`${campo} cifras`} inputMode="numeric" maxLength={3} value={cupo} onChange={(e) => setCupo(e.target.value)} required />
+          </label>
+        </div>
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-1.5 text-sm font-semibold text-text-muted">Guarniciones permitidas</legend>
+          {guarniciones.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {guarniciones.map((g, i) => (
+                <li key={g} className="flex min-h-11 items-center rounded-full border border-rule pl-4">
+                  <span>{g}</span>
+                  <button
+                    type="button"
+                    aria-label={`Quitar guarnición ${g}`}
+                    className="size-11 rounded-full font-bold text-danger"
+                    onClick={() => setGuarniciones(quitarGuarnicion(guarniciones, i))}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <label className={etiqueta}>
             Guarnición
             <input
               className={campo}
@@ -315,62 +382,60 @@ function FormularioPlato({
               }}
             />
           </label>
-          <button type="button" className={botonSecundario} onClick={sumarGuarnicion}>
-            Agregar guarnición
+          <button type="button" className={`${botonTexto} self-start`} onClick={sumarGuarnicion}>
+            + Agregar guarnición
           </button>
-        </div>
-      </fieldset>
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" className={botonPrincipal}>
-          {textoGuardar}
-        </button>
+        </fieldset>
+      </div>
+      <PiePanel avisos={<Avisos error={aviso ?? error} hecho={null} />}>
         <button type="button" className={botonSecundario} onClick={onCancelar}>
           Cancelar
         </button>
-      </div>
-      <Avisos error={aviso ?? error} hecho={hecho} />
+        <button type="submit" className={botonPrincipal} disabled={pendiente}>
+          {textoGuardar}
+        </button>
+      </PiePanel>
     </form>
   );
 }
 
-function CopiarDia({ desde, hoy, mensajes }: { desde: string; hoy: string; mensajes: MensajesApi }) {
+function CopiarDia({
+  desde,
+  hoy,
+  accion,
+  onListo,
+}: {
+  desde: string;
+  hoy: string;
+  accion: ReturnType<typeof useAccion>;
+  onListo: () => void;
+}) {
   const copiar = useMutation(api.viandasMenu.copiarDia);
-  const accion = useAccion(mensajes);
-  const [abierto, setAbierto] = useState(false);
   const [hacia, setHacia] = useState("");
 
-  if (!abierto) {
-    return (
-      <div>
-        <button type="button" className={botonSecundario} onClick={() => setAbierto(true)}>
-          Copiar a…
-        </button>
-      </div>
-    );
-  }
   return (
     <form
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
       onSubmit={async (e) => {
         e.preventDefault();
         const ok = await accion.correr(() => copiar({ desde, hacia }), `Menú copiado al ${etiquetaDia(hacia)}.`);
-        if (ok) setAbierto(false);
+        if (ok) onListo();
       }}
     >
-      <label className={`${etiqueta} max-w-64`}>
+      <label className={etiqueta}>
         Copiar este día al
         <input type="date" className={campo} min={hoy} value={hacia} onChange={(e) => setHacia(e.target.value)} required />
       </label>
       <p className="text-sm text-text-muted">Copia los platos, sin pedidos. El día elegido no puede tener platos cargados.</p>
-      <div className="flex flex-wrap gap-3">
+      <Avisos error={accion.error} hecho={null} />
+      <div className="flex flex-wrap justify-between gap-2">
+        <button type="button" className={botonSecundario} onClick={onListo}>
+          Cancelar
+        </button>
         <button type="submit" className={botonPrincipal} disabled={accion.pendiente || hacia === ""}>
           Copiar
         </button>
-        <button type="button" className={botonSecundario} onClick={() => setAbierto(false)}>
-          Cancelar
-        </button>
       </div>
-      <Avisos error={accion.error} hecho={null} />
     </form>
   );
 }
