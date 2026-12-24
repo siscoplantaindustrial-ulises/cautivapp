@@ -4,17 +4,19 @@ import { useState } from "react";
 import type { BarCopy, MensajesApi } from "@/bars";
 import { SinAcceso } from "@/components/acceso/sin-acceso";
 import { useAcceso } from "@/components/acceso/contexto";
+import { botonPrincipal } from "@/components/acceso/estilos";
+import { EncabezadoPanel, PestanasVista, pantallaPanel } from "@/components/panel/piezas";
 import { hoyDelBar } from "@/lib/reservas-panel/agenda";
 import { useAhora } from "@/lib/viandas/ahora";
 import { Agenda } from "./agenda";
 import { ConfiguracionReservas } from "./configuracion";
-import { FormularioReserva } from "./formulario-reserva";
+import { NuevaReserva } from "./formulario-reserva";
 import { mesDelBar } from "./mes";
 import { MesPanel } from "./mes-panel";
 
-type Pestana = "agenda" | "mes" | "nueva" | "configuracion";
+type Vista = "agenda" | "mes" | "configuracion";
 
-/** `/panel/reservas`: agenda del día, reserva telefónica y horario (`reservations.manage`). */
+/** `/panel/reservas`: agenda del día, mes, horario y reserva telefónica (`reservations.manage`). */
 export function PantallaReservas({
   zonaHoraria,
   textos: t,
@@ -27,7 +29,10 @@ export function PantallaReservas({
   sinAcceso: BarCopy["acceso"]["sinAcceso"];
 }) {
   const permisos = useAcceso()?.permisos ?? [];
-  const [pestana, setPestana] = useState<Pestana>("agenda");
+  const [vista, setVista] = useState<Vista>("agenda");
+  const [creando, setCreando] = useState(false);
+  // El panel se desmonta al cargar la reserva: el aviso queda en la pantalla.
+  const [hecho, setHecho] = useState<string | null>(null);
   // `null` hasta que el usuario navega: entonces rige el "hoy" del bar leído al montar (nunca durante el prerender).
   const ahora = useAhora();
   const [elegida, setFecha] = useState<string | null>(null);
@@ -36,44 +41,58 @@ export function PantallaReservas({
     return <SinAcceso titulo={sinAcceso.titulo} texto={t.sinAcceso} enlace={{ href: "/", label: sinAcceso.volver }} />;
   }
   if (fecha === null) return null;
-  const opciones: { clave: Pestana; texto: string }[] = [
-    { clave: "agenda", texto: t.pestanas.agenda },
-    { clave: "mes", texto: t.pestanas.mes },
-    { clave: "nueva", texto: t.pestanas.nueva },
-    { clave: "configuracion", texto: t.pestanas.configuracion },
-  ];
   return (
-    <div className={`flex max-w-3xl flex-col gap-6 p-4 sm:p-6 ${pestana === "agenda" ? "xl:max-w-none" : pestana === "mes" ? "xl:max-w-5xl" : ""}`}>
-      <h1 className="cartel text-4xl">{t.titulo}</h1>
-      <div role="tablist" aria-label={t.pestanas.etiqueta} className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:max-w-3xl">
-        {opciones.map((o) => (
-          <button
-            key={o.clave}
-            type="button"
-            role="tab"
-            aria-selected={pestana === o.clave}
-            onClick={() => setPestana(o.clave)}
-            className={`min-h-12 rounded-full px-2 text-sm font-semibold transition sm:text-base ${
-              pestana === o.clave ? "border border-on-seleccion bg-seleccion text-on-seleccion" : "border border-rule bg-surface text-text"
-            }`}
-          >
-            {o.texto}
-          </button>
-        ))}
-      </div>
-      {pestana === "agenda" && <Agenda fecha={fecha} onFecha={setFecha} zonaHoraria={zonaHoraria} t={t} mensajes={mensajes} />}
-      {pestana === "mes" && ahora !== null && (
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={t.titulo}>
+        <button
+          type="button"
+          className={botonPrincipal}
+          onClick={() => {
+            setHecho(null);
+            setCreando(true);
+          }}
+        >
+          {t.nueva.titulo}
+        </button>
+      </EncabezadoPanel>
+      <PestanasVista
+        etiqueta={t.pestanas.etiqueta}
+        opciones={(["agenda", "mes", "configuracion"] as const).map((valor) => ({ valor, texto: t.pestanas[valor] }))}
+        valor={vista}
+        onCambio={(v) => {
+          setHecho(null);
+          setVista(v);
+        }}
+      />
+      {hecho && (
+        <p role="status" className="font-semibold text-success">
+          {hecho}
+        </p>
+      )}
+      {vista === "agenda" && <Agenda fecha={fecha} onFecha={setFecha} zonaHoraria={zonaHoraria} t={t} mensajes={mensajes} />}
+      {vista === "mes" && ahora !== null && (
         <MesPanel
           mesInicial={mesDelBar(ahora, zonaHoraria)}
           t={t}
           onDia={(f) => {
             setFecha(f);
-            setPestana("agenda");
+            setVista("agenda");
           }}
         />
       )}
-      {pestana === "nueva" && <FormularioReserva fechaInicial={fecha} t={t} mensajes={mensajes} />}
-      {pestana === "configuracion" && <ConfiguracionReservas t={t} mensajes={mensajes} />}
+      {vista === "configuracion" && <ConfiguracionReservas t={t} mensajes={mensajes} />}
+      {creando && (
+        <NuevaReserva
+          fechaInicial={fecha}
+          t={t}
+          mensajes={mensajes}
+          onCerrar={() => setCreando(false)}
+          onGuardada={() => {
+            setCreando(false);
+            setHecho(t.nueva.guardada);
+          }}
+        />
+      )}
     </div>
   );
 }

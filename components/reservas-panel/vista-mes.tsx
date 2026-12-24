@@ -1,9 +1,10 @@
 import type { BarCopy } from "@/bars";
-import { botonSecundario, tarjeta } from "@/components/acceso/estilos";
+import { botonTexto } from "@/components/panel/piezas";
 import { rellenar } from "@/lib/acceso/personal";
 import { grillaDelMes } from "./mes";
 
 type Textos = BarCopy["reservasPanel"];
+const flecha = "flex size-12 items-center justify-center rounded-xl border border-rule text-xl";
 
 export type DatosMes = {
   mes: string;
@@ -48,13 +49,13 @@ export function VistaMes({
         ];
 
   return (
-    <section className="flex flex-col gap-4" aria-label={t.pestanas.mes}>
-      <div className="grid grid-cols-[3rem_1fr_3rem] items-center gap-2">
-        <button type="button" className={`${botonSecundario} px-0`} aria-label={m.anterior} onClick={() => onMes(-1)}>
+    <section className="flex max-w-3xl flex-col gap-4" aria-label={t.pestanas.mes}>
+      <div className="grid grid-cols-[3rem_1fr_3rem] items-center gap-2 border-b border-rule pb-2">
+        <button type="button" className={flecha} aria-label={m.anterior} onClick={() => onMes(-1)}>
           ‹
         </button>
         <h2 className="cartel text-center text-2xl">{titulo}</h2>
-        <button type="button" className={`${botonSecundario} px-0`} aria-label={m.siguiente} onClick={() => onMes(1)}>
+        <button type="button" className={flecha} aria-label={m.siguiente} onClick={() => onMes(1)}>
           ›
         </button>
       </div>
@@ -65,9 +66,9 @@ export function VistaMes({
         </p>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <dl className="flex flex-wrap gap-x-6 gap-y-2">
             {totales.map(([etiqueta, valor]) => (
-              <div key={etiqueta} className={`${tarjeta} flex flex-col gap-1 !p-3`}>
+              <div key={etiqueta} className="flex flex-col">
                 <dt className="text-xs font-semibold text-text-muted">{etiqueta}</dt>
                 <dd className="cifras text-2xl tabular-nums">{valor}</dd>
               </div>
@@ -104,8 +105,8 @@ export function VistaMes({
                     type="button"
                     aria-label={etiqueta}
                     onClick={() => onDia(fecha)}
-                    className={`flex min-h-14 flex-col items-center justify-center rounded-lg border px-0 text-sm tabular-nums transition ${
-                      mesas === undefined ? "border-rule bg-surface text-text-muted" : "border-transparent bg-accion font-semibold text-on-accion"
+                    className={`flex min-h-14 flex-col items-center justify-center rounded-lg text-sm tabular-nums transition-colors ${
+                      mesas === undefined ? "text-text-muted hover:bg-text/5" : "bg-accion font-bold text-on-accion"
                     }`}
                   >
                     <span aria-hidden="true">{dia}</span>
@@ -117,7 +118,7 @@ export function VistaMes({
         </>
       )}
 
-      <button type="button" className={botonSecundario} disabled={exportando} onClick={onExportar}>
+      <button type="button" className={`${botonTexto} self-start`} disabled={exportando} onClick={onExportar}>
         {exportando ? m.exportando : m.exportar}
       </button>
       {error !== null && (
