@@ -6,8 +6,8 @@ import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import type { EstadoPromo } from "@/convex/_lib/promos";
 import { textoGuardar } from "@/lib/promos-panel/etiquetas";
 import { EtiquetaPromo } from "./etiqueta-promo";
-import { AvisosPromo, VistaPrevia } from "./formulario-promo";
-import { AccionesPromo, type Confirmacion } from "./pantalla-promos";
+import { AccionesPromo, AvisosPromo, ConfirmacionPromo, VistaPrevia, type Confirmacion } from "./formulario-promo";
+import { BotonEstado } from "./pantalla-promos";
 
 const t = laCautiva.copy.promosPanel;
 
@@ -157,40 +157,37 @@ describe("la promo en la cuenta (RF2, S12)", () => {
 });
 
 describe("acciones de la promo (S11 L10, S14)", () => {
-  const render = (estado: EstadoPromo, confirmando: Confirmacion = null) =>
-    renderToStaticMarkup(
-      <AccionesPromo estado={estado} t={t} pendiente={false} confirmando={confirmando} onPedir={() => {}} onPausarReanudar={() => {}} onVencer={() => {}} onBorrar={() => {}} onEditar={() => {}} />,
-    );
+  const estados = ["borrador", "activa", "pausada", "vencida"] as const;
+  const fila = (estado: EstadoPromo) => renderToStaticMarkup(<BotonEstado estado={estado} nombre="X" t={t} pendiente={false} onCambiar={() => {}} />);
+  const editor = (estado: EstadoPromo) => renderToStaticMarkup(<AccionesPromo estado={estado} t={t} onPedir={() => {}} />);
+  const ventana = (confirmando: Confirmacion) =>
+    renderToStaticMarkup(<ConfirmacionPromo confirmando={confirmando} t={t} pendiente={false} onConfirmar={() => {}} onVolver={() => {}} />);
 
-  it.each(["borrador", "activa", "pausada", "vencida"] as const)("la acción Borrar aparece en el estado %s", (estado) => {
-    expect(render(estado)).toContain(`>${t.acciones.borrar}<`);
+  it.each(estados)("la acción Borrar aparece en el estado %s", (estado) => {
+    expect(editor(estado)).toContain(`>${t.acciones.borrar}<`);
   });
 
   it("no hay ninguna acción Activar, en ningún estado", () => {
-    for (const estado of ["borrador", "activa", "pausada", "vencida"] as const) expect(render(estado)).not.toMatch(/Activar/);
+    for (const estado of estados) expect(fila(estado) + editor(estado)).not.toMatch(/Activar/);
     expect(Object.keys(t.acciones)).not.toContain("activar");
   });
 
-  it("conserva pausar, vencer, reanudar y editar según el estado", () => {
-    const activa = render("activa");
-    expect(activa).toContain(`>${t.acciones.pausar}<`);
-    expect(activa).toContain(`>${t.acciones.vencer}<`);
-    expect(activa).toContain(`>${t.acciones.editar}<`);
-    const pausada = render("pausada");
-    expect(pausada).toContain(`>${t.acciones.reanudar}<`);
-    expect(pausada).not.toContain(`>${t.acciones.pausar}<`);
-    const vencida = render("vencida");
-    expect(vencida).not.toContain(`>${t.acciones.editar}<`);
-    expect(vencida).not.toContain(`>${t.acciones.reanudar}<`);
+  it("la fila pausa y reanuda según el estado; vencer solo desde activa", () => {
+    expect(fila("activa")).toContain(`>${t.acciones.pausar}<`);
+    expect(fila("pausada")).toContain(`>${t.acciones.reanudar}<`);
+    expect(fila("pausada")).not.toContain(`>${t.acciones.pausar}<`);
+    expect(fila("borrador")).toBe("");
+    expect(fila("vencida")).toBe("");
+    expect(editor("activa")).toContain(`>${t.acciones.vencer}<`);
+    for (const estado of ["borrador", "pausada", "vencida"] as const) expect(editor(estado)).not.toContain(`>${t.acciones.vencer}<`);
   });
 
   it("borrar pide confirmación en español antes de borrar; vencer sigue con la suya", () => {
-    const borrar = render("pausada", "borrar");
+    const borrar = ventana("borrar");
     expect(borrar).toContain(t.acciones.confirmarBorrar);
     expect(borrar).toContain(`>${t.acciones.siBorrar}<`);
     expect(borrar).toContain(`>${t.acciones.volver}<`);
-    expect(borrar).not.toContain(`>${t.acciones.borrar}<`);
-    const vencer = render("activa", "vencer");
+    const vencer = ventana("vencer");
     expect(vencer).toContain(t.acciones.confirmarVencer);
     expect(vencer).toContain(`>${t.acciones.si}<`);
     expect(vencer).not.toContain(t.acciones.confirmarBorrar);

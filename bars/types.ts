@@ -614,7 +614,7 @@ export interface TextosReservasMesa {
   };
 }
 
-/** `/panel/promos` (promos S1 S9 S11 RF2): lista por estado, formulario, vista previa, avisos y la etiqueta que ve el personal en la cuenta. */
+/** `/panel/promos` (promos S1 S9 S11 RF2): lista plana, panel lateral, vista previa, avisos y la etiqueta que ve el personal en la cuenta. */
 export interface TextosPromosPanel {
   titulo: string;
   intro: string;
@@ -622,10 +622,16 @@ export interface TextosPromosPanel {
   sinAcceso: string;
   vacio: string;
   nueva: string;
-  /** Títulos de cada grupo de la lista. */
+  /** Nombre accesible de la fila, que abre la promo; `{nombre}`. */
+  abrir: string;
+  /** Las vencidas quedan plegadas al final de la lista. */
+  vencidas: string;
+  /** En la fila, cuando corre los siete días. */
+  todosLosDias: string;
+  /** Estado de cada fila. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
   tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
-  /** Nombre del tipo en el selector del formulario; la lista de promos usa `tipos`, más corto. */
+  /** Nombre del tipo en el selector del formulario. */
   tiposSelector: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
   /** Promo libre (promo-libre): `{monto}` es lo que paga cada persona. */
   libre: { porPersona: string };
@@ -640,7 +646,7 @@ export interface TextosPromosPanel {
   usosSinTope: string;
   /** `{n}` productos o categorías incluidos. */
   cubre: { cuenta: string; productos: string; categorias: string };
-  acciones: Record<"pausar" | "reanudar" | "vencer" | "editar" | "borrar", string> & {
+  acciones: Record<"pausar" | "reanudar" | "vencer" | "borrar", string> & {
     confirmarVencer: string;
     /** S14: se borra en cualquier estado. */
     confirmarBorrar: string;
@@ -652,6 +658,10 @@ export interface TextosPromosPanel {
   formulario: {
     tituloNueva: string;
     tituloEditar: string;
+    /** Nombre del ✕ del panel y botón después de un alta. */
+    cerrar: string;
+    /** Título plegado de los campos opcionales. */
+    masOpciones: string;
     nombre: string;
     nombreEjemplo: string;
     tipo: string;

@@ -2,17 +2,20 @@
 
 import { useConvex, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { BarCopy, MensajesApi } from "@/bars";
-import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
-import { Avisos } from "@/components/acceso/use-accion";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { botonTexto, botonTextoPeligro, Fichas, PanelLateral, PiePanel, Ventana } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
+import type { EstadoPromo } from "@/convex/_lib/promos";
 import { mensajeDeError } from "@/lib/acceso/errores";
 import { formatearPesos } from "@/lib/carta/dinero";
-import { alternar, camposDeTipo, convertirPromo, formDePromo, formVacio, type FormPromo, type ValorPromo } from "@/lib/promos-panel/formulario";
-import { textoEjemplo, textoGuardar, textoLibre } from "@/lib/promos-panel/etiquetas";
+import { accionesDeEstado, alternar, camposDeTipo, convertirPromo, formDePromo, formVacio, sePuedeEditar, type FormPromo, type ValorPromo } from "@/lib/promos-panel/formulario";
+import { textoEjemplo, textoGuardar, textoLibre, usosTexto } from "@/lib/promos-panel/etiquetas";
 import type { PromoFila } from "./pantalla-promos";
+import { ResumenPromo } from "./resumen-promo";
 
 type Textos = BarCopy["promosPanel"];
 type Resultado = FunctionReturnType<typeof api.promos.vistaPreviaPromo>;
@@ -28,20 +31,146 @@ const conIds = (v: ValorPromo) => ({
   categoryIds: v.categoryIds as Id<"categories">[] | undefined,
 });
 
-/** Alta y edición de una promo (S1 S11): valida lo evidente, muestra la vista previa y los avisos que no bloquean. */
-export function FormularioPromo({
+export type Confirmacion = "vencer" | "borrar";
+
+/**
+ * Panel lateral de una promo: alta y edición (S1 S11) con dar por vencida y borrar (S14) al final. Una vencida no se
+ * edita: muestra qué era y deja borrarla.
+ */
+export function EditorPromo({
   promo,
   t,
   mensajes,
   verCarta,
-  onTerminar,
+  onCerrar,
+  onHecho,
 }: {
   promo: PromoFila | null;
   t: Textos;
   mensajes: MensajesApi;
   /** `products.read`: sin él no se pueden listar productos ni categorías para elegir. */
   verCarta: boolean;
-  onTerminar: () => void;
+  onCerrar: () => void;
+  /** La promo se venció o se borró: el panel se cierra y el aviso queda en la pantalla. */
+  onHecho: (texto: string) => void;
+}) {
+  const cambiarEstado = useMutation(api.promos.cambiarEstado);
+  const eliminar = useMutation(api.promos.eliminar);
+  const accion = useAccion(mensajes);
+  const [confirmando, setConfirmando] = useState<Confirmacion | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  // Con un guardado en vuelo no se cierra: su error se perdería.
+  const cerrar = () => {
+    if (!guardando) onCerrar();
+  };
+
+  async function confirmar() {
+    if (promo === null) return;
+    const borrar = confirmando === "borrar";
+    const ok = await accion.correr(
+      () => (borrar ? eliminar({ promoId: promo.id }) : cambiarEstado({ promoId: promo.id, estado: "vencida" })),
+      "",
+    );
+    if (ok) onHecho(borrar ? t.hecho.borrar : t.hecho.vencer);
+  }
+
+  const acciones = promo !== null && <AccionesPromo estado={promo.estado as EstadoPromo} t={t} onPedir={setConfirmando} />;
+
+  return (
+    <>
+      <PanelLateral titulo={promo === null ? t.formulario.tituloNueva : promo.nombre} cerrar={t.formulario.cerrar} alCerrar={cerrar}>
+        {promo !== null && !sePuedeEditar(promo.estado as EstadoPromo) ? (
+          <div className="flex flex-col gap-5 p-5">
+            <ResumenPromo p={promo} t={t} />
+            {/* Con tope, el resumen ya muestra los usos. */}
+            {promo.tipo !== "libre" && promo.limiteUsos === null && (
+              <p className="text-sm text-text-muted">{usosTexto(promo.usosUsados, null, t.usosConTope, t.usosSinTope)}</p>
+            )}
+            {acciones}
+          </div>
+        ) : (
+          <FormularioPromo promo={promo} t={t} mensajes={mensajes} verCarta={verCarta} onGuardando={setGuardando} onCerrar={cerrar}>
+            {acciones}
+          </FormularioPromo>
+        )}
+      </PanelLateral>
+      {/* Hermana del panel, no hija: Esc acá no debe cerrar también el panel. */}
+      {promo !== null && confirmando !== null && (
+        <Ventana
+          titulo={`${t.acciones[confirmando]}: ${promo.nombre}`}
+          alCerrar={() => {
+            if (!accion.pendiente) setConfirmando(null);
+          }}
+        >
+          <ConfirmacionPromo confirmando={confirmando} t={t} pendiente={accion.pendiente} onConfirmar={confirmar} onVolver={() => setConfirmando(null)} />
+          <Avisos error={accion.error} hecho={null} />
+        </Ventana>
+      )}
+    </>
+  );
+}
+
+/** Dar por vencida (solo desde `activa`, S11) y borrar (en todos los estados, S14). Las dos piden confirmación. */
+export function AccionesPromo({ estado, t, onPedir }: { estado: EstadoPromo; t: Textos; onPedir: (c: Confirmacion) => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
+      {accionesDeEstado(estado).some((a) => a.accion === "vencer") && (
+        <button type="button" className={botonTexto} onClick={() => onPedir("vencer")}>
+          {t.acciones.vencer}
+        </button>
+      )}
+      <button type="button" className={`${botonTextoPeligro} ml-auto`} onClick={() => onPedir("borrar")}>
+        {t.acciones.borrar}
+      </button>
+    </div>
+  );
+}
+
+export function ConfirmacionPromo({
+  confirmando,
+  t,
+  pendiente,
+  onConfirmar,
+  onVolver,
+}: {
+  confirmando: Confirmacion;
+  t: Textos;
+  pendiente: boolean;
+  onConfirmar: () => void;
+  onVolver: () => void;
+}) {
+  const borrar = confirmando === "borrar";
+  return (
+    <>
+      <p className="font-semibold">{borrar ? t.acciones.confirmarBorrar : t.acciones.confirmarVencer}</p>
+      <div className="flex flex-wrap justify-between gap-2">
+        <button type="button" className={botonSecundario} disabled={pendiente} onClick={onVolver}>
+          {t.acciones.volver}
+        </button>
+        <button type="button" className={botonPeligro} disabled={pendiente} onClick={onConfirmar}>
+          {borrar ? t.acciones.siBorrar : t.acciones.si}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function FormularioPromo({
+  promo,
+  t,
+  mensajes,
+  verCarta,
+  onGuardando,
+  onCerrar,
+  children,
+}: {
+  promo: PromoFila | null;
+  t: Textos;
+  mensajes: MensajesApi;
+  verCarta: boolean;
+  onGuardando: (v: boolean) => void;
+  onCerrar: () => void;
+  children: ReactNode;
 }) {
   const f = t.formulario;
   const convex = useConvex();
@@ -58,6 +187,12 @@ export function FormularioPromo({
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const cambiar = (parte: Partial<FormPromo>) => setForm((x) => ({ ...x, ...parte }));
   const campos = camposDeTipo(form.tipo);
+  // El alta no se cierra al guardar (quedan a la vista los avisos), pero guardar de nuevo la duplicaría.
+  const creada = promo === null && hecho !== null;
+  const resultado = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (vista !== null) resultado.current?.scrollIntoView({ block: "nearest" });
+  }, [vista]);
   // La libre no se arma con toda la cuenta: al elegirla, un alcance "cuenta" pasa a productos.
   const elegirTipo = (tipo: FormPromo["tipo"]) => cambiar({ tipo, ...(tipo === "libre" && form.alcance === "cuenta" ? { alcance: "producto" as const } : {}) });
 
@@ -94,6 +229,7 @@ export function FormularioPromo({
     const r = convertirPromo(form);
     if (!r.ok) return setError(r.mensaje);
     setPendiente(true);
+    onGuardando(true);
     try {
       // S11: la vista previa y los avisos se muestran junto al resultado de guardar.
       await cargarVista(r.valor);
@@ -104,134 +240,143 @@ export function FormularioPromo({
       setError(mensajeDeError(err, mensajes));
     } finally {
       setPendiente(false);
+      onGuardando(false);
     }
   }
 
-  return (
-    <form onSubmit={enviar} className="flex flex-col gap-4" aria-label={promo === null ? f.tituloNueva : f.tituloEditar}>
-      <h2 className="text-2xl font-bold">{promo === null ? f.tituloNueva : f.tituloEditar}</h2>
-      <div className={`${tarjeta} flex flex-col gap-4`}>
-        <label className={etiqueta}>
-          {f.nombre}
-          <input className={campo} autoComplete="off" maxLength={80} placeholder={f.nombreEjemplo} value={form.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
-        </label>
-        <fieldset className="flex flex-col gap-2">
-          <legend className={etiqueta}>{f.tipo}</legend>
-          <div className="flex flex-wrap gap-2">
-            {TIPOS.map((x) => (
-              <Opcion key={x} activa={form.tipo === x} onClick={() => elegirTipo(x)}>
-                {t.tiposSelector[x]}
-              </Opcion>
-            ))}
-          </div>
-        </fieldset>
-        {!campos.valor ? (
-          <p className="text-sm text-text-muted">{f.dosPorUnoAyuda}</p>
-        ) : (
-          <label className={etiqueta}>
-            {form.tipo === "porcentaje" ? f.valorPorcentaje : form.tipo === "libre" ? f.valorLibre : f.valorMonto}
-            <input className={campo} inputMode="decimal" value={form.valor} onChange={(e) => cambiar({ valor: e.target.value })} />
-          </label>
-        )}
-        {form.tipo === "libre" && <p className="text-sm text-text-muted">{f.libreAyuda}</p>}
-        <fieldset className="flex flex-col gap-2">
-          <legend className={etiqueta}>{f.alcance}</legend>
-          <div className="flex flex-wrap gap-2">
-            {campos.alcances.map((x) => (
-              <Opcion key={x} activa={form.alcance === x} onClick={() => cambiar({ alcance: x })}>
-                {t.alcances[x]}
-              </Opcion>
-            ))}
-          </div>
-        </fieldset>
-        {form.alcance === "cuenta" && <p className="text-sm text-text-muted">{f.cuentaAyuda}</p>}
-        {form.alcance !== "cuenta" && !verCarta && <p className="text-sm font-semibold text-text-muted">{f.sinPermisoCarta}</p>}
-        {form.alcance === "producto" && verCarta && (
-          <Selector
-            titulo={f.productos}
-            vacio={f.sinProductos}
-            cargando={t.cargando}
-            opciones={productos?.map((p) => ({ id: p._id, nombre: `${p.nombre} · ${formatearPesos(p.precio)}` }))}
-            elegidos={form.productIds}
-            alAlternar={(id) => cambiar({ productIds: alternar(form.productIds, id) })}
-          />
-        )}
-        {form.alcance === "categoria" && verCarta && (
-          <Selector
-            titulo={f.categorias}
-            vacio={f.sinProductos}
-            cargando={t.cargando}
-            opciones={categorias?.map((c) => ({ id: c._id, nombre: c.nombre }))}
-            elegidos={form.categoryIds}
-            alAlternar={(id) => cambiar({ categoryIds: alternar(form.categoryIds, id) })}
-          />
-        )}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={etiqueta}>
-            {f.desde}
-            <input type="date" className={campo} value={form.vigenciaDesde} onChange={(e) => cambiar({ vigenciaDesde: e.target.value })} />
-          </label>
-          <label className={etiqueta}>
-            {f.hasta}
-            <input type="date" className={campo} value={form.vigenciaHasta} onChange={(e) => cambiar({ vigenciaHasta: e.target.value })} />
-          </label>
-        </div>
-        <fieldset className="flex flex-col gap-2">
-          <legend className={etiqueta}>{f.dias}</legend>
-          <div className="flex flex-wrap gap-2">
-            {DIAS_ORDEN.map((d) => (
-              <Opcion key={d} activa={form.dias.includes(d)} onClick={() => cambiar({ dias: alternar(form.dias, d) })}>
-                {t.dias[d]}
-              </Opcion>
-            ))}
-          </div>
-        </fieldset>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className={etiqueta}>
-            {f.horaDesde}
-            <input type="time" step={60} className={`${campo} tabular-nums`} value={form.horaDesde} onChange={(e) => cambiar({ horaDesde: e.target.value })} />
-          </label>
-          <label className={etiqueta}>
-            {f.horaHasta}
-            <input type="time" step={60} className={`${campo} tabular-nums`} value={form.horaHasta} onChange={(e) => cambiar({ horaHasta: e.target.value })} />
-          </label>
-        </div>
-        {campos.limite && (
-          <label className={etiqueta}>
-            {f.limite}
-            <input className={campo} inputMode="numeric" maxLength={7} value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
-            <span className="text-xs font-normal">{f.limiteAyuda}</span>
-          </label>
-        )}
-      </div>
-      {vista !== null && <VistaPrevia vista={vista} t={t} tipo={form.tipo} libre={montoLibre === null ? undefined : { monto: montoLibre }} />}
-      <Avisos error={error} hecho={hecho} />
-      <AvisosPromo avisos={avisos} t={t} />
-      <div className="flex flex-wrap gap-3">
-        <button type="submit" className={botonPrincipal} disabled={pendiente}>
-          {pendiente ? f.guardando : textoGuardar(f, promo?.estado ?? null)}
-        </button>
-        <button type="button" className={botonSecundario} disabled={pendiente} onClick={verVista}>
-          {f.verVistaPrevia}
-        </button>
-        <button type="button" className={botonSecundario} onClick={onTerminar}>
-          {f.cancelar}
-        </button>
-      </div>
-    </form>
+  const horas = (
+    <div className="grid grid-cols-2 gap-4">
+      <label className={etiqueta}>
+        {f.horaDesde}
+        <input type="time" step={60} className={`${campo} tabular-nums`} value={form.horaDesde} onChange={(e) => cambiar({ horaDesde: e.target.value })} />
+      </label>
+      <label className={etiqueta}>
+        {f.horaHasta}
+        <input type="time" step={60} className={`${campo} tabular-nums`} value={form.horaHasta} onChange={(e) => cambiar({ horaHasta: e.target.value })} />
+      </label>
+    </div>
   );
-}
 
-function Opcion({ activa, onClick, children }: { activa: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={activa}
-      onClick={onClick}
-      className={`min-h-12 rounded-full px-4 text-sm font-semibold transition ${activa ? "border border-on-seleccion bg-seleccion text-on-seleccion" : "border border-rule bg-surface text-text"}`}
-    >
-      {children}
-    </button>
+    <form onSubmit={enviar} className="flex flex-1 flex-col" aria-label={promo === null ? f.tituloNueva : f.tituloEditar}>
+      <div className="flex flex-1 flex-col gap-5 p-5">
+        {promo !== null && promo.tipo !== "libre" && (
+          <p className="text-sm text-text-muted" data-testid="usos-promo">
+            {usosTexto(promo.usosUsados, promo.limiteUsos, t.usosConTope, t.usosSinTope)}
+          </p>
+        )}
+        <fieldset disabled={creada} className="flex min-w-0 flex-col gap-5">
+          <label className={etiqueta}>
+            {f.nombre}
+            <input className={campo} autoComplete="off" maxLength={80} placeholder={f.nombreEjemplo} value={form.nombre} onChange={(e) => cambiar({ nombre: e.target.value })} />
+          </label>
+          <label className={etiqueta}>
+            {f.tipo}
+            <select className={campo} value={form.tipo} onChange={(e) => elegirTipo(e.target.value as FormPromo["tipo"])}>
+              {TIPOS.map((x) => (
+                <option key={x} value={x}>
+                  {t.tiposSelector[x]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!campos.valor ? (
+            <p className="text-sm text-text-muted">{f.dosPorUnoAyuda}</p>
+          ) : (
+            <label className={etiqueta}>
+              {form.tipo === "porcentaje" ? f.valorPorcentaje : form.tipo === "libre" ? f.valorLibre : f.valorMonto}
+              <input className={campo} inputMode="decimal" value={form.valor} onChange={(e) => cambiar({ valor: e.target.value })} />
+            </label>
+          )}
+          {form.tipo === "libre" && <p className="text-sm text-text-muted">{f.libreAyuda}</p>}
+          <label className={etiqueta}>
+            {f.alcance}
+            <select className={campo} value={form.alcance} onChange={(e) => cambiar({ alcance: e.target.value as FormPromo["alcance"] })}>
+              {campos.alcances.map((x) => (
+                <option key={x} value={x}>
+                  {t.alcances[x]}
+                </option>
+              ))}
+            </select>
+          </label>
+          {form.alcance === "cuenta" && <p className="text-sm text-text-muted">{f.cuentaAyuda}</p>}
+          {form.alcance !== "cuenta" && !verCarta && <p className="text-sm font-semibold text-text-muted">{f.sinPermisoCarta}</p>}
+          {form.alcance === "producto" && verCarta && (
+            <Selector
+              titulo={f.productos}
+              vacio={f.sinProductos}
+              cargando={t.cargando}
+              opciones={productos?.map((p) => ({ id: p._id, nombre: `${p.nombre} · ${formatearPesos(p.precio)}` }))}
+              elegidos={form.productIds}
+              alAlternar={(id) => cambiar({ productIds: alternar(form.productIds, id) })}
+            />
+          )}
+          {form.alcance === "categoria" && verCarta && (
+            <Selector
+              titulo={f.categorias}
+              vacio={f.sinProductos}
+              cargando={t.cargando}
+              opciones={categorias?.map((c) => ({ id: c._id, nombre: c.nombre }))}
+              elegidos={form.categoryIds}
+              alAlternar={(id) => cambiar({ categoryIds: alternar(form.categoryIds, id) })}
+            />
+          )}
+          <Fichas
+            leyenda={f.dias}
+            opciones={DIAS_ORDEN.map((d) => ({ valor: String(d), texto: t.dias[d] }))}
+            elegidas={form.dias.map(String)}
+            onAlternar={(d) => cambiar({ dias: alternar(form.dias, Number(d)) })}
+          />
+          {horas}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className={etiqueta}>
+              {f.desde}
+              <input type="date" className={campo} value={form.vigenciaDesde} onChange={(e) => cambiar({ vigenciaDesde: e.target.value })} />
+            </label>
+            <label className={etiqueta}>
+              {f.hasta}
+              <input type="date" className={campo} value={form.vigenciaHasta} onChange={(e) => cambiar({ vigenciaHasta: e.target.value })} />
+            </label>
+          </div>
+          {campos.limite && (
+            <details open={promo !== null && promo.limiteUsos !== null}>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-text-muted hover:text-primary">{f.masOpciones}</summary>
+              <label className={etiqueta}>
+                {f.limite}
+                <input className={campo} inputMode="numeric" maxLength={7} value={form.limiteUsos} onChange={(e) => cambiar({ limiteUsos: e.target.value })} />
+                <span className="text-xs font-normal">{f.limiteAyuda}</span>
+              </label>
+            </details>
+          )}
+        </fieldset>
+        {!creada && (
+          <button type="button" className={botonSecundario} disabled={pendiente} onClick={verVista}>
+            {f.verVistaPrevia}
+          </button>
+        )}
+        <div ref={resultado} className="flex scroll-mb-32 flex-col gap-5 empty:hidden">
+          <AvisosPromo avisos={avisos} t={t} />
+          {vista !== null && <VistaPrevia vista={vista} t={t} tipo={form.tipo} libre={montoLibre === null ? undefined : { monto: montoLibre }} />}
+        </div>
+        {children}
+      </div>
+      <PiePanel avisos={<Avisos error={error} hecho={hecho} />}>
+        {creada ? (
+          <button type="button" className={`${botonPrincipal} ml-auto`} onClick={onCerrar}>
+            {f.cerrar}
+          </button>
+        ) : (
+          <>
+            <button type="button" className={botonSecundario} disabled={pendiente} onClick={onCerrar}>
+              {f.cancelar}
+            </button>
+            <button type="submit" className={botonPrincipal} disabled={pendiente}>
+              {pendiente ? f.guardando : textoGuardar(f, promo?.estado ?? null)}
+            </button>
+          </>
+        )}
+      </PiePanel>
+    </form>
   );
 }
 
@@ -279,7 +424,7 @@ function Selector({
 export function VistaPrevia({ vista, t, tipo, libre }: { vista: Pick<Resultado, "ejemplos">; t: Textos; tipo: FormPromo["tipo"]; libre?: { monto: number } }) {
   const p = t.vistaPrevia;
   return (
-    <section aria-label={p.titulo} className={`${tarjeta} flex flex-col gap-3`}>
+    <section aria-label={p.titulo} className="flex flex-col gap-3 border-t border-rule pt-4">
       <h3 className="text-xl font-bold">{p.titulo}</h3>
       <p className="text-sm text-text-muted">{p.ayuda}</p>
       {libre !== undefined && (
@@ -316,7 +461,7 @@ export function VistaPrevia({ vista, t, tipo, libre }: { vista: Pick<Resultado, 
 export function AvisosPromo({ avisos, t }: { avisos: readonly { codigo: string; mensaje: string }[]; t: Textos }) {
   if (avisos.length === 0) return null;
   return (
-    <div role="alert" data-testid="avisos-promo" className={`${tarjeta} flex flex-col gap-2 border-danger`}>
+    <div role="alert" data-testid="avisos-promo" className="flex flex-col gap-2 rounded-xl border border-danger p-4">
       <p className="font-semibold text-danger">{t.avisos.titulo}</p>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
         {avisos.map((a, i) => (
