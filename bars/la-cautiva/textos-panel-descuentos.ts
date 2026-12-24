@@ -2,14 +2,13 @@
 export const textosPanelDescuentos = {
   titulo: "Descuentos",
   cargando: "Cargando…",
+  vistas: "Vistas de descuentos",
   aprobar: {
     titulo: "Para aprobar",
     vacio: "No hay descuentos esperando aprobación.",
-    intro: "Estos descuentos superaron el límite del rol de quien los cargó y no cuentan hasta que alguien los apruebe.",
     cargo: "Cargó",
     autorizo: "Autorizó",
     motivo: "Motivo",
-    monto: "Descuenta",
     mesa: "Mesa",
     conflicto: "No se puede aprobar",
     aprobar: "Aprobar",
@@ -21,10 +20,10 @@ export const textosPanelDescuentos = {
     rechazado: "Descuento rechazado.",
   },
   limites: {
-    titulo: "Límites por rol",
-    intro:
-      "Con el límite prendido, un descuento que supera el tope del rol de quien lo carga queda pendiente hasta que lo apruebe alguien con permiso. Quienes pueden aprobar no tienen límite. Un rol sin tope no tiene límite.",
-    apagadoPorDefecto: "Viene apagado: mientras no lo prendas, ningún descuento necesita aprobación.",
+    titulo: "Límites",
+    aprobadores: "Quienes pueden aprobar no tienen límite.",
+    sinEfecto: "Mientras esté apagado, ningún descuento necesita aprobación.",
+    rol: "Rol",
     interruptor: "Pedir aprobación a los descuentos que superen el límite",
     prendido: "Prendido",
     apagado: "Apagado",
