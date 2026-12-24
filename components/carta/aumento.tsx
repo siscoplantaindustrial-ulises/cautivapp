@@ -10,7 +10,7 @@ import { mensajeDeError } from "@/lib/acceso/errores";
 import { rellenar } from "@/lib/acceso/personal";
 import { formatearPesos, parsearPorcentaje } from "@/lib/carta/dinero";
 import { codigoDeError } from "@/lib/carta/errores";
-import { Dialogo } from "./dialogo";
+import { Dialogo } from "@/components/panel/dialogo";
 
 type Fila = { productId: Id<"products">; nombre: string; categoryId: Id<"categories">; precioAntes: number; precioDespues: number };
 

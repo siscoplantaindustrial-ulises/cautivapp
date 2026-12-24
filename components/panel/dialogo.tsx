@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * Modal `<dialog>` de la carta: `lateral` es el panel del plato (pantalla completa en el celular),
+ * Modal `<dialog>` del panel: `lateral` es el panel de edición (pantalla completa en el celular),
  * si no, una ventana centrada. El navegador atrapa el foco, lo devuelve al cerrar y maneja Esc.
  */
 export function Dialogo({

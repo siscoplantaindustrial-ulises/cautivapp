@@ -10,7 +10,8 @@ import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "
 import { rellenar } from "@/lib/acceso/personal";
 import { centavosATexto, parsearPesos } from "@/lib/carta/dinero";
 import { sinSector } from "@/lib/carta/sectores";
-import { Dialogo } from "./dialogo";
+import { Dialogo } from "@/components/panel/dialogo";
+import { Fichas } from "@/components/panel/piezas";
 import { FotoProducto } from "./foto";
 import type { Producto } from "./tipos";
 import { AvisosCarta, useAccionCarta } from "./use-accion-carta";
@@ -76,35 +77,6 @@ export function EditorProducto(props: Props) {
         )}
       </div>
     </Dialogo>
-  );
-}
-
-function Fichas<T extends string>({
-  leyenda,
-  opciones,
-  elegidas,
-  onAlternar,
-}: {
-  leyenda: string;
-  opciones: { valor: T; texto: string }[];
-  elegidas: readonly T[];
-  onAlternar: (valor: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend className="mb-1.5 text-sm font-semibold text-text-muted">{leyenda}</legend>
-      <div className="flex flex-wrap gap-2">
-        {opciones.map((o) => (
-          <label
-            key={o.valor}
-            className="flex min-h-11 cursor-pointer items-center rounded-full border border-rule px-4 text-sm font-semibold text-text-muted has-checked:border-primary has-checked:bg-seleccion has-checked:text-on-seleccion has-focus-visible:ring-2 has-focus-visible:ring-primary"
-          >
-            <input type="checkbox" className="sr-only" checked={elegidas.includes(o.valor)} onChange={() => onAlternar(o.valor)} />
-            {o.texto}
-          </label>
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

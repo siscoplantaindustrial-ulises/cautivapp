@@ -11,7 +11,7 @@ import { formatearPesos } from "@/lib/carta/dinero";
 import { etiquetaDisponibilidad } from "@/lib/carta/disponibilidad";
 import { mover } from "@/lib/carta/orden";
 import { sinSector } from "@/lib/carta/sectores";
-import { Menu } from "./menu";
+import { Menu } from "@/components/panel/menu";
 import type { Producto } from "./tipos";
 import { AvisosCarta, botonIcono, useAccionCarta } from "./use-accion-carta";
 

@@ -8,8 +8,8 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { mover } from "@/lib/carta/orden";
-import { Dialogo } from "./dialogo";
-import { Menu } from "./menu";
+import { Dialogo } from "@/components/panel/dialogo";
+import { Menu } from "@/components/panel/menu";
 import type { Producto } from "./tipos";
 import { AvisosCarta, useAccionCarta } from "./use-accion-carta";
 
