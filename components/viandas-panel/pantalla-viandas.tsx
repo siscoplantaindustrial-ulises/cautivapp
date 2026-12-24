@@ -8,6 +8,8 @@ import type { MensajesApi } from "@/bars";
 import { useAcceso } from "@/components/acceso/contexto";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { Menu } from "@/components/panel/menu";
+import { botonTexto, EncabezadoPanel, EncabezadoSeccion, Estado, filaPanel, pantallaPanel, Ventana } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { etiquetaDia } from "@/convex/_lib/viandas";
@@ -16,12 +18,13 @@ import { accionesDe, etiquetaFranja, hoyDelBar, moverFecha, precioTexto } from "
 type Lista = FunctionReturnType<typeof api.viandasPanel.lista>;
 type Pedido = Lista["pedidos"][number];
 
-const ESTADOS: Record<string, string> = {
-  aceptado: "Aceptado",
-  listo: "Listo para retirar",
-  entregado: "Entregado",
-  cancelado: "Cancelado",
+const ESTADOS: Record<string, { texto: string; tono: "atento" | "bien" | "apagado" }> = {
+  aceptado: { texto: "Aceptado", tono: "atento" },
+  listo: { texto: "Listo para retirar", tono: "bien" },
+  entregado: { texto: "Entregado", tono: "apagado" },
+  cancelado: { texto: "Cancelado", tono: "apagado" },
 };
+const flechaDia = "flex size-11 flex-none items-center justify-center rounded-xl border border-rule text-xl hover:text-primary";
 
 /** `/panel/viandas`: lista del día y totales para cocina (S5), acciones por estado (S12). */
 export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string; mensajes: MensajesApi }) {
@@ -35,31 +38,37 @@ export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string
   const lista = useQuery(api.viandasPanel.lista, { fecha });
 
   return (
-    <div className="flex flex-col gap-8 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="cartel text-4xl">Viandas</h1>
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo="Viandas">
         {puedeEditarMenu && (
           <Link href="/panel/viandas/menu" className={botonSecundario}>
             Menú y horario
           </Link>
         )}
-      </div>
+      </EncabezadoPanel>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className={botonSecundario} onClick={() => setElegida(moverFecha(fecha, -1))}>
-          Día anterior
-        </button>
-        <p className="min-w-40 text-center text-lg font-bold" aria-live="polite">
-          {etiquetaDia(fecha)}
-          {fecha === hoy ? " (hoy)" : ""}
-        </p>
-        <button type="button" className={botonSecundario} onClick={() => setElegida(moverFecha(fecha, 1))}>
-          Día siguiente
-        </button>
-        {fecha !== hoy && (
-          <button type="button" className={botonSecundario} onClick={() => setElegida(null)}>
-            Ir a hoy
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="flex items-center gap-2">
+          <button type="button" className={flechaDia} aria-label="Día anterior" onClick={() => setElegida(moverFecha(fecha, -1))}>
+            ‹
           </button>
+          <p className="min-w-36 text-center text-lg font-bold" aria-live="polite">
+            {etiquetaDia(fecha)}
+            {fecha === hoy ? " (hoy)" : ""}
+          </p>
+          <button type="button" className={flechaDia} aria-label="Día siguiente" onClick={() => setElegida(moverFecha(fecha, 1))}>
+            ›
+          </button>
+          {fecha !== hoy && (
+            <button type="button" className={botonTexto} onClick={() => setElegida(null)}>
+              Hoy
+            </button>
+          )}
+        </div>
+        {lista && (
+          <p className="text-sm text-text-muted">
+            Retiro {etiquetaFranja(lista.retiro)} · Cierre de pedidos: {lista.cierre}
+          </p>
         )}
       </div>
 
@@ -78,29 +87,29 @@ export function PantallaViandas({ zonaHoraria, mensajes }: { zonaHoraria: string
 }
 
 function Totales({ lista }: { lista: Lista }) {
+  const total = lista.totales.reduce((suma, t) => suma + t.cantidad, 0);
   return (
-    <section aria-labelledby="para-cocinar" className="flex flex-col gap-4">
-      <h2 id="para-cocinar" className="cartel text-2xl">
-        Para cocinar
-      </h2>
+    <section aria-labelledby="para-cocinar">
+      <EncabezadoSeccion id="para-cocinar" titulo="Para cocinar" detalle={total > 0 ? `${total} en total` : undefined} />
       {lista.totales.length === 0 ? (
-        <p className="text-text-muted">No hay viandas para cocinar este día.</p>
+        <p className="px-2 py-3 text-text-muted">No hay viandas para cocinar este día.</p>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-x-8 md:grid-cols-2">
           {lista.totales.map((t) => (
-            <li key={t.plato} className="flex flex-col gap-3 papel p-5">
-              <p className="text-xl font-bold">
-                {t.cantidad} × {t.plato}
-              </p>
-              {t.guarniciones.length > 0 && (
-                <ul className="flex flex-col gap-1">
-                  {t.guarniciones.map((g) => (
-                    <li key={g.guarnicion} className="text-lg">
-                      <span className="font-bold">{g.cantidad}</span> con {g.guarnicion}
-                    </li>
-                  ))}
-                </ul>
-              )}
+            <li key={t.plato} className="flex items-baseline gap-3 border-b border-rule px-2 py-3">
+              <span className="cifras min-w-12 flex-none text-right text-4xl font-bold">{t.cantidad}</span>
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <p className="text-xl font-bold">{t.plato}</p>
+                {t.guarniciones.length > 0 && (
+                  <ul className="flex flex-wrap gap-x-5 text-lg">
+                    {t.guarniciones.map((g) => (
+                      <li key={g.guarnicion}>
+                        <span className="cifras font-bold">{g.cantidad}</span> con {g.guarnicion}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -111,19 +120,14 @@ function Totales({ lista }: { lista: Lista }) {
 
 function ListaDelDia({ lista, permisos, mensajes }: { lista: Lista; permisos: readonly string[]; mensajes: MensajesApi }) {
   return (
-    <section aria-labelledby="lista-del-dia" className="flex flex-col gap-6">
-      <h2 id="lista-del-dia" className="cartel text-2xl">
-        Lista del día
-      </h2>
-      <p className="text-text-muted">
-        Retiro {etiquetaFranja(lista.retiro)} · Cierre de pedidos: {lista.cierre}
-      </p>
+    <section aria-labelledby="lista-del-dia">
+      <EncabezadoSeccion id="lista-del-dia" titulo="Lista del día" />
       {lista.pedidos.length === 0 ? (
-        <p className="text-text-muted">No hay pedidos para este día.</p>
+        <p className="px-2 py-3 text-text-muted">No hay pedidos para este día.</p>
       ) : (
-        <ul className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        <ul>
           {lista.pedidos.map((p) => (
-            <TarjetaPedido key={p._id} pedido={p} permisos={permisos} mensajes={mensajes} />
+            <FilaPedido key={p._id} pedido={p} permisos={permisos} mensajes={mensajes} />
           ))}
         </ul>
       )}
@@ -131,7 +135,7 @@ function ListaDelDia({ lista, permisos, mensajes }: { lista: Lista; permisos: re
   );
 }
 
-function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permisos: readonly string[]; mensajes: MensajesApi }) {
+function FilaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permisos: readonly string[]; mensajes: MensajesApi }) {
   const marcarListo = useMutation(api.viandasPanel.marcarListo);
   const entregar = useMutation(api.viandasPanel.entregarYCobrar);
   const cancelar = useMutation(api.viandasPanel.cancelar);
@@ -141,36 +145,38 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
   const [motivo, setMotivo] = useState("");
   const id: Id<"orders"> = pedido._id;
   const acciones = accionesDe(pedido.estado, permisos);
+  const estado = ESTADOS[pedido.estado] ?? { texto: pedido.estado, tono: "apagado" as const };
 
   return (
-    <li
-      className={`flex flex-col gap-3 rounded-2xl border bg-surface p-5 shadow-md ${pedido.estado === "cancelado" ? "border-rule opacity-70" : "border-rule"}`}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p className="text-lg font-bold">{pedido.nombre}</p>
-        <p className="font-semibold">{ESTADOS[pedido.estado] ?? pedido.estado}</p>
+    <li className={`${filaPanel} flex flex-wrap items-center gap-x-4 gap-y-2`}>
+      <div className={`min-w-0 flex-1 basis-64 [overflow-wrap:anywhere] ${pedido.estado === "cancelado" ? "text-text-muted" : ""}`}>
+        <div className="flex flex-wrap items-center gap-x-3">
+          <p className="text-lg font-bold">{pedido.nombre}</p>
+          <Estado tono={estado.tono}>{estado.texto}</Estado>
+        </div>
+        <p className="font-semibold">
+          {pedido.cantidad} × {pedido.plato}
+          {pedido.guarnicion ? ` con ${pedido.guarnicion}` : ""}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 text-sm text-text-muted">
+          <p>
+            {pedido.pago === "online" ? "Pagado online" : `Al retirar · ${pedido.cobrado ? "Cobrado" : "No cobrado"}`}
+            {"total" in pedido && typeof pedido.total === "number" && (
+              <>
+                {" · "}
+                <span className="cifras font-bold text-text">{precioTexto(pedido.total)}</span>
+              </>
+            )}
+          </p>
+          <a href={`tel:${pedido.telefono}`} className="inline-flex min-h-11 items-center underline">
+            {pedido.telefono}
+          </a>
+        </div>
+        {pedido.motivoCancelacion && <p className="text-sm italic">Motivo: {pedido.motivoCancelacion}</p>}
       </div>
-      <a href={`tel:${pedido.telefono}`} className="font-semibold underline">
-        {pedido.telefono}
-      </a>
-      <p className="text-lg font-semibold">
-        {pedido.cantidad} × {pedido.plato}
-        {pedido.guarnicion ? ` con ${pedido.guarnicion}` : ""}
-      </p>
-      <p>
-        <span className="font-semibold">Pago:</span> {pedido.pago === "online" ? "Pagado online" : "Al retirar"}
-        {pedido.pago !== "online" && (
-          <>
-            {" · "}
-            <span className={pedido.cobrado ? "font-semibold text-success" : ""}>{pedido.cobrado ? "Cobrado" : "No cobrado"}</span>
-          </>
-        )}
-      </p>
-      {"total" in pedido && typeof pedido.total === "number" && <p className="font-bold">Total: {precioTexto(pedido.total)}</p>}
-      {pedido.motivoCancelacion && <p className="text-sm italic">Motivo: {pedido.motivoCancelacion}</p>}
 
-      {acciones.length > 0 && !cancelando && !cobrando && (
-        <div className="mt-1 flex flex-wrap gap-3">
+      {acciones.length > 0 && !cobrando && (
+        <div className="ml-auto flex items-center gap-2">
           {acciones.includes("listo") && (
             <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => accion.correr(() => marcarListo({ orderId: id }), "")}>
               Listo
@@ -187,16 +193,23 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
             </button>
           )}
           {acciones.includes("cancelar") && (
-            <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => setCancelando(true)}>
-              Cancelar
-            </button>
+            <Menu
+              etiqueta={`Opciones de ${pedido.nombre}`}
+              claseBoton={`${botonTexto} min-w-11 justify-center`}
+              deshabilitado={accion.pendiente}
+              opciones={[{ texto: "Cancelar pedido", peligro: true, alElegir: () => setCancelando(true) }]}
+            >
+              <span aria-hidden="true" className="text-xl">
+                ⋯
+              </span>
+            </Menu>
           )}
         </div>
       )}
       {cobrando && (
-        <div className="mt-1 flex flex-col gap-3">
+        <div className="flex basis-full flex-col gap-2">
           <p className="font-semibold">¿Cómo se cobró?</p>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             {(["efectivo", "transferencia"] as const).map((medio) => (
               <button
                 key={medio}
@@ -217,29 +230,36 @@ function TarjetaPedido({ pedido, permisos, mensajes }: { pedido: Pedido; permiso
         </div>
       )}
       {cancelando && (
-        <form
-          className="mt-1 flex flex-col gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await accion.correr(() => cancelar({ orderId: id, motivo }), "")) setCancelando(false);
-          }}
-        >
-          <label className={etiqueta}>
-            Motivo de la cancelación
-            <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
-          </label>
-          <div className="flex flex-wrap gap-3">
-            <button type="submit" className={botonPeligro} disabled={accion.pendiente}>
-              Confirmar cancelación
-            </button>
-            <button type="button" className={botonSecundario} onClick={() => setCancelando(false)}>
-              Volver
-            </button>
-          </div>
-        </form>
+        <Ventana titulo={`Cancelar el pedido de ${pedido.nombre}`} alCerrar={() => setCancelando(false)}>
+          <form
+            className="flex flex-col gap-3"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await accion.correr(() => cancelar({ orderId: id, motivo }), "")) setCancelando(false);
+            }}
+          >
+            <label className={etiqueta}>
+              Motivo de la cancelación
+              <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} required />
+            </label>
+            <Avisos error={accion.error} hecho={null} />
+            <div className="flex flex-wrap justify-between gap-2">
+              <button type="button" className={botonSecundario} onClick={() => setCancelando(false)}>
+                Volver
+              </button>
+              <button type="submit" className={botonPeligro} disabled={accion.pendiente}>
+                Confirmar cancelación
+              </button>
+            </div>
+          </form>
+        </Ventana>
       )}
-      <Avisos error={accion.error} hecho={null} />
+      {/* Con la ventana abierta el error va adentro; si se cierra, queda en la fila. */}
+      {!cancelando && accion.error && (
+        <div className="basis-full">
+          <Avisos error={accion.error} hecho={null} />
+        </div>
+      )}
     </li>
   );
 }
-
