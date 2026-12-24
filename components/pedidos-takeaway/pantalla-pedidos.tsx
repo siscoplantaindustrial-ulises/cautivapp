@@ -304,7 +304,7 @@ function FilaPedido({
 
   return (
     <li
-      className={`${filaPanel} grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 @3xl:grid-cols-[13rem_minmax(0,1fr)_8rem_12rem]`}
+      className={`${filaPanel} grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 @3xl:grid-cols-[11rem_minmax(0,1fr)_8rem_20rem]`}
     >
       <div className="col-span-2 min-w-0 [overflow-wrap:anywhere] @3xl:col-span-1">
         <p className="cartel text-xl">{pedido.nombre}</p>
@@ -337,7 +337,7 @@ function FilaPedido({
         <Estado tono={online ? "bien" : "atento"}>{online ? "Pagado online" : "A cobrar"}</Estado>
       </div>
       {/* A la derecha siempre: los menús se abren hacia la izquierda. */}
-      <div className="flex items-center gap-2 self-center justify-self-end @3xl:self-start">
+      <div className="flex flex-wrap items-center justify-end gap-2 self-center justify-self-end @3xl:self-start">
         {acciones.includes("aceptar") && (
           <button
             type="button"
@@ -348,22 +348,18 @@ function FilaPedido({
             Aceptar
           </button>
         )}
+        {/* Cobrar es lo que más se hace: un botón por medio, sin pasos de más. */}
         {acciones.includes("entregar") &&
-          (online ? (
-            accionesCobro(online).map((c) => (
-              <button key={c.etiqueta} type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={() => cobrar(c.medio)}>
-                {c.etiqueta}
-              </button>
-            ))
-          ) : (
-            <Menu
-              etiqueta={`Cobrar a ${pedido.nombre}`}
-              claseBoton={botonPrincipal}
-              deshabilitado={accion.pendiente}
-              opciones={accionesCobro(online).map((c) => ({ texto: c.etiqueta, alElegir: () => cobrar(c.medio) }))}
+          accionesCobro(online).map((c) => (
+            <button
+              key={c.etiqueta}
+              type="button"
+              className={`${botonPrincipal} px-4! text-sm`}
+              disabled={accion.pendiente}
+              onClick={() => cobrar(c.medio)}
             >
-              Cobrar <span aria-hidden="true">▾</span>
-            </Menu>
+              {c.etiqueta}
+            </button>
           ))}
         {acciones.includes("rechazar") && (
           <Menu

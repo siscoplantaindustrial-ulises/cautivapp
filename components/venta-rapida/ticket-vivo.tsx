@@ -33,7 +33,7 @@ export function TicketVivo({
   onCerrar: () => void;
 }) {
   return (
-    <aside id="ticket-vivo" aria-label={t.ticket.titulo} className="flex min-w-0 scroll-mt-4 flex-col">
+    <aside id="ticket-vivo" aria-label={t.ticket.titulo} className="flex min-w-0 scroll-mt-4 flex-col xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)]">
       <EncabezadoSeccion titulo={t.ticket.titulo}>
         <button
           type="button"
@@ -47,7 +47,7 @@ export function TicketVivo({
       {turno.lineas.length === 0 ? (
         <p className="border-b border-rule px-2 py-5 text-text-muted">{t.ticket.vacioTitulo}</p>
       ) : (
-        <ul>
+        <ul className="min-h-0 xl:overflow-y-auto">
           {turno.lineas.map((l) => {
             const clave = (l.productId ?? l.atajoId)!;
             return (

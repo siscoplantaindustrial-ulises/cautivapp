@@ -71,14 +71,17 @@ export function PestanasVista<T extends string>({
   opciones,
   valor,
   onCambio,
+  enRenglones = false,
 }: {
   etiqueta: string;
   opciones: { valor: T; texto: ReactNode }[];
   valor: T;
   onCambio: (valor: T) => void;
+  /** Baja de renglón en vez de deslizarse: para opciones que se tocan todo el tiempo. */
+  enRenglones?: boolean;
 }) {
   return (
-    <div role="group" aria-label={etiqueta} className={barraPestanas}>
+    <div role="group" aria-label={etiqueta} className={`${barraPestanas} ${enRenglones ? "flex-wrap" : ""}`}>
       {opciones.map((o) => (
         <button key={o.valor} type="button" aria-pressed={o.valor === valor} className={clasePestana(o.valor === valor)} onClick={() => onCambio(o.valor)}>
           {o.texto}
@@ -139,6 +142,16 @@ export function PiePanel({ avisos, children }: { avisos?: ReactNode; children: R
     <div className="sticky bottom-0 z-20 mt-auto flex flex-col gap-2 border-t border-rule bg-bg px-5 py-3">
       {avisos}
       <div className="flex flex-wrap justify-between gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** Pie de un formulario que ocupa la página: Guardar siempre a la vista, por encima de la barra del celular. */
+export function BarraGuardar({ avisos, children }: { avisos?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="sticky bottom-[calc(4.125rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-rule bg-bg py-3 md:bottom-0">
+      <div className="mr-auto min-w-0">{avisos}</div>
+      {children}
     </div>
   );
 }

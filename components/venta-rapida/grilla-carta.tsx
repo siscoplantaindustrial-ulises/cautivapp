@@ -30,6 +30,7 @@ export function GrillaCarta({
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t.grilla.etiqueta}>
       <PestanasVista
+        enRenglones
         etiqueta={t.filtros.etiqueta}
         // "" es "Todo": las vistas se identifican con texto y ningún id queda vacío.
         valor={categoriaId ?? ""}

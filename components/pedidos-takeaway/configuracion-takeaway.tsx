@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import type { MensajesApi } from "@/bars";
 import { botonPrincipal, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
-import { EncabezadoPanel, EncabezadoSeccion, botonTexto, pantallaPanel } from "@/components/panel/piezas";
+import { BarraGuardar, EncabezadoPanel, EncabezadoSeccion, botonTexto, pantallaPanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import {
   DIAS,
@@ -66,8 +66,7 @@ function Formulario({
   }
 
   return (
-    // El hueco de abajo deja ver los últimos campos por encima de la barra de Guardar.
-    <form onSubmit={enviar} className={`${pantallaPanel} pb-20`}>
+    <form onSubmit={enviar} className={pantallaPanel}>
       <EncabezadoPanel titulo="Configurar take away">
         <Link href="/panel/pedidos" className={botonTexto}>
           Volver a pedidos
@@ -140,15 +139,11 @@ function Formulario({
         </ul>
       </section>
 
-      {/* Fija y no `sticky`: el `overflow-hidden` del marco la dejaría al final de la página. */}
-      <div className="fixed inset-x-0 bottom-[calc(3.625rem+env(safe-area-inset-bottom))] z-30 flex flex-wrap items-center justify-end gap-x-4 gap-y-1 border-t border-rule bg-bg px-4 py-3 md:bottom-0 md:left-60 md:px-10">
-        <div className="mr-auto min-w-0">
-          <Avisos error={local ?? accion.error} hecho={accion.hecho} />
-        </div>
+      <BarraGuardar avisos={<Avisos error={local ?? accion.error} hecho={accion.hecho} />}>
         <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
           Guardar
         </button>
-      </div>
+      </BarraGuardar>
     </form>
   );
 }
