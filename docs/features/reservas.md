@@ -116,12 +116,12 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 - "Avisarme el día de la reserva" en esa página activa el push del recordatorio (un dispositivo por reserva).
 
 ### Panel (`/panel/reservas`)
-- **Agenda**: por día, la ventana, "N de M mesas ocupadas" de la noche y las reservas ordenadas por hora (cada una con su hora elegida, sus personas y sus mesas). Acciones: Marcar llegada, No se presentó (desde la hora elegida) y Cancelar.
+- **Agenda**: por día, la ventana, "N de M mesas ocupadas" de la noche y las reservas ordenadas por hora (cada una con su hora elegida, sus personas y sus mesas). Acciones: "Llegó" a la vista y, en el menú "⋯", llamar, "No se presentó" (desde la hora elegida) y "Cancelar reserva".
 - **Mes** (historial, `odd/tasks/reservas-historial.md`): calendario del mes con las mesas reservadas por día. Tocar un día abre la Agenda en esa fecha, donde siguen las acciones; la vista del mes no edita reservas. "Mes anterior" y "Mes siguiente" navegan sin límite hacia atrás (todo el historial) y hacia adelante. La pestaña siempre abre en el mes actual del bar, no en la fecha elegida en la Agenda. Los totales del mes son "Mesas reservadas", "Personas", "Llegaron", "No se presentaron" y "Canceladas". Cuentan como reservadas `confirmada`, `finalizada` y `no_presentada`; "Llegaron" es `finalizada`; `pendiente` y `rechazada` no cuentan. Las mesas de cada reserva son las guardadas (las anteriores a ese cambio, ceil(personas ÷ personas por mesa) con el valor vigente). El mes es el mes calendario de la fecha en la zona horaria del bar. Sin reservas: "No hay reservas en este mes."
 - **Exportar el mes**: el botón "Exportar el mes a CSV/Excel" descarga `reservas-AAAA-MM.csv`, una fila por reserva con Fecha, Hora, Nombre, Teléfono (con formato `+54 XX XXXX-XXXX`, para que Excel lo conserve como texto), Personas, Mesas, Estado y Origen ("Web" o "Staff"). Usa `;` como separador, BOM UTF-8 y fin de línea CRLF para que Excel en español lo abra bien, con comillas donde hace falta. El nombre que empieza con `=`, `+`, `-`, `@`, tabulador o retorno se guarda con un apóstrofe delante, para que Excel no lo ejecute como fórmula. Si falla: "No pudimos preparar el archivo. Probá de nuevo."
 - Las consultas `reservasPanel:mes` y `reservasPanel:exportarMes` exigen `reservations.manage`, como la Agenda, y leen un rango del índice `by_fecha_hora`: cualquier mes pasado cuesta lo mismo, sin índice nuevo.
-- **Reserva telefónica**: el encargado carga una reserva con una entrada de hora limitada a la ventana, las mismas validaciones, el mismo "Hay lugar" / "Sin lugar para N esa noche" y noches alternativas sin cupo ("Elegir").
-- **Horario y ajustes**: "Desde", "Hasta", "Mesas para reservas", "Personas por mesa", tolerancia, ventana y límite por teléfono.
+- **Reserva telefónica** (botón "Nueva reserva"): el encargado carga una reserva con una entrada de hora limitada a la ventana, las mismas validaciones, el mismo "Hay lugar" / "Sin lugar para N esa noche" y noches alternativas sin cupo ("Elegir").
+- **Configuración**: "Desde", "Hasta", "Mesas para reservas", "Personas por mesa", tolerancia, ventana y límite por teléfono.
 - **Contador** en el menú: reservas confirmadas de hoy que todavía no llegaron.
 
 ### Avisos (push)
@@ -136,11 +136,11 @@ Pendientes de confirmar con el dueño (decisiones del agente):
 - Auditoría: `tables.linkReservation`, `tables.unlinkReservation`, `discounts.host`, además de `reservations.create|arrive|cancel|noShow` y `configuracion.reservas`.
 
 ## 16. Cómo probar (dueño)
-1. **Configurar**: en `/panel/reservas`, pestaña "Horario y ajustes", revisar "Desde" 20:00, "Hasta" 22:00, "Mesas para reservas" 15 y "Personas por mesa" 2 (ya vienen por defecto) y guardar.
+1. **Configurar**: en `/panel/reservas`, pestaña "Configuración", revisar "Desde" 20:00, "Hasta" 22:00, "Mesas para reservas" 15 y "Personas por mesa" 2 (ya vienen por defecto) y guardar.
 2. **Reservar desde el celular**: abrir `/reservar`, elegir fecha, una hora cualquiera entre 20:00 y 22:00 (probar 21:37, y 19:59 o 22:01, que se rechazan), personas, nombre y teléfono. Debe aparecer "¡Reserva confirmada!" y la reserva en la Agenda, con sus mesas y "N de 15 mesas ocupadas" actualizado (4 personas = 2 mesas). Reservar otra a una hora distinta suma al mismo cupo. Ejemplo del dueño: con 15 mesas, cargar por teléfono reservas hasta que la Agenda diga "14 de 15 mesas ocupadas" (por ejemplo 7 reservas de 4 personas); en `/reservar`, 1 o 2 personas muestran "Hay lugar" y 3 personas muestran "Sin lugar para 3 esa noche" (sin decir cuántas mesas quedan); reservar 3 personas debe ofrecer otras noches, y reservar 2 entra. Cancelar una de las reservas libera sus mesas.
 3. **Cancelar con el enlace**: abrir `/reserva/<token>` y tocar "Cancelar reserva"; el cupo se libera en la Agenda.
 4. **No presentada**: dejar una reserva sin llegar. Pasados 15 minutos de la hora elegida queda "No se presentó" y libera el cupo.
-5. **Reserva telefónica**: en "Reserva telefónica" cargar una reserva a mano.
+5. **Reserva telefónica**: con "Nueva reserva" cargar una reserva a mano.
 6. **Vincular al abrir la mesa**: con una reserva confirmada de hoy, abrir una mesa y elegirla; la reserva pasa a "Llegó" y la mesa muestra "Reserva de …".
 7. **Anfitrión**: en esa mesa, cargar pedidos, indicar 5 presentes y marcar los ítems del anfitrión: quedan bonificados al 100 %. Con 4 presentes debe rechazarlo; un segundo intento también.
 8. **Push** (solo en la versión de producción con HTTPS y claves VAPID):

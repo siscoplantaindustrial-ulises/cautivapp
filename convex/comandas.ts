@@ -7,6 +7,7 @@ import { itemsDeSesion } from "./_lib/comandas";
 import { cuentaDeSesion } from "./_lib/cuenta";
 import { pedidosCobrados } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
+import { encolarComanda } from "./_lib/impresion";
 import { MESAS_MSG, sesionAbierta } from "./_lib/mesas";
 import { cobrarManualMesa } from "./_lib/pagosMesaManual";
 import { medioManualValidator } from "./_lib/pagosOrden";
@@ -178,9 +179,10 @@ export const enviar = authMutation({
       claveEnvio: args.clave,
       ...tomadaEn(args.demoraMs, ahora),
     });
+    const itemIds: Id<"orderItems">[] = [];
     for (const [i, item] of items.entries()) {
       const persona = personas[i];
-      await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona], pedidoPor: persona }) });
+      itemIds.push(await ctx.db.insert("orderItems", { ...item, orderId: id, ...(persona === undefined ? {} : { personaIds: [persona], pedidoPor: persona }) }));
     }
     for (const [i, item] of carga.libres.entries()) {
       const persona = personasLibres[i];
@@ -189,6 +191,8 @@ export const enviar = authMutation({
     // promo-libre: a comanda of only libre items has nothing to prepare, so the order follows its items from the start.
     const estado = estadoPorItems("pendiente", [...items, ...carga.libres], "mesa");
     if (estado !== "pendiente") await ctx.db.patch(id, { estado });
+    // Kitchen printer: a retry of the same `clave` returned above, so it never prints twice.
+    await encolarComanda(ctx, id, itemIds);
     // avisos S4: enqueued only, as in `orders.crear`; the send never reverts the order. A comanda of only libre items has nothing to prepare.
     if (items.length > 0) await avisarPedidoNuevo(ctx, { _id: id, canal: "mesa" }, items);
     return { id };

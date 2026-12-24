@@ -2,6 +2,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
+import { PanelLateral, Ventana } from "@/components/panel/piezas";
 import { EstadoSinTurno } from "./estado-sin-turno";
 import { GestionAtajos } from "./gestion-atajos";
 import { GrillaCarta } from "./grilla-carta";
@@ -263,39 +264,69 @@ describe("S12: gestión de atajos", () => {
     { _id: "x1", nombre: "Fernet 2x1", precio: 1500000, activo: true, orden: 1 },
     { _id: "x2", nombre: "Gin 2x1", precio: 1800000, activo: false, orden: 2 },
   ];
-  const acciones = () => ({ onCrear: vi.fn(), onEditar: vi.fn(), pendiente: false, error: null });
-  it("vacío: invita a crear el primero con ejemplo Fernet 2x1 / $ 15.000", () => {
-    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: [], t, ...acciones() }));
-    for (const s of [t.gestionAtajos.vacioTitulo, 'placeholder="Fernet 2x1"', 'placeholder="$ 15.000"', t.gestionAtajos.crear]) expect(h).toContain(s);
+  const props = () => ({
+    atajos: lista,
+    abierto: null as string | null,
+    confirmandoEliminarId: null as string | null,
+    error: null,
+    aviso: "",
+    pendiente: false,
+    t,
+    onAbrir: vi.fn(),
+    onCrear: vi.fn(),
+    onGuardar: vi.fn(),
+    onEditar: vi.fn(),
+    onConfirmarEliminar: vi.fn(),
+    onEliminar: vi.fn(),
   });
-  it("lista nombre, precio y estado; el desactivado se marca", () => {
-    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...acciones() }));
-    for (const s of ["Fernet 2x1", "$ 15.000", "Gin 2x1", "$ 18.000", "Desactivado", "Desactivar Fernet 2x1", "Activar Gin 2x1", "Editar Fernet 2x1"]) expect(h).toContain(s);
+  const html = (p: ReturnType<typeof props>) => renderToStaticMarkup(createElement(GestionAtajos, p));
+  // El panel y la ventana usan hooks: se expande todo menos ellos, y de ellos solo el contenido.
+  const arbol = (p: ReturnType<typeof props>) => {
+    const abrir = (nodo: ReactNode): ReactNode => {
+      if (Array.isArray(nodo)) return nodo.map(abrir);
+      if (!isValidElement(nodo)) return nodo;
+      const el = nodo as ReactElement<Props>;
+      if (el.type === PanelLateral || el.type === Ventana) return abrir(el.props.children);
+      if (typeof el.type === "function") return abrir((el.type as (p: Props) => ReactNode)(el.props));
+      return { ...el, props: { ...el.props, children: abrir(el.props.children) } };
+    };
+    return abrir(GestionAtajos(p));
+  };
+  const clic = (a: ReactNode, etiqueta: string) => (boton(a, etiqueta).props.onClick as () => void)();
+
+  it("vacío: invita a crear el primero", () => {
+    expect(html({ ...props(), atajos: [] })).toContain(t.gestionAtajos.vacioTitulo);
+  });
+  it("el alta propone el ejemplo Fernet 2x1 / $ 15.000", () => {
+    const h = html({ ...props(), abierto: "nuevo" });
+    for (const s of ['placeholder="Fernet 2x1"', 'placeholder="$ 15.000"', t.gestionAtajos.crear]) expect(h).toContain(s);
+  });
+  it("lista nombre, precio y estado; tocar la fila abre el atajo", () => {
+    const p = props();
+    const h = html(p);
+    for (const s of ["Fernet 2x1", "$ 15.000", "Gin 2x1", "$ 18.000", "Activo", "Desactivado", "Editar Fernet 2x1"]) expect(h).toContain(s);
     expect(h).not.toContain(t.gestionAtajos.vacioTitulo);
+    clic(arbol(p), "Editar Gin 2x1");
+    expect(p.onAbrir).toHaveBeenCalledWith("x2");
   });
   it("activar/desactivar llama a editar con el estado contrario", () => {
-    const a = acciones();
-    const arbol = expandir(createElement(GestionAtajos, { atajos: lista, t, ...a }));
-    (boton(arbol, "Desactivar Fernet 2x1").props.onClick as () => void)();
-    expect(a.onEditar).toHaveBeenLastCalledWith("x1", { activo: false });
-    (boton(arbol, "Activar Gin 2x1").props.onClick as () => void)();
-    expect(a.onEditar).toHaveBeenLastCalledWith("x2", { activo: true });
+    const p = props();
+    clic(arbol({ ...p, abierto: "x1" }), "Desactivar");
+    expect(p.onEditar).toHaveBeenLastCalledWith("x1", { activo: false });
+    clic(arbol({ ...p, abierto: "x2" }), "Activar");
+    expect(p.onEditar).toHaveBeenLastCalledWith("x2", { activo: true });
   });
-  it("Eliminar convive con Desactivar y pide confirmación: pregunta, Sí, eliminar y Volver", () => {
-    const a = { ...acciones(), onEliminar: vi.fn(), onConfirmarEliminar: vi.fn() };
-    const h = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...a }));
-    for (const s of ["Eliminar Fernet 2x1", "Desactivar Fernet 2x1"]) expect(h).toContain(s);
-    expect(h).not.toContain("Sí, eliminar");
-    (boton(expandir(createElement(GestionAtajos, { atajos: lista, t, ...a })), "Eliminar Fernet 2x1").props.onClick as () => void)();
-    expect(a.onConfirmarEliminar).toHaveBeenLastCalledWith("x1");
-    expect(a.onEliminar).not.toHaveBeenCalled();
-    const conf = { ...a, confirmandoEliminarId: "x1" };
-    const arbol = expandir(createElement(GestionAtajos, { atajos: lista, t, ...conf }));
-    const hc = renderToStaticMarkup(createElement(GestionAtajos, { atajos: lista, t, ...conf }));
-    expect(hc).toContain("¿Eliminar Fernet 2x1?");
-    (boton(arbol, "Sí, eliminar").props.onClick as () => void)();
-    expect(a.onEliminar).toHaveBeenCalledWith("x1");
-    (boton(arbol, "Volver").props.onClick as () => void)();
-    expect(a.onConfirmarEliminar).toHaveBeenLastCalledWith(null);
+  it("Eliminar pide confirmación: pregunta, Sí, eliminar y Volver", () => {
+    const p = { ...props(), abierto: "x1" };
+    expect(html(p)).not.toContain("Sí, eliminar");
+    clic(arbol(p), "Eliminar");
+    expect(p.onConfirmarEliminar).toHaveBeenLastCalledWith("x1");
+    expect(p.onEliminar).not.toHaveBeenCalled();
+    const conf = { ...p, confirmandoEliminarId: "x1" };
+    expect(html(conf)).toContain("¿Eliminar Fernet 2x1?");
+    clic(arbol(conf), "Sí, eliminar");
+    expect(p.onEliminar).toHaveBeenCalledWith("x1");
+    clic(arbol(conf), "Volver");
+    expect(p.onConfirmarEliminar).toHaveBeenLastCalledWith(null);
   });
 });

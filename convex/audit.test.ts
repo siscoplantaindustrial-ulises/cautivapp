@@ -63,6 +63,8 @@ describe("S9: closed catalog", () => {
         "payments.refund",
         "payments.register",
         "payments.void",
+        "printDevices.configure",
+        "printDevices.delete",
         "payments.revision",
         "payments.revisionResolve",
         "products.delete",

@@ -71,7 +71,7 @@ El comensal escanea el QR de su mesa y **pide ingreso**; el mozo lo habilita des
 - **Solución:**
   1. Escanear de nuevo, con el QR entero dentro del cuadro de la cámara.
   2. Si sigue igual, el dueño entra a **Panel → Salón** y verifica que la mesa exista y no figure "Inactiva" (botón "Activar").
-  3. Reimprimir con **Panel → Salón → "Imprimir hoja de QR"** (una tarjeta por mesa activa) desde el entorno de producción.
+  3. Reimprimir con **Panel → Salón → "Hoja de QR" → "Imprimir hoja de QR"** (una tarjeta por mesa activa) desde el entorno de producción.
   4. Mientras tanto el comensal puede tocar "Ver la carta".
 
 <a id="co-2"></a>
@@ -263,21 +263,21 @@ Se reserva sin cuenta, con nombre y teléfono, en `/reservar`. Ventana horaria �
 - **Causa:** el cupo es por noche, **en mesas**: una reserva ocupa una mesa cada tantas personas (redondeando para arriba). Un grupo que necesita más mesas que las libres no entra.
 - **Solución:**
   1. El comensal elige una noche sugerida ("Elegir") o prueba con menos personas.
-  2. El dueño puede subir el cupo en **Panel → Reservas → Horario y ajustes** ("Mesas para reservas").
+  2. El dueño puede subir el cupo en **Panel → Reservas → Configuración** ("Mesas para reservas").
 
 <a id="co-21"></a>
 ### CO-21 · Fecha u hora que no se puede reservar
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
 - **Problema:** "Para esa fecha no se puede reservar. Probá con otra.", "Solo se puede reservar entre 20:00 y 22:00, ni antes ni después.", "Ese horario ya pasó. Elegí otro.", "Elegí una fecha desde hoy hasta dentro de N días.", "Elegí una hora válida (HH:MM)." o "Las reservas son para 1 a 40 personas."
 - **Causa:** se puede reservar a cualquier minuto entre "desde" y "hasta" (los dos incluidos), desde hoy hasta la ventana configurada (por defecto 30 días); una hora de hoy que ya pasó no sirve.
-- **Solución:** 1. Elegir una hora dentro del rango que muestra el formulario ("Entre … y …, los dos incluidos"). 2. Fuera de ese horario la app no deja reservar (tampoco la reserva telefónica). Si el bar quiere otro horario, el dueño lo cambia en **Panel → Reservas → Horario y ajustes** (no se puede achicar dejando reservas afuera: [PA-16](#pa-16)).
+- **Solución:** 1. Elegir una hora dentro del rango que muestra el formulario ("Entre … y …, los dos incluidos"). 2. Fuera de ese horario la app no deja reservar (tampoco la reserva telefónica). Si el bar quiere otro horario, el dueño lo cambia en **Panel → Reservas → Configuración** (no se puede achicar dejando reservas afuera: [PA-16](#pa-16)).
 
 <a id="co-22"></a>
 ### CO-22 · Reserva duplicada o límite por teléfono
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
 - **Problema:** "Ya tenés una reserva igual (misma fecha, hora y cantidad de personas) con este teléfono. Revisá el enlace que te llegó." o "Ya tenés N reservas activas con este teléfono. Cancelá una o esperá a que pase para reservar otra."
 - **Causa:** la app rechaza la repetición exacta y limita las reservas activas por teléfono (es un ajuste del bar, de 1 a 20). No devuelve el enlace existente a propósito: lo vería cualquiera que conozca el teléfono.
-- **Solución:** 1. Buscar el enlace guardado ([CO-24](#co-24)). 2. Cancelar una reserva con el enlace, o pedirle al bar que la cancele (Panel → Reservas → Agenda → "Cancelar"). 3. El dueño puede subir "Reservas activas por teléfono" en los ajustes.
+- **Solución:** 1. Buscar el enlace guardado ([CO-24](#co-24)). 2. Cancelar una reserva con el enlace, o pedirle al bar que la cancele (Panel → Reservas → Agenda → "⋯" → "Cancelar reserva"). 3. El dueño puede subir "Reservas activas por teléfono" en los ajustes.
 
 <a id="co-23"></a>
 ### CO-23 · Nombre o teléfono inválidos
@@ -293,7 +293,7 @@ Se reserva sin cuenta, con nombre y teléfono, en `/reservar`. Ventana horaria �
 - **Causa:** el enlace de la reserva (`/reserva/<token>`) está cortado o es de otro entorno. La app no distingue "mal formado" de "inexistente". Sin enlace el comensal no puede ver ni cancelar: "Sin el enlace, para cambiarla tenés que llamar al bar."
 - **Solución:**
   1. Abrir el enlace completo desde el mensaje o la nota donde lo guardó.
-  2. Sin enlace: el comensal llama al bar; el dueño busca la reserva en **Panel → Reservas → Agenda** (día, nombre, teléfono) y la gestiona (Cancelar / Marcar llegada).
+  2. Sin enlace: el comensal llama al bar; el dueño busca la reserva en **Panel → Reservas → Agenda** (día, nombre, teléfono) y la gestiona ("Llegó" o "⋯" → "Cancelar reserva").
   3. Reserva nueva: "Reservar una mesa". Si la anterior sigue activa, cancelarla desde la Agenda para no ocupar cupo.
 
 <a id="co-25"></a>
@@ -301,7 +301,7 @@ Se reserva sin cuenta, con nombre y teléfono, en `/reservar`. Ventana horaria �
 *Quién lo resuelve:* 🧑‍🍳 personal del bar / 👤 dueño desde el panel
 - **Problema:** "La hora de la reserva ya llegó: para cancelarla, comunicate con el bar.", "Ya no se puede cancelar desde acá. Si necesitás cambiar algo, comunicate con el bar." o "Esta reserva ya no se puede cancelar."
 - **Causa:** desde el enlace solo se cancela antes de la hora y mientras la reserva esté vigente.
-- **Solución:** 1. El comensal llama al bar. 2. El dueño la cancela o la marca desde **Agenda**: "Cancelar", "No se presentó" (solo después de la hora) o "Marcar llegada".
+- **Solución:** 1. El comensal llama al bar. 2. El dueño la cancela o la marca desde **Agenda**: "Llegó" o, en "⋯", "No se presentó" (solo después de la hora) y "Cancelar reserva".
 
 <a id="co-25b"></a>
 ### CO-25b · El aviso de la reserva no llega
@@ -321,7 +321,7 @@ Se pide en `/take-away` (la carta del QR es solo de consulta). El carrito y la l
 - **Problema:** "Take away cerrado por ahora. Volvé a intentar en el horario de atención." o "Take away en pausa por el momento. Probá de nuevo en un rato." (en el servidor: "El take away está cerrado en este horario." / "El take away está pausado. Probá en un rato.")
 - **Causa:** estamos fuera de las franjas de horario, no hay horario cargado (sin horario el take-away está **cerrado**), o el dueño lo pausó.
 - **Solución:**
-  1. **Panel → Take away**: si dice "Take away pausado: no se reciben pedidos.", tocar **"Reanudar take away"**.
+  1. **Panel → Take away**: si dice "Take away pausado: no se reciben pedidos.", tocar **"Reanudar"**.
   2. Si es horario: **Configuración** del take-away → cargar las franjas (día y horas HH:MM, hasta 50 franjas) ([PA-12](#pa-12)).
   3. El comensal vuelve a intentar dentro del horario.
 
@@ -579,7 +579,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 🧑‍🍳 personal del bar / 👤 dueño desde el panel
 - **Problema:** "Sin comandas" ("Las comandas nuevas van a entrar acá, en orden de llegada.") aunque hay trabajo, o aparecen solo algunos ítems.
 - **Causa:** el filtro **Sector** (la elección se guarda en el dispositivo); un usuario con sectores asignados solo ve esos; los pedidos "listo" salen de la cola; los de mesas cerradas no se muestran.
-- **Solución:** 1. Elegir "Todos mis sectores" / "Todos". 2. El dueño revisa **Panel → Usuarios → Sectores** del usuario ("Sin ninguno marcado, prepara en todos."). 3. Verificar el banner de conexión ([CX-1](#cx-1)).
+- **Solución:** 1. Elegir "Todos mis sectores" / "Todos". 2. El dueño revisa **Panel → Usuarios → tocar al usuario → "Sectores que prepara"** ("Sin ninguno marcado, prepara en todos."). 3. Verificar el banner de conexión ([CX-1](#cx-1)).
 
 <a id="cb-2"></a>
 ### CB-2 · Comidas que aparecen en barra (producto sin sector)
@@ -632,7 +632,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** "Ese ítem es de otro sector.", "No tenés asignado ese sector." o "No tenés permiso para esto".
 - **Causa:** el usuario tiene sectores asignados y toca algo ajeno (incluido "Todo listo" de un pedido que abarca varios sectores); la cocina no ve cuentas ni importes.
-- **Solución:** 1. El dueño ajusta los sectores en **Panel → Usuarios → Sectores**. 2. Pedirle a un compañero del otro sector que lo marque.
+- **Solución:** 1. El dueño ajusta los sectores en **Panel → Usuarios → tocar al usuario → "Sectores que prepara"**. 2. Pedirle a un compañero del otro sector que lo marque.
 
 <a id="cb-9"></a>
 ### CB-9 · El sonido de comandas no suena
@@ -734,7 +734,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** "Revisá el horario: hay franjas repetidas.", "Revisá el horario: cada franja necesita día y horas válidas (HH:MM) distintas.", "Los minutos tienen que ser un número entero entre 1 y 240.", "El horario puede tener hasta 50 franjas." Los clientes ven el take-away cerrado o pausado ([CO-26](#co-26)).
 - **Causa:** cada franja necesita día, "desde" y "hasta" distintos; sin horario, el take-away está cerrado. Una franja puede terminar después de medianoche ("termina al día siguiente").
-- **Solución:** 1. **Panel → Take away → Configuración**: corregir y "Guardar" ("Configuración guardada."). 2. Pausa: botón "Pausar take away" / "Reanudar take away"; el cartel dice "Take away pausado: no se reciben pedidos." o "Take away activo." 3. Ambos cambios quedan en Auditoría.
+- **Solución:** 1. **Panel → Take away → "Configurar"**: corregir y "Guardar" ("Configuración guardada."). 2. Pausa: botón "Pausar" / "Reanudar"; el cartel dice "Take away pausado: no se reciben pedidos." o "Take away activo." 3. Ambos cambios quedan en Auditoría.
 
 <a id="pa-13"></a>
 ### PA-13 · Rechazar un pedido ya pagado online
@@ -765,14 +765,14 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** "No se puede bajar a N mesas: la noche del … ya tiene N mesas reservadas. Cancelá reservas o elegí un número mayor." o "No se puede achicar el horario a HH:MM–HH:MM: N reservas vigentes quedan fuera de ese horario. Cancelalas primero o ampliá el horario."
 - **Causa:** decisión del dueño: no se puede dejar el cupo o el horario por debajo de lo ya reservado.
-- **Solución:** 1. Panel → Reservas → Agenda: cancelar las reservas afectadas (o hablar con los comensales). 2. Volver a guardar en "Horario y ajustes".
+- **Solución:** 1. Panel → Reservas → Agenda: cancelar las reservas afectadas (o hablar con los comensales). 2. Volver a guardar en "Configuración".
 
 <a id="pa-16b"></a>
 ### PA-16b · Ajustes de reservas inválidos y estados de la reserva
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** "Revisá el horario: desde y hasta se escriben como HH:MM y desde tiene que ser anterior a hasta.", "Las mesas para reservas son un número entero, de 1 a 200.", "Personas por mesa es un número entero, de 1 a 20.", "Revisá los ajustes: tolerancia 1 a 240 minutos, ventana 1 a 365 días y límite por teléfono 1 a 20.", "La hora de la reserva todavía no llegó: no se puede marcar como no presentada." o "Esa reserva no puede pasar a ese estado."
 - **Causa:** reglas de validación; "No se presentó" solo se marca pasada la hora.
-- **Solución:** corregir el valor; para "No se presentó", esperar a la hora; usar "Marcar llegada" si el cliente vino. Una reserva telefónica ("Reserva telefónica" → "Cargar reserva") sigue las mismas reglas y muestra "Sin lugar para N esa noche" si no hay cupo.
+- **Solución:** corregir el valor; para "No se presentó", esperar a la hora; usar "Llegó" si el cliente vino. Una reserva telefónica ("Nueva reserva" → "Cargar reserva") sigue las mismas reglas y muestra "Sin lugar para N esa noche" si no hay cupo.
 
 <a id="panel-viandas"></a>
 ## Panel · Viandas
@@ -806,7 +806,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** descuentos que quedan "Pendiente de aprobación" sin que nadie los vea; o al guardar límites: "Ese rol no existe.", "Cada rol puede figurar una sola vez.", "El porcentaje máximo tiene que estar entre 1 y 100.", "El porcentaje máximo admite hasta 2 decimales." o "El monto máximo tiene que ser un importe entero mayor a 0."
 - **Causa:** el interruptor "Pedir aprobación a los descuentos que superen el límite" **viene apagado**; con él prendido, un descuento que supera el tope del rol queda pendiente hasta que lo apruebe alguien con permiso. Quienes pueden aprobar no tienen límite; un rol sin tope no tiene límite.
-- **Solución:** 1. **Panel → Descuentos → "Para aprobar"**: "Aprobar"/"Rechazar". 2. Ajustar topes en "Límites por rol" y "Guardar límites". 3. Si los descuentos no te interesan controlar, dejar el interruptor "Apagado".
+- **Solución:** 1. **Panel → Descuentos → "Para aprobar"**: "Aprobar"/"Rechazar". 2. Ajustar topes en la solapa "Límites" y "Guardar límites". 3. Si los descuentos no te interesan controlar, dejar el interruptor "Apagado".
 
 <a id="panel-pagos"></a>
 ## Panel · Pagos
@@ -904,7 +904,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 👤 dueño desde el panel
 - **Problema:** alguien trabajaba y ahora es rechazado en cada acción.
 - **Causa:** el dueño la desactivó ("Pierde el acceso en su próxima acción."). Las sesiones abiertas se cortan en la siguiente acción.
-- **Solución:** **Panel → Usuarios → "Reactivar"** ("Cuenta reactivada."). Que salga y vuelva a entrar.
+- **Solución:** **Panel → Usuarios → tocar al usuario → "Reactivar"** ("Cuenta reactivada."). Que salga y vuelva a entrar.
 
 <a id="ac-6"></a>
 ### AC-6 · "La sesión / mi mesa / mi carrito no aparecen en otro navegador o dispositivo"

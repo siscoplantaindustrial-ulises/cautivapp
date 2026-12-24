@@ -7,6 +7,7 @@ import { itemsDeSesion } from "./_lib/comandas";
 import { asegurarSesionAbierta, MESAS_MSG } from "./_lib/mesas";
 import { descuentoDelPedido } from "./_lib/descuentos";
 import { accessError } from "./_lib/errors";
+import { encolarAnulacion, encolarComanda } from "./_lib/impresion";
 import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import { LIBRE_MSG, asegurarLibreAnulable, cargaLibre, libreDeItem, liberarPromosDeItems, marcaPorLaLibre, prepararCargaMesa } from "./_lib/promosPedido";
 import {
@@ -83,7 +84,9 @@ export const agregarItems = authMutation({
       items = carga.items;
       itemsLibre = carga.libres;
     }
-    for (const item of [...items, ...itemsLibre]) await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true });
+    const itemIds: Id<"orderItems">[] = [];
+    for (const item of [...items, ...itemsLibre]) itemIds.push(await ctx.db.insert("orderItems", { ...item, orderId: order._id, agregado: true }));
+    await encolarComanda(ctx, order._id, itemIds);
     return null;
   },
 });
@@ -264,6 +267,7 @@ const vistaItem = (i: Doc<"orderItems">, anulado: boolean) => ({
  */
 export async function anularItemVivo(ctx: AuthMutationCtx, order: Doc<"orders">, item: Doc<"orderItems">, motivo: string) {
   await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+  await encolarAnulacion(ctx, item);
   // promos S6 S8: its bonified units come back and the 2x1 pairs of the session are recomputed.
   await liberarPromosDeItems(ctx, [item]);
   await seguirItems(ctx, order);
@@ -311,7 +315,10 @@ export const cancelar = authMutation({
       if (await itemCobrado(ctx, item._id)) throw accessError("CONFLICT", COBRADO_MSG);
     }
     await asegurarLibreAnulable(ctx, vivos);
-    for (const item of vivos) await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+    for (const item of vivos) {
+      await ctx.db.patch(item._id, { anulado: true, motivoAnulacion: motivo });
+      await encolarAnulacion(ctx, item);
+    }
     await ctx.db.patch(order._id, { estado: "cancelado", motivoCancelacion: motivo });
     await liberarPromosDeItems(ctx, vivos);
     await audit(ctx, {

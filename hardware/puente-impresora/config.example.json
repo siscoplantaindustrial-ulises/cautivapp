@@ -1,0 +1,9 @@
+{
+  "url": "https://TU-DEPLOYMENT.convex.site",
+  "secreto": "PEGAR_EL_SECRETO_DEL_PANEL",
+  "ip": "192.168.0.50",
+  "puerto": 9100,
+  "ancho": 48,
+  "pitido": true,
+  "apagarA": "04:00"
+}

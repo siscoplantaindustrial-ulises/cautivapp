@@ -1,3 +1,4 @@
+import { AvisoImpresora } from "@/components/cocina/aviso-impresora";
 import { PantallaCocina } from "@/components/cocina/pantalla-cocina";
 import { Novedades } from "@/components/novedades/novedades";
 import { currentBar } from "@/lib/brand/current";
@@ -9,6 +10,7 @@ export default function CocinaPage() {
   return (
     <>
       <Novedades pantalla="cocina" />
+      <AvisoImpresora mensajes={copy.erroresApi} />
       <PantallaCocina textos={copy.cocina} copy={copy} foto={fotos.parrilla} />
     </>
   );

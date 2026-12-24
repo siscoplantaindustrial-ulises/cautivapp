@@ -748,9 +748,9 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** definir qué mesas existen y en qué sector están.
 - **Antes de empezar:** permiso de configuración para editar; sin él el Salón es de solo lectura ("Podés ver las mesas, pero solo quien administra el local puede modificarlas.").
 - **Pasos:**
-  1. **Panel → Salón**. En **"Sectores"** (opcionales) escribí el **"Nombre del sector"** y tocá **"Agregar sector"**.
-  2. En **"Mesas"**, escribí **"Mesa o rango (ej.: 5 o 1-15)"**, elegí el **"Sector"** y tocá **"Crear mesas"**.
-  3. Para cambiar algo, **"Editar"** / **"Renombrar"**; para sacarla de uso, **"Desactivar"** (vuelve con **"Activar"**).
+  1. **Panel → Salón → "Sectores"** (opcionales): tocá **"Agregar sector"** y escribí el **"Nombre del sector"**.
+  2. En **"Mesas"**, tocá **"Crear mesas"**, escribí **"Mesa o rango (ej.: 5 o 1-15)"** y elegí el **"Sector"**.
+  3. Para cambiar algo, tocá la mesa o el sector: se abre un panel con sus datos y **"Guardar"**. Ahí también está **"Desactivar"** (vuelve con **"Activar"**) y **"Eliminar"** (pide confirmar).
 - **Qué vas a ver:** "Sector agregado.", "Mesas creadas.", "Mesa actualizada.", "Mesa activada." / "Mesa desactivada." Cada mesa dice **"Libre"**, **"Ocupada"** o **"Inactiva"**.
 - **Reglas:** el número de mesa es un entero entre 1 y 999 y no se repite. Una mesa **inactiva** no se abre ni se imprime. Un sector inactivo no se puede asignar.
 - **Si algo falla:** [PA-10](solucion-de-problemas.md#pa-10), [MZ-1](solucion-de-problemas.md#mz-1), [AB-1](solucion-de-problemas.md#ab-1).
@@ -760,8 +760,8 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 *Quién lo hace:* 👤 dueño desde el panel
 - **Para qué:** tener el QR pegado en cada mesa y uno general para la puerta.
 - **Pasos:**
-  1. **Panel → Salón → "Imprimir hoja de QR"**: una tarjeta por **mesa activa**, con "Escaneá para ver la carta o unirte a la mesa". Imprimila y pegá cada QR en su mesa.
-  2. Para el QR general: **Panel → QR de la carta**. Se muestra la **"Dirección de la carta"**; tocá **"Imprimir"** y ponelo en las mesas y en la puerta ("Escaneá para ver la carta").
+  1. **Panel → Salón → "Hoja de QR" → "Imprimir hoja de QR"**: una tarjeta por **mesa activa**, con "Escaneá para ver la carta o unirte a la mesa". Imprimila y pegá cada QR en su mesa.
+  2. Para el QR general: **Panel → QR de la carta**. Se ve el QR con su dirección (**"Copiar"**); tocá **"Imprimir"** o **"Descargar"** (imagen) y ponelo en las mesas y en la puerta ("Escaneá para ver la carta").
 - **Qué vas a ver:** la hoja lista para imprimir. Sin mesas activas: "No hay mesas activas para imprimir."
 - **Ojo:** imprimí los QR **desde el entorno de producción**: cada entorno tiene sus propios identificadores de mesa, y un QR de otro entorno dice "Mesa no encontrada".
 - **Si algo falla:** [PA-11](solucion-de-problemas.md#pa-11), [CO-1](solucion-de-problemas.md#co-1).
@@ -777,9 +777,9 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** aceptar, entregar y cobrar (o rechazar) los pedidos para llevar.
 - **Antes de empezar:** para ver la cola, "Ver pedidos"; para actuar, "Cancelar pedidos". Sin ese permiso: "Solo lectura: pedíle permiso al dueño".
 - **Pasos:**
-  1. **Panel → Take away** ("Pedidos take away"). Se ven las columnas **"Recibidos"**, **"Aceptados"**, **"En preparación"**, **"Listos"** y **"Para revisar"** (en el celular, solapas).
+  1. **Panel → Take away** ("Pedidos take away"). Se elige el estado en las solapas (**"Listos"**, **"Recibidos"**, **"Aceptados"**…), cada una con su cantidad.
   2. Para oír los pedidos nuevos, tocá **"Activar aviso sonoro"** (**"Silenciar aviso"** lo apaga).
-  3. En un pedido **"Recibido"**, tocá **"Aceptar"** (pasa a cocina) o **"Rechazar"**.
+  3. En un pedido **"Recibido"**, tocá **"Aceptar"** (pasa a cocina) o, en el menú **"⋯"**, **"Rechazar"**.
   4. Cuando está **"Listo"** y el cliente lo retira: si pagó online, tocá **"Entregar"**; si paga al retirar, **"Cobrar efectivo"** o **"Cobrar transf."** (entrega y cobra).
   5. Para rechazar, elegí el motivo (**"Sin stock"**, **"Cocina saturada"**, **"Estamos por cerrar"** u **"Otro"**) y tocá **"Confirmar rechazo"** (o **"Volver"**).
 - **Qué vas a ver:** "Pedido aceptado", "Pedido entregado" o "Pedido rechazado". Cada tarjeta muestra nombre, teléfono, "Retiro: …", ítems con "Nota:", **"Total: …"** y **"Pagado online"** si corresponde. Rechazar un pedido pagado online avisa "El pedido ya está pagado: se devuelve el total por Mercado Pago." y devuelve el total una sola vez.
@@ -792,11 +792,11 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** definir cuándo se reciben pedidos y cuánto demoran, o pausarlos.
 - **Antes de empezar:** para configurar hace falta el permiso "Cambiar la configuración"; para pausar, el de gestionar pedidos.
 - **Pasos:**
-  1. **Panel → Take away → "Configurar take away"**.
+  1. **Panel → Take away → "Configurar"**.
   2. Cargá **"Minutos de preparación"** y **"Minutos de anticipación mínima"** (enteros de 1 a 240).
-  3. En **"Horario de take away"**, tocá **"Agregar franja"** para cada día, completá **"Desde"** y **"Hasta"** (HH:MM) y, si sobra una, **"Quitar"**. Una franja puede terminar después de medianoche ("termina al día siguiente"); hay un máximo de 50 franjas.
+  3. En **"Horario de take away"**, agregá una franja en cada día que se atiende (el día sin franjas dice "Cerrado"), completá desde y hasta (HH:MM) y, si sobra una, quitala. Una franja puede terminar después de medianoche ("termina al día siguiente"); hay un máximo de 50 franjas.
   4. Tocá **"Guardar"**.
-  5. Para pausar, en **Panel → Take away** tocá **"Pausar take away"**; para volver, **"Reanudar take away"**.
+  5. Para pausar, en **Panel → Take away** tocá **"Pausar"**; para volver, **"Reanudar"**.
 - **Qué vas a ver:** "Configuración guardada." El cartel dice "Take away activo." o "Take away pausado: no se reciben pedidos." Los clientes ven "Take away cerrado por ahora. Volvé a intentar en el horario de atención." o "Take away en pausa por el momento. Probá de nuevo en un rato."
 - **Reglas:** **sin horario cargado el take away está cerrado.** Ambos cambios quedan en Auditoría.
 - **Si algo falla:** [PA-12](solucion-de-problemas.md#pa-12), [CO-26](solucion-de-problemas.md#co-26), [CO-27](solucion-de-problemas.md#co-27).
@@ -806,7 +806,7 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 <a id="gu-panel-reservas"></a>
 ## Panel · Reservas
 
-Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajustes"**. Hace falta el permiso "Gestionar reservas".
+Tiene tres solapas, **"Agenda"**, **"Mes"** y **"Configuración"**, y el botón **"Nueva reserva"**. Hace falta el permiso "Gestionar reservas".
 
 <a id="gu-pa-10"></a>
 ### GU-PA-10 · Ver la agenda y gestionar una reserva
@@ -815,8 +815,8 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Pasos:**
   1. **Panel → Reservas → "Agenda"**. Elegí el **"Día"** (con **"Día anterior"**, **"Día siguiente"** u **"Hoy"**).
   2. Arriba se lee "Se reserva de {desde} a {hasta}", "N de M mesas ocupadas" y "N libres".
-  3. En cada reserva: **"Marcar llegada"** cuando el cliente llegó, **"No se presentó"** si no vino (solo después de la hora) o **"Cancelar"** (confirmá con **"Sí, cancelar"** o **"No, volver"**).
-- **Qué vas a ver:** el estado de cada reserva (**"Pendiente"**, **"Confirmada"**, **"Cancelada"**, **"Llegó"**, **"No se presentó"**) con teléfono y observaciones. Al actuar: "Llegada marcada.", "Marcada como no presentada. Se liberó el lugar." o "Reserva cancelada. Se liberó el lugar." Sin reservas: "No hay reservas para este día."
+  3. En cada reserva: **"Llegó"** cuando el cliente llegó. En el menú **"⋯"**: llamar por teléfono, **"No se presentó"** si no vino (solo después de la hora) o **"Cancelar reserva"** (confirmá con **"Sí, cancelar"** o **"No, volver"**).
+- **Qué vas a ver:** el estado de cada reserva (**"Pendiente"**, **"Confirmada"**, **"Cancelada"**, **"Llegó"**, **"No se presentó"**) con sus observaciones. Al actuar: "Llegada marcada.", "Marcada como no presentada. Se liberó el lugar." o "Reserva cancelada. Se liberó el lugar." Sin reservas: "No hay reservas para este día."
 - **Si algo falla:** [PA-16b](solucion-de-problemas.md#pa-16b), [CO-24](solucion-de-problemas.md#co-24), [CO-25](solucion-de-problemas.md#co-25).
 
 <a id="gu-pa-11"></a>
@@ -824,7 +824,7 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 *Quién lo hace:* 👤 dueño desde el panel
 - **Para qué:** registrar una reserva que llegó por teléfono, con las mismas reglas que la online.
 - **Pasos:**
-  1. **Panel → Reservas → "Reserva telefónica"** ("Cargar una reserva que llegó por teléfono").
+  1. **Panel → Reservas → "Nueva reserva"**.
   2. Elegí **"Fecha"**, **"Hora"** y **"Personas"**: se muestra "Hay lugar" o "Sin lugar para N esa noche".
   3. Completá **"Nombre"**, **"Teléfono"** y **"Observaciones (opcional)"**.
   4. Tocá **"Cargar reserva"**.
@@ -836,7 +836,7 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 *Quién lo hace:* 👤 dueño desde el panel
 - **Para qué:** definir la ventana horaria, cuántas mesas se reservan por noche y las reglas de tolerancia.
 - **Pasos:**
-  1. **Panel → Reservas → "Horario y ajustes"**.
+  1. **Panel → Reservas → "Configuración"**.
   2. En **"Horario para reservar"** cargá **"Desde"** y **"Hasta"** (una sola ventana para todos los días; se puede reservar a cualquier minuto entre ambos, inclusive).
   3. En **"Cupo por noche"**: **"Mesas para reservas"** (1 a 200) y **"Personas por mesa"** (1 a 20; con 2, un grupo de 3 ocupa 2 mesas).
   4. En **"Ajustes"**: **"Tolerancia de llegada (minutos)"** (1 a 240), **"Se reserva hasta (días hacia adelante)"** (1 a 365) y **"Reservas activas por teléfono"** (1 a 20).
@@ -858,8 +858,8 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
   1. **Panel → Viandas**. Elegí el día con **"Día anterior"**, **"Día siguiente"** o **"Ir a hoy"**.
   2. En **"Para cocinar"** se ve el total por plato y guarnición.
   3. En **"Lista del día"**, cuando la vianda esté lista, tocá **"Listo"**; al entregarla, **"Entregar"** (si pagó online) o **"Entregar y cobrar"** (elegí **"¿Cómo se cobró?"**: **"Efectivo"** o **"Transferencia"**).
-  4. Para cancelar un pedido, **"Cancelar"**, escribí el **"Motivo de la cancelación"** y **"Confirmar cancelación"** (o **"Volver"**).
-- **Qué vas a ver:** el estado de cada pedido (**"Aceptado"**, **"Listo para retirar"**, **"Entregado"**, **"Cancelado"**) con "Pago: Pagado online / Al retirar" y "Cobrado" / "No cobrado". Sin pedidos: "No hay pedidos para este día."
+  4. Para cancelar un pedido, menú **"⋯"** → **"Cancelar pedido"**, escribí el **"Motivo de la cancelación"** y **"Confirmar cancelación"** (o **"Volver"**).
+- **Qué vas a ver:** el estado de cada pedido (**"Aceptado"**, **"Listo para retirar"**, **"Entregado"**, **"Cancelado"**) con "Pagado online" o "Al retirar · Cobrado / No cobrado". Sin pedidos: "No hay pedidos para este día."
 - **Si algo falla:** [PA-17](solucion-de-problemas.md#pa-17), [PA-15](solucion-de-problemas.md#pa-15), [CO-32](solucion-de-problemas.md#co-32).
 
 <a id="gu-pa-14"></a>
@@ -867,10 +867,10 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 *Quién lo hace:* 👤 dueño desde el panel
 - **Para qué:** publicar los platos de cada día, con cupo y guarniciones, y fijar el retiro y el cierre.
 - **Pasos:**
-  1. **Panel → Viandas → "Menú y horario"** (**"Menú de viandas"**). Navegá con **"Semana anterior"**, **"Semana siguiente"** o **"Ir a hoy"** y elegí el día.
+  1. **Panel → Viandas → "Menú y horario"** (**"Menú de viandas"**). Navegá con **"Semana anterior"**, **"Semana siguiente"** o **"Ir a hoy"** y tocá el día para abrirlo.
   2. Tocá **"Agregar plato"**: **"Nombre"**, **"Descripción (opcional)"**, **"Precio (en pesos)"**, **"Cupo (viandas)"** y **"Guarniciones permitidas"** (**"Agregar guarnición"**). Guardá con **"Agregar plato"** (o **"Guardar plato"** al editar).
-  3. Para repetir un día, **"Copiar este día al"** otro día y tocá **"Copiar"** (copia los platos, sin pedidos).
-  4. Para el horario, en **"Horario de viandas"** cargá **"Hora de cierre de pedidos"**, **"Retiro desde"** y **"Retiro hasta"** y tocá **"Guardar horario"**.
+  3. Para repetir un día, abrilo, tocá **"Copiar a…"**, elegí el otro día y **"Copiar"** (copia los platos, sin pedidos).
+  4. Para el horario, en la solapa **"Horario"** cargá **"Hora de cierre de pedidos"**, **"Retiro desde"** y **"Retiro hasta"** y tocá **"Guardar horario"**.
 - **Qué vas a ver:** "Plato agregado.", "Plato guardado.", "Menú copiado al …" y "Horario guardado." Cada plato muestra "Cupo: N · M pedidas" y sus guarniciones. Un día pasado es de solo lectura.
 - **Reglas:** el cupo va de 1 a 500 por plato y no puede bajar de lo ya pedido; un plato con pedidos no se quita; el nombre no se repite el mismo día; el cierre es anterior al retiro. El horario vale para todos los días: hasta que lo cambies rige retiro de 12:00 a 14:00 y cierre a las 11:00. Cambiar el precio de un plato no cambia los pedidos ya hechos.
 - **Si algo falla:** [PA-17](solucion-de-problemas.md#pa-17), [CO-32](solucion-de-problemas.md#co-32).
@@ -889,9 +889,9 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
   1. **Panel → Promos → "Nueva promo"**.
   2. Completá **"Nombre"** (hasta 80 caracteres) y **"Tipo de promo"**: **"Porcentaje"**, **"Monto fijo"** o **"2x1 (la 2.ª sale gratis)"** (de cada 2 unidades del mismo producto, la segunda sale gratis).
   3. En **"A qué se aplica"** elegí **"Productos"**, **"Categorías"** o **"Toda la cuenta"**.
-  4. Cargá **"Vigente desde"**, **"Vigente hasta"**, **"Días de la semana"**, **"Desde las"** / **"Hasta las"** y, si querés, **"Límite de unidades bonificadas"** (vacío = sin tope).
+  4. Cargá **"Vigente desde"**, **"Vigente hasta"**, **"Días de la semana"**, **"Desde las"** / **"Hasta las"** y, si querés, en **"Más opciones"** el **"Límite de unidades bonificadas"** (vacío = sin tope).
   5. Tocá **"Ver vista previa"** para ver **"Así quedarían los precios"** y, si está bien, **"Guardar y activar"**. En un 2x1, la vista previa lo dice con frases: "Pide 1 → paga $ X (sin promo todavía)" y "Pide 2 → paga $ X en vez de $ Y: la 2.ª sale gratis".
-  6. Después, en la lista (**"Activas"**, **"Borradores"**, **"Pausadas"**, **"Vencidas"**), usá **"Pausar"** / **"Reanudar"**, **"Editar"**, **"Dar por vencida"** o **"Borrar"**.
+  6. Después, en la lista, usá **"Pausar"** / **"Reanudar"**. Tocá el nombre para editarla; al final de ese panel están **"Dar por vencida"** y **"Borrar"**. Las vencidas se abren con **"Vencidas"**, abajo.
 - **Qué vas a ver:** "Listo, la promo quedó guardada y activa." y, según la acción, "La promo quedó pausada.", "La promo volvió a estar activa.", "La promo quedó vencida." o "La promo quedó borrada." Cada promo muestra su vigencia, horario y "N unidades bonificadas".
 - **Reglas:** guardar activa la promo al instante. No se acumulan entre sí (gana la de mayor beneficio). El horario no cruza la medianoche (para una franja de madrugada, cargá dos promos). Una promo vencida no se reactiva ni se edita. Cambiar o borrar una promo no modifica lo ya cargado en las mesas.
 - **Si algo falla:** [PA-18](solucion-de-problemas.md#pa-18), [PA-19](solucion-de-problemas.md#pa-19), [PA-3](solucion-de-problemas.md#pa-3).
@@ -904,7 +904,7 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Pasos:**
   1. **Panel → Descuentos → "Para aprobar"**: cada descuento muestra mesa, quién lo cargó, quién lo autorizó, motivo y cuánto descuenta.
   2. Tocá **"Aprobar"**, o **"Rechazar"** y después **"Confirmar rechazo"** (con **"Motivo del rechazo (opcional)"**; **"Volver"** si cambiás de idea).
-  3. Para fijar los topes, en **"Límites por rol"** prendé **"Pedir aprobación a los descuentos que superen el límite"**, cargá **"Máximo en %"** y **"Máximo en $"** por rol y tocá **"Guardar límites"**.
+  3. Para fijar los topes, en la solapa **"Límites"** prendé **"Pedir aprobación a los descuentos que superen el límite"**, cargá **"Máximo en %"** y **"Máximo en $"** por rol y tocá **"Guardar límites"**.
 - **Qué vas a ver:** "Descuento aprobado.", "Descuento rechazado." y "Límites guardados." Sin pendientes: "No hay descuentos esperando aprobación." El dueño recibe un aviso "Descuento para aprobar" cuando llega uno.
 - **Reglas:** el límite **viene apagado**: mientras no lo prendas, ningún descuento necesita aprobación. Un descuento pendiente no resta hasta que se aprueba. Quienes pueden aprobar no tienen límite; un rol sin tope ("Sin tope") tampoco.
 - **Si algo falla:** [PA-20](solucion-de-problemas.md#pa-20), [MZ-11](solucion-de-problemas.md#mz-11).
@@ -921,7 +921,7 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Antes de empezar:** permiso "Devolver pagos".
 - **Pasos:**
   1. **Panel → Pagos**. Buscá con **"Buscar por cliente o monto"** (por ejemplo "María" o "12000"); **"Solo en revisión"** filtra los pagos con problemas ([GU-PA-18](#gu-pa-18)).
-  2. En el pago, tocá **"Devolver"**.
+  2. Tocá el pago para abrirlo y después **"Devolver"**.
   3. Escribí el **"Monto a devolver"** (hasta lo que quede) o tocá **"Devolver todo"**.
   4. Elegí el **"Motivo de la devolución"** (**"Plato frío o mal hecho"**, **"Sin stock"**, **"Cobro equivocado"**, **"Pedido cancelado"** u **"Otro"**).
   5. Tocá **"Confirmar devolución"** (o **"Volver"**).
@@ -935,7 +935,7 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Para qué:** cerrar los avisos sobre pagos que no coinciden con lo esperado.
 - **Pasos:**
   1. **Panel → Pagos** (los que están en revisión van primero; podés usar **"Solo en revisión"**). Cada uno dice "En revisión:" con una frase que explica qué hacer.
-  2. Abrí **"Detalle técnico"** si necesitás el id de Mercado Pago.
+  2. Tocá el pago para abrirlo. Abrí **"Detalle técnico"** si necesitás el id de Mercado Pago.
   3. Hacé lo que dice la frase (devolver lo que sobra, revisar en Mercado Pago).
   4. Tocá **"Marcar como solucionado"**, escribí **"¿Cómo se solucionó? (motivo corto)"** (por ejemplo "Devolví el pago repetido") y **"Confirmar"**.
 - **Qué vas a ver:** "Revisión resuelta." Devolver **no** limpia la marca: se resuelve aparte.
@@ -952,10 +952,10 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Para qué:** dar acceso a una persona nueva, cambiarle el rol o quitárselo.
 - **Antes de empezar:** permiso "Gestionar personal y roles". No podés modificar tu propia membresía, ni a alguien con más permisos que vos, ni dar permisos que no tenés.
 - **Pasos:**
-  1. **Panel → Usuarios → "Invitar a alguien"**: **"Email"**, **"Rol"** y, si hace falta, **"Permisos extra (además de los del rol)"**. Tocá **"Invitar"**.
-  2. Para cambiar a alguien, usá en su fila **"Cambiar rol"**, **"Permisos extra"** o **"Sectores"** (**"Sectores que prepara"**: sin ninguno marcado, prepara en todos) y **"Guardar"**.
-  3. Para quitar el acceso, **"Desactivar"** (**"Sí, desactivar"**) o, si todavía no ingresó, **"Revocar invitación"** (**"Sí, revocar"**). Para volver a darlo, **"Reactivar"**.
-- **Qué vas a ver:** "Listo. Cuando ingrese con ese email, queda con acceso." y, según la acción, "Rol cambiado.", "Cuenta desactivada.", "Cuenta reactivada.", "Invitación revocada.", "Permisos extra guardados." o "Sectores guardados." Los estados son **"Invitada"**, **"Activa"** y **"Desactivada"**.
+  1. **Panel → Usuarios → "Nuevo usuario"**: **"Email"**, **"Rol"** y, si hace falta, **"Permisos extra (además de los del rol)"**. Tocá **"Invitar"**.
+  2. Para cambiar a alguien, tocá su fila, ajustá **"Rol"**, **"Sectores que prepara"** (sin ninguno marcado, prepara en todos) o **"Permisos extra"** y tocá **"Guardar"** una sola vez.
+  3. Para quitar el acceso, en el mismo panel, **"Desactivar"** (**"Sí, desactivar"**) o, si todavía no ingresó, **"Revocar invitación"** (**"Sí, revocar"**). Para volver a darlo, **"Reactivar"**.
+- **Qué vas a ver:** "Listo. Cuando ingrese con ese email, queda con acceso." y, según la acción, "Cambios guardados.", "Cuenta desactivada.", "Cuenta reactivada." o "Invitación revocada." Los estados son **"Invitada"**, **"Activa"** y **"Desactivada"**.
 - **Reglas:** la invitación se activa solo cuando la persona ingresa con **ese mismo email verificado**. Siempre tiene que quedar **al menos un dueño activo**: para cambiar de dueño, primero invitá al nuevo, esperá a que figure "Activa" y recién después cambiá al anterior. Desactivar corta el acceso en la próxima acción de esa persona.
 - **Si algo falla:** [PA-24](solucion-de-problemas.md#pa-24), [PA-25](solucion-de-problemas.md#pa-25), [AC-4](solucion-de-problemas.md#ac-4), [AC-5](solucion-de-problemas.md#ac-5), [CB-8](solucion-de-problemas.md#cb-8).
 
@@ -965,8 +965,8 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Para qué:** definir qué puede hacer cada tipo de personal.
 - **Pasos:**
   1. **Panel → Roles**. Cada rol muestra "N permisos"; el **Dueño** figura **"De sistema"** y no se edita.
-  2. Para crear uno, en **"Crear un rol"** completá **"Clave"** (minúsculas, números, guion o guion bajo; por ejemplo "barra"), **"Nombre"** y marcá los **"Permisos"**. Tocá **"Crear rol"**.
-  3. Para cambiar uno existente, **"Editar"** → ajustá los permisos → **"Guardar"**.
+  2. Para crear uno, tocá **"Nuevo rol"** y completá **"Clave"** (minúsculas, números, guion o guion bajo; por ejemplo "barra"), **"Nombre"** y marcá los **"Permisos"**. Tocá **"Crear rol"**.
+  3. Para cambiar uno existente, tocalo → ajustá los permisos → **"Guardar"**.
 - **Qué vas a ver:** "Rol creado." o "Rol actualizado." Los permisos se listan con su nombre, por ejemplo "Preparar comandas", "Abrir mesas" o "Autorizar y aprobar descuentos".
 - **Reglas:** el nombre visible es único (sin importar mayúsculas ni espacios) y no puede repetir uno de sistema. Algunos permisos de la lista (cupones, caja, puntos, reportes, configuración) todavía no tienen pantalla: no hacen nada.
 - **Si algo falla:** [PA-26](solucion-de-problemas.md#pa-26), [PA-8](solucion-de-problemas.md#pa-8), [AB-5](solucion-de-problemas.md#ab-5).
@@ -983,9 +983,9 @@ Tiene tres solapas: **"Agenda"**, **"Reserva telefónica"** y **"Horario y ajust
 - **Antes de empezar:** permiso "Ver la auditoría".
 - **Pasos:**
   1. **Panel → Auditoría**.
-  2. En **"Filtros"** acotá por **"Desde"**, **"Hasta"**, **"Usuario"**, **"Acción"** y **"Entidad"** (o **"Limpiar filtros"**).
-  3. Leé las columnas **"Fecha y hora"**, **"Usuario"**, **"Acción"**, **"Entidad"**, **"Motivo"** y **"Autorizó"**.
-  4. Para ver el cambio, tocá **"Ver antes y después"** (**"Antes"** / **"Después"**; **"Ocultar detalle"** lo cierra).
+  2. Acotá por **"Desde"**, **"Hasta"**, usuario, acción y entidad (en el celular, con **"Filtros"**). **"Limpiar filtros"** los saca.
+  3. Cada fila dice qué se hizo, quién y cuándo.
+  4. Tocá una fila para ver el detalle: motivo, quién autorizó y el cambio (**"Antes"** / **"Después"**).
   5. Para ver más, **"Cargar más"**.
 - **Qué vas a ver:** una línea por hecho ("Cambió un precio", "Anuló un ítem de un pedido", "Registró un pago manual", "Aplicó un descuento"…). Al final: "No hay más registros."
 - **Reglas:** los registros **no se pueden editar ni borrar**. Cada anulación, descuento, devolución y cierre con saldo deja su motivo acá.

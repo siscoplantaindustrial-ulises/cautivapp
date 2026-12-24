@@ -4,8 +4,9 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import type { MensajesApi } from "@/bars";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { botonPrincipal, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { BarraGuardar, EncabezadoPanel, EncabezadoSeccion, botonTexto, pantallaPanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import {
   DIAS,
@@ -23,7 +24,7 @@ export function ConfiguracionTakeAway({ mensajes }: { mensajes: MensajesApi }) {
   const config = useQuery(api.takeaway.configuracion, {});
   if (config === undefined) {
     return (
-      <p role="status" className="p-4 text-text-muted">
+      <p role="status" className="text-text-muted">
         Cargando…
       </p>
     );
@@ -65,71 +66,84 @@ function Formulario({
   }
 
   return (
-    <form onSubmit={enviar} className="flex max-w-3xl flex-col gap-6 p-4 sm:p-6 xl:max-w-none">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <h1 className="cartel text-4xl">Configurar take away</h1>
-        <Link href="/panel/pedidos" className="font-semibold underline">
+    <form onSubmit={enviar} className={pantallaPanel}>
+      <EncabezadoPanel titulo="Configurar take away">
+        <Link href="/panel/pedidos" className={botonTexto}>
           Volver a pedidos
         </Link>
-      </div>
+      </EncabezadoPanel>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:max-w-3xl">
+      <div className="grid max-w-xl grid-cols-2 items-end gap-3">
         <label className={etiqueta}>
           Minutos de preparación
-          <input className={campo} inputMode="numeric" value={preparacion} onChange={(e) => setPreparacion(e.target.value)} />
+          <input className={`${campo} cifras`} inputMode="numeric" value={preparacion} onChange={(e) => setPreparacion(e.target.value)} />
         </label>
         <label className={etiqueta}>
           Minutos de anticipación mínima
-          <input className={campo} inputMode="numeric" value={anticipacion} onChange={(e) => setAnticipacion(e.target.value)} />
+          <input className={`${campo} cifras`} inputMode="numeric" value={anticipacion} onChange={(e) => setAnticipacion(e.target.value)} />
         </label>
       </div>
 
-      <fieldset className="flex flex-col gap-4 xl:grid xl:grid-cols-2 2xl:grid-cols-3">
-        <legend className="text-lg font-bold">Horario de take away</legend>
-        <p className="text-sm text-text-muted xl:col-span-full">
-          Sin franjas el take away queda cerrado. Una franja puede terminar después de la medianoche.
-        </p>
-        {ORDEN_DIAS.map((dia) => (
-          <div key={dia} className={`${tarjeta} flex flex-col gap-3`}>
-            <p className="font-semibold">{DIAS[dia]}</p>
-            {franjasDelDia(horario, dia).map(({ franja, indice }) => (
-              <div key={indice} className="flex flex-wrap items-end gap-3">
-                <label className={etiqueta}>
-                  Desde
-                  <input type="time" className={campo} value={franja.desde} onChange={(e) => cambiar(indice, { desde: e.target.value })} />
-                </label>
-                <label className={etiqueta}>
-                  Hasta
-                  <input type="time" className={campo} value={franja.hasta} onChange={(e) => cambiar(indice, { hasta: e.target.value })} />
-                </label>
-                <button
-                  type="button"
-                  className={botonPeligro}
-                  aria-label={`Quitar franja del ${DIAS[dia]}`}
-                  onClick={() => setHorario((h) => quitarFranja(h, indice))}
-                >
-                  Quitar
-                </button>
-                {descripcionFranja(franja) && <span className="text-sm text-text-muted">{descripcionFranja(franja)}</span>}
-              </div>
-            ))}
-            <div>
-              <button type="button" className={botonSecundario} onClick={() => setHorario((h) => agregarFranja(h, dia))}>
-                Agregar franja
-              </button>
-            </div>
-          </div>
-        ))}
-      </fieldset>
+      <section aria-labelledby="horario-takeaway">
+        <EncabezadoSeccion id="horario-takeaway" titulo="Horario de take away" />
+        <ul>
+          {ORDEN_DIAS.map((dia) => {
+            const franjas = franjasDelDia(horario, dia);
+            return (
+              <li key={dia} className="grid gap-x-4 border-b border-rule px-2 py-2 sm:grid-cols-[7rem_minmax(0,1fr)]">
+                <h3 className="flex min-h-12 items-center font-semibold">{DIAS[dia]}</h3>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+                  {franjas.length === 0 && <span className="text-text-muted">Cerrado</span>}
+                  {franjas.map(({ franja, indice }) => (
+                    <div key={indice} className="flex w-full flex-wrap items-center gap-x-2 sm:w-auto">
+                      <input
+                        type="time"
+                        aria-label={`Desde, ${DIAS[dia]}`}
+                        className={`${campo} cifras min-w-0 flex-1 px-2! max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-32 sm:flex-none`}
+                        value={franja.desde}
+                        onChange={(e) => cambiar(indice, { desde: e.target.value })}
+                      />
+                      <span aria-hidden="true" className="text-text-muted">
+                        –
+                      </span>
+                      <input
+                        type="time"
+                        aria-label={`Hasta, ${DIAS[dia]}`}
+                        className={`${campo} cifras min-w-0 flex-1 px-2! max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-32 sm:flex-none`}
+                        value={franja.hasta}
+                        onChange={(e) => cambiar(indice, { hasta: e.target.value })}
+                      />
+                      <button
+                        type="button"
+                        className={`${botonTexto} min-w-11 justify-center`}
+                        aria-label={`Quitar franja del ${DIAS[dia]}`}
+                        onClick={() => setHorario((h) => quitarFranja(h, indice))}
+                      >
+                        ✕
+                      </button>
+                      {descripcionFranja(franja) && <span className="w-full text-sm text-text-muted">{descripcionFranja(franja)}</span>}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className={botonTexto}
+                    aria-label={`Agregar franja al ${DIAS[dia]}`}
+                    onClick={() => setHorario((h) => agregarFranja(h, dia))}
+                  >
+                    + Agregar
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-      <div className="flex flex-col gap-3">
-        <div>
-          <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
-            Guardar
-          </button>
-        </div>
-        <Avisos error={local ?? accion.error} hecho={accion.hecho} />
-      </div>
+      <BarraGuardar avisos={<Avisos error={local ?? accion.error} hecho={accion.hecho} />}>
+        <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
+          Guardar
+        </button>
+      </BarraGuardar>
     </form>
   );
 }

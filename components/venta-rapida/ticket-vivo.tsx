@@ -1,5 +1,6 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
-import { botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
+import { botonPrincipal } from "@/components/acceso/estilos";
+import { botonTexto, EncabezadoSeccion } from "@/components/panel/piezas";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { rellenar, textoItems } from "@/lib/venta-rapida/resumen";
 
@@ -13,7 +14,7 @@ export interface TurnoTicket {
 }
 
 const paso =
-  "grid h-11 w-11 place-items-center rounded-full border border-rule bg-bg transition hover:border-ornament active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100";
+  "grid h-11 w-11 place-items-center rounded-full border border-rule transition hover:border-ornament active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100";
 
 /** S3 S7: el ticket de la venta abierta: líneas con − / +, total, cantidad de ítems, Deshacer y Cerrar. */
 export function TicketVivo({
@@ -32,26 +33,25 @@ export function TicketVivo({
   onCerrar: () => void;
 }) {
   return (
-    <aside
-      id="ticket-vivo"
-      aria-label={t.ticket.titulo}
-      className="papel flex min-w-0 scroll-mt-4 flex-col xl:self-start"
-    >
-      <div className="border-b border-rule px-4 pt-4 pb-2">
-        <h2 className="cartel text-2xl">{t.ticket.titulo}</h2>
-      </div>
+    <aside id="ticket-vivo" aria-label={t.ticket.titulo} className="flex min-w-0 scroll-mt-4 flex-col xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)]">
+      <EncabezadoSeccion titulo={t.ticket.titulo}>
+        <button
+          type="button"
+          className={`${botonTexto} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
+          aria-disabled={!turno.puedeDeshacer}
+          onClick={() => turno.puedeDeshacer && onDeshacer()}
+        >
+          {t.ticket.deshacer}
+        </button>
+      </EncabezadoSeccion>
       {turno.lineas.length === 0 ? (
-        <div className="m-4 rounded-xl border border-dashed border-ornament p-5 text-center text-text-muted">
-          <b className="cartel mb-1 block text-xl text-text">{t.ticket.vacioTitulo}</b>
-          <span className="xl:hidden">{t.ticket.vacioTextoChico}</span>
-          <span className="max-xl:hidden">{t.ticket.vacioTexto}</span>
-        </div>
+        <p className="border-b border-rule px-2 py-5 text-text-muted">{t.ticket.vacioTitulo}</p>
       ) : (
-        <ul className="px-4 py-1">
+        <ul className="min-h-0 xl:overflow-y-auto">
           {turno.lineas.map((l) => {
             const clave = (l.productId ?? l.atajoId)!;
             return (
-            <li key={clave} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 border-b border-rule py-2.5 last:border-b-0">
+            <li key={clave} className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-0.5 border-b border-rule px-2 py-2.5">
               <div className="min-w-0">
                 <span className="block leading-tight font-semibold">{l.nombre}</span>
                 <span className="text-sm text-text-muted tabular-nums">
@@ -85,30 +85,17 @@ export function TicketVivo({
           })}
         </ul>
       )}
-      <footer aria-label={t.ticket.resumen} className="border-t-2 border-accent/40 px-4 pt-3 pb-4">
-        <div className="flex items-baseline justify-between">
-          <span className="rotulo">{t.ticket.totalVendido}</span>
-          <b className="tabular-nums">{textoItems(turno.cantidadItems, t.items)}</b>
+      <footer aria-label={t.ticket.resumen} className="flex flex-col gap-3 px-2 pt-3">
+        <div>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="rotulo">{t.ticket.totalVendido}</span>
+            <b className="tabular-nums">{textoItems(turno.cantidadItems, t.items)}</b>
+          </div>
+          <span className="cartel block text-4xl tabular-nums">{formatearPesos(turno.total)}</span>
         </div>
-        <span className="cartel block text-4xl tabular-nums">{formatearPesos(turno.total)}</span>
-        <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
-          <button
-            type="button"
-            className={`${botonSecundario} aria-disabled:cursor-not-allowed aria-disabled:opacity-50`}
-            aria-disabled={!turno.puedeDeshacer}
-            onClick={() => turno.puedeDeshacer && onDeshacer()}
-          >
-            {t.ticket.deshacer}
-          </button>
-          <button
-            type="button"
-            className={botonPrincipal}
-            aria-disabled={false}
-            onClick={onCerrar}
-          >
-            {t.ticket.cerrar}
-          </button>
-        </div>
+        <button type="button" className={botonPrincipal} aria-disabled={false} onClick={onCerrar}>
+          {t.ticket.cerrar}
+        </button>
       </footer>
     </aside>
   );

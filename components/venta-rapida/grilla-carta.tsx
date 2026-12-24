@@ -1,12 +1,10 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
+import { PestanasVista } from "@/components/panel/piezas";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { FILTRO_ATAJOS, productosVisibles, rellenar, tarjetasAtajos, type CategoriaCarta, type TarjetaProducto } from "@/lib/venta-rapida/resumen";
 
 type Textos = typeof textosVentaRapida;
 type Agregar = (producto: { _id: string; nombre: string; precio: number; atajo?: true }) => void;
-
-const chip =
-  "inline-flex min-h-11 items-center rounded-full border border-rule px-4 font-semibold text-text-muted transition hover:border-ornament aria-pressed:border-on-seleccion aria-pressed:bg-seleccion aria-pressed:text-on-seleccion";
 
 /** S1 S2: filtro por categoría y tarjetas con foto (los atajos, solo texto); tocar una tarjeta suma una unidad. */
 export function GrillaCarta({
@@ -31,31 +29,22 @@ export function GrillaCarta({
   const deAtajos = categoriaId === null || categoriaId === FILTRO_ATAJOS ? tarjetasAtajos(atajos, t.atajos.grupo) : [];
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label={t.grilla.etiqueta}>
-      <div role="group" aria-label={t.filtros.etiqueta} className="flex flex-wrap gap-2">
-        <button type="button" className={chip} aria-pressed={categoriaId === null} onClick={() => onCategoria(null)}>
-          {t.filtros.todo}
-        </button>
-        {atajos.length > 0 && (
-          <button type="button" className={chip} aria-pressed={categoriaId === FILTRO_ATAJOS} onClick={() => onCategoria(FILTRO_ATAJOS)}>
-            {t.atajos.grupo}
-          </button>
-        )}
-        {carta.map((c) => (
-          <button
-            key={c.categoryId}
-            type="button"
-            className={chip}
-            aria-pressed={categoriaId === c.categoryId}
-            onClick={() => onCategoria(c.categoryId)}
-          >
-            {c.nombre}
-          </button>
-        ))}
-      </div>
+      <PestanasVista
+        enRenglones
+        etiqueta={t.filtros.etiqueta}
+        // "" es "Todo": las vistas se identifican con texto y ningún id queda vacío.
+        valor={categoriaId ?? ""}
+        onCambio={(v) => onCategoria(v || null)}
+        opciones={[
+          { valor: "", texto: t.filtros.todo },
+          ...(atajos.length > 0 ? [{ valor: FILTRO_ATAJOS, texto: t.atajos.grupo }] : []),
+          ...carta.map((c) => ({ valor: c.categoryId as string, texto: c.nombre })),
+        ]}
+      />
       {deAtajos.length > 0 && (
         <div className="flex flex-col gap-2">
           <h2 className="rotulo">{t.atajos.grupo}</h2>
-          <ul aria-label={t.atajos.grupo} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+          <ul aria-label={t.atajos.grupo} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
             {deAtajos.map((p) => (
               <Tarjeta key={p._id} p={p} cantidad={cantidades[p._id] ?? 0} onAgregar={onAgregar} t={t} />
             ))}
@@ -65,7 +54,7 @@ export function GrillaCarta({
       {visibles.length === 0 ? (
         deAtajos.length === 0 && <p className="text-text-muted">{t.grilla.sinProductos}</p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
           {visibles.map((p) => (
             <Tarjeta key={p._id} p={p} cantidad={cantidades[p._id] ?? 0} onAgregar={onAgregar} t={t} />
           ))}
@@ -124,7 +113,7 @@ function Tarjeta({
           </>
         )}
         {!p.disponible && (
-          <span className="text-sm font-semibold text-danger">
+          <span className={`text-sm font-semibold text-danger ${vertical ? "px-3 pb-3" : ""}`}>
             {t.grilla.agotado}
             <span className="sr-only">. {t.grilla.agotadoAviso}</span>
           </span>

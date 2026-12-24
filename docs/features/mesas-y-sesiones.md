@@ -72,7 +72,7 @@ Resueltas (24/11/2026):
 
 ## 15. Estado de implementación (24/11/2026)
 Ver `odd/tasks/mesas-y-sesiones.md`.
-- Panel → Salón:
+- Panel → Salón (vistas Mesas, Sectores, Hoja de QR y Equipos; tocar una mesa o un sector abre su panel de edición):
   - alta y edición de sectores y mesas, con `settings.manage`;
   - "Eliminar" (con confirmación) junto a "Desactivar" en sectores y mesas (eliminar-entidades S5, S6): `salon:eliminarSector` y `salon:eliminarMesa`, borrado lógico (`eliminada`/`eliminadaEn`/`eliminadaPor`) con auditoría `salonSectors.delete` y `tables.delete`. La mesa tiene la misma guarda que desactivar (CONFLICT si está abierta) y se llevan sus controles del llamador; el sector es CONFLICT si una mesa viva lo usa. Lo eliminado desaparece de listas, selectores, QR (`mesas:porQr` devuelve null, `solicitar` NOT_FOUND) y llamador, no se puede editar ni eliminar de nuevo (NOT_FOUND), deja libre su número o nombre, y el historial de sesiones y llamados se conserva;
   - listado para quien tiene `tables.open`;

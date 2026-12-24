@@ -56,7 +56,8 @@ export function MarcoStaff({
             </div>
           )}
         </aside>
-        <main className={`relative isolate flex min-w-0 flex-1 flex-col gap-6 overflow-hidden p-4 max-md:[overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-10 ${titulosDePagina}`}>
+        {/* `clip` y no `hidden`: con `hidden` nada de adentro puede quedar `sticky`. */}
+        <main className={`relative isolate flex min-w-0 flex-1 flex-col gap-6 overflow-x-clip p-4 max-md:[overflow-wrap:anywhere] pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-10 ${titulosDePagina}`}>
           {children}
         </main>
         {textosMas && <BarraInferior items={nav} etiqueta={titulo} textos={textosMas} salir={salir} />}

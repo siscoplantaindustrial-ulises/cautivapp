@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { categoriasVentaRapida, textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { EncabezadoPanel, pantallaPanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { formatearHora } from "@/lib/listos/hora";
@@ -72,12 +73,9 @@ export function PantallaVentaRapida({
   const cartaVisible = carta ? soloCategorias(carta, categoriasVentaRapida) : [];
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-        <h1 className="cartel text-4xl">{t.titulo}</h1>
-        <PestanasVentaRapida activa="vender" t={t} />
-        {cierre === null && turno && <span className="text-text-muted">{rellenar(t.desde, { hora: formatearHora(turno.abiertoEn, zonaHoraria) })}</span>}
-      </div>
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={t.titulo} nota={cierre === null && turno ? rellenar(t.desde, { hora: formatearHora(turno.abiertoEn, zonaHoraria) }) : undefined} />
+      <PestanasVentaRapida activa="vender" t={t} />
       <Avisos error={accion.error} hecho={null} />
       {vista === "cerrando" ? (
         <p role="status" className="text-text-muted">
@@ -104,7 +102,8 @@ export function PantallaVentaRapida({
         />
       ) : (
         <>
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          {/* El padding deja "Cerrar" por encima del resumen fijo. */}
+          <div className="grid items-start gap-6 pb-16 xl:grid-cols-[minmax(0,1fr)_22rem] xl:pb-0">
             <GrillaCarta
               carta={cartaVisible}
               atajos={atajos.filter((a) => a.activo)}
@@ -155,12 +154,12 @@ export function PantallaVentaRapida({
 /** Celular y tablet: el ticket queda abajo de la grilla; este resumen fijo mantiene el total a la vista. */
 function ResumenFijo({ total, items }: { total: number; items: number }) {
   return (
-    <div className="papel fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-3 rounded-xl px-4 py-2 md:bottom-3 md:left-[16rem] xl:hidden">
+    <div className="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-3 rounded-xl border border-rule bg-bg px-4 py-2 shadow-lg print:hidden md:bottom-3 md:left-[16rem] xl:hidden">
       <div className="flex flex-col leading-tight">
         <span className="cartel text-2xl tabular-nums">{formatearPesos(total)}</span>
         <span className="text-sm text-text-muted tabular-nums">{textoItems(items, t.items)}</span>
       </div>
-      <a href="#ticket-vivo" className="inline-flex min-h-11 items-center rounded-xl border border-rule bg-surface px-4 font-semibold">
+      <a href="#ticket-vivo" className="inline-flex min-h-11 items-center rounded-xl border border-rule px-4 font-semibold">
         {t.ticket.verTicket}
       </a>
     </div>

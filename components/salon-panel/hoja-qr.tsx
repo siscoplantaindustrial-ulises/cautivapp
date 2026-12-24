@@ -23,13 +23,9 @@ export function HojaQr({ mesas }: { mesas: MesaQr[] }) {
   const t = textosSalon.qr;
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col items-start gap-3 print:hidden">
-        <h2 className="cartel text-2xl">{t.titulo}</h2>
-        <p className="max-w-prose text-text-muted">{t.intro}</p>
-        <button type="button" className={botonPrincipal} disabled={!base || mesas.length === 0} onClick={() => window.print()}>
-          {t.imprimir}
-        </button>
-      </div>
+      <button type="button" className={`${botonPrincipal} self-start print:hidden`} disabled={!base || mesas.length === 0} onClick={() => window.print()}>
+        {t.imprimir}
+      </button>
       {mesas.length === 0 ? (
         <p className="text-text-muted print:hidden">{t.sinMesas}</p>
       ) : (
@@ -37,7 +33,7 @@ export function HojaQr({ mesas }: { mesas: MesaQr[] }) {
           {mesas.map((m) => {
             const qr = base ? datosQr(urlDeMesa(base, m.qrId)) : null;
             return (
-              <li key={m._id} className="filete flex break-inside-avoid flex-col items-center gap-2 p-4 text-center">
+              <li key={m._id} className="flex break-inside-avoid flex-col items-center gap-2 rounded-xl border border-rule p-4 text-center print:border-black">
                 <span className="cartel text-5xl leading-none">
                   {textosSalon.mesas.mesa} {m.numero}
                 </span>

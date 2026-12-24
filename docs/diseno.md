@@ -97,7 +97,20 @@ El celular manda; en la computadora se aprovecha el ancho con las clases `lg:`, 
 - Comensal: la barra inferior pasa a ser un menú arriba (`Navegacion variante="superior"`). El contenido usa un ancho de lectura; la pantalla que necesita más lo pide con `data-ancho` en su contenedor.
 - Mozo, Mis mesas: tablero con filtros (Todas, Para atender, Ocupadas, Libres) a la izquierda. A la derecha, una columna fija con el detalle de la mesa elegida, los listos para entregar y los pedidos de ingreso. Escape cierra el detalle. Las mesas libres van sin relleno, con borde punteado (`mesa-libre`).
 - Mozo, Mesa: productos en grilla con categorías a la izquierda; opciones del plato, comanda y botón de envío siempre a la vista a la derecha.
-- Panel: listas en grillas y los botones de cada fila más compactos (`accionesDeFila` en `components/acceso/estilos.ts`).
+- Panel, Carta: lista plana sobre el negro, sin tarjetas amarillas. Cada plato muestra foto, nombre, precio y disponibilidad; editar, variantes, ocultar y borrar van en un panel lateral, y las flechas de orden solo aparecen con «Cambiar orden».
+- Panel: todas las pantallas siguen el patrón de Carta (ver «Pantallas del panel»).
+
+## Pantallas del panel
+
+Piezas en `components/panel/` (`piezas.tsx`, `dialogo.tsx`, `menu.tsx`). La referencia es `/panel/carta`.
+
+- Lista plana sobre el negro, con filetes (`filaPanel`): sin tarjetas amarillas (`papel`, `tarjeta`, `kraft`, `bg-surface` en contenedores).
+- `EncabezadoPanel` con el título y, a la derecha, el buscador y una sola acción principal dorada.
+- La fila muestra solo lo que se mira para trabajar: nombre, dato clave y estado (`Estado`). El resto va al abrirla.
+- Crear y editar: `PanelLateral`. Confirmar: `Ventana`. Acciones poco usadas: `Menu` («Opciones ⋯»).
+- La acción del momento (aprobar, marcar listo, cobrar) queda a la vista en la fila: no se esconde lo que se usa todo el tiempo.
+- Un solo color fuerte por fila. Secciones con `EncabezadoSeccion`; secciones con rutas, `PestanasRuta`; vistas, `PestanasVista`.
+- Sin textos que expliquen lo que ya se ve.
 
 ## Pantallas
 

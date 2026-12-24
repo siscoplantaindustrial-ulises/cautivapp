@@ -13,7 +13,7 @@ Que cada sector de producción vea su cola de trabajo y marque lo que prepara, s
 - Indicador de pedidos listos pendientes de entrega para mozos y mostrador.
 
 ## 3. Fuera de alcance
-Comandera impresa. Tiempos estimados por plato.
+Tiempos estimados por plato. (La comandera impresa se agregó después: §16.)
 
 ## 4. Requisitos funcionales
 - RF1. Cada sector ve solo sus ítems.
@@ -83,3 +83,12 @@ Sectores reales (por defecto: cocina y barra). Tiempo de demora.
 - **Verificación manual pendiente**: no se probó en navegador, el sonido, la disposición en tablet ni el criterio de aceptación de §10 (dos pantallas, cocina y barra, con un pedido mixto). Las pantallas no tienen tests de componentes; sí tienen tests las reglas del backend y las funciones puras de `lib/cocina/` y `lib/listos/`.
 - **Una tarjeta por mesa**: `/cocina` junta en una sola tarjeta todas las comandas de la misma sesión de mesa (`cocina:cola` devuelve `sessionId`; `agruparPorMesa` en `lib/cocina/cola.ts`). Las comandas van en lista, de la más antigua a la más nueva, cada una con su hora, estado, ítems y botones "Empezar todo" y "Todo listo", que siguen actuando sobre esa comanda. La tarjeta ocupa el lugar de su comanda más antigua. Take away y vianda siguen con una tarjeta por pedido.
 - **Blindaje QA (S4, S7)**: la tarjeta de cocina muestra "Mesa N" (`cocina:cola` devuelve `mesa`, el número de la mesa de la sesión; take away y vianda siguen mostrando el nombre del cliente). La cola no incluye pedidos de mesas cerradas (al cerrar se anulan los ítems sin preparar con motivo "mesa cerrada"). Un ítem sin sector o cuyos sectores ya no existen va al sector por defecto (`barra`) y, si tampoco existe, se ve en "Todos". `prepararPedido` a `listo` pasa también sus ítems pendientes o en preparación a `listo`; `atenderPedido` a `entregado` pasa sus ítems `listo` a `entregado`. `listosParaEntregar` no ofrece ítems ya entregados ni pedidos de mesas cerradas. En pantalla, "Todo listo" pide confirmación (en "Todos" avisa que alcanza a todos los sectores), "Listo" de un ítem sigue siendo un toque, un `INVALID_TRANSITION` de otro dispositivo que ya movió el ítem se ignora, un fallo de la consulta de la cola muestra un error local con "Reintentar" y los textos largos se parten.
+
+## 16. Comandera impresa
+
+- Las comandas del mozo (y los ítems agregados) se imprimen en una impresora de red mediante un programa en una PC del local (`hardware/puente-impresora/README.md`).
+- Se configura en Panel → Salón → Impresora de cocina (`settings.manage`); por defecto, todos los sectores menos barra. Un plato sin sector cuenta como barra.
+- Anular un ítem ya enviado a la impresora y no entregado imprime un ticket ANULADO.
+- `/cocina` avisa si la impresora no está imprimiendo y permite reimprimir (`orders.prepare`).
+- El programa se enciende y apaga con accesos directos en la PC y se cierra solo a las 04:00. Apagado, lo encolado espera.
+- Sin impresora activa no se encola nada. Take away y viandas no se imprimen.

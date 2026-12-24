@@ -113,13 +113,14 @@ export interface TextosPermisos {
 
 export interface TextosUsuarios {
   titulo: string;
-  intro: string;
   cargando: string;
   vacio: string;
   estados: Record<"invitada" | "activa" | "desactivada", string>;
   sinNombre: string;
+  nuevo: string;
+  /** Accessible name of the panel's ✕. */
+  cerrar: string;
   invitar: {
-    titulo: string;
     email: string;
     rol: string;
     permisosExtra: string;
@@ -127,20 +128,17 @@ export interface TextosUsuarios {
     hecho: string;
   };
   acciones: {
-    cambiarRol: string;
     desactivar: string;
     reactivar: string;
     revocar: string;
-    permisos: string;
-    sectores: string;
     guardar: string;
     cancelar: string;
   };
   confirmarDesactivar: { pregunta: string; aviso: string; si: string };
   confirmarRevocar: { pregunta: string; si: string };
-  hecho: { rol: string; desactivada: string; reactivada: string; revocada: string; permisos: string; sectores: string };
+  hecho: { guardado: string; desactivada: string; reactivada: string; revocada: string };
   /** cocina-y-barra S14: sectors a member prepares; none marked = every sector. */
-  sectores: { titulo: string; ayuda: string; todos: string; cargando: string };
+  sectores: { titulo: string; ayuda: string; cargando: string };
 }
 
 /** cocina-y-barra: the kitchen/bar queue (`/cocina`). `{minutos}` is replaced. */
@@ -201,20 +199,18 @@ export interface TextosLlamados {
 
 export interface TextosRoles {
   titulo: string;
-  intro: string;
   cargando: string;
   sistema: string;
   sistemaAviso: string;
   cantidadPermisos: string;
   crear: { titulo: string; clave: string; ayudaClave: string; nombre: string; permisos: string; accion: string; hecho: string };
-  acciones: { editar: string; guardar: string; cancelar: string };
+  acciones: { guardar: string; cancelar: string; cerrar: string };
   hecho: { actualizado: string };
 }
 
 /** Panel > Auditoría (RF2). One label per catalog action and entity: a new one without label does not compile. */
 export interface TextosAuditoria {
   titulo: string;
-  intro: string;
   cargando: string;
   vacio: string;
   error: string;
@@ -228,13 +224,14 @@ export interface TextosAuditoria {
     usuario: string;
     accion: string;
     entidad: string;
-    todos: string;
-    todas: string;
+    todosUsuarios: string;
+    todasAcciones: string;
+    todasEntidades: string;
     limpiar: string;
     rangoInvalido: string;
   };
-  columnas: { fecha: string; usuario: string; accion: string; entidad: string; motivo: string; autorizadoPor: string };
-  detalle: { ver: string; ocultar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };
+  campos: { fecha: string; usuario: string; entidad: string; motivo: string; autorizadoPor: string };
+  detalle: { cerrar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };
   masResultados: string;
   cargandoMas: string;
   fin: string;
@@ -247,31 +244,39 @@ export interface TextosAuditoria {
 /** Panel > Carta (carta-admin). Los textos con {llaves} se rellenan con rellenar(). */
 export interface TextosCarta {
   titulo: string;
-  intro: string;
   cargando: string;
   soloLectura: string;
   buscar: { etiqueta: string; placeholder: string; sinResultados: string };
   /** Aviso S14: alguien más editó lo mismo y quedó la versión de quien guardó. */
   sobrescribio: string;
-  comunes: { guardar: string; cancelar: string; editar: string; eliminar: string; subir: string; bajar: string; cerrar: string };
+  comunes: { guardar: string; cancelar: string; eliminar: string; cerrar: string };
   categorias: {
     titulo: string;
     vacia: string;
     nombre: string;
     crear: string;
     renombrar: string;
+    nueva: string;
+    menu: string;
+    opciones: string;
+    subir: string;
+    bajar: string;
     activar: string;
     desactivar: string;
+    eliminar: string;
     inactiva: string;
-    verProductos: string;
-    subirA: string;
-    bajarA: string;
     confirmarEliminar: string;
     noVacia: string;
     hecho: { creada: string; renombrada: string; activada: string; desactivada: string; eliminada: string };
   };
   productos: {
-    titulo: string;
+    resultados: string;
+    cantidad: { uno: string; otros: string };
+    ordenar: string;
+    finOrden: string;
+    abrir: string;
+    cambiarEstado: string;
+    datos: string;
     vacio: string;
     nuevo: string;
     inactivo: string;
@@ -279,9 +284,9 @@ export interface TextosCarta {
     sinDescripcion: string;
     activar: string;
     desactivar: string;
+    eliminar: string;
     subirA: string;
     bajarA: string;
-    editarA: string;
     form: {
       tituloNuevo: string;
       tituloEditar: string;
@@ -293,7 +298,6 @@ export interface TextosCarta {
       categoria: string;
       etiquetas: string;
       sectores: string;
-      activo: string;
       crear: string;
     };
     etiquetas: Record<Etiqueta, string>;
@@ -301,7 +305,6 @@ export interface TextosCarta {
     hecho: { creado: string; guardado: string; activado: string; desactivado: string; eliminado: string };
   };
   disponibilidad: {
-    titulo: string;
     disponible: string;
     agotadoHoy: string;
     hastaNuevoAviso: string;
@@ -312,10 +315,15 @@ export interface TextosCarta {
   };
   variantes: {
     titulo: string;
-    abrir: string;
     cargando: string;
     vacio: string;
     nuevoGrupo: string;
+    editar: string;
+    listo: string;
+    editarGrupo: string;
+    resumen: { obligatorio: string; opcional: string; rango: string };
+    sinCargo: string;
+    inactiva: string;
     grupo: { nombre: string; obligatorio: string; minimo: string; maximo: string; crear: string; confirmarEliminar: string };
     opcion: { nombre: string; precioAdicional: string; activa: string; agregar: string; adicionalInvalido: string; sinOpciones: string };
     numeroInvalido: string;
@@ -402,10 +410,14 @@ export interface TextosCuenta {
 /** Panel > QR de la carta (carta-publica, S5). */
 export interface TextosQr {
   titulo: string;
-  intro: string;
   instruccion: string;
   llamado: string;
   imprimir: string;
+  descargar: string;
+  noDescargado: string;
+  copiar: string;
+  copiado: string;
+  noCopiado: string;
   urlEtiqueta: string;
   cargando: string;
   qrAlt: string;
@@ -603,7 +615,7 @@ export interface TextosReservasMesa {
   };
 }
 
-/** `/panel/promos` (promos S1 S9 S11 RF2): lista por estado, formulario, vista previa, avisos y la etiqueta que ve el personal en la cuenta. */
+/** `/panel/promos` (promos S1 S9 S11 RF2): lista plana, panel lateral, vista previa, avisos y la etiqueta que ve el personal en la cuenta. */
 export interface TextosPromosPanel {
   titulo: string;
   intro: string;
@@ -611,10 +623,16 @@ export interface TextosPromosPanel {
   sinAcceso: string;
   vacio: string;
   nueva: string;
-  /** Títulos de cada grupo de la lista. */
+  /** Nombre accesible de la fila, que abre la promo; `{nombre}`. */
+  abrir: string;
+  /** Las vencidas quedan plegadas al final de la lista. */
+  vencidas: string;
+  /** En la fila, cuando corre los siete días. */
+  todosLosDias: string;
+  /** Estado de cada fila. */
   estados: Record<"borrador" | "activa" | "pausada" | "vencida", string>;
   tipos: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
-  /** Nombre del tipo en el selector del formulario; la lista de promos usa `tipos`, más corto. */
+  /** Nombre del tipo en el selector del formulario. */
   tiposSelector: Record<"porcentaje" | "monto" | "dosPorUno" | "libre", string>;
   /** Promo libre (promo-libre): `{monto}` es lo que paga cada persona. */
   libre: { porPersona: string };
@@ -629,7 +647,7 @@ export interface TextosPromosPanel {
   usosSinTope: string;
   /** `{n}` productos o categorías incluidos. */
   cubre: { cuenta: string; productos: string; categorias: string };
-  acciones: Record<"pausar" | "reanudar" | "vencer" | "editar" | "borrar", string> & {
+  acciones: Record<"pausar" | "reanudar" | "vencer" | "borrar", string> & {
     confirmarVencer: string;
     /** S14: se borra en cualquier estado. */
     confirmarBorrar: string;
@@ -641,6 +659,10 @@ export interface TextosPromosPanel {
   formulario: {
     tituloNueva: string;
     tituloEditar: string;
+    /** Nombre del ✕ del panel y botón después de un alta. */
+    cerrar: string;
+    /** Título plegado de los campos opcionales. */
+    masOpciones: string;
     nombre: string;
     nombreEjemplo: string;
     tipo: string;
@@ -702,7 +724,7 @@ export interface TextosReservasPanel {
   titulo: string;
   cargando: string;
   sinAcceso: string;
-  pestanas: { etiqueta: string; agenda: string; mes: string; nueva: string; configuracion: string };
+  pestanas: { etiqueta: string; agenda: string; mes: string; configuracion: string };
   /** Vista del mes: calendario con mesas por día, totales y exportación a CSV. */
   mes: {
     anterior: string;
@@ -742,9 +764,11 @@ export interface TextosReservasPanel {
     /** Mesas que ocupa una reserva; `otros` con `{n}`. */
     mesasReserva: { una: string; otras: string };
     observaciones: string;
-    telefono: string;
+    /** `{nombre}`: nombre accesible del menú de la fila. */
+    opciones: string;
     estados: Record<"pendiente" | "confirmada" | "rechazada" | "cancelada" | "finalizada" | "no_presentada", string>;
-    acciones: { llegada: string; noPresentada: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
+    /** `llegadaDe` y `confirmarCancelar` con `{nombre}`; `llamar` con `{telefono}`. */
+    acciones: { llegada: string; llegadaDe: string; noPresentada: string; llamar: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
     hecho: { llegada: string; noPresentada: string; cancelada: string };
   };
   nueva: {
@@ -763,6 +787,9 @@ export interface TextosReservasPanel {
     nombre: string;
     telefono: string;
     observaciones: string;
+    cancelar: string;
+    /** Nombre accesible del botón ✕ del panel. */
+    cerrar: string;
     guardar: string;
     guardada: string;
     alternativas: string;
@@ -772,9 +799,8 @@ export interface TextosReservasPanel {
   };
   config: {
     titulo: string;
-    intro: string;
     horario: { titulo: string; desde: string; hasta: string };
-    cupo: { titulo: string; mesas: string; mesasAyuda: string; personasPorMesa: string; personasPorMesaAyuda: string };
+    cupo: { titulo: string; mesas: string; personasPorMesa: string; personasPorMesaAyuda: string };
     ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
     guardar: string;
     guardada: string;
