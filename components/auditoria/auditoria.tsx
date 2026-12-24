@@ -6,7 +6,16 @@ import type { TextosAuditoria } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { AUDIT_ACCIONES, AUDIT_ENTIDADES, isAuditAccion } from "@/convex/_lib/auditCatalog";
-import { botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { botonSecundario, campo } from "@/components/acceso/estilos";
+import {
+  botonFila,
+  botonTexto,
+  EncabezadoPanel,
+  EncabezadoSeccion,
+  filaPanel,
+  PanelLateral,
+  pantallaPanel,
+} from "@/components/panel/piezas";
 import { formatearFecha, filasDetalle, type TextosDetalle } from "@/lib/auditoria/formato";
 import { rangoDeFechas } from "@/lib/auditoria/rango";
 
@@ -21,18 +30,15 @@ interface Props {
   zonaHoraria: string;
 }
 
-/** Panel > Auditoría: registro paginado con filtros por fecha, usuario, acción y entidad (RF2, S12). */
+/** Panel > Auditoría: registro paginado, agrupado por día, con filtros por fecha, usuario, acción y entidad (RF2, S12). */
 export function PantallaAuditoria(props: Props) {
   return (
-    <>
-      <header>
-        <h1 className="cartel text-4xl">{props.textos.titulo}</h1>
-        <p className="text-text-muted">{props.textos.intro}</p>
-      </header>
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={props.textos.titulo} />
       <Limite textos={props.textos}>
         {(reintentar) => <Registro key={reintentar} {...props} />}
       </Limite>
-    </>
+    </div>
   );
 }
 
@@ -48,7 +54,7 @@ class Limite extends Component<
   render() {
     if (!this.state.fallo) return this.props.children(this.state.intento);
     return (
-      <div role="alert" className={`${tarjeta} flex flex-col items-start gap-3`}>
+      <div role="alert" className="flex flex-col items-start gap-3">
         <p className="font-semibold text-danger">{this.props.textos.error}</p>
         <button
           type="button"
@@ -68,6 +74,10 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
   const [userId, setUserId] = useState("");
   const [accion, setAccion] = useState("");
   const [entidad, setEntidad] = useState("");
+  /** En el celular los filtros arrancan plegados. */
+  const [desplegados, setDesplegados] = useState(false);
+  // Los registros no cambian: la fila elegida se puede guardar entera.
+  const [abierta, setAbierta] = useState<Fila | null>(null);
 
   const rango = useMemo(() => rangoDeFechas(desde, hasta, zonaHoraria), [desde, hasta, zonaHoraria]);
   const { results, status, loadMore } = usePaginatedQuery(
@@ -100,7 +110,7 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
     [textos, estados, permisos],
   );
 
-  const hayFiltros = desde !== "" || hasta !== "" || userId !== "" || accion !== "" || entidad !== "";
+  const puestos = [desde, hasta, userId, accion, entidad].filter((v) => v !== "").length;
   function limpiar() {
     setDesde("");
     setHasta("");
@@ -109,65 +119,83 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
     setEntidad("");
   }
 
+  const quien = (fila: Fila) => (fila.userId === null ? textos.sistema : (fila.actorNombre ?? textos.sinNombre));
+  const queHizo = (fila: Fila) => (isAuditAccion(fila.accion) ? textos.acciones[fila.accion] : fila.accion);
+  const fechaInput = `${campo} min-w-0 flex-1 lg:w-36 lg:flex-none lg:text-sm`;
+  const lista = `${campo} lg:w-0 lg:min-w-28 lg:flex-1 lg:text-sm`;
+  const rotulo = "flex items-center gap-2 text-sm font-semibold text-text-muted";
+
   return (
     <>
-      <form className={`${tarjeta} flex flex-col gap-3`} aria-label={textos.filtros.titulo} onSubmit={(e) => e.preventDefault()}>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <label className={etiqueta}>
-            {textos.filtros.desde}
-            <input type="date" className={campo} value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
-          </label>
-          <label className={etiqueta}>
-            {textos.filtros.hasta}
-            <input type="date" className={campo} value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
-          </label>
-          <label className={etiqueta}>
-            {textos.filtros.usuario}
-            <select className={campo} value={userId} onChange={(e) => setUserId(e.target.value)}>
-              <option value="">{textos.filtros.todos}</option>
-              {usuarios.map(({ userId: id, nombre }) => (
-                <option key={id} value={id}>
-                  {nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={etiqueta}>
-            {textos.filtros.accion}
-            <select className={campo} value={accion} onChange={(e) => setAccion(e.target.value)}>
-              <option value="">{textos.filtros.todas}</option>
-              {AUDIT_ACCIONES.map((a) => (
-                <option key={a} value={a}>
-                  {textos.acciones[a]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={etiqueta}>
-            {textos.filtros.entidad}
-            <select className={campo} value={entidad} onChange={(e) => setEntidad(e.target.value)}>
-              <option value="">{textos.filtros.todas}</option>
-              {AUDIT_ENTIDADES.map((x) => (
-                <option key={x} value={x}>
-                  {textos.entidades[x]}
-                </option>
-              ))}
-            </select>
-          </label>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            className={botonSecundario}
+            aria-expanded={desplegados}
+            aria-controls="auditoria-filtros"
+            onClick={() => setDesplegados((v) => !v)}
+          >
+            {textos.filtros.titulo}
+            {puestos > 0 && ` (${puestos})`}
+          </button>
+          {puestos > 0 && (
+            <button type="button" className={botonTexto} onClick={limpiar}>
+              {textos.filtros.limpiar}
+            </button>
+          )}
         </div>
+        <form
+          id="auditoria-filtros"
+          className={`${desplegados ? "flex" : "hidden"} flex-col gap-2 lg:flex lg:flex-row lg:flex-wrap lg:items-center`}
+          aria-label={textos.filtros.titulo}
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <label className={rotulo}>
+            <span className="w-12 flex-none lg:w-auto">{textos.filtros.desde}</span>
+            <input type="date" className={fechaInput} value={desde} max={hasta || undefined} onChange={(e) => setDesde(e.target.value)} />
+          </label>
+          <label className={rotulo}>
+            <span className="w-12 flex-none lg:w-auto">{textos.filtros.hasta}</span>
+            <input type="date" className={fechaInput} value={hasta} min={desde || undefined} onChange={(e) => setHasta(e.target.value)} />
+          </label>
+          <select className={lista} aria-label={textos.filtros.usuario} value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">{textos.filtros.todosUsuarios}</option>
+            {usuarios.map(({ userId: id, nombre }) => (
+              <option key={id} value={id}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+          <select className={lista} aria-label={textos.filtros.accion} value={accion} onChange={(e) => setAccion(e.target.value)}>
+            <option value="">{textos.filtros.todasAcciones}</option>
+            {AUDIT_ACCIONES.map((a) => (
+              <option key={a} value={a}>
+                {textos.acciones[a]}
+              </option>
+            ))}
+          </select>
+          <select className={lista} aria-label={textos.filtros.entidad} value={entidad} onChange={(e) => setEntidad(e.target.value)}>
+            <option value="">{textos.filtros.todasEntidades}</option>
+            {AUDIT_ENTIDADES.map((x) => (
+              <option key={x} value={x}>
+                {textos.entidades[x]}
+              </option>
+            ))}
+          </select>
+          {puestos > 0 && (
+            <button type="button" className={`${botonTexto} hidden lg:inline-flex`} onClick={limpiar}>
+              {textos.filtros.limpiar}
+            </button>
+          )}
+        </form>
+        {/* Fuera del formulario: con los filtros plegados el error se tiene que ver igual. */}
         {rango.invalido && (
           <p role="alert" className="font-semibold text-danger">
             {textos.filtros.rangoInvalido}
           </p>
         )}
-        {hayFiltros && (
-          <div>
-            <button type="button" className={botonSecundario} onClick={limpiar}>
-              {textos.filtros.limpiar}
-            </button>
-          </div>
-        )}
-      </form>
+      </div>
 
       {rango.invalido ? null : status === "LoadingFirstPage" ? (
         <p role="status" className="text-text-muted">
@@ -176,29 +204,23 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
       ) : results.length === 0 ? (
         <p className="text-text-muted">{textos.vacio}</p>
       ) : (
-        <>
-          <div className="overflow-x-auto border-t border-rule">
-            <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-rule text-text-muted">
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.fecha}</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.usuario}</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.accion}</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.entidad}</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.motivo}</th>
-                  <th scope="col" className="py-2 pr-3 font-semibold">{textos.columnas.autorizadoPor}</th>
-                  <th scope="col" className="py-2 font-semibold">
-                    <span className="sr-only">{textos.detalle.ver}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((fila) => (
-                  <FilaRegistro key={fila.id} fila={fila} textos={textos} detalle={detalle} zona={zonaHoraria} />
+        <div className="flex flex-col gap-6">
+          {porDia(results, zonaHoraria).map(({ clave, titulo, anio, filas }) => (
+            <section key={clave} aria-labelledby={`auditoria-${clave}`}>
+              <EncabezadoSeccion id={`auditoria-${clave}`} titulo={titulo} detalle={anio} />
+              <ul>
+                {filas.map((fila) => (
+                  <li key={fila.id} className={`${filaPanel} flex gap-3 ${fila.id === abierta?.id ? "bg-text/5" : ""}`}>
+                    <span className="cifras flex-none text-text-muted">{formatearFecha(fila.fecha, zonaHoraria).slice(11, 16)}</span>
+                    <button type="button" className={`${botonFila} flex-1 [overflow-wrap:anywhere]`} onClick={() => setAbierta(fila)}>
+                      <span className="font-semibold">{quien(fila)}</span>
+                      <span className="text-text-muted"> · {queHizo(fila)}</span>
+                    </button>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </section>
+          ))}
           {status === "CanLoadMore" && (
             <div>
               <button type="button" className={botonSecundario} onClick={() => loadMore(TAMANO_PAGINA)}>
@@ -212,60 +234,56 @@ function Registro({ textos, estados, permisos, zonaHoraria }: Props) {
             </p>
           )}
           {status === "Exhausted" && <p className="text-sm text-text-muted">{textos.fin}</p>}
-        </>
+        </div>
+      )}
+
+      {abierta && (
+        <PanelLateral titulo={queHizo(abierta)} cerrar={textos.detalle.cerrar} alCerrar={() => setAbierta(null)}>
+          <div className="flex flex-col gap-5 p-5">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
+              <Dato nombre={textos.campos.fecha}>{formatearFecha(abierta.fecha, zonaHoraria)}</Dato>
+              <Dato nombre={textos.campos.usuario}>{quien(abierta)}</Dato>
+              <Dato nombre={textos.campos.entidad}>
+                {(textos.entidades as Record<string, string>)[abierta.entidad] ?? abierta.entidad}
+              </Dato>
+              {abierta.motivo !== null && <Dato nombre={textos.campos.motivo}>{abierta.motivo}</Dato>}
+              {abierta.autorizadoPorNombre !== null && (
+                <Dato nombre={textos.campos.autorizadoPor}>{abierta.autorizadoPorNombre}</Dato>
+              )}
+            </dl>
+            <Valores titulo={textos.detalle.antes} valor={abierta.antes} textos={textos} detalle={detalle} />
+            <Valores titulo={textos.detalle.despues} valor={abierta.despues} textos={textos} detalle={detalle} />
+          </div>
+        </PanelLateral>
       )}
     </>
   );
 }
 
-function FilaRegistro({
-  fila,
-  textos,
-  detalle,
-  zona,
-}: {
-  fila: Fila;
-  textos: TextosAuditoria;
-  detalle: TextosDetalle;
-  zona: string;
-}) {
-  const [abierta, setAbierta] = useState(false);
-  const idDetalle = `auditoria-${fila.id}`;
-  const accion = isAuditAccion(fila.accion) ? textos.acciones[fila.accion] : fila.accion;
-  const entidad = (textos.entidades as Record<string, string>)[fila.entidad] ?? fila.entidad;
-  const celda = "py-2 pr-3 align-top";
+/** Agrupa las filas (ya vienen de la más nueva a la más vieja) por día del reloj del bar. */
+function porDia(filas: Fila[], zona: string) {
+  const formato = new Intl.DateTimeFormat("es-AR", { timeZone: zona, weekday: "long", day: "numeric", month: "long" });
+  const dias: { clave: string; titulo: string; anio: string; filas: Fila[] }[] = [];
+  for (const fila of filas) {
+    const fecha = formatearFecha(fila.fecha, zona).slice(0, 10);
+    const clave = fecha.replaceAll("/", "-");
+    const ultimo = dias.at(-1);
+    if (ultimo?.clave === clave) {
+      ultimo.filas.push(fila);
+      continue;
+    }
+    const texto = formato.format(fila.fecha).replace(",", "");
+    dias.push({ clave, titulo: texto.charAt(0).toUpperCase() + texto.slice(1), anio: fecha.slice(6), filas: [fila] });
+  }
+  return dias;
+}
+
+function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
   return (
-    <Fragment>
-      <tr className="border-b border-rule">
-        <td className={`${celda} whitespace-nowrap tabular-nums`}>{formatearFecha(fila.fecha, zona)}</td>
-        <td className={celda}>{fila.userId === null ? textos.sistema : (fila.actorNombre ?? textos.sinNombre)}</td>
-        <td className={celda}>{accion}</td>
-        <td className={celda}>{entidad}</td>
-        <td className={celda}>{fila.motivo ?? textos.detalle.sinValor}</td>
-        <td className={celda}>{fila.autorizadoPorNombre ?? textos.detalle.sinValor}</td>
-        <td className="py-1 align-top">
-          <button
-            type="button"
-            className={`${botonSecundario} whitespace-nowrap`}
-            aria-expanded={abierta}
-            aria-controls={idDetalle}
-            onClick={() => setAbierta((v) => !v)}
-          >
-            {abierta ? textos.detalle.ocultar : textos.detalle.ver}
-          </button>
-        </td>
-      </tr>
-      {abierta && (
-        <tr id={idDetalle} className="border-b border-rule">
-          <td colSpan={7} className="py-3">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Valores titulo={textos.detalle.antes} valor={fila.antes} textos={textos} detalle={detalle} />
-              <Valores titulo={textos.detalle.despues} valor={fila.despues} textos={textos} detalle={detalle} />
-            </div>
-          </td>
-        </tr>
-      )}
-    </Fragment>
+    <>
+      <dt className="text-text-muted">{nombre}</dt>
+      <dd>{children}</dd>
+    </>
   );
 }
 
@@ -282,12 +300,12 @@ function Valores({
 }) {
   const filas = filasDetalle(valor, detalle);
   return (
-    <section className={tarjeta}>
+    <section className="border-t border-rule pt-4">
       <h3 className="mb-2 font-bold">{titulo}</h3>
       {filas.length === 0 ? (
         <p className="text-text-muted">{textos.detalle.sinDatos}</p>
       ) : (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
           {filas.map((f, i) => (
             <Fragment key={`${f.clave}-${i}`}>
               {f.clave !== "" && <dt className="text-text-muted">{f.clave}</dt>}
