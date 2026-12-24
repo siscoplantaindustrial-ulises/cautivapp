@@ -44,7 +44,7 @@ export function GrillaCarta({
       {deAtajos.length > 0 && (
         <div className="flex flex-col gap-2">
           <h2 className="rotulo">{t.atajos.grupo}</h2>
-          <ul aria-label={t.atajos.grupo} className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
+          <ul aria-label={t.atajos.grupo} className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
             {deAtajos.map((p) => (
               <Tarjeta key={p._id} p={p} cantidad={cantidades[p._id] ?? 0} onAgregar={onAgregar} t={t} />
             ))}
@@ -54,7 +54,7 @@ export function GrillaCarta({
       {visibles.length === 0 ? (
         deAtajos.length === 0 && <p className="text-text-muted">{t.grilla.sinProductos}</p>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3">
           {visibles.map((p) => (
             <Tarjeta key={p._id} p={p} cantidad={cantidades[p._id] ?? 0} onAgregar={onAgregar} t={t} />
           ))}
@@ -113,7 +113,7 @@ function Tarjeta({
           </>
         )}
         {!p.disponible && (
-          <span className="text-sm font-semibold text-danger">
+          <span className={`text-sm font-semibold text-danger ${vertical ? "px-3 pb-3" : ""}`}>
             {t.grilla.agotado}
             <span className="sr-only">. {t.grilla.agotadoAviso}</span>
           </span>

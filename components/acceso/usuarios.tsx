@@ -153,8 +153,8 @@ function PermisosExtra({
         {textos.invitar.permisosExtra}
         {valor.length > 0 && ` · ${valor.length}`}
       </summary>
-      {/* El panel es angosto: una sola columna, y el título ya lo dice el `summary`. */}
-      <div className="[&_fieldset>div]:grid-cols-1 [&_legend]:sr-only">
+      {/* El título ya lo dice el `summary`. */}
+      <div className="[&>fieldset>legend]:sr-only">
         <SelectorPermisos
           legend={textos.invitar.permisosExtra}
           valor={valor}

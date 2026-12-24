@@ -46,7 +46,7 @@ export function EncabezadoSeccion({ id, titulo, detalle, children }: { id?: stri
   );
 }
 
-const barraPestanas = "flex gap-6 overflow-x-auto border-b border-rule [scrollbar-width:none] print:hidden";
+const barraPestanas = "flex gap-x-6 overflow-x-auto border-b border-rule [scrollbar-width:none] print:hidden";
 const clasePestana = (activa: boolean) =>
   `-mb-px inline-flex min-h-11 flex-none items-center gap-2 border-b-2 text-sm font-semibold whitespace-nowrap transition-colors ${
     activa ? "border-primary text-primary" : "border-transparent text-text-muted hover:text-text"
@@ -96,7 +96,7 @@ const PUNTOS = { bien: "bg-success", mal: "bg-danger", atento: "bg-accent", apag
 /** Estado de una fila: un punto de color y el texto, sin píldora. */
 export function Estado({ tono, children }: { tono: keyof typeof PUNTOS; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-2 text-sm font-semibold ${tono === "mal" ? "text-danger" : "text-text-muted"}`}>
+    <span className={`inline-flex items-center gap-2 text-sm font-semibold [overflow-wrap:normal] ${tono === "mal" ? "text-danger" : "text-text-muted"}`}>
       <span aria-hidden="true" className={`size-2 flex-none rounded-full ${PUNTOS[tono]}`} />
       {children}
     </span>
@@ -141,7 +141,7 @@ export function PiePanel({ avisos, children }: { avisos?: ReactNode; children: R
   return (
     <div className="sticky bottom-0 z-20 mt-auto flex flex-col gap-2 border-t border-rule bg-bg px-5 py-3">
       {avisos}
-      <div className="flex flex-wrap justify-between gap-2">{children}</div>
+      <div className="flex flex-wrap justify-between gap-2 max-sm:[&>button]:px-4">{children}</div>
     </div>
   );
 }

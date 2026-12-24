@@ -142,18 +142,13 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
         >
           {sonidoActivo ? "Silenciar aviso" : "Activar aviso sonoro"}
         </button>
-        {puedeConfigurar && (
-          <Link href="/panel/pedidos/configuracion" className={botonTexto}>
-            Configurar take away
-          </Link>
-        )}
       </EncabezadoPanel>
       {acceso && !puedeGestionar && (
         <p role="note" className="text-text-muted">
           {AVISO_SOLO_LECTURA}
         </p>
       )}
-      <PausaTakeAway puedeGestionar={puedeGestionar} mensajes={mensajes} />
+      <PausaTakeAway puedeGestionar={puedeGestionar} puedeConfigurar={puedeConfigurar} mensajes={mensajes} />
       <Avisos error={falloSinFila} hecho={hecho} />
       <p aria-live="polite" role="status" className="sr-only">
         {anuncio}
@@ -225,14 +220,14 @@ export function PantallaPedidos({ zonaHoraria, mensajes }: { zonaHoraria: string
   );
 }
 
-function PausaTakeAway({ puedeGestionar, mensajes }: { puedeGestionar: boolean; mensajes: MensajesApi }) {
+function PausaTakeAway({ puedeGestionar, puedeConfigurar, mensajes }: { puedeGestionar: boolean; puedeConfigurar: boolean; mensajes: MensajesApi }) {
   const config = useQuery(api.takeaway.configuracion, {});
   const cambiar = useMutation(api.takeaway.cambiarPausa);
   const accion = useAccion(mensajes);
   if (config === undefined) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-      <p role="status">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <p role="status" className="mr-auto">
         <Estado tono={config.pausado ? "mal" : "bien"}>
           {config.pausado ? "Take away pausado: no se reciben pedidos." : "Take away activo."}
         </Estado>
@@ -242,10 +237,16 @@ function PausaTakeAway({ puedeGestionar, mensajes }: { puedeGestionar: boolean; 
           type="button"
           className={config.pausado ? botonSecundario : botonTextoPeligro}
           disabled={accion.pendiente}
+          aria-label={config.pausado ? "Reanudar take away" : "Pausar take away"}
           onClick={() => accion.correr(() => cambiar({ pausado: !config.pausado }), "")}
         >
-          {config.pausado ? "Reanudar take away" : "Pausar take away"}
+          {config.pausado ? "Reanudar" : "Pausar"}
         </button>
+      )}
+      {puedeConfigurar && (
+        <Link href="/panel/pedidos/configuracion" aria-label="Configurar take away" className={botonTexto}>
+          Configurar
+        </Link>
       )}
       <Avisos error={accion.error} hecho={null} />
     </div>
@@ -304,9 +305,9 @@ function FilaPedido({
 
   return (
     <li
-      className={`${filaPanel} grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 @3xl:grid-cols-[11rem_minmax(0,1fr)_8rem_20rem]`}
+      className={`${filaPanel} grid items-start gap-x-4 gap-y-2 @3xl:grid-cols-[11rem_minmax(0,1fr)_8rem_20rem]`}
     >
-      <div className="col-span-2 min-w-0 [overflow-wrap:anywhere] @3xl:col-span-1">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="cartel text-xl">{pedido.nombre}</p>
         <p className="font-semibold">
           <span className="sr-only">Retiro: </span>
@@ -321,7 +322,7 @@ function FilaPedido({
         {pedido.redSocial !== null && <p className="text-sm text-text-muted">Instagram / Facebook: {pedido.redSocial}</p>}
         {pedido.revision && <Estado tono="mal">No se retiró al cierre: revisalo.</Estado>}
       </div>
-      <ul className="col-span-2 flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere] @3xl:col-span-1">
+      <ul className="flex min-w-0 flex-col gap-1 [overflow-wrap:anywhere]">
         {pedido.items.map((item, i) => (
           <li key={i}>
             <p className="font-semibold">
@@ -332,7 +333,7 @@ function FilaPedido({
           </li>
         ))}
       </ul>
-      <div className="@3xl:text-right">
+      <div className="flex items-baseline justify-between gap-3 @3xl:block @3xl:text-right">
         {total !== null && <p className="cifras text-lg font-bold">{precioTexto(total)}</p>}
         <Estado tono={online ? "bien" : "atento"}>{online ? "Pagado online" : "A cobrar"}</Estado>
       </div>

@@ -111,11 +111,13 @@ function FilaReserva({ r, ahora, esHoy, t, mensajes }: { r: Reserva; ahora: numb
   const [cancelando, setCancelando] = useState(false);
   const id = r.id as Id<"reservations">;
   const acciones = accionesDe(r, ahora);
+  // En el celular el botón va debajo de los datos, para no apretar el nombre.
+  const conBoton = acciones.includes("llegada");
   const a = t.agenda.acciones;
   const estado = t.agenda.estados[r.estado as keyof typeof t.agenda.estados] ?? r.estado;
 
   return (
-    <li className={`${filaPanel} grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-x-3`}>
+    <li className={`${filaPanel} grid items-center gap-x-3 sm:grid-cols-[3.25rem_minmax(0,1fr)_auto] ${conBoton ? "grid-cols-[3.25rem_minmax(0,1fr)]" : "grid-cols-[3.25rem_minmax(0,1fr)_auto]"}`}>
       <p className="cifras self-start font-bold tabular-nums">{r.hora}</p>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-semibold">{r.nombre}</p>
@@ -131,8 +133,8 @@ function FilaReserva({ r, ahora, esHoy, t, mensajes }: { r: Reserva; ahora: numb
           </p>
         )}
       </div>
-      <div className="flex items-center gap-1">
-        {acciones.includes("llegada") && (
+      <div className={`flex items-center justify-between gap-1 sm:col-start-auto ${conBoton ? "col-start-2" : ""}`}>
+        {conBoton && (
           <button
             type="button"
             // Dorado solo la noche en curso: en otros días la lista es para consultar.

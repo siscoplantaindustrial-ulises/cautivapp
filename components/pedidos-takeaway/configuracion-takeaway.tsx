@@ -99,7 +99,7 @@ function Formulario({
                       <input
                         type="time"
                         aria-label={`Desde, ${DIAS[dia]}`}
-                        className={`${campo} cifras min-w-0 flex-1 px-2! sm:w-32 sm:flex-none`}
+                        className={`${campo} cifras min-w-0 flex-1 px-2! max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-32 sm:flex-none`}
                         value={franja.desde}
                         onChange={(e) => cambiar(indice, { desde: e.target.value })}
                       />
@@ -109,7 +109,7 @@ function Formulario({
                       <input
                         type="time"
                         aria-label={`Hasta, ${DIAS[dia]}`}
-                        className={`${campo} cifras min-w-0 flex-1 px-2! sm:w-32 sm:flex-none`}
+                        className={`${campo} cifras min-w-0 flex-1 px-2! max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-32 sm:flex-none`}
                         value={franja.hasta}
                         onChange={(e) => cambiar(indice, { hasta: e.target.value })}
                       />

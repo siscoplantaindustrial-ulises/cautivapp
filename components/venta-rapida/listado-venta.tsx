@@ -55,20 +55,20 @@ export function ListadoVenta({
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left max-sm:text-sm">
           <thead>
-            <tr className="border-b-2 border-rule text-sm text-text-muted">
-              <th scope="col" className="py-2 pr-3 font-semibold">{l.columnas.producto}</th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold">{l.columnas.cantidad}</th>
-              <th scope="col" className="px-2 py-2 text-right font-semibold">{l.columnas.precioUnitario}</th>
-              <th scope="col" className="py-2 pl-2 text-right font-semibold">{l.columnas.subtotal}</th>
+            <tr className="border-b-2 border-rule text-xs text-text-muted sm:text-sm">
+              <th scope="col" className="py-2 pr-1 font-semibold">{l.columnas.producto}</th>
+              <th scope="col" className="whitespace-nowrap px-1 py-2 text-right sm:px-2 font-semibold">{l.columnas.cantidad}</th>
+              <th scope="col" className="whitespace-nowrap px-1 py-2 text-right sm:px-2 font-semibold">{l.columnas.precioUnitario}</th>
+              <th scope="col" className="whitespace-nowrap py-2 pl-1 text-right sm:pl-2 font-semibold">{l.columnas.subtotal}</th>
             </tr>
           </thead>
           <tbody>
             {datos.lineas.map((x, i) => (
               <tr key={`${x.nombre}-${i}`} className="border-b border-rule">
-                <th scope="row" className="py-2 pr-3 font-semibold">{x.nombre}</th>
-                <td className="px-2 py-2 text-right tabular-nums">{x.cantidad}</td>
-                <td className="px-2 py-2 text-right tabular-nums">{formatearPesos(x.precioUnitario)}</td>
-                <td className="py-2 pl-2 text-right font-extrabold tabular-nums">{formatearPesos(x.subtotal)}</td>
+                <th scope="row" className="py-2 pr-1 font-semibold">{x.nombre}</th>
+                <td className="whitespace-nowrap px-1 py-2 text-right sm:px-2 tabular-nums">{x.cantidad}</td>
+                <td className="whitespace-nowrap px-1 py-2 text-right sm:px-2 tabular-nums">{formatearPesos(x.precioUnitario)}</td>
+                <td className="whitespace-nowrap py-2 pl-1 text-right sm:pl-2 font-extrabold tabular-nums">{formatearPesos(x.subtotal)}</td>
               </tr>
             ))}
           </tbody>
@@ -80,7 +80,7 @@ export function ListadoVenta({
           <span className="rotulo block">{l.totalVendido}</span>
           <b className="tabular-nums">{textoItems(datos.cantidadItems, t.items)}</b>
         </div>
-        <span className="cartel text-3xl tabular-nums">{formatearPesos(datos.total)}</span>
+        <span className="cartel whitespace-nowrap text-3xl tabular-nums">{formatearPesos(datos.total)}</span>
       </div>
     </article>
   );
