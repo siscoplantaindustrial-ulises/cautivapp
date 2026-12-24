@@ -3,8 +3,10 @@
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
-import { botonPeligro, botonPrincipal, botonSecundario, insignia } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { Menu } from "@/components/panel/menu";
+import { botonTexto, EncabezadoSeccion, Estado, Fichas, Ventana } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 
@@ -18,7 +20,7 @@ export function ImpresoraCocina({ mensajes }: { mensajes: MensajesApi }) {
   const [secreto, setSecreto] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<Id<"printDevices"> | null>(null);
 
-  if (datos === undefined) return <p className="text-text-muted print:hidden">Cargando impresora…</p>;
+  if (datos === undefined) return <p className="text-text-muted">Cargando impresora…</p>;
   const { sectores, dispositivos } = datos;
 
   async function registrar() {
@@ -31,72 +33,79 @@ export function ImpresoraCocina({ mensajes }: { mensajes: MensajesApi }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 border-t-2 border-accent/40 pt-6 print:hidden">
-      <div>
-        <h2 className="cartel text-2xl">Impresora de cocina</h2>
-        <p className="mt-1 max-w-prose text-sm text-text-muted">
-          Una PC del local imprime las comandas en una impresora de red. Un plato sin sector asignado en la carta cuenta como de barra.
-        </p>
-      </div>
-      <Avisos error={error} hecho={hecho} />
+    <section className="flex flex-col gap-3">
+      <EncabezadoSeccion titulo="Impresora de cocina">
+        {dispositivos.length === 0 && (
+          <button type="button" className={botonTexto} disabled={pendiente} onClick={() => void registrar()}>
+            Registrar impresora
+          </button>
+        )}
+      </EncabezadoSeccion>
+      <p className="text-sm text-text-muted">Un plato sin sector asignado en la carta cuenta como de barra.</p>
+      <Avisos error={confirmando ? null : error} hecho={hecho} />
       {secreto && (
-        <div className="papel flex flex-col items-start gap-2 p-4">
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-accent p-4">
           <p className="font-semibold">Copiá este secreto en el config.json de la PC. No se va a volver a mostrar.</p>
           <code className="block break-all text-sm">{secreto}</code>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={botonSecundario} onClick={() => void navigator.clipboard.writeText(secreto)}>Copiar secreto</button>
+            <button type="button" className={botonPrincipal} onClick={() => void navigator.clipboard.writeText(secreto)}>Copiar secreto</button>
             <button type="button" className={botonSecundario} onClick={() => setSecreto(null)}>Ya lo guardé</button>
           </div>
         </div>
       )}
-      {dispositivos.length === 0 && (
-        <button type="button" className={`${botonPrincipal} self-start`} disabled={pendiente} onClick={() => void registrar()}>
-          Registrar impresora
-        </button>
-      )}
       {dispositivos.map((d) => (
-        <article key={d._id} className="papel flex flex-col gap-3 p-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <strong className="flex-1">{d.nombre}</strong>
-            <span className={insignia}>{d.activo ? "Activa" : "Desactivada"}</span>
-            <span className="text-xs text-text-muted">
-              {d.ultimoUsoEn ? "Última conexión: " + new Date(d.ultimoUsoEn).toLocaleString("es-AR") : "Sin conexiones todavía"}
-            </span>
+        <article key={d._id} className="flex flex-col gap-3 border-b border-rule pb-4">
+          <div className="flex items-center gap-3">
+            <div className="mr-auto min-w-0">
+              <strong className="block [overflow-wrap:anywhere]">{d.nombre}</strong>
+              <span className="text-sm text-text-muted">
+                {d.ultimoUsoEn ? "Última conexión: " + new Date(d.ultimoUsoEn).toLocaleString("es-AR") : "Sin conexiones todavía"}
+              </span>
+            </div>
+            <Estado tono={d.activo ? "bien" : "apagado"}>{d.activo ? "Activa" : "Desactivada"}</Estado>
+            <Menu
+              etiqueta={`Opciones de ${d.nombre}`}
+              claseBoton={botonTexto}
+              deshabilitado={pendiente}
+              opciones={[
+                { texto: d.activo ? "Desactivar" : "Activar", alElegir: () => void correr(() => actualizar({ dispositivoId: d._id, activo: !d.activo }), "Guardado.") },
+                { texto: "Eliminar", peligro: true, alElegir: () => setConfirmando(d._id) },
+              ]}
+            >
+              ⋯
+            </Menu>
           </div>
-          <fieldset className="flex flex-wrap gap-4">
-            <legend className="font-semibold">Qué se imprime</legend>
-            {sectores.map((s) => (
-              <label key={s._id} className="flex min-h-11 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-5"
-                  checked={d.sectores.includes(s._id)}
-                  disabled={pendiente}
-                  onChange={(e) => {
-                    const elegidos = e.target.checked ? [...d.sectores, s._id] : d.sectores.filter((x) => x !== s._id);
-                    void correr(() => actualizar({ dispositivoId: d._id, sectores: elegidos }), "Sectores guardados.");
-                  }}
-                />
-                {s.nombre}
-              </label>
-            ))}
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={botonSecundario} disabled={pendiente} onClick={() => void correr(() => actualizar({ dispositivoId: d._id, activo: !d.activo }), "Guardado.")}>
-              {d.activo ? "Desactivar" : "Activar"}
-            </button>
-            {confirmando === d._id ? (
-              <>
-                <span className="w-full font-semibold">¿Eliminar? La PC deja de imprimir y hay que volver a registrarla.</span>
-                <button type="button" className={botonPeligro} disabled={pendiente} onClick={() => void correr(() => eliminar({ dispositivoId: d._id }), "Impresora eliminada.")}>Sí, eliminar</button>
-                <button type="button" className={botonSecundario} onClick={() => setConfirmando(null)}>Volver</button>
-              </>
-            ) : (
-              <button type="button" className={botonPeligro} onClick={() => setConfirmando(d._id)}>Eliminar</button>
-            )}
-          </div>
+          <Fichas
+            leyenda="Qué se imprime"
+            opciones={sectores.map((s) => ({ valor: s._id, texto: s.nombre }))}
+            elegidas={d.sectores}
+            onAlternar={(id) => {
+              if (pendiente) return;
+              const elegidos = d.sectores.includes(id) ? d.sectores.filter((x) => x !== id) : [...d.sectores, id];
+              void correr(() => actualizar({ dispositivoId: d._id, sectores: elegidos }), "Sectores guardados.");
+            }}
+          />
         </article>
       ))}
+      {confirmando && (
+        <Ventana titulo="Eliminar impresora" alCerrar={() => !pendiente && setConfirmando(null)}>
+          <p>¿Eliminar? La PC deja de imprimir y hay que volver a registrarla.</p>
+          <Avisos error={error} hecho={null} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={botonSecundario} disabled={pendiente} onClick={() => setConfirmando(null)}>Volver</button>
+            <button
+              type="button"
+              className={botonPeligro}
+              disabled={pendiente}
+              onClick={async () => {
+                if (await correr(() => eliminar({ dispositivoId: confirmando }), "Impresora eliminada.")) setConfirmando(null);
+              }}
+            >
+              Sí, eliminar
+            </button>
+          </div>
+        </Ventana>
+      )}
     </section>
   );
 }
