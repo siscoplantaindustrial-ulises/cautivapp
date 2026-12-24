@@ -21,7 +21,7 @@ export function ListadoVenta({
   zonaHoraria: string;
   t: Pick<Textos, "listado" | "items">;
   titulo: string;
-  /** Dentro del diálogo: sin tarjeta propia. */
+  /** Dentro del diálogo: el título ya lo pone la ventana. */
   compacto?: boolean;
 }) {
   const l = t.listado;
@@ -31,10 +31,10 @@ export function ListadoVenta({
       : rangoHorario(datos.abiertoEn, datos.cerradoEn, zonaHoraria, l.rango);
   const quien = [datos.abiertoPor && `${l.abrio}: ${datos.abiertoPor.nombre}`, datos.cerradoPor && `${l.cerro}: ${datos.cerradoPor.nombre}`].filter(Boolean);
   return (
-    <article data-imprimible aria-labelledby="listado-titulo" className={`${compacto ? "" : "papel p-5 sm:p-6"} flex min-w-0 flex-col gap-3`}>
-      <div>
+    <article data-imprimible aria-labelledby="listado-titulo" className="flex min-w-0 flex-col gap-3">
+      <div className={compacto ? "sr-only" : "border-b border-rule pb-2"}>
         <p className="rotulo">{l.rotulo}</p>
-        <h2 id="listado-titulo" tabIndex={-1} className="cartel text-3xl outline-none">
+        <h2 id="listado-titulo" tabIndex={-1} className="cartel text-2xl outline-none">
           {titulo}
         </h2>
       </div>
@@ -50,10 +50,10 @@ export function ListadoVenta({
         {quien.length > 0 && <div className="font-semibold text-text">{quien.join(" · ")}</div>}
       </dl>
       {datos.lineas.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-ornament p-5 text-center text-text-muted">{l.sinVentas}</p>
+        <p className="py-3 text-text-muted">{l.sinVentas}</p>
       ) : (
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
+        <table className="w-full border-collapse text-left max-sm:text-sm">
           <thead>
             <tr className="border-b-2 border-rule text-sm text-text-muted">
               <th scope="col" className="py-2 pr-3 font-semibold">{l.columnas.producto}</th>
@@ -75,12 +75,12 @@ export function ListadoVenta({
         </table>
       </div>
       )}
-      <div className="flex items-baseline justify-between gap-3 border-t-2 border-accent/40 pt-3">
+      <div className="flex items-baseline justify-between gap-3 border-t border-rule pt-3">
         <div>
           <span className="rotulo block">{l.totalVendido}</span>
           <b className="tabular-nums">{textoItems(datos.cantidadItems, t.items)}</b>
         </div>
-        <span className="cartel text-4xl tabular-nums">{formatearPesos(datos.total)}</span>
+        <span className="cartel text-3xl tabular-nums">{formatearPesos(datos.total)}</span>
       </div>
     </article>
   );

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
 import { botonPrincipal, botonSecundario } from "@/components/acceso/estilos";
+import { Dialogo } from "@/components/panel/dialogo";
 import type { DatosListado } from "@/lib/venta-rapida/listado";
 import { ListadoVenta } from "./listado-venta";
 
@@ -25,15 +25,15 @@ export function ContenidoCierre({
   onCancelar: () => void;
 }) {
   return (
-    <div className="flex max-h-[85dvh] flex-col gap-4 overflow-y-auto p-5">
-      <h2 id="dialogo-cierre-titulo" className="cartel text-3xl">
+    <div className="flex flex-col gap-4 px-5 pt-5">
+      <h2 className="cartel text-2xl">
         {t.cierre.titulo}
       </h2>
-      <p id="dialogo-cierre-texto" className="text-text-muted">
-        {t.cierre.intro} {t.cierre.cierreAl}
+      <p className="text-text-muted">
+        {t.cierre.intro}
       </p>
       <ListadoVenta datos={datos} zonaHoraria={zonaHoraria} t={t} titulo={t.listado.titulo} compacto />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="sticky bottom-0 flex flex-wrap justify-between gap-2 border-t border-rule bg-bg py-3">
         <button type="button" className={botonSecundario} disabled={cerrando} onClick={onCancelar}>
           {t.cierre.cancelar}
         </button>
@@ -46,8 +46,8 @@ export function ContenidoCierre({
 }
 
 /**
- * S4: <dialog> nativo en modal: el navegador atrapa el foco, lo devuelve a "Cerrar" al cerrarse y Esc dispara `cancel`.
- * El estado lo manda `abierto`; Esc cancela (salvo mientras cierra) y nunca cierra el turno.
+ * S4: en el `Dialogo` del panel (atrapa el foco y lo devuelve a "Cerrar"). El estado lo manda `abierto`;
+ * Esc cancela (salvo mientras cierra) y nunca cierra el turno.
  */
 export function DialogoCierre({
   abierto,
@@ -62,25 +62,10 @@ export function DialogoCierre({
   onConfirmar: () => void;
   onCancelar: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (abierto && !d.open) d.showModal();
-    if (!abierto && d.open) d.close();
-  }, [abierto]);
+  if (!abierto) return null;
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="dialogo-cierre-titulo"
-      aria-describedby="dialogo-cierre-texto"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!cerrando) contenido.onCancelar();
-      }}
-      className="papel m-auto w-[min(42rem,calc(100vw-1.5rem))] p-0 text-text backdrop:bg-black/60"
-    >
-      {abierto && <ContenidoCierre {...contenido} cerrando={cerrando} />}
-    </dialog>
+    <Dialogo etiqueta={contenido.t.cierre.titulo} alCerrar={() => !cerrando && contenido.onCancelar()}>
+      <ContenidoCierre {...contenido} cerrando={cerrando} />
+    </Dialogo>
   );
 }
