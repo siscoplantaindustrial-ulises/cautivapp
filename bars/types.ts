@@ -214,7 +214,6 @@ export interface TextosRoles {
 /** Panel > Auditoría (RF2). One label per catalog action and entity: a new one without label does not compile. */
 export interface TextosAuditoria {
   titulo: string;
-  intro: string;
   cargando: string;
   vacio: string;
   error: string;
@@ -228,13 +227,14 @@ export interface TextosAuditoria {
     usuario: string;
     accion: string;
     entidad: string;
-    todos: string;
-    todas: string;
+    todosUsuarios: string;
+    todasAcciones: string;
+    todasEntidades: string;
     limpiar: string;
     rangoInvalido: string;
   };
-  columnas: { fecha: string; usuario: string; accion: string; entidad: string; motivo: string; autorizadoPor: string };
-  detalle: { ver: string; ocultar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };
+  campos: { fecha: string; usuario: string; entidad: string; motivo: string; autorizadoPor: string };
+  detalle: { cerrar: string; antes: string; despues: string; sinDatos: string; si: string; no: string; sinValor: string };
   masResultados: string;
   cargandoMas: string;
   fin: string;
