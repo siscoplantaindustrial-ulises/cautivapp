@@ -97,6 +97,7 @@ El celular manda; en la computadora se aprovecha el ancho con las clases `lg:`, 
 - Comensal: la barra inferior pasa a ser un menú arriba (`Navegacion variante="superior"`). El contenido usa un ancho de lectura; la pantalla que necesita más lo pide con `data-ancho` en su contenedor.
 - Mozo, Mis mesas: tablero con filtros (Todas, Para atender, Ocupadas, Libres) a la izquierda. A la derecha, una columna fija con el detalle de la mesa elegida, los listos para entregar y los pedidos de ingreso. Escape cierra el detalle. Las mesas libres van sin relleno, con borde punteado (`mesa-libre`).
 - Mozo, Mesa: productos en grilla con categorías a la izquierda; opciones del plato, comanda y botón de envío siempre a la vista a la derecha.
+- Panel, Carta: lista plana sobre el negro, sin tarjetas amarillas. Cada plato muestra foto, nombre, precio y disponibilidad; editar, variantes, ocultar y borrar van en un panel lateral, y las flechas de orden solo aparecen con «Cambiar orden».
 - Panel: listas en grillas y los botones de cada fila más compactos (`accionesDeFila` en `components/acceso/estilos.ts`).
 
 ## Pantallas

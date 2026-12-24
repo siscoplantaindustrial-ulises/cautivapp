@@ -13,12 +13,3 @@ export function buscarProductos<T extends { nombre: string }>(productos: readonl
   if (q === "") return [...productos];
   return productos.filter((p) => normalizarBusqueda(p.nombre).includes(q));
 }
-
-/** Categories that have at least one of the given (already filtered) products, in their order. */
-export function categoriasConResultados<C extends { _id: string }>(
-  categorias: readonly C[],
-  productos: readonly { categoryId: string }[],
-): C[] {
-  const con = new Set(productos.map((p) => p.categoryId));
-  return categorias.filter((c) => con.has(c._id));
-}

@@ -247,31 +247,39 @@ export interface TextosAuditoria {
 /** Panel > Carta (carta-admin). Los textos con {llaves} se rellenan con rellenar(). */
 export interface TextosCarta {
   titulo: string;
-  intro: string;
   cargando: string;
   soloLectura: string;
   buscar: { etiqueta: string; placeholder: string; sinResultados: string };
   /** Aviso S14: alguien más editó lo mismo y quedó la versión de quien guardó. */
   sobrescribio: string;
-  comunes: { guardar: string; cancelar: string; editar: string; eliminar: string; subir: string; bajar: string; cerrar: string };
+  comunes: { guardar: string; cancelar: string; eliminar: string; cerrar: string };
   categorias: {
     titulo: string;
     vacia: string;
     nombre: string;
     crear: string;
     renombrar: string;
+    nueva: string;
+    menu: string;
+    opciones: string;
+    subir: string;
+    bajar: string;
     activar: string;
     desactivar: string;
+    eliminar: string;
     inactiva: string;
-    verProductos: string;
-    subirA: string;
-    bajarA: string;
     confirmarEliminar: string;
     noVacia: string;
     hecho: { creada: string; renombrada: string; activada: string; desactivada: string; eliminada: string };
   };
   productos: {
-    titulo: string;
+    resultados: string;
+    cantidad: { uno: string; otros: string };
+    ordenar: string;
+    finOrden: string;
+    abrir: string;
+    cambiarEstado: string;
+    datos: string;
     vacio: string;
     nuevo: string;
     inactivo: string;
@@ -279,9 +287,9 @@ export interface TextosCarta {
     sinDescripcion: string;
     activar: string;
     desactivar: string;
+    eliminar: string;
     subirA: string;
     bajarA: string;
-    editarA: string;
     form: {
       tituloNuevo: string;
       tituloEditar: string;
@@ -293,7 +301,6 @@ export interface TextosCarta {
       categoria: string;
       etiquetas: string;
       sectores: string;
-      activo: string;
       crear: string;
     };
     etiquetas: Record<Etiqueta, string>;
@@ -301,7 +308,6 @@ export interface TextosCarta {
     hecho: { creado: string; guardado: string; activado: string; desactivado: string; eliminado: string };
   };
   disponibilidad: {
-    titulo: string;
     disponible: string;
     agotadoHoy: string;
     hastaNuevoAviso: string;
@@ -312,10 +318,15 @@ export interface TextosCarta {
   };
   variantes: {
     titulo: string;
-    abrir: string;
     cargando: string;
     vacio: string;
     nuevoGrupo: string;
+    editar: string;
+    listo: string;
+    editarGrupo: string;
+    resumen: { obligatorio: string; opcional: string; rango: string };
+    sinCargo: string;
+    inactiva: string;
     grupo: { nombre: string; obligatorio: string; minimo: string; maximo: string; crear: string; confirmarEliminar: string };
     opcion: { nombre: string; precioAdicional: string; activa: string; agregar: string; adicionalInvalido: string; sinOpciones: string };
     numeroInvalido: string;

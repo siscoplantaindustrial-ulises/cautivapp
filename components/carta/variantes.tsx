@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import type { BarCopy } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
+import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
 import { rellenar } from "@/lib/acceso/personal";
 import { centavosATexto, formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 import type { Producto } from "./tipos";
@@ -27,8 +27,7 @@ export function Variantes({ producto, copy, puedeEditar }: { producto: Producto;
   const t = copy.carta.variantes;
   const grupos = useGrupos(producto._id);
   return (
-    <section aria-label={`${t.titulo}: ${producto.nombre}`} className={`${tarjeta} flex flex-col gap-4`}>
-      <h3 className="text-lg font-bold">{t.titulo}</h3>
+    <section aria-label={`${t.titulo}: ${producto.nombre}`} className="flex flex-col gap-4">
       {grupos === undefined ? (
         <p role="status" className="text-text-muted">
           {t.cargando}
@@ -37,7 +36,7 @@ export function Variantes({ producto, copy, puedeEditar }: { producto: Producto;
         <>
           {grupos.length === 0 && <p className="text-text-muted">{t.vacio}</p>}
           {grupos.map((g) => (
-            <GrupoEditor key={g._id} grupo={g} copy={copy} puedeEditar={puedeEditar} />
+            <FichaGrupo key={g._id} grupo={g} copy={copy} puedeEditar={puedeEditar} />
           ))}
         </>
       )}
@@ -54,6 +53,7 @@ function NuevoGrupo({ productId, copy }: { productId: Id<"products">; copy: BarC
   const [obligatorio, setObligatorio] = useState(false);
   const [minimo, setMinimo] = useState("0");
   const [maximo, setMaximo] = useState("1");
+  const [abierto, setAbierto] = useState(false);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -69,11 +69,20 @@ function NuevoGrupo({ productId, copy }: { productId: Id<"products">; copy: BarC
       setObligatorio(false);
       setMinimo("0");
       setMaximo("1");
+      setAbierto(false);
     }
   }
 
+  if (!abierto) {
+    return (
+      <button type="button" className={botonSecundario} onClick={() => setAbierto(true)}>
+        + {t.nuevoGrupo}
+      </button>
+    );
+  }
+
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-3 border-t border-rule pt-3" aria-label={t.nuevoGrupo}>
+    <form onSubmit={enviar} className="flex flex-col gap-3 rounded-xl border border-rule p-4" aria-label={t.nuevoGrupo}>
       <h4 className="font-bold">{t.nuevoGrupo}</h4>
       <CamposGrupo
         t={t}
@@ -87,9 +96,12 @@ function NuevoGrupo({ productId, copy }: { productId: Id<"products">; copy: BarC
         onMaximo={setMaximo}
       />
       <AvisosCarta error={accion.error} hecho={accion.hecho} aviso={null} />
-      <div>
+      <div className="flex flex-wrap gap-2">
         <button type="submit" className={botonPrincipal} disabled={accion.pendiente || nombre.trim() === ""}>
           {t.grupo.crear}
+        </button>
+        <button type="button" className={botonSecundario} onClick={() => setAbierto(false)}>
+          {copy.carta.comunes.cancelar}
         </button>
       </div>
     </form>
@@ -109,8 +121,8 @@ function CamposGrupo(props: {
 }) {
   const { t } = props;
   return (
-    <div className="grid gap-3 sm:grid-cols-4">
-      <label className={`${etiqueta} sm:col-span-2`}>
+    <div className="grid grid-cols-2 gap-3">
+      <label className={`${etiqueta} col-span-2`}>
         {t.grupo.nombre}
         <input className={campo} value={props.nombre} maxLength={100} required onChange={(e) => props.onNombre(e.target.value)} />
       </label>
@@ -130,7 +142,53 @@ function CamposGrupo(props: {
   );
 }
 
-function GrupoEditor({ grupo, copy, puedeEditar }: { grupo: Grupo; copy: BarCopy; puedeEditar: boolean }) {
+/** Un grupo se lee de un vistazo; los campos aparecen al tocar «Editar». */
+function FichaGrupo({ grupo, copy, puedeEditar }: { grupo: Grupo; copy: BarCopy; puedeEditar: boolean }) {
+  const t = copy.carta.variantes;
+  const [editando, setEditando] = useState(false);
+  const regla = `${grupo.obligatorio ? t.resumen.obligatorio : t.resumen.opcional} · ${rellenar(t.resumen.rango, { minimo: grupo.minimo, maximo: grupo.maximo })}`;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-rule p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-bold">{grupo.nombre}</h3>
+          <p className="text-sm text-text-muted">{regla}</p>
+        </div>
+        {puedeEditar && (
+          <button
+            type="button"
+            className="min-h-11 px-2 text-sm font-semibold text-primary"
+            aria-expanded={editando}
+            aria-label={editando ? undefined : rellenar(t.editarGrupo, { nombre: grupo.nombre })}
+            onClick={() => setEditando((v) => !v)}
+          >
+            {editando ? t.listo : t.editar}
+          </button>
+        )}
+      </div>
+      {editando && puedeEditar ? (
+        <GrupoEditor grupo={grupo} copy={copy} />
+      ) : (
+        <ul className="flex flex-col">
+          {grupo.opciones.length === 0 && <li className="text-sm text-text-muted">{t.opcion.sinOpciones}</li>}
+          {grupo.opciones.map((o) => (
+            <li key={o._id} className="flex justify-between gap-3 border-t border-rule py-2 text-sm">
+              <span className={o.activa ? "" : "text-text-muted"}>
+                {o.nombre}
+                {!o.activa && ` · ${t.inactiva}`}
+              </span>
+              <span className="cifras flex-none text-text-muted">
+                {o.precioAdicional === 0 ? t.sinCargo : `+ ${formatearPesos(o.precioAdicional)}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function GrupoEditor({ grupo, copy }: { grupo: Grupo; copy: BarCopy }) {
   const t = copy.carta.variantes;
   const actualizar = useMutation(api.modifiers.actualizarGrupo);
   const eliminar = useMutation(api.modifiers.eliminarGrupo);
@@ -159,37 +217,28 @@ function GrupoEditor({ grupo, copy, puedeEditar }: { grupo: Grupo; copy: BarCopy
   return (
     <div className="flex flex-col gap-3 border-t border-rule pt-3">
       <form onSubmit={guardar} className="flex flex-col gap-3" aria-label={`${t.grupo.nombre}: ${grupo.nombre}`}>
-        {puedeEditar ? (
-          <CamposGrupo
-            t={t}
-            nombre={nombre}
-            obligatorio={obligatorio}
-            minimo={minimo}
-            maximo={maximo}
-            onNombre={setNombre}
-            onObligatorio={setObligatorio}
-            onMinimo={setMinimo}
-            onMaximo={setMaximo}
-          />
-        ) : (
-          <p className="font-semibold">
-            {grupo.nombre} · {t.grupo.minimo} {grupo.minimo} · {t.grupo.maximo} {grupo.maximo}
-            {grupo.obligatorio ? ` · ${t.grupo.obligatorio}` : ""}
-          </p>
-        )}
-        {puedeEditar && (
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className={botonPrincipal} disabled={accion.pendiente || nombre.trim() === ""}>
-              {copy.carta.comunes.guardar}
-            </button>
-            <button type="button" className={botonPeligro} onClick={() => setBorrando(true)}>
-              {copy.carta.comunes.eliminar}
-            </button>
-          </div>
-        )}
+        <CamposGrupo
+          t={t}
+          nombre={nombre}
+          obligatorio={obligatorio}
+          minimo={minimo}
+          maximo={maximo}
+          onNombre={setNombre}
+          onObligatorio={setObligatorio}
+          onMinimo={setMinimo}
+          onMaximo={setMaximo}
+        />
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className={botonPrincipal} disabled={accion.pendiente || nombre.trim() === ""}>
+            {copy.carta.comunes.guardar}
+          </button>
+          <button type="button" className={botonPeligro} onClick={() => setBorrando(true)}>
+            {copy.carta.comunes.eliminar}
+          </button>
+        </div>
       </form>
       {borrando && (
-        <div role="alertdialog" aria-label={pregunta} className={`${tarjeta} flex flex-col gap-3`}>
+        <div role="alertdialog" aria-label={pregunta} className="flex flex-col gap-3 rounded-xl border border-danger p-4">
           <p className="font-bold">{pregunta}</p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -208,17 +257,16 @@ function GrupoEditor({ grupo, copy, puedeEditar }: { grupo: Grupo; copy: BarCopy
       )}
       <AvisosCarta error={accion.error} hecho={accion.hecho} aviso={accion.aviso} />
       <ul className="flex flex-col border-t border-rule">
-        {grupo.opciones.length === 0 && <li className="py-2 text-text-muted">{t.opcion.sinOpciones}</li>}
         {grupo.opciones.map((o) => (
-          <OpcionEditor key={o._id} opcion={o} copy={copy} puedeEditar={puedeEditar} />
+          <OpcionEditor key={o._id} opcion={o} copy={copy} />
         ))}
       </ul>
-      {puedeEditar && <NuevaOpcion groupId={grupo._id} copy={copy} />}
+      <NuevaOpcion groupId={grupo._id} copy={copy} />
     </div>
   );
 }
 
-function OpcionEditor({ opcion, copy, puedeEditar }: { opcion: Opcion; copy: BarCopy; puedeEditar: boolean }) {
+function OpcionEditor({ opcion, copy }: { opcion: Opcion; copy: BarCopy }) {
   const t = copy.carta.variantes;
   const actualizar = useMutation(api.modifiers.actualizarOpcion);
   const setActiva = useMutation(api.modifiers.setOpcionActiva);
@@ -227,16 +275,6 @@ function OpcionEditor({ opcion, copy, puedeEditar }: { opcion: Opcion; copy: Bar
   const [versionVista, setVersionVista] = useState(opcion.version);
   const [nombre, setNombre] = useState(opcion.nombre);
   const [adicional, setAdicional] = useState(centavosATexto(opcion.precioAdicional));
-
-  if (!puedeEditar) {
-    return (
-      <li className="flex flex-wrap items-center gap-4 border-b border-rule py-2">
-        <span className="flex-1 font-semibold">{opcion.nombre}</span>
-        <span className="cifras">+ {formatearPesos(opcion.precioAdicional)}</span>
-        {!opcion.activa && <span className="text-text-muted">· {t.opcion.activa}: no</span>}
-      </li>
-    );
-  }
 
   async function guardar(e: FormEvent) {
     e.preventDefault();

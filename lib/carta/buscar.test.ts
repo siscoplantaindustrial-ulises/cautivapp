@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarProductos, categoriasConResultados } from "./buscar";
+import { buscarProductos } from "./buscar";
 
 const productos = [
   { _id: "1", nombre: "Milanesa Napolitana", categoryId: "a" },
@@ -24,13 +24,5 @@ describe("buscarProductos", () => {
   });
   it("returns nothing when no name matches", () => {
     expect(buscarProductos(productos, "sushi")).toEqual([]);
-  });
-});
-
-describe("categoriasConResultados", () => {
-  it("keeps only categories with a match, in original order", () => {
-    const categorias = [{ _id: "a" }, { _id: "b" }, { _id: "c" }];
-    expect(categoriasConResultados(categorias, buscarProductos(productos, "milanesa")).map((c) => c._id)).toEqual(["a"]);
-    expect(categoriasConResultados(categorias, [])).toEqual([]);
   });
 });
