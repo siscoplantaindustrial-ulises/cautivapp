@@ -113,13 +113,14 @@ export interface TextosPermisos {
 
 export interface TextosUsuarios {
   titulo: string;
-  intro: string;
   cargando: string;
   vacio: string;
   estados: Record<"invitada" | "activa" | "desactivada", string>;
   sinNombre: string;
+  nuevo: string;
+  /** Accessible name of the panel's ✕. */
+  cerrar: string;
   invitar: {
-    titulo: string;
     email: string;
     rol: string;
     permisosExtra: string;
@@ -127,20 +128,17 @@ export interface TextosUsuarios {
     hecho: string;
   };
   acciones: {
-    cambiarRol: string;
     desactivar: string;
     reactivar: string;
     revocar: string;
-    permisos: string;
-    sectores: string;
     guardar: string;
     cancelar: string;
   };
   confirmarDesactivar: { pregunta: string; aviso: string; si: string };
   confirmarRevocar: { pregunta: string; si: string };
-  hecho: { rol: string; desactivada: string; reactivada: string; revocada: string; permisos: string; sectores: string };
+  hecho: { guardado: string; desactivada: string; reactivada: string; revocada: string };
   /** cocina-y-barra S14: sectors a member prepares; none marked = every sector. */
-  sectores: { titulo: string; ayuda: string; todos: string; cargando: string };
+  sectores: { titulo: string; ayuda: string; cargando: string };
 }
 
 /** cocina-y-barra: the kitchen/bar queue (`/cocina`). `{minutos}` is replaced. */
