@@ -713,7 +713,7 @@ export interface TextosReservasPanel {
   titulo: string;
   cargando: string;
   sinAcceso: string;
-  pestanas: { etiqueta: string; agenda: string; mes: string; nueva: string; configuracion: string };
+  pestanas: { etiqueta: string; agenda: string; mes: string; configuracion: string };
   /** Vista del mes: calendario con mesas por día, totales y exportación a CSV. */
   mes: {
     anterior: string;
@@ -753,9 +753,11 @@ export interface TextosReservasPanel {
     /** Mesas que ocupa una reserva; `otros` con `{n}`. */
     mesasReserva: { una: string; otras: string };
     observaciones: string;
-    telefono: string;
+    /** `{nombre}`: nombre accesible del menú de la fila. */
+    opciones: string;
     estados: Record<"pendiente" | "confirmada" | "rechazada" | "cancelada" | "finalizada" | "no_presentada", string>;
-    acciones: { llegada: string; noPresentada: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
+    /** `llegadaDe` y `confirmarCancelar` con `{nombre}`; `llamar` con `{telefono}`. */
+    acciones: { llegada: string; llegadaDe: string; noPresentada: string; llamar: string; cancelar: string; confirmarCancelar: string; si: string; volver: string };
     hecho: { llegada: string; noPresentada: string; cancelada: string };
   };
   nueva: {
@@ -774,6 +776,9 @@ export interface TextosReservasPanel {
     nombre: string;
     telefono: string;
     observaciones: string;
+    cancelar: string;
+    /** Nombre accesible del botón ✕ del panel. */
+    cerrar: string;
     guardar: string;
     guardada: string;
     alternativas: string;
@@ -783,9 +788,8 @@ export interface TextosReservasPanel {
   };
   config: {
     titulo: string;
-    intro: string;
     horario: { titulo: string; desde: string; hasta: string };
-    cupo: { titulo: string; mesas: string; mesasAyuda: string; personasPorMesa: string; personasPorMesaAyuda: string };
+    cupo: { titulo: string; mesas: string; personasPorMesa: string; personasPorMesaAyuda: string };
     ajustes: { titulo: string; toleranciaMin: string; ventanaDias: string; limitePorTelefono: string };
     guardar: string;
     guardada: string;

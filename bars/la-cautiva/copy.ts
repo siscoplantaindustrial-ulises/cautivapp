@@ -350,7 +350,7 @@ export const copy = {
     titulo: "Reservas",
     cargando: "Cargando…",
     sinAcceso: "No tenés permiso para gestionar reservas.",
-    pestanas: { etiqueta: "Secciones de reservas", agenda: "Agenda", mes: "Mes", nueva: "Reserva telefónica", configuracion: "Horario y ajustes" },
+    pestanas: { etiqueta: "Secciones de reservas", agenda: "Agenda", mes: "Mes", configuracion: "Configuración" },
     mes: {
       anterior: "Mes anterior",
       siguiente: "Mes siguiente",
@@ -379,7 +379,7 @@ export const copy = {
       personas: { uno: "1 persona", otros: "{n} personas" },
       mesasReserva: { una: "1 mesa", otras: "{n} mesas" },
       observaciones: "Observaciones",
-      telefono: "Teléfono",
+      opciones: "Opciones de la reserva de {nombre}",
       estados: {
         pendiente: "Pendiente",
         confirmada: "Confirmada",
@@ -389,9 +389,11 @@ export const copy = {
         no_presentada: "No se presentó",
       },
       acciones: {
-        llegada: "Marcar llegada",
+        llegada: "Llegó",
+        llegadaDe: "Marcar que llegó {nombre}",
         noPresentada: "No se presentó",
-        cancelar: "Cancelar",
+        llamar: "Llamar al {telefono}",
+        cancelar: "Cancelar reserva",
         confirmarCancelar: "¿Cancelar la reserva de {nombre}? Se libera el lugar.",
         si: "Sí, cancelar",
         volver: "No, volver",
@@ -399,7 +401,7 @@ export const copy = {
       hecho: { llegada: "Llegada marcada.", noPresentada: "Marcada como no presentada. Se liberó el lugar.", cancelada: "Reserva cancelada. Se liberó el lugar." },
     },
     nueva: {
-      titulo: "Cargar una reserva que llegó por teléfono",
+      titulo: "Nueva reserva",
       fecha: "Fecha",
       hora: "Hora",
       horaAyuda: "Entre {desde} y {hasta}, los dos incluidos.",
@@ -411,6 +413,8 @@ export const copy = {
       nombre: "Nombre",
       telefono: "Teléfono",
       observaciones: "Observaciones (opcional)",
+      cancelar: "Cancelar",
+      cerrar: "Cerrar",
       guardar: "Cargar reserva",
       guardada: "Reserva cargada.",
       alternativas: "Noches cercanas con lugar para ese grupo",
@@ -419,13 +423,10 @@ export const copy = {
     },
     config: {
       titulo: "Horario y ajustes",
-      intro:
-        "Una sola ventana, igual todos los días: se puede reservar a cualquier minuto entre \"desde\" y \"hasta\", los dos incluidos. El cupo es por noche, en mesas: una reserva ocupa una mesa cada tantas personas (redondeando para arriba), sin importar la hora que elija cada uno.",
       horario: { titulo: "Horario para reservar", desde: "Desde", hasta: "Hasta" },
       cupo: {
         titulo: "Cupo por noche",
         mesas: "Mesas para reservas",
-        mesasAyuda: "Cuántas mesas se pueden reservar cada noche, en total.",
         personasPorMesa: "Personas por mesa",
         personasPorMesaAyuda: "Igual para todas. Con 2, un grupo de 3 ocupa 2 mesas. Lo ya reservado no cambia.",
       },
