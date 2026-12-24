@@ -1,6 +1,8 @@
 "use client";
 
-/** Casillas de sectores de producción; el servidor valida la asignación. */
+import { Fichas } from "@/components/panel/piezas";
+
+/** Fichas de sectores de producción; el servidor valida la asignación. */
 export function SelectorSectores({
   sectores,
   valor,
@@ -15,22 +17,14 @@ export function SelectorSectores({
   ayuda: string;
 }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-1 text-sm font-semibold text-text-muted">{legend}</legend>
+    <div className="flex flex-col gap-1.5">
+      <Fichas
+        leyenda={legend}
+        opciones={sectores.map((s) => ({ valor: s._id, texto: s.nombre.charAt(0).toUpperCase() + s.nombre.slice(1) }))}
+        elegidas={valor}
+        onAlternar={(id) => onCambio(valor.includes(id) ? valor.filter((x) => x !== id) : [...valor, id])}
+      />
       <p className="text-sm text-text-muted">{ayuda}</p>
-      <div className="grid gap-x-4 sm:grid-cols-2 xl:grid-cols-3">
-        {sectores.map((s) => (
-          <label key={s._id} className="flex min-h-11 items-center gap-3 border-b border-rule py-1">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={valor.includes(s._id)}
-              onChange={() => onCambio(valor.includes(s._id) ? valor.filter((x) => x !== s._id) : [...valor, s._id])}
-            />
-            <span>{s.nombre}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    </div>
   );
 }
