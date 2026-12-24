@@ -6,14 +6,13 @@ export function EstadoSinTurno({
   abriendo,
   onAbrir,
 }: {
-  t: { titulo: string; texto: string; abrir: string; abriendo: string };
+  t: { titulo: string; abrir: string; abriendo: string };
   abriendo: boolean;
   onAbrir: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed border-ornament p-8 text-center">
+    <div className="flex flex-col items-center gap-4 py-10 text-center">
       <h2 className="cartel text-2xl">{t.titulo}</h2>
-      <p className="max-w-md text-text-muted">{t.texto}</p>
       <button type="button" className={botonPrincipal} disabled={abriendo} onClick={onAbrir}>
         {abriendo ? t.abriendo : t.abrir}
       </button>

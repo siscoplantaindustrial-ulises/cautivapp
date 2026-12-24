@@ -7,7 +7,6 @@ export const textosVentaRapida = {
   cargando: "Cargando la venta rápida…",
   sinTurno: {
     titulo: "No hay una venta abierta",
-    texto: "Abrí la venta cuando empiece la barra y andá sumando lo que sale. Al terminar la cerrás.",
     abrir: "Abrir",
     abriendo: "Abriendo…",
   },
@@ -27,8 +26,6 @@ export const textosVentaRapida = {
   ticket: {
     titulo: "Ticket actual",
     vacioTitulo: "Todavía no vendiste nada",
-    vacioTexto: "Tocá un producto de la izquierda para sumarlo al ticket.",
-    vacioTextoChico: "Tocá un producto para sumarlo al ticket.",
     unidad: "{n} × {precio}",
     restar: "Restar una unidad de {nombre}",
     sumar: "Sumar una unidad de {nombre}",
@@ -86,7 +83,6 @@ export const textosVentaRapida = {
   cierre: {
     titulo: "Cerrar la venta",
     intro: "Revisá lo vendido. Una vez cerrada, la venta no se puede modificar.",
-    cierreAl: "El horario de cierre se registra al confirmar.",
     cancelar: "Cancelar",
     confirmar: "Confirmar cierre",
     cerrando: "Cerrando…",
