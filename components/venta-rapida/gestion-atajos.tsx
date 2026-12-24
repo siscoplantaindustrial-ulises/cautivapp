@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
 import { botonPeligro, botonPrincipal, botonSecundario, campo, etiqueta } from "@/components/acceso/estilos";
+import { botonFila, botonTextoPeligro, Estado, filaPanel, PanelLateral, PiePanel, Ventana } from "@/components/panel/piezas";
 import { centavosATexto, formatearPesos } from "@/lib/carta/dinero";
 import { rellenar } from "@/lib/venta-rapida/resumen";
 
@@ -13,172 +14,150 @@ export interface AtajoGestion {
   activo: boolean;
 }
 
-/** Lee el formulario sin estado propio; `alEnviar` devuelve true si se guardó. Al guardar un alta, el formulario se vacía. */
-function enviar(alEnviar: (nombre: string, precio: string) => Promise<boolean> | boolean, vaciar: boolean) {
-  return async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const datos = new FormData(form);
-    const ok = await alEnviar(String(datos.get("nombre") ?? ""), String(datos.get("precio") ?? ""));
-    if (ok && vaciar) form.reset();
-  };
-}
-
-function Formulario({
-  t,
-  inicial,
-  etiquetaEnviar,
-  pendiente,
-  onEnviar,
-  onCancelar,
-  vaciar,
-}: {
-  t: Textos["gestionAtajos"];
-  inicial?: AtajoGestion;
-  etiquetaEnviar: string;
-  pendiente: boolean;
-  onEnviar: (nombre: string, precio: string) => Promise<boolean> | boolean;
-  onCancelar?: () => void;
-  vaciar: boolean;
-}) {
+function Mensajes({ error, aviso }: { error: string | null; aviso?: string }) {
   return (
-    <form onSubmit={enviar(onEnviar, vaciar)} className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] sm:items-end">
-      <label className={etiqueta}>
-        {t.nombre}
-        <input name="nombre" type="text" required maxLength={100} defaultValue={inicial?.nombre} placeholder={t.nombreEjemplo} className={campo} />
-      </label>
-      <label className={etiqueta}>
-        {t.precio}
-        <input
-          name="precio"
-          type="text"
-          inputMode="decimal"
-          required
-          defaultValue={inicial === undefined ? undefined : centavosATexto(inicial.precio)}
-          placeholder={t.precioEjemplo}
-          className={campo}
-        />
-      </label>
-      <div className="flex gap-2">
-        <button type="submit" className={botonPrincipal} disabled={pendiente}>
-          {etiquetaEnviar}
-        </button>
-        {onCancelar && (
-          <button type="button" className={botonSecundario} onClick={onCancelar}>
-            {t.cancelar}
-          </button>
-        )}
-      </div>
-    </form>
+    <>
+      {error && (
+        <p role="alert" className="font-semibold text-danger">
+          {error}
+        </p>
+      )}
+      <p role="status" className="font-semibold text-success empty:sr-only">
+        {aviso}
+      </p>
+    </>
   );
 }
 
-const accionFila =
-  "inline-flex min-h-11 items-center rounded-xl border border-rule bg-surface px-4 font-semibold transition-colors hover:border-ornament motion-reduce:transition-none";
-
 /**
- * S12: alta, edición y activar/desactivar de los atajos de venta rápida. Sin estado propio: `editandoId`, el error y
- * el parseo de pesos los maneja `PantallaAtajos`. Con o sin venta abierta.
+ * S12: lista de atajos; tocar uno abre el panel lateral para editarlo, desactivarlo o eliminarlo. Sin estado propio:
+ * lo abierto, los errores y el parseo de pesos los maneja `PantallaAtajos`. Con o sin venta abierta.
  */
 export function GestionAtajos({
   atajos,
-  editandoId,
+  abierto,
+  confirmandoEliminarId,
   error,
+  aviso,
   pendiente,
   t,
+  onAbrir,
   onCrear,
   onGuardar,
   onEditar,
-  onEditandoId,
-  confirmandoEliminarId,
   onConfirmarEliminar,
   onEliminar,
 }: {
   atajos: readonly AtajoGestion[];
-  editandoId?: string | null;
+  /** Id del atajo abierto en el panel lateral, "nuevo" o nada. */
+  abierto: string | null;
+  confirmandoEliminarId: string | null;
   error: string | null;
+  /** Resultado de una acción que deja el panel abierto. */
+  aviso: string;
   pendiente: boolean;
   t: Textos;
-  onCrear: (nombre: string, precio: string) => Promise<boolean> | boolean;
-  onGuardar?: (id: string, nombre: string, precio: string) => Promise<boolean> | boolean;
+  onAbrir: (id: string | null) => void;
+  onCrear: (nombre: string, precio: string) => void;
+  onGuardar: (id: string, nombre: string, precio: string) => void;
   onEditar: (id: string, cambios: { activo: boolean }) => void;
-  onEditandoId?: (id: string | null) => void;
-  /** Atajo que espera confirmación para eliminarse (lo maneja `PantallaAtajos`). */
-  confirmandoEliminarId?: string | null;
-  onConfirmarEliminar?: (id: string | null) => void;
-  onEliminar?: (id: string) => void;
+  onConfirmarEliminar: (id: string | null) => void;
+  onEliminar: (id: string) => void;
 }) {
   const g = t.gestionAtajos;
+  const enEdicion = atajos.find((a) => a._id === abierto);
+  const aEliminar = atajos.find((a) => a._id === confirmandoEliminarId);
+
+  const enviar = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const datos = new FormData(e.currentTarget);
+    const nombre = String(datos.get("nombre") ?? "");
+    const precio = String(datos.get("precio") ?? "");
+    if (enEdicion) onGuardar(enEdicion._id, nombre, precio);
+    else onCrear(nombre, precio);
+  };
+
   return (
-    <div className="flex flex-col gap-5">
-      <p className="max-w-prose text-text-muted">{g.intro}</p>
-      <section aria-label={g.nuevo} className="papel flex flex-col gap-3 p-4">
-        <h2 className="cartel text-2xl">{g.nuevo}</h2>
-        <Formulario t={g} etiquetaEnviar={g.crear} pendiente={pendiente} onEnviar={onCrear} vaciar />
-        {error && (
-          <p role="alert" className="font-semibold text-danger">
-            {error}
-          </p>
-        )}
-      </section>
+    <>
       {atajos.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-ornament p-5 text-center text-text-muted">
-          <b className="cartel mb-1 block text-xl text-text">{g.vacioTitulo}</b>
-          {g.vacioTexto}
+        <div className="py-8 text-text-muted">
+          <p className="font-semibold text-text">{g.vacioTitulo}</p>
+          <p>{g.vacioTexto}</p>
         </div>
       ) : (
-        <ul aria-label={g.lista} className="flex flex-col gap-3">
+        <ul aria-label={g.lista} className="flex flex-col border-t border-rule">
           {atajos.map((a) => (
-            <li key={a._id} className="papel flex flex-col gap-3 p-4">
-              {editandoId === a._id && onGuardar ? (
-                <Formulario
-                  t={g}
-                  inicial={a}
-                  etiquetaEnviar={g.guardar}
-                  pendiente={pendiente}
-                  onEnviar={(n, p) => onGuardar(a._id, n, p)}
-                  onCancelar={() => onEditandoId?.(null)}
-                  vaciar={false}
-                />
-              ) : (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="min-w-0 flex-1">
-                    <span className="block leading-tight font-semibold">{a.nombre}</span>
-                    <span className="text-lg font-extrabold tabular-nums">{formatearPesos(a.precio)}</span>
-                    {!a.activo && <span className="ml-2 text-sm font-semibold text-text-muted">{g.inactivo}</span>}
-                  </div>
-                  <button type="button" className={accionFila} aria-label={rellenar(g.editarAtajo, { nombre: a.nombre })} onClick={() => onEditandoId?.(a._id)}>
-                    {g.editar}
-                  </button>
-                  <button
-                    type="button"
-                    className={accionFila}
-                    aria-label={rellenar(a.activo ? g.desactivarAtajo : g.activarAtajo, { nombre: a.nombre })}
-                    onClick={() => onEditar(a._id, { activo: !a.activo })}
-                  >
-                    {a.activo ? g.desactivar : g.activar}
-                  </button>
-                  {confirmandoEliminarId === a._id ? (
-                    <>
-                      <span className="font-semibold">{rellenar(g.confirmarEliminar, { nombre: a.nombre })}</span>
-                      <button type="button" className={botonPeligro} disabled={pendiente} onClick={() => onEliminar?.(a._id)}>
-                        {g.siEliminar}
-                      </button>
-                      <button type="button" className={botonSecundario} onClick={() => onConfirmarEliminar?.(null)}>
-                        {g.volver}
-                      </button>
-                    </>
-                  ) : (
-                    <button type="button" className={botonPeligro} disabled={pendiente} aria-label={rellenar(g.eliminarAtajo, { nombre: a.nombre })} onClick={() => onConfirmarEliminar?.(a._id)}>
-                      {g.eliminar}
-                    </button>
-                  )}
-                </div>
-              )}
+            <li key={a._id} className={`${filaPanel} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_8rem_9rem]`}>
+              <button type="button" className={`${botonFila} min-h-11`} aria-label={rellenar(g.editarAtajo, { nombre: a.nombre })} onClick={() => onAbrir(a._id)}>
+                <span className={`block font-semibold [overflow-wrap:anywhere] ${a.activo ? "" : "text-text-muted"}`}>{a.nombre}</span>
+              </button>
+              <p className="cifras text-right font-bold">{formatearPesos(a.precio)}</p>
+              <p className="col-span-2 sm:col-span-1 sm:justify-self-end">
+                <Estado tono={a.activo ? "bien" : "apagado"}>{a.activo ? g.activo : g.inactivo}</Estado>
+              </p>
             </li>
           ))}
         </ul>
       )}
-    </div>
+
+      {(enEdicion || abierto === "nuevo") && (
+        <PanelLateral titulo={enEdicion?.nombre ?? g.nuevo} cerrar={g.cerrar} alCerrar={() => onAbrir(null)}>
+          <form key={enEdicion?._id ?? "nuevo"} onSubmit={enviar} className="flex flex-1 flex-col">
+            <div className="flex flex-col gap-5 p-5">
+              {!enEdicion && <p className="text-sm text-text-muted">{g.intro}</p>}
+              <label className={etiqueta}>
+                {g.nombre}
+                <input name="nombre" type="text" required maxLength={100} defaultValue={enEdicion?.nombre} placeholder={g.nombreEjemplo} className={campo} />
+              </label>
+              <label className={etiqueta}>
+                {g.precio}
+                <input
+                  name="precio"
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  defaultValue={enEdicion && centavosATexto(enEdicion.precio)}
+                  placeholder={g.precioEjemplo}
+                  className={`${campo} cifras`}
+                />
+              </label>
+              {enEdicion && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-4">
+                  <button type="button" className={botonSecundario} disabled={pendiente} onClick={() => onEditar(enEdicion._id, { activo: !enEdicion.activo })}>
+                    {enEdicion.activo ? g.desactivar : g.activar}
+                  </button>
+                  <button type="button" className={botonTextoPeligro} disabled={pendiente} onClick={() => onConfirmarEliminar(enEdicion._id)}>
+                    {g.eliminar}
+                  </button>
+                </div>
+              )}
+            </div>
+            <PiePanel avisos={<Mensajes error={aEliminar ? null : error} aviso={aviso} />}>
+              <button type="button" className={botonSecundario} onClick={() => onAbrir(null)}>
+                {g.cancelar}
+              </button>
+              <button type="submit" className={botonPrincipal} disabled={pendiente}>
+                {enEdicion ? g.guardar : g.crear}
+              </button>
+            </PiePanel>
+          </form>
+        </PanelLateral>
+      )}
+
+      {aEliminar && (
+        <Ventana titulo={rellenar(g.eliminarAtajo, { nombre: aEliminar.nombre })} alCerrar={() => onConfirmarEliminar(null)}>
+          <p>{rellenar(g.confirmarEliminar, { nombre: aEliminar.nombre })}</p>
+          <Mensajes error={error} />
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={botonSecundario} onClick={() => onConfirmarEliminar(null)}>
+              {g.volver}
+            </button>
+            <button type="button" className={botonPeligro} disabled={pendiente} onClick={() => onEliminar(aEliminar._id)}>
+              {g.siEliminar}
+            </button>
+          </div>
+        </Ventana>
+      )}
+    </>
   );
 }
