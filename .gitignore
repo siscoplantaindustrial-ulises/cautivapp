@@ -56,3 +56,8 @@ next-env.d.ts
 
 # firmware llamador: credenciales locales
 hardware/llamador-esp32/config.h
+
+# puente de impresora: secreto y registro locales
+hardware/puente-impresora/config.json
+hardware/puente-impresora/puente.log
+hardware/puente-impresora/puente-error.log
