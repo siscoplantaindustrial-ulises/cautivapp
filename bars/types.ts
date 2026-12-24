@@ -201,13 +201,12 @@ export interface TextosLlamados {
 
 export interface TextosRoles {
   titulo: string;
-  intro: string;
   cargando: string;
   sistema: string;
   sistemaAviso: string;
   cantidadPermisos: string;
   crear: { titulo: string; clave: string; ayudaClave: string; nombre: string; permisos: string; accion: string; hecho: string };
-  acciones: { editar: string; guardar: string; cancelar: string };
+  acciones: { guardar: string; cancelar: string; cerrar: string };
   hecho: { actualizado: string };
 }
 

@@ -1,13 +1,15 @@
 "use client";
 
 import { useMutation, useQuery } from "convex/react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { BarCopy } from "@/bars";
+import { botonFila, EncabezadoPanel, filaPanel, PanelLateral, pantallaPanel, PiePanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { rellenar } from "@/lib/acceso/personal";
-import { botonPrincipal, botonSecundario, campo, etiqueta, tarjeta } from "./estilos";
+import { mensajeDeError } from "@/lib/acceso/errores";
 import { contarPermisosVisibles } from "@/lib/acceso/permisos-visibles";
+import { rellenar } from "@/lib/acceso/personal";
+import { botonPrincipal, botonSecundario, campo, etiqueta } from "./estilos";
 import { SelectorPermisos } from "./selector-permisos";
 import { Avisos, useAccion } from "./use-accion";
 
@@ -18,144 +20,155 @@ function useRoles() {
   return useQuery(api.roles.list);
 }
 
-/** Panel > Roles: lista, alta y edición. El Dueño es de sistema: solo lectura. */
+/** Panel > Roles: lista; alta y edición en el panel lateral. El Dueño es de sistema: solo lectura. */
 export function PantallaRoles({ textos, copy }: { textos: Textos; copy: BarCopy }) {
   const roles = useRoles();
+  /** Id del rol abierto en el panel lateral, o "nuevo". */
+  const [abierto, setAbierto] = useState<string | null>(null);
+  // El resultado se lee en la pantalla: el panel se desmonta al cerrarse.
+  const [aviso, setAviso] = useState<{ error: string | null; hecho: string | null }>({ error: null, hecho: null });
+  const rol = roles?.find((r) => r.roleId === abierto);
+
+  function abrir(id: string) {
+    setAviso({ error: null, hecho: null });
+    setAbierto(id);
+  }
+
+  const formulario = {
+    textos,
+    copy,
+    onCerrar: () => setAbierto(null),
+    onHecho: (hecho: string) => setAviso({ error: null, hecho }),
+    onFalloCerrado: (error: string) => setAviso({ error, hecho: null }),
+  };
+
   return (
-    <>
-      <header>
-        <h1 className="cartel text-4xl">{textos.titulo}</h1>
-        <p className="text-text-muted">{textos.intro}</p>
-      </header>
-      <Crear textos={textos} copy={copy} />
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={textos.titulo}>
+        <button type="button" className={botonPrincipal} onClick={() => abrir("nuevo")}>
+          {textos.crear.titulo}
+        </button>
+      </EncabezadoPanel>
+      <Avisos error={aviso.error} hecho={aviso.hecho} />
       {roles === undefined ? (
         <p role="status" className="text-text-muted">
           {textos.cargando}
         </p>
       ) : (
         <ul className="flex flex-col border-t border-rule">
-          {roles.map((rol) => (
-            <FilaRol key={rol.roleId} rol={rol} textos={textos} copy={copy} />
+          {roles.map((r) => (
+            <li key={r.roleId} className={`${filaPanel} flex min-h-14 items-center gap-4`}>
+              <button type="button" className={`${botonFila} flex-1`} onClick={() => abrir(r.roleId)}>
+                <span className="block font-semibold [overflow-wrap:anywhere]">{r.nombre}</span>
+                {r.sistema && <span className="block text-sm text-text-muted">{textos.sistema}</span>}
+              </button>
+              <p className="flex-none text-sm text-text-muted">
+                {rellenar(textos.cantidadPermisos, { cantidad: contarPermisosVisibles(r.permisos) })}
+              </p>
+            </li>
           ))}
         </ul>
       )}
-    </>
+      {(abierto === "nuevo" || rol) && (
+        <PanelLateral titulo={rol?.nombre ?? textos.crear.titulo} cerrar={textos.acciones.cerrar} alCerrar={() => setAbierto(null)}>
+          {rol?.sistema ? (
+            <div className="flex flex-col gap-4 p-5">
+              <p className="text-text-muted">{textos.sistemaAviso}</p>
+              <SelectorPermisos legend={textos.crear.permisos} valor={rol.permisos} etiquetas={copy.permisos.etiquetas} soloLectura />
+            </div>
+          ) : (
+            <FormularioRol key={abierto} rol={rol} {...formulario} />
+          )}
+        </PanelLateral>
+      )}
+    </div>
   );
 }
 
-function Crear({ textos, copy }: { textos: Textos; copy: BarCopy }) {
+/** Crear (sin `rol`) o editar. Con error queda abierto y conserva lo escrito. */
+function FormularioRol({
+  rol,
+  textos,
+  copy,
+  onCerrar,
+  onHecho,
+  onFalloCerrado,
+}: {
+  rol?: Rol;
+  textos: Textos;
+  copy: BarCopy;
+  onCerrar: () => void;
+  onHecho: (mensaje: string) => void;
+  onFalloCerrado: (mensaje: string) => void;
+}) {
   const crear = useMutation(api.roles.create);
+  const actualizar = useMutation(api.roles.update);
   const accion = useAccion(copy.erroresApi);
   const [clave, setClave] = useState("");
-  const [nombre, setNombre] = useState("");
-  const [permisos, setPermisos] = useState<string[]>([]);
+  const [nombre, setNombre] = useState(rol?.nombre ?? "");
+  const [permisos, setPermisos] = useState<string[]>(rol?.permisos ?? []);
+  // Si se cierra mientras guarda, el resultado igual tiene que verse y no cerrar otro panel.
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    const ok = await accion.correr(() => crear({ clave, nombre, permisos }), textos.crear.hecho);
-    if (ok) {
-      setClave("");
-      setNombre("");
-      setPermisos([]);
-    }
+    const mensaje = rol ? textos.hecho.actualizado : textos.crear.hecho;
+    const ok = await accion.correr(async () => {
+      try {
+        if (rol) await actualizar({ roleId: rol.roleId as Id<"roles">, nombre, permisos });
+        else await crear({ clave, nombre, permisos });
+      } catch (error) {
+        if (!montado.current) onFalloCerrado(mensajeDeError(error, copy.erroresApi));
+        throw error;
+      }
+    }, mensaje);
+    if (!ok) return;
+    onHecho(mensaje);
+    if (montado.current) onCerrar();
   }
 
   return (
-    <form onSubmit={enviar} className={`${tarjeta} flex flex-col gap-4`}>
-      <h2 className="cartel text-2xl">{textos.crear.titulo}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={enviar} className="flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col gap-5 p-5">
         <label className={etiqueta}>
           {textos.crear.nombre}
           <input required maxLength={60} className={campo} value={nombre} onChange={(e) => setNombre(e.target.value)} />
         </label>
-        <label className={etiqueta}>
-          {textos.crear.clave}
-          <input
-            required
-            autoCapitalize="none"
-            autoComplete="off"
-            className={campo}
-            value={clave}
-            onChange={(e) => setClave(e.target.value)}
-          />
-          <span className="font-normal">{textos.crear.ayudaClave}</span>
-        </label>
-      </div>
-      <SelectorPermisos
-        legend={textos.crear.permisos}
-        valor={permisos}
-        onCambio={setPermisos}
-        etiquetas={copy.permisos.etiquetas}
-      />
-      <Avisos error={accion.error} hecho={accion.hecho} />
-      <div>
-        <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
-          {textos.crear.accion}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function FilaRol({ rol, textos, copy }: { rol: Rol; textos: Textos; copy: BarCopy }) {
-  const actualizar = useMutation(api.roles.update);
-  const accion = useAccion(copy.erroresApi);
-  const [editando, setEditando] = useState(false);
-  const [nombre, setNombre] = useState(rol.nombre);
-  const [permisos, setPermisos] = useState<string[]>(rol.permisos);
-
-  async function guardar() {
-    const ok = await accion.correr(
-      () => actualizar({ roleId: rol.roleId as Id<"roles">, nombre, permisos }),
-      textos.hecho.actualizado,
-    );
-    if (ok) setEditando(false);
-  }
-
-  return (
-    <li className="flex flex-col gap-3 border-b border-rule py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="flex-1 font-semibold">{rol.nombre}</p>
-        <p className="text-sm text-text-muted">{rellenar(textos.cantidadPermisos, { cantidad: contarPermisosVisibles(rol.permisos) })}</p>
-        {rol.sistema && <p className="rounded-full border border-rule px-3 py-1 text-sm">{textos.sistema}</p>}
-        {!rol.sistema && !editando && (
-          <button type="button" className={botonSecundario} onClick={() => setEditando(true)}>
-            {textos.acciones.editar}
-          </button>
-        )}
-      </div>
-
-      {rol.sistema && (
-        <>
-          <p className="text-text-muted">{textos.sistemaAviso}</p>
-          <SelectorPermisos legend={textos.crear.permisos} valor={rol.permisos} etiquetas={copy.permisos.etiquetas} soloLectura />
-        </>
-      )}
-
-      {editando && (
-        <div className="flex flex-col gap-3">
+        {!rol && (
           <label className={etiqueta}>
-            {textos.crear.nombre}
-            <input required maxLength={60} className={campo} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+            {textos.crear.clave}
+            <input
+              required
+              autoCapitalize="none"
+              autoComplete="off"
+              className={campo}
+              value={clave}
+              onChange={(e) => setClave(e.target.value)}
+            />
+            <span className="font-normal">{textos.crear.ayudaClave}</span>
           </label>
-          <SelectorPermisos
-            legend={textos.crear.permisos}
-            valor={permisos}
-            onCambio={setPermisos}
-            etiquetas={copy.permisos.etiquetas}
-          />
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={botonPrincipal} disabled={accion.pendiente} onClick={guardar}>
-              {textos.acciones.guardar}
-            </button>
-            <button type="button" className={botonSecundario} onClick={() => setEditando(false)}>
-              {textos.acciones.cancelar}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <Avisos error={accion.error} hecho={accion.hecho} />
-    </li>
+        )}
+        <SelectorPermisos
+          legend={textos.crear.permisos}
+          valor={permisos}
+          onCambio={setPermisos}
+          etiquetas={copy.permisos.etiquetas}
+        />
+      </div>
+      <PiePanel avisos={<Avisos error={accion.error} hecho={null} />}>
+        <button type="button" className={botonSecundario} onClick={onCerrar}>
+          {textos.acciones.cancelar}
+        </button>
+        <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
+          {rol ? textos.acciones.guardar : textos.crear.accion}
+        </button>
+      </PiePanel>
+    </form>
   );
 }

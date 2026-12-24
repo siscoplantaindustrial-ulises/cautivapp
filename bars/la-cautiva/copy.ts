@@ -685,13 +685,12 @@ export const copy = {
   },
   roles: {
     titulo: "Roles",
-    intro: "Cada rol es un conjunto de permisos. El Dueño es de sistema y no se toca.",
     cargando: "Cargando los roles…",
     sistema: "De sistema",
     sistemaAviso: "El rol Dueño es de sistema y no se puede editar.",
     cantidadPermisos: "{cantidad} permisos",
     crear: {
-      titulo: "Crear un rol",
+      titulo: "Nuevo rol",
       clave: "Clave",
       ayudaClave: "Minúsculas, números, guion o guion bajo. Ej.: barra",
       nombre: "Nombre",
@@ -699,7 +698,7 @@ export const copy = {
       accion: "Crear rol",
       hecho: "Rol creado.",
     },
-    acciones: { editar: "Editar", guardar: "Guardar", cancelar: "Cancelar" },
+    acciones: { guardar: "Guardar", cancelar: "Cancelar", cerrar: "Cerrar" },
     hecho: { actualizado: "Rol actualizado." },
   },
   auditoria: {
