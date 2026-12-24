@@ -54,14 +54,14 @@ function Detalle({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex w-full max-w-3xl flex-col gap-4">
+      <BarraExportar datos={turno} zonaHoraria={zonaHoraria} nombreBar={nombreBar} etiquetaVolver={etiquetaVolver} onVolver={onVolver} />
       <ListadoVenta
         datos={turno}
         zonaHoraria={zonaHoraria}
         t={t}
         titulo={titulo ?? rellenar(t.listado.tituloHistorial, { fecha: fechaCorta(turno.cerradoEn, zonaHoraria) })}
       />
-      <BarraExportar datos={turno} zonaHoraria={zonaHoraria} nombreBar={nombreBar} etiquetaVolver={etiquetaVolver} onVolver={onVolver} />
     </div>
   );
 }

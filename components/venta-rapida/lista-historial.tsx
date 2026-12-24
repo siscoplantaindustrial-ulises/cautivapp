@@ -1,5 +1,5 @@
 import type { textosVentaRapida } from "@/bars/la-cautiva/textos-venta-rapida";
-import { botonSecundario } from "@/components/acceso/estilos";
+import { botonFila, botonTexto, filaPanel } from "@/components/panel/piezas";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { fechaCorta, rangoHorario } from "@/lib/venta-rapida/listado";
 import { textoItems } from "@/lib/venta-rapida/resumen";
@@ -12,10 +12,12 @@ export interface FilaHistorial {
   cerradoEn: number;
   total: number;
   cantidadItems: number;
+  abiertoPor: { nombre: string } | null;
+  cerradoPor: { nombre: string } | null;
 }
 export type EstadoPaginas = "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
 
-/** S5: ventas cerradas, la más nueva primero: fecha, rango horario, ítems y total. Tocar una abre su detalle. */
+/** S5: ventas cerradas, la más nueva primero: fecha, rango horario, quién cerró, ítems y total. Tocar una abre su detalle. */
 export function ListaHistorial({
   filas,
   estado,
@@ -34,7 +36,7 @@ export function ListaHistorial({
   const h = t.historial;
   if (filas.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-ornament p-6 text-center text-text-muted">
+      <div className="py-6 text-text-muted">
         <b className="cartel mb-1 block text-xl text-text">{h.vacioTitulo}</b>
         {h.vacioTexto}
       </div>
@@ -42,32 +44,32 @@ export function ListaHistorial({
   }
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label={h.lista} className="papel flex flex-col px-2">
-        {filas.map((f) => (
-          <li key={f.turnoId} className="border-b border-rule last:border-b-0">
-            <button
-              type="button"
-              onClick={() => onElegir(f.turnoId)}
-              className="grid min-h-14 w-full grid-cols-[1fr_auto] items-center gap-x-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-surface motion-reduce:transition-none"
-            >
-              <span className="flex flex-col leading-tight">
-                <span className="font-semibold">{fechaCorta(f.cerradoEn, zonaHoraria)}</span>
-                <span className="text-sm text-text-muted tabular-nums">{rangoHorario(f.abiertoEn, f.cerradoEn, zonaHoraria, t.listado.rango)}</span>
-              </span>
-              <span className="flex flex-col items-end leading-tight">
-                <span className="font-extrabold tabular-nums">{formatearPesos(f.total)}</span>
-                <span className="text-sm text-text-muted tabular-nums">{textoItems(f.cantidadItems, t.items)}</span>
-              </span>
-            </button>
-          </li>
-        ))}
+      <ul aria-label={h.lista} className="flex flex-col">
+        {filas.map((f) => {
+          const quien = (f.cerradoPor ?? f.abiertoPor)?.nombre;
+          return (
+            <li key={f.turnoId} className={filaPanel}>
+              <button type="button" onClick={() => onElegir(f.turnoId)} className={`${botonFila} grid w-full grid-cols-[1fr_auto] items-center gap-x-3`}>
+                <span className="flex min-w-0 flex-col leading-tight [overflow-wrap:anywhere]">
+                  <span className="font-semibold">{fechaCorta(f.cerradoEn, zonaHoraria)}</span>
+                  <span className="cifras text-sm text-text-muted">
+                    {rangoHorario(f.abiertoEn, f.cerradoEn, zonaHoraria, t.listado.rango)}
+                    {quien && ` · ${quien}`}
+                  </span>
+                </span>
+                <span className="flex flex-col items-end leading-tight">
+                  <span className="cifras font-bold">{formatearPesos(f.total)}</span>
+                  <span className="cifras text-sm text-text-muted">{textoItems(f.cantidadItems, t.items)}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {estado === "CanLoadMore" && (
-        <div>
-          <button type="button" className={botonSecundario} onClick={onMas}>
-            {h.masResultados}
-          </button>
-        </div>
+        <button type="button" className={`${botonTexto} self-start`} onClick={onMas}>
+          {h.masResultados}
+        </button>
       )}
       {estado === "LoadingMore" && (
         <p role="status" className="text-text-muted">
