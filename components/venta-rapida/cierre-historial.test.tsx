@@ -127,9 +127,9 @@ describe("S8: acciones del listado final", () => {
 describe("S5: historial", () => {
   const fila = { turnoId: "t1", abiertoEn: datos.abiertoEn, cerradoEn: datos.cerradoEn!, total: 840000, cantidadItems: 5, abiertoPor: { nombre: "Ana" }, cerradoPor: { nombre: "Beto" } };
   const base = { t, zonaHoraria: ZONA, onElegir: () => {}, onMas: () => {} };
-  it("lista fecha, rango, ítems y total de cada venta", () => {
+  it("lista fecha, rango, quién cerró, ítems y total de cada venta", () => {
     const html = renderToStaticMarkup(<ListaHistorial {...base} filas={[fila]} estado="Exhausted" />);
-    for (const s of ["07/03/2026", "12:05 a 15:30 h", "5 ítems", "$ 8.400", "No hay más ventas."]) expect(html).toContain(s);
+    for (const s of ["07/03/2026", "12:05 a 15:30 h", "Beto", "5 ítems", "$ 8.400", "No hay más ventas."]) expect(html).toContain(s);
   });
   it("tocar una venta pide su detalle", () => {
     const onElegir = vi.fn();

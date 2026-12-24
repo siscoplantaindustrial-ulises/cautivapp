@@ -3,6 +3,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
 import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
+import { EncabezadoPanel, pantallaPanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import { DetalleTurno } from "./detalle-turno";
 import { ListaHistorial } from "./lista-historial";
@@ -16,11 +17,9 @@ export function PantallaHistorial({ zonaHoraria, nombreBar }: { zonaHoraria: str
   const [elegido, setElegido] = useState<string | null>(null);
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
-        <h1 className="cartel text-4xl">{t.titulo}</h1>
-        <PestanasVentaRapida activa="historial" t={t} />
-      </div>
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={t.titulo} />
+      <PestanasVentaRapida activa="historial" t={t} />
       {elegido !== null ? (
         <DetalleTurno
           turnoId={elegido}
