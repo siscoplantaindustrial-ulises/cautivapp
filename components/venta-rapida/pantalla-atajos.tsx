@@ -4,7 +4,9 @@ import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import type { MensajesApi } from "@/bars";
 import { textosVentaRapida as t } from "@/bars/la-cautiva/textos-venta-rapida";
+import { botonPrincipal } from "@/components/acceso/estilos";
 import { Avisos, useAccion } from "@/components/acceso/use-accion";
+import { EncabezadoPanel, pantallaPanel } from "@/components/panel/piezas";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { leerAtajo } from "@/lib/venta-rapida/atajos";
@@ -18,35 +20,66 @@ export function PantallaAtajos({ mensajes }: { mensajes: MensajesApi }) {
   const editar = useMutation(api.ventaRapida.editarAtajo);
   const eliminar = useMutation(api.ventaRapida.eliminarAtajo);
   const accion = useAccion(mensajes);
-  const [editandoId, setEditandoId] = useState<string | null>(null);
+  /** Id del atajo abierto en el panel lateral, o "nuevo". */
+  const [abierto, setAbierto] = useState<string | null>(null);
   const [eliminandoId, setEliminandoId] = useState<string | null>(null);
+  /** De qué panel salió la última acción: su error se ve ahí, o en la pantalla si ya no está abierto. */
+  const [origen, setOrigen] = useState<string | null>(null);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
   const g = t.gestionAtajos;
 
-  const guardar = async (id: Id<"ventaRapidaAtajos"> | null, nombre: string, precio: string): Promise<boolean> => {
+  // Si otra persona lo eliminó, el panel ya no está.
+  const visible = abierto === "nuevo" || atajos?.some((a) => a._id === abierto) ? abierto : null;
+
+  const abrir = (id: string | null) => {
+    // Un error que ya se vio en el panel no reaparece en la pantalla al cerrarlo.
+    if (accion.error && visible !== null && visible === origen) setOrigen(null);
+    setAbierto(id);
+    setEliminandoId(null);
+    setErrorForm(null);
+    setAnuncio("");
+  };
+
+  const correr = (desde: string, mutacion: () => Promise<unknown>) => {
+    setOrigen(desde);
+    setErrorForm(null);
+    setAnuncio("");
+    return accion.correr(mutacion, "");
+  };
+
+  /** Cierra solo si sigue abierto el mismo: mientras guardaba se pudo haber abierto otro. */
+  const cerrarSi = (id: string) => setAbierto((actual) => (actual === id ? null : actual));
+
+  const guardar = async (id: string | null, nombre: string, precio: string) => {
     const lectura = leerAtajo(nombre, precio);
     if (!lectura.ok) {
+      setOrigen(null);
       setErrorForm(lectura.campo === "nombre" ? g.errorNombre : g.errorPrecio);
-      return false;
+      return;
     }
-    setErrorForm(null);
     const { nombre: n, precio: p } = lectura;
-    const ok = await accion.correr(() => (id === null ? crear({ nombre: n, precio: p }) : editar({ atajoId: id, nombre: n, precio: p })), "");
+    const desde = id ?? "nuevo";
+    const ok = await correr(desde, () =>
+      id === null ? crear({ nombre: n, precio: p }) : editar({ atajoId: id as Id<"ventaRapidaAtajos">, nombre: n, precio: p }),
+    );
     if (ok) {
+      cerrarSi(desde);
       setAnuncio(id === null ? g.creado : g.guardado);
-      if (id !== null) setEditandoId(null);
     }
-    return ok;
   };
 
   return (
-    <div className="flex flex-col gap-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="cartel text-4xl">{g.titulo}</h1>
-        <PestanasVentaRapida activa="atajos" t={t} />
-      </div>
-      <Avisos error={accion.error} hecho={null} />
+    <div className={pantallaPanel}>
+      <EncabezadoPanel titulo={g.titulo}>
+        {atajos !== undefined && (
+          <button type="button" className={`${botonPrincipal} w-full sm:w-auto`} onClick={() => abrir("nuevo")}>
+            {g.nuevo}
+          </button>
+        )}
+      </EncabezadoPanel>
+      <PestanasVentaRapida activa="atajos" t={t} />
+      <Avisos error={visible !== origen && origen !== null ? accion.error : null} hecho={null} />
       {atajos === undefined ? (
         <p role="status" className="text-text-muted">
           {g.cargando}
@@ -54,32 +87,34 @@ export function PantallaAtajos({ mensajes }: { mensajes: MensajesApi }) {
       ) : (
         <GestionAtajos
           atajos={atajos}
-          editandoId={editandoId}
-          error={errorForm}
+          abierto={visible}
+          confirmandoEliminarId={eliminandoId}
+          error={errorForm ?? (visible === origen ? accion.error : null)}
+          aviso={anuncio}
           pendiente={accion.pendiente}
           t={t}
-          onCrear={(n, p) => guardar(null, n, p)}
-          onGuardar={(id, n, p) => guardar(id as Id<"ventaRapidaAtajos">, n, p)}
-          onEditandoId={setEditandoId}
-          confirmandoEliminarId={eliminandoId}
+          onAbrir={abrir}
+          onCrear={(n, p) => void guardar(null, n, p)}
+          onGuardar={(id, n, p) => void guardar(id, n, p)}
+          onEditar={(id, cambios) =>
+            void correr(id, () => editar({ atajoId: id as Id<"ventaRapidaAtajos">, ...cambios })).then(
+              (ok) => ok && setAnuncio(cambios.activo ? g.activado : g.desactivado),
+            )
+          }
           onConfirmarEliminar={setEliminandoId}
           onEliminar={(id) =>
-            void accion.correr(() => eliminar({ atajoId: id as Id<"ventaRapidaAtajos"> }), "").then((ok) => {
+            void correr(id, () => eliminar({ atajoId: id as Id<"ventaRapidaAtajos"> })).then((ok) => {
               if (ok) {
+                cerrarSi(id);
                 setEliminandoId(null);
                 setAnuncio(g.eliminado);
               }
             })
           }
-          onEditar={(id, cambios) =>
-            void accion
-              .correr(() => editar({ atajoId: id as Id<"ventaRapidaAtajos">, ...cambios }), "")
-              .then((ok) => ok && setAnuncio(cambios.activo ? g.activado : g.desactivado))
-          }
         />
       )}
       <div role="status" aria-live="polite" className="sr-only">
-        {anuncio}
+        {visible === null ? anuncio : ""}
       </div>
     </div>
   );
