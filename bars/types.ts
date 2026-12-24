@@ -410,10 +410,14 @@ export interface TextosCuenta {
 /** Panel > QR de la carta (carta-publica, S5). */
 export interface TextosQr {
   titulo: string;
-  intro: string;
   instruccion: string;
   llamado: string;
   imprimir: string;
+  descargar: string;
+  noDescargado: string;
+  copiar: string;
+  copiado: string;
+  noCopiado: string;
   urlEtiqueta: string;
   cargando: string;
   qrAlt: string;
