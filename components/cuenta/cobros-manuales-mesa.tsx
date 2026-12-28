@@ -48,13 +48,13 @@ export function CobrosManualesMesa({ cobros, permisos, copy }: { cobros: readonl
             return (
               <li key={c._id} className={`flex flex-col gap-2 border-b border-rule pb-3 last:border-0 ${pendiente ? "rounded-xl border-2 border-dashed border-accent bg-accent/10 p-3" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
-                  <span className={`cifras font-semibold ${anulado ? "line-through text-text-muted" : ""}`}>{formatearPesos(c.monto)}</span>
+                  <span className={`cifras font-semibold ${anulado ? "line-through text-text-muted" : ""}`}>{formatearPesos(c.monto + c.propina)}</span>
                   <span className={pendiente ? insigniaAcento : insignia}>{anulado ? t.cobros.anulado : pendiente ? t.cobros.pendiente : (MEDIOS_PAGO[c.medio] ?? c.medio)}</span>
                 </div>
                 <p className="text-sm text-text-muted">
                   {(anulado || pendiente) && `${MEDIOS_PAGO[c.medio] ?? c.medio} · `}
                   {t.cobros.registradoPor(c.registradoPor)} · {new Date(c.creadoEn).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
-                  {c.propina > 0 && ` · ${t.cobros.propina(formatearPesos(c.propina))}`}
+                  {c.propina > 0 && ` · ${t.cobros.desglose(formatearPesos(c.monto), formatearPesos(c.propina))}`}
                 </p>
                 {anulado && c.motivoAnulacion && (
                   <p className="text-sm text-text-muted">{t.cobros.anuladoPor(c.anuladoPor ?? "", c.motivoAnulacion)}</p>

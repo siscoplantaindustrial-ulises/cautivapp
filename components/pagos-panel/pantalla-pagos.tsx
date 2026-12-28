@@ -142,7 +142,8 @@ function FilaPago({ pago, zonaHoraria, seleccionado, onAbrir }: { pago: Pago; zo
         {revision !== null && <span className="block text-sm font-semibold text-danger">En revisión: {revision.titulo}</span>}
       </button>
       <div className="flex flex-col items-end">
-        <p className="cifras font-bold">{formatearPesos(pago.monto)}</p>
+        <p className="cifras font-bold">{formatearPesos(pago.monto + pago.propina)}</p>
+        {pago.propina > 0 && <p className="cifras text-sm text-text-muted">Propina {formatearPesos(pago.propina)}</p>}
         <EstadoPago pago={pago} />
       </div>
     </li>
@@ -209,9 +210,14 @@ function DetallePago({
       <PanelLateral titulo={pago.pedido.cliente} cerrar="Cerrar" alCerrar={onCerrar}>
         <div className="flex min-w-0 flex-col gap-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <p className="cifras text-2xl font-bold">{formatearPesos(pago.monto)}</p>
+            <p className="cifras text-2xl font-bold">{formatearPesos(pago.monto + pago.propina)}</p>
             <EstadoPago pago={pago} />
           </div>
+          {pago.propina > 0 && (
+            <p className="cifras text-sm text-text-muted">
+              Consumo {formatearPesos(pago.monto)} · Propina {formatearPesos(pago.propina)}
+            </p>
+          )}
           <p className="break-words text-text-muted">
             {MEDIOS_PAGO[pago.medio] ?? pago.medio} · {formatearFecha(pago.creadoEn, zonaHoraria)}
             {pago.registradoPor !== null ? ` · Cargó ${pago.registradoPor}` : ""}
