@@ -337,6 +337,7 @@ export function PagarMesa({ qrId, token, erroresApi, extras, children }: { qrId:
   const faltaTexto = formatearPesos(vista.tipo === "pagable" || vista.tipo === "en_curso" ? vista.falta : 0);
   const totalAPagar = cotizacion === null ? 0 : cotizacion.monto + propinaCentavos;
   const formas = formasParaElegir({ conNombres: (cuenta?.porPersona?.personas.length ?? 0) > 0, conPartes: puedeDividirEnPartes(estado ?? null) });
+  const sabeQuienEs = cuenta != null && soyVigente(soyGuardado, personasQueDeben(cuenta)) !== null;
   const conMasFormas = masFormas || formas.mas.includes(forma);
   const propioEnCurso = pagoMp !== null || pedidoMozo !== null || (vistaPago !== null && vistaPago.tipo !== "cargando" && !pagoTerminado);
   const avisosDelPago = (
@@ -510,7 +511,7 @@ export function PagarMesa({ qrId, token, erroresApi, extras, children }: { qrId:
                       onClick={() => elegirForma(f)}
                       className={`${forma === f ? botonSeleccionado : botonSecundario} min-h-14 justify-between! px-4! text-left`}
                     >
-                      {t.formas[f]}
+                      {f === "persona" && sabeQuienEs ? t.formas.mio : t.formas[f]}
                       {f === "todo" && <span className="cifras whitespace-nowrap">{formatearPesos(disponible)}</span>}
                     </button>
                   ))}

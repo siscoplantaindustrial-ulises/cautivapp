@@ -21,6 +21,8 @@ export const TEXTOS_PAGO_MESA = {
     monto: "Un monto",
     /** pago-por-items T4 (S5): pagar lo de una persona, o ítems y fracciones. */
     persona: "Lo de una persona",
+    /** El mismo botón cuando este teléfono ya dijo «Soy …» y debe algo. */
+    mio: "Lo mío",
     items: "Ítems y fracciones",
   },
   /** pago-por-items S5: «Pago lo de María». El monto exacto lo calcula el servidor. */

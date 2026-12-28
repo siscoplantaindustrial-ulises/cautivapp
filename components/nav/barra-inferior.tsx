@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import type { BarCopy, NavItem } from "@/bars";
 import { repartirBarra, sumaDelResto } from "@/lib/panel/barra";
 import { etiquetaContador, textoContador } from "@/lib/panel/contador";
 import { useContadores } from "./contadores";
 import { IconoNav } from "./iconos";
-import { Contador } from "./navegacion";
+import { agruparNav, Contador, tituloGrupo } from "./navegacion";
 
 function esActivo(pathname: string, href: string, raiz: string) {
   return href === raiz ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -140,8 +140,11 @@ export function BarraInferior({
               </button>
             </div>
             <nav aria-label={`${etiqueta}: ${textos.titulo}`}>
-            <ul className="flex flex-col gap-1">
-              {resto.map((item) => {
+            {agruparNav(resto).map((g) => (
+            <Fragment key={g.grupo ?? ""}>
+            {g.grupo !== undefined && <h3 className={`${tituloGrupo} not-first:mt-4`}>{g.grupo}</h3>}
+            <ul aria-label={g.grupo} className="flex flex-col gap-1">
+              {g.items.map((item) => {
                 const contenido = (
                   <>
                     {item.icono && <IconoNav nombre={item.icono} className="size-6 shrink-0" />}
@@ -173,6 +176,8 @@ export function BarraInferior({
                 );
               })}
             </ul>
+            </Fragment>
+            ))}
             </nav>
             {salir && <div className="flex flex-col gap-3 border-t border-ornament/50 pt-4">{salir}</div>}
           </div>

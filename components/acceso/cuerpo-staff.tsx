@@ -9,6 +9,7 @@ import { ContadoresDelPanel } from "@/components/nav/contadores";
 import { MarcoStaff } from "@/components/staff-marco";
 import { RUTA_INGRESO } from "@/lib/acceso/clerk";
 import { mensajeDeError } from "@/lib/acceso/errores";
+import type { Area } from "@/lib/acceso/areas";
 import { filtrarNav, puedeEntrar } from "@/lib/acceso/nav";
 import { EnvioDeCola } from "@/components/sin-conexion/envio-de-cola";
 import { useAccesoLocal, useRecordarAcceso } from "@/components/sin-conexion/use-acceso-local";
@@ -33,6 +34,9 @@ interface Props {
   salir?: ReactNode;
   /** Textos del botón y la hoja "Más" de la barra de abajo del panel en el celular. */
   textosMas?: BarCopy["panel"]["mas"];
+  /** Panel, mozo y cocina, para pasar de una a otra. */
+  areas: readonly Area[];
+  etiquetaAreas: string;
   /** Etiqueta accesible de los contadores del panel, con `{n}`. */
   paraRevisar?: string;
   /** modo-offline: the entry opens without connection for whoever was using it on this device (mozo). */
@@ -56,6 +60,8 @@ export function CuerpoStaff(props: Props) {
         cabecera={props.cabecera}
         salir={props.salir}
         textosMas={props.textosMas}
+        areas={props.areas}
+        etiquetaAreas={props.etiquetaAreas}
       >
         {props.children}
       </MarcoStaff>
@@ -152,6 +158,8 @@ function ConMe({
   cabecera,
   salir,
   textosMas,
+  areas,
+  etiquetaAreas,
   paraRevisar = "{n}",
   sinRed = false,
   erroresApi,
@@ -177,7 +185,7 @@ function ConMe({
       <EnvioDeCola mensajes={erroresApi} />
       <VueltaRapida />
       <ConContadores activo={lateral} plantilla={paraRevisar}>
-        <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir} textosMas={textosMas}>
+        <MarcoStaff titulo={titulo} nav={nav && filtrarNav(nav, me.permisos)} lateral={lateral} cabecera={cabecera} salir={salir} textosMas={textosMas} areas={areas} etiquetaAreas={etiquetaAreas}>
           {children}
         </MarcoStaff>
       </ConContadores>

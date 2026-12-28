@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MSG, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, getOrder, itemsOf, pedidos } from "./_test/orders.helper";
 import type { Id } from "./_generated/dataModel";
+import { DESHACER_MSG } from "./cocina";
 
 const listos = makeFunctionReference<"query">("cocina:listosParaEntregar");
 const cola = makeFunctionReference<"query", Record<string, unknown>, { pedidos: { _id: string; cliente: string | null }[] }>("cocina:cola");
@@ -158,5 +159,60 @@ describe("S5: the queue carries the customer name, never contact data", () => {
     expect(ps.find((p) => p._id === id)?.cliente).toBeNull();
     expect(ps.find((p) => p._id === takeaway)?.cliente).toBe("Lucía");
     expect(JSON.stringify(ps)).not.toContain("+5411");
+  });
+});
+
+const deshacerListo = makeFunctionReference<"mutation">("cocina:deshacerListo");
+
+describe("Deshacer un Listo marcado por error", () => {
+  it("todoListo says what it moved and deshacerListo puts each item back where it was; the order returns to the queue", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const [a] = await itemsOf(f, id);
+    await f.as("cocina").mutation(pedidos.prepararItem, { itemId: a._id, estado: "en_preparacion" });
+    const movidos = await f.as("cocina").mutation(todoListo, { orderId: id });
+    expect(movidos.map((m: { estado: string }) => m.estado)).toEqual(["en_preparacion", "pendiente", "pendiente"]);
+    expect((await f.as("cocina").query(cola, {})).pedidos).toHaveLength(0);
+    await f.as("cocina").mutation(deshacerListo, { items: movidos });
+    expect(await estados(f, id)).toEqual(["en_preparacion", "pendiente", "pendiente"]);
+    expect((await getOrder(f, id))?.estado).toBe("en_preparacion");
+    expect((await f.as("cocina").query(cola, {})).pedidos).toHaveLength(1);
+  });
+
+  it("is all or nothing: a delivered or voided item can not come back", async () => {
+    const f = await setup();
+    const { id } = await mixto(f);
+    const movidos = await f.as("cocina").mutation(todoListo, { orderId: id });
+    await f.as("mozo").mutation(pedidos.entregarItem, { itemId: movidos[0].itemId });
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(deshacerListo, { items: movidos }), "INVALID_TRANSITION", DESHACER_MSG);
+    await f.as("encargado").mutation(pedidos.anularItem, { itemId: movidos[1].itemId, motivo: "Sin stock" });
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(deshacerListo, { items: [movidos[1]] }), "INVALID_TRANSITION", DESHACER_MSG);
+  });
+
+  it("needs orders.prepare and, with assigned sectors, items of those sectors; one order at a time", async () => {
+    const f = await setup();
+    const { c, id } = await mixto(f);
+    const movidos = await f.as("cocina").mutation(todoListo, { orderId: id });
+    await expectRejectedUnchanged(f, () => f.as("mozo").mutation(deshacerListo, { items: movidos }), "FORBIDDEN", MSG.noPermission);
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(deshacerListo, { items: [] }), "INVALID_INPUT");
+    const otro = await f.as("mozo").mutation(pedidos.crear, { canal: "mesa", items: [{ productId: c.flan, opciones: [], cantidad: 1 }] });
+    const suyos = await f.as("cocina").mutation(todoListo, { orderId: otro.id });
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(deshacerListo, { items: [...movidos, ...suyos] }), "INVALID_INPUT");
+    await f.as("dueno").mutation(setSectors, { membershipId: f.memberships.cocina, sectores: [c.sectores.cocina] });
+    await expectRejectedUnchanged(f, () => f.as("cocina").mutation(deshacerListo, { items: movidos }), "FORBIDDEN", "No tenés asignado ese sector.");
+  });
+});
+
+describe("Se terminó: the queue says which product each item is and whether it is sold out", () => {
+  it("marking it sold out from the kitchen shows on its items", async () => {
+    const f = await setup();
+    const { c } = await mixto(f);
+    const agotados = async () => {
+      const r = (await f.as("cocina").query(cola, {})) as unknown as { pedidos: { items: { productId: string; agotado: boolean }[] }[] };
+      return r.pedidos[0].items.map((i) => [i.productId, i.agotado]);
+    };
+    expect(await agotados()).toEqual([[c.milanesa, false], [c.flan, false], [c.agua, false]]);
+    await f.as("cocina").mutation(makeFunctionReference<"mutation">("disponibilidad:marcarAgotado"), { productId: c.flan, hastaNuevoAviso: false });
+    expect(await agotados()).toEqual([[c.milanesa, false], [c.flan, true], [c.agua, false]]);
   });
 });

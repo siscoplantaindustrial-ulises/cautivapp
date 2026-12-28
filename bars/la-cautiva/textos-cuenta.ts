@@ -93,7 +93,4 @@ export const TEXTOS_CUENTA = {
     },
   },
   pestana: "Cuenta",
-  cobrar: {
-    boton: "Cobrar la mesa",
-  },
 } as const;

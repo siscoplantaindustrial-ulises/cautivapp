@@ -84,6 +84,12 @@ export function StaffShell({
           salir={salir}
           paraRevisar={copy.panel.paraRevisar}
           textosMas={lateral ? copy.panel.mas : undefined}
+          etiquetaAreas={copy.panel.areas}
+          areas={[
+            { titulo: copy.panel.titulo, href: "/panel", nav: copy.panel.nav },
+            { titulo: copy.mozo.titulo, href: "/mozo", requiere: copy.mozo.permiso, nav: copy.mozo.nav },
+            { titulo: copy.cocina.titulo, href: "/cocina", requiere: copy.cocina.permiso },
+          ]}
         >
           {children}
         </CuerpoStaff>
