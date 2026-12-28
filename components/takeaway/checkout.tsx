@@ -102,6 +102,7 @@ export function Checkout({ zona }: { zona: string }) {
           opciones: l.opciones as Id<"modifierOptions">[],
           cantidad: l.cantidad,
           ...(l.notas === "" ? {} : { notas: l.notas }),
+          ...(l.media ? { media: true } : {}),
         })),
         nombre,
         ...(telefono.trim() === "" ? {} : { telefono }),

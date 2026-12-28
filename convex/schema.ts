@@ -462,6 +462,8 @@ export default defineSchema({
     fotoId: v.optional(v.id("_storage")),
     modelo3dId: v.optional(v.string()),
     controlaStock: v.boolean(),
+    /** The dish can be ordered as half a portion, at half its price. */
+    mediaPorcion: v.optional(v.boolean()),
     activo: v.boolean(),
     agotadoHasta: v.optional(v.number()),
     orden: v.number(),
@@ -602,6 +604,8 @@ export default defineSchema({
       }),
     ),
     precioUnitario: v.number(),
+    /** Half a portion: `precioUnitario` is already the half and `nombre` says so. */
+    media: v.optional(v.boolean()),
     cantidad: v.number(),
     notas: v.optional(v.string()),
     sectores: v.array(v.id("productionSectors")),

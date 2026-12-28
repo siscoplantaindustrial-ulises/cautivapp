@@ -97,6 +97,7 @@ function FormularioProducto({ producto, copy, categorias, sectores, categoriaIni
   const [categoryId, setCategoryId] = useState<Id<"categories">>(categoriaInicial);
   const [etiquetas, setEtiquetas] = useState<string[]>(producto?.etiquetas ?? []);
   const [sectoresElegidos, setSectoresElegidos] = useState<Id<"productionSectors">[]>(producto?.sectores ?? []);
+  const [mediaPorcion, setMediaPorcion] = useState(producto?.mediaPorcion === true);
   const [precioMal, setPrecioMal] = useState(false);
 
   async function enviar(e: FormEvent) {
@@ -112,7 +113,7 @@ function FormularioProducto({ producto, copy, categorias, sectores, categoriaIni
       accion.fallar(SECTOR_OBLIGATORIO_MSG);
       return;
     }
-    const base = { nombre, descripcion, precio: centavos, etiquetas, sectores: sectoresElegidos };
+    const base = { nombre, descripcion, precio: centavos, etiquetas, sectores: sectoresElegidos, mediaPorcion };
     const r = producto
       ? await accion.correr(() => actualizar({ productId: producto._id, versionVista, categoryId, ...base }), t.hecho.guardado)
       : await accion.correr(
@@ -158,6 +159,13 @@ function FormularioProducto({ producto, copy, categorias, sectores, categoriaIni
           <p id="precio-ayuda" className={`-mt-2 text-sm sm:col-span-2 ${precioMal ? "text-danger" : "text-text-muted"}`} role={precioMal ? "alert" : undefined}>
             {precioMal ? f.precioInvalido : f.precioAyuda}
           </p>
+        </div>
+        <div>
+          <label className="flex min-h-12 items-center gap-3 font-semibold">
+            <input type="checkbox" className="size-5 accent-primary" checked={mediaPorcion} aria-describedby="media-ayuda" onChange={(e) => setMediaPorcion(e.target.checked)} />
+            {f.mediaPorcion}
+          </label>
+          <p id="media-ayuda" className="text-sm text-text-muted">{f.mediaPorcionAyuda}</p>
         </div>
         <label className={etiqueta}>
           {f.descripcion}

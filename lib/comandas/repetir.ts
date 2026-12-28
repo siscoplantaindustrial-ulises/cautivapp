@@ -3,6 +3,7 @@
  * comanda: the waiter still reviews and sends it, and the server prices and validates it as any other.
  */
 
+import { nombreSinMedia } from "@/convex/_lib/precio";
 import { agregarItem, type Comanda, type PersonaDeItem } from "./comanda";
 
 /** What `comandas:mesa` tells about an item, as far as repeating it needs. */
@@ -14,6 +15,8 @@ export interface ItemRepetible {
   nombre: string;
   variantes: string[];
   cantidad: number;
+  /** Absent on a copy stored on the device by an earlier version. */
+  media?: boolean;
   notas: string | null;
   anulado: boolean;
   personaId: string | null;
@@ -50,13 +53,14 @@ export function repetirItems(
     const persona = i.personaId === null ? undefined : personas.find((p) => p.id === i.personaId);
     c = agregarItem(c, {
       productId: i.productId,
-      nombre: i.nombre,
+      nombre: i.media === true ? nombreSinMedia(i.nombre) : i.nombre,
       opciones: i.opciones,
       variantes: i.variantes,
       cantidad: i.cantidad,
       notas: i.notas ?? "",
       ...(persona ? { persona } : {}),
       ...(i.libre?.rol === "porLaLibre" ? { porLaLibre: true } : {}),
+      ...(i.media === true ? { media: true } : {}),
     });
   }
   return { comanda: c, sinSumar };

@@ -298,6 +298,8 @@ export interface TextosCarta {
       categoria: string;
       etiquetas: string;
       sectores: string;
+      mediaPorcion: string;
+      mediaPorcionAyuda: string;
       crear: string;
     };
     etiquetas: Record<Etiqueta, string>;
@@ -441,6 +443,8 @@ export interface TextosCartaPublica {
     total: string;
     incompleto: string;
     agotado: string;
+    /** "{precio}" */
+    mediaPorcion: string;
   };
 }
 

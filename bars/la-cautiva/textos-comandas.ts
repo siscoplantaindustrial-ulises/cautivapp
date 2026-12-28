@@ -65,6 +65,8 @@ export const TEXTOS_COMANDAS = {
     mas: "Más",
     quitar: "Quitar",
     cancelar: "Cancelar",
+    mediaPorcion: "Media porción",
+    mediaPorcionAyuda: "Mitad de precio",
     /** pago-por-items S2: a quién va lo que se carga. El nombre elegido queda para los próximos ítems. */
     aNombreDe: "A nombre de",
     aNombreDeAyuda: "El nombre queda elegido mientras cargás los próximos ítems.",

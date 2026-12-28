@@ -10,6 +10,7 @@ import { Vacio } from "@/components/vacio";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { rellenar } from "@/lib/acceso/personal";
+import { precioMedia } from "@/convex/_lib/precio";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import { AvisoDesactualizada, SinConexion } from "./sin-conexion";
@@ -157,6 +158,11 @@ export function PlatoPublico({
           </p>
           {plato.disponible && mostrado && !mostrado.completa && (
             <p className="text-sm text-text-muted">{t.plato.incompleto}</p>
+          )}
+          {plato.mediaPorcion && !accion && (
+            <p className="text-sm text-text-muted">
+              {rellenar(t.plato.mediaPorcion, { precio: formatearPesos(precioMedia(plato.disponible && mostrado ? mostrado.total : plato.precio)) })}
+            </p>
           )}
           {plato.disponible && accion?.({ plato, elegidas, precioUnitario: precio?.completa ? precio.total : null })}
         </footer>

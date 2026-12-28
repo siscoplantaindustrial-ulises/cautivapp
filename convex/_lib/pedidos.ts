@@ -3,7 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader } from "../_generated/server";
 import { PRECIO_MAX } from "./carta";
 import { accessError } from "./errors";
-import { calcularPrecio } from "./precio";
+import { calcularPrecio, nombreMedia, precioMedia } from "./precio";
 import { componerConDescuento } from "./promos";
 import { largoVisible } from "./texto";
 import { estaDisponible } from "./tiempo";
@@ -19,6 +19,8 @@ export const itemInput = v.object({
   opciones: v.array(v.id("modifierOptions")),
   cantidad: v.number(),
   notas: v.optional(v.string()),
+  /** Half a portion, only for dishes that allow it. */
+  media: v.optional(v.boolean()),
 });
 export type ItemInput = typeof itemInput.type;
 
@@ -36,6 +38,7 @@ export const PEDIDO_MSG = {
   notas: `Las notas tienen hasta ${NOTAS_MAX} caracteres.`,
   noDisponible: (nombre: string) => `"${nombre}" no está disponible.`,
   agotado: (nombre: string) => `"${nombre}" está agotado.`,
+  sinMedia: (nombre: string) => `"${nombre}" no se puede pedir en media porción.`,
   incompleto: (nombre: string) => `Faltan elegir variantes de "${nombre}".`,
   comodinDescripcion: `Indicá qué se cobra, en hasta ${COMODIN_DESCRIPCION_MAX} caracteres.`,
   comodinMonto: "El importe tiene que ser mayor que cero.",
@@ -71,6 +74,9 @@ export async function armarItem(ctx: { db: DatabaseReader }, input: ItemInput, n
     throw accessError("CONFLICT", PEDIDO_MSG.noDisponible(product.nombre));
   }
   if (!estaDisponible(product, now)) throw accessError("CONFLICT", PEDIDO_MSG.agotado(product.nombre));
+
+  const media = input.media === true;
+  if (media && product.mediaPorcion !== true) throw accessError("CONFLICT", PEDIDO_MSG.sinMedia(product.nombre));
 
   const groups = await ctx.db
     .query("modifierGroups")
@@ -116,10 +122,11 @@ export async function armarItem(ctx: { db: DatabaseReader }, input: ItemInput, n
 
   return {
     productId: product._id,
-    nombre: product.nombre,
+    nombre: media ? nombreMedia(product.nombre) : product.nombre,
     descripcion: product.descripcion,
     variantes,
-    precioUnitario: total,
+    precioUnitario: media ? precioMedia(total) : total,
+    ...(media ? { media: true } : {}),
     cantidad,
     notas,
     sectores: product.sectores,
