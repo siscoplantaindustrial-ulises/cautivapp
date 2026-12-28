@@ -126,7 +126,7 @@ export const TEXTOS_COBRO_MESA = {
     vacio: "Todavía no se registró ningún cobro a mano.",
     anulado: "Anulado",
     registradoPor: (quien: string) => `Cargado por ${quien}`,
-    propina: (monto: string) => `Propina ${monto}`,
+    desglose: (consumo: string, propina: string) => `Consumo ${consumo} · Propina ${propina}`,
     anuladoPor: (quien: string, motivo: string) => (quien === "" ? `Motivo: ${motivo}` : `Anulado por ${quien}. Motivo: ${motivo}`),
     anular: "Anular",
     motivo: "Motivo de la anulación",
