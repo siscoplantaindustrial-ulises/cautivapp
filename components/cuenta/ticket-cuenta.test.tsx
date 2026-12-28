@@ -88,3 +88,35 @@ describe("ítems idénticos en una sola línea", () => {
     expect(h).toContain("$ 18.000");
   });
 });
+
+describe("«Mi mesa»: la versión corta del comensal", () => {
+  const item = (itemId: string, nombre: string, precio: number) => ({ anulado: false as const, itemId, nombre, opciones: [], cantidad: 1, precioUnitario: precio, subtotal: precio, descuento: 0, pagado: false });
+  const deItem = (itemId: string, nombre: string, monto: number) => ({ itemId, nombre, opciones: [], cantidad: 1, monto, falta: monto, compartido: false, bonificado: false, pagado: false, enProceso: false });
+  const base = { items: [item("i1", "Pizza", 1000000), item("i2", "Flan", 400000)], consumo: 1400000, descuentos: 0, pagado: 0, enProceso: 0, saldo: 1400000 } as unknown as Cuenta;
+  const conNombres = {
+    ...base,
+    porPersona: {
+      personas: [
+        { id: "p1", nombre: "Ana", subtotal: 1000000, falta: 1000000, items: [deItem("i1", "Pizza", 1000000)] },
+        { id: "p2", nombre: "Beto", subtotal: 400000, falta: 400000, items: [deItem("i2", "Flan", 400000)] },
+      ],
+      sinAsignar: [],
+    },
+  } as unknown as Cuenta;
+  const html = (c: Cuenta, soy: string | null = null) => renderToStaticMarkup(<TicketCuenta cuenta={c} comensal={{ soy }} />);
+
+  it("sin pagos ni descuentos hay una sola línea: «Total»", () => {
+    const h = html(base);
+    expect(h).toContain("Total");
+    for (const otra of ["Consumo", "Pagado", "Saldo", "Falta pagar"]) expect(h).not.toContain(otra);
+  });
+  it("con algo pagado: Consumo, Pagado y «Falta pagar»", () => {
+    const h = html({ ...base, pagado: 400000, saldo: 1000000 });
+    for (const linea of ["Consumo", "Pagado", "Falta pagar", "$ 10.000"]) expect(h).toContain(linea);
+  });
+  it("con nombres arranca abierto solo el grupo de «Soy …» y no repite «Pendiente»", () => {
+    expect(html(conNombres).match(/<details open/g)).toBeNull();
+    expect(html(conNombres, "p2").match(/<details open/g)).toHaveLength(1);
+    expect(html(conNombres)).not.toContain("Pendiente");
+  });
+});

@@ -5,18 +5,30 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useQuery } from "convex/react";
 import type { MensajesApi } from "@/bars";
+import { laCautiva } from "@/bars/la-cautiva";
 import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
 import { api } from "@/convex/_generated/api";
-import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
+import type { Cuenta } from "@/convex/_lib/cuenta";
+import { RUTA_CARTA, vistaMesa, type Acceso } from "@/lib/mesa-comensal/acceso";
+import { itemsAsignables } from "@/lib/cuenta/cuenta";
+import { soyVigente } from "@/lib/mesa-comensal/soy";
+import { configRecibo } from "@/lib/recibos/config";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { PagarMesa } from "@/components/pago-mesa/pagar-mesa";
 import { LlamarMozo } from "@/components/llamados-comensal/llamar-mozo";
+import { MisRecibosDeMesa, ReciboCuentaMesa } from "@/components/recibos/lista-recibos";
+import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
 import { PantallaVacia } from "@/components/pantalla-vacia";
-import { TicketComensal } from "./ticket-comensal";
+import { PedidosComensal } from "./acciones-comensal";
+import { Desplegable } from "./desplegable";
+import { NombresMesa } from "./nombres-mesa";
 import { useAcceso } from "./use-acceso";
+import { useSoy } from "./use-soy";
 
 const t = textosMesa;
+// Same direct bar import as the diner texts above: the page does not pass the receipt config to this screen.
+const CONFIG_RECIBO = configRecibo(laCautiva);
 
 type Vacio = { titulo: string; texto: string };
 
@@ -37,27 +49,86 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
 
   if (vista === "cargando" || vista === "esperando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
   if (vista === "vacio") return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
-  if (vista === "termino" || !sesion) return <TerminoAcceso />;
+  if (vista === "termino" || !sesion || !acceso) return <TerminoAcceso />;
 
+  return <MesaAbierta acceso={acceso} sesion={sesion} cuenta={cuenta} erroresApi={erroresApi} />;
+}
+
+/**
+ * One thing at a time: the waiter on top, the bill in the middle, paying always in reach at the bottom. The rest (names and
+ * who ordered what, receipts) opens on demand.
+ */
+function MesaAbierta({
+  acceso: { qrId, token },
+  sesion,
+  cuenta,
+  erroresApi,
+}: {
+  acceso: Acceso;
+  sesion: { numero: number; sector: string | null; comensales: number };
+  cuenta: Cuenta | null | undefined;
+  erroresApi: MensajesApi;
+}) {
+  const { soy: guardado, elegir } = useSoy(qrId);
+  const personas = (cuenta?.porPersona?.personas ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
+  const soy = soyVigente(guardado, personas);
+  // Once every item has a payment there is nothing left to split.
+  const items = cuenta ? itemsAsignables(cuenta) : [];
+  const seDivide = items.length === 0 || items.some((i) => !i.bloqueado);
   return (
-    // On a computer: what the diner can do on the left, the table's bill on the right.
-    <div data-ancho className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8">
-      <h1 className="cartel text-5xl lg:col-span-2">{t.mesa(sesion.numero)}</h1>
-      <div className="contents lg:flex lg:flex-col lg:gap-6">
-        <div className={`${tarjeta} flex flex-col items-start gap-3`}>
-          {sesion.sector !== null && <p className="font-semibold">{t.sesion.sector(sesion.sector)}</p>}
-          <p className="text-text-muted">{t.sesion.comensales(sesion.comensales)}</p>
-          <Link href={RUTA_CARTA} className={botonPrincipal}>
-            {t.sesion.carta}
-            <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-        {acceso && <LlamarMozo qrId={acceso.qrId} token={acceso.token} />}
-        {acceso && <PagarMesa qrId={acceso.qrId} token={acceso.token} erroresApi={erroresApi} />}
-      </div>
-      {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
-      {cuenta && acceso ? <TicketComensal qrId={acceso.qrId} token={acceso.token} cuenta={cuenta} erroresApi={erroresApi} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
+    <div data-ancho className="flex flex-col gap-4 pb-24 lg:gap-8 lg:pb-0">
+      <LlamarMozo qrId={qrId} token={token}>
+        <h1 className="cartel text-3xl whitespace-nowrap min-[390px]:text-4xl lg:text-5xl">{t.mesa(sesion.numero)}</h1>
+        <p className="text-sm text-text-muted">{[sesion.sector, t.sesion.comensales(sesion.comensales)].filter(Boolean).join(" · ")}</p>
+      </LlamarMozo>
+      <PagarMesa
+        qrId={qrId}
+        token={token}
+        erroresApi={erroresApi}
+        extras={
+          <>
+            {cuenta && seDivide && (
+              <Desplegable titulo={t.dividir.titulo} detalle={personas.length === 0 ? t.dividir.sinNombres : personas.map((p) => p.nombre).join(", ")}>
+                <NombresMesa qrId={qrId} token={token} personas={personas} soy={soy} elegirSoy={elegir} erroresApi={erroresApi} />
+                {personas.length > 0 && <PedidosComensal qrId={qrId} token={token} cuenta={cuenta} personas={personas} erroresApi={erroresApi} />}
+              </Desplegable>
+            )}
+            <RecibosDeLaMesa qrId={qrId} token={token} />
+          </>
+        }
+      >
+        {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
+        {cuenta ? (
+          <div className="flex flex-col gap-4">
+            <TicketCuenta cuenta={cuenta} comensal={{ soy }} />
+            {cuenta.items.length === 0 && (
+              <Link href={RUTA_CARTA} className={botonPrincipal}>
+                {t.sesion.carta}
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
+        ) : (
+          <p role="status" className="text-text-muted">
+            {TEXTOS_CUENTA.cargando}
+          </p>
+        )}
+      </PagarMesa>
     </div>
+  );
+}
+
+/** The receipts of this device and the one of the whole bill. Nothing while there are none. */
+function RecibosDeLaMesa({ qrId, token }: { qrId: string; token: string }) {
+  const mios = useQuery(api.recibos.misDeMesa, { qrId, token });
+  const completa = useQuery(api.recibos.deCuentaMesa, { qrId, token });
+  const cantidad = (mios?.length ?? 0) + (completa ? 1 : 0);
+  if (cantidad === 0) return null;
+  return (
+    <Desplegable titulo={`${t.recibos.titulo} (${cantidad})`}>
+      <MisRecibosDeMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
+      <ReciboCuentaMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
+    </Desplegable>
   );
 }
 

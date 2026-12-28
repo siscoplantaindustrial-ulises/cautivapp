@@ -73,7 +73,7 @@ Alcance acordado: lo que existe hoy. Ver `odd/tasks/recibo-pdf.md`.
   - Filas propias, solo cuando existen: promo, descuento y propina.
   - Cuenta completa (R3): al llegar el saldo a cero se emite un recibo "CUENTA COMPLETA" con todos los consumos y un bloque de pagos por medio, sin quién pagó. Lo ven todos los celulares de la sesión. Hay uno por sesión y es inmutable.
   - Las devoluciones de pagos de mesa generan su recibo nuevo (R6), como las de take-away.
-  - En "Mi mesa", tarjeta de pago: "Tu recibo" con "Descargar recibo" y la lista "Tus recibos de esta mesa". Si la emisión falla, el pago sigue aprobado y se reintenta.
+  - En "Mi mesa": "Tu recibo" con "Descargar recibo" al aprobarse el pago, y el desplegable "Recibos" con "Tus recibos de esta mesa". Si la emisión falla, el pago sigue aprobado y se reintenta.
 - Límites conocidos (pendientes):
   - si el comensal vuelve a pedir ingreso a la mesa, obtiene un acceso nuevo y deja de ver los recibos anteriores;
   - el recibo de cuenta completa no se emite si el saldo llega a cero por anular un ítem;

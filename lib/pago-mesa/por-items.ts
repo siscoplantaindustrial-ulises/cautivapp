@@ -9,8 +9,20 @@ import type { Forma } from "@/lib/pago-mesa/pago-mesa";
  */
 
 export type FormaDiner = Forma | "persona" | "items";
-/** Order of the forma buttons. */
-export const FORMAS_DINER = ["todo", "partes", "monto", "persona", "items"] as const satisfies readonly FormaDiner[];
+/** Order of the forma buttons: the most used first. */
+export const FORMAS_DINER = ["todo", "persona", "partes", "items", "monto"] as const satisfies readonly FormaDiner[];
+
+/** How many formas show before «Más opciones». */
+const FORMAS_A_LA_VISTA = 3;
+
+/**
+ * The formas the diner can use now: the first ones on sight and the rest behind «Más opciones». «Lo de una persona» needs
+ * names on the table and «Partes iguales» a table that can split.
+ */
+export function formasParaElegir(o: { conNombres: boolean; conPartes: boolean }): { aLaVista: FormaDiner[]; mas: FormaDiner[] } {
+  const posibles = FORMAS_DINER.filter((f) => (f !== "persona" || o.conNombres) && (f !== "partes" || o.conPartes));
+  return { aLaVista: posibles.slice(0, FORMAS_A_LA_VISTA), mas: posibles.slice(FORMAS_A_LA_VISTA) };
+}
 
 export type EleccionDetalle = { personaId: string | null; seleccion: SeleccionItems };
 

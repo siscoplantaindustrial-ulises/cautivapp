@@ -26,7 +26,7 @@ Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explic
 
 1. **Antes de abrir.** El dueño revisa que la carta esté al día y marca lo que no hay ([GU-PA-3](#gu-pa-3)), carga el menú de viandas si corresponde ([GU-PA-14](#gu-pa-14)) y confirma que el take away esté activo ([GU-PA-9](#gu-pa-9)). El mozo entra a **Mis mesas** y activa el sonido de llamados ([GU-MZ-1](#gu-mz-1)); la cocina entra a **Cocina** ([GU-CB-1](#gu-cb-1)).
 2. **Llega una mesa.** El mozo la abre con la cantidad de comensales ([GU-MZ-2](#gu-mz-2)). Cada comensal escanea el QR de la mesa y toca "Pedir ingreso a la mesa N" ([GU-CO-1](#gu-co-1)); el mozo lo acepta ([GU-MZ-3](#gu-mz-3)).
-3. **Piden.** Los comensales miran la carta ([GU-CO-4](#gu-co-4)) y le dicen el pedido al mozo, que lo carga a nombre de quien corresponda ([GU-MZ-4](#gu-mz-4)). Cada uno marca qué es suyo en la sección "Pedidos" ([GU-CO-5](#gu-co-5)). Si necesitan algo, tocan "Llamar al mozo" ([GU-CO-7](#gu-co-7)) y el mozo contesta "Voy" ([GU-MZ-14](#gu-mz-14)).
+3. **Piden.** Los comensales miran la carta ([GU-CO-4](#gu-co-4)) y le dicen el pedido al mozo, que lo carga a nombre de quien corresponda ([GU-MZ-4](#gu-mz-4)). Cada uno marca qué es suyo en "Dividir por persona" ([GU-CO-5](#gu-co-5)). Si necesitan algo, tocan "Llamar al mozo" ([GU-CO-7](#gu-co-7)) y el mozo contesta "Voy" ([GU-MZ-14](#gu-mz-14)).
 4. **Preparan.** La cocina y la barra ven la comanda y marcan "Empezar" y "Listo" ([GU-CB-2](#gu-cb-2)). El mozo ve el pedido en "Listos para entregar" y lo entrega ([GU-MZ-15](#gu-mz-15)).
 5. **Piden la cuenta.** Los comensales ven "La cuenta" en **Mi mesa** ([GU-CO-2](#gu-co-2)) y pagan lo suyo con Mercado Pago, efectivo o tarjeta ([GU-CO-8](#gu-co-8) a [GU-CO-13](#gu-co-13)). Con efectivo o tarjeta, el mozo cobra en la mesa ([GU-MZ-11](#gu-mz-11)); también puede cobrar él mismo ([GU-MZ-10](#gu-mz-10)) o aplicar un descuento autorizado ([GU-MZ-8](#gu-mz-8)).
 6. **Se cierra la mesa.** Con la mesa pagada, el mozo toca "Cerrar la mesa" ([GU-MZ-13](#gu-mz-13)).
@@ -83,8 +83,9 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 - **Antes de empezar:** tener el ingreso aceptado ([GU-CO-1](#gu-co-1)).
 - **Pasos:**
   1. Tocá **"Mi mesa"** en la barra de abajo (Hoy · Carta · Mi mesa · Take away · Reservar · Mi cuenta).
-  2. Recorré la pantalla de arriba hacia abajo: el título "Mesa N" con "Sector: …" y la cantidad de comensales, el botón **"Ver la carta"**, **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)), **"Pagar la mesa"** ([GU-CO-8](#gu-co-8)), **"Pedidos"** con los nombres de la mesa ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)) y **"La cuenta"**.
-- **Qué vas a ver:** en **"La cuenta"**, cada ítem con su cantidad y su precio, y al pie las líneas "Consumo", "Descuentos" (si hay; cada promo aplicada con su propia línea, por ejemplo "Promo 2x1 −$ 14.000" o "Promo {nombre} −{monto}"), "Pagado", "En proceso" (si hay un pago en curso) y "Saldo" (o "A favor"). Con nombres cargados, la cuenta se agrupa en **"Cuenta por persona"** (ver [GU-CO-5](#gu-co-5)). La cuenta es solo de lectura y nunca muestra quién pagó. Si todavía no hay nada: "Todavía no hay nada en la cuenta."
+  2. Arriba está el título "Mesa N" con el sector y la cantidad de comensales, y el botón **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Debajo, el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
+  3. **"Falta pagar"** y el botón **"Pagar"** quedan siempre fijos abajo ([GU-CO-8](#gu-co-8)).
+- **Qué vas a ver:** en **"La cuenta"**, cada ítem con su cantidad y su precio, y al pie el "Total". Si hay descuentos o pagos, las líneas son "Consumo", "Descuentos" (si hay; cada promo aplicada con su propia línea, por ejemplo "Promo 2x1 −$ 14.000" o "Promo {nombre} −{monto}"), "Pagado", "En proceso" (si hay un pago en curso) y "Falta pagar" (o "A favor"). Con nombres cargados, cada persona es un renglón que se despliega (ver [GU-CO-5](#gu-co-5)); el tuyo ya viene abierto. La cuenta es solo de lectura y nunca muestra quién pagó. Si todavía no hay nada: "Todavía no hay nada en la cuenta." y el botón **"Ver la carta"**.
 - **Sin mesa:** si no escaneaste ningún QR, **Mi mesa** dice "Todavía no estás en una mesa" y "Cuando escanees el código de tu mesa, la vas a ver acá." Si el acceso terminó: "Tu acceso a la mesa terminó, escaneá el QR de nuevo".
 - **Si algo falla:** [CO-4](solucion-de-problemas.md#co-4), [AC-6](solucion-de-problemas.md#ac-6) (la mesa no aparece en otro navegador).
 
@@ -94,11 +95,11 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 - **Para qué:** que la cuenta se pueda ver por persona y cada uno pague solo lo suyo.
 - **Antes de empezar:** estar en **Mi mesa**. La cantidad de nombres no puede superar la cantidad de comensales que cargó el mozo.
 - **Pasos:**
-  1. En **Mi mesa → "Pedidos"**, buscá **"Nombres de la mesa"** ("Poné nombres para ver la cuenta por persona y pagar solo lo tuyo.").
+  1. En **Mi mesa**, abrí **"Dividir por persona"** ("Poné los nombres y cada uno paga lo suyo").
   2. Escribí tu nombre en **"¿Cómo te llamás?"** (hasta 30 caracteres) y tocá **"Agregar"**. El primer nombre que agregás desde tu celular queda como tuyo.
-  3. Para sumar a otra persona, escribí su nombre en **"Agregar a otra persona"** y tocá **"Agregar"**.
-  4. Para elegir quién sos en este celular, tocá **"Soy María"** (o tu nombre) en **"¿Quién sos?"**. Si no sos ninguno, **"No soy nadie de la lista"**.
-- **Qué vas a ver:** el nombre nuevo aparece como opción en **"Pedidos"** y en **"Cuenta por persona"**. "Soy …" solo te ahorra toques en este teléfono: no es una identidad.
+  3. Para sumar a otra persona, tocá **"+ Agregar a otra persona"**, escribí su nombre y tocá **"Agregar"**.
+  4. Para elegir quién sos en este celular, tocá tu nombre en **"¿Quién sos?"**. Tocarlo de nuevo lo saca.
+- **Qué vas a ver:** el nombre nuevo aparece como opción en **"Quién pidió cada cosa"** y, cuando tiene ítems, en **"La cuenta"**. Elegir quién sos solo te ahorra toques en este teléfono: no es una identidad.
 - **Reglas:** nombres únicos en la mesa, de hasta 30 caracteres visibles (un emoji cuenta 1), y no más nombres que comensales (máximo 30 personas por mesa). Si hacen falta más nombres, pedile al mozo que suba la cantidad de comensales ([GU-MZ-6](#gu-mz-6)).
 - **Si algo falla:** [CO-17](solucion-de-problemas.md#co-17), [CO-34](solucion-de-problemas.md#co-34).
 
@@ -126,20 +127,20 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 ## Comensal · Pedir y quién pidió qué
 
 <a id="gu-co-5"></a>
-### GU-CO-5 · Marcar quién pidió cada cosa (sección "Pedidos")
+### GU-CO-5 · Marcar quién pidió cada cosa
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** que cada ítem quede a nombre de quien lo pidió (o repartido entre varios), así cada uno paga lo suyo.
 - **Antes de empezar:** que el mozo ya haya cargado pedidos y que haya nombres en la mesa ([GU-CO-3](#gu-co-3)).
 - **Pasos:**
-  1. En **Mi mesa → "Pedidos"** buscá el ítem, por ejemplo "1 × Gaseosa".
-  2. Debajo de cada ítem hay una fila de botones: uno por cada nombre y **"De todos"**. Tocá el nombre de quien lo pidió.
+  1. En **Mi mesa → "Dividir por persona"**, buscá el ítem en **"Quién pidió cada cosa"**, por ejemplo "1 × Gaseosa", y tocalo.
+  2. Se abren sus botones: uno por cada nombre y **"De todos"**. Tocá el nombre de quien lo pidió.
   3. Si lo pidieron varios, tocá todos los nombres: el ítem se reparte **en partes iguales entre ellos**. Tocar de nuevo un nombre lo saca.
   4. Si es de la mesa entera, dejá **"De todos"**: se reparte en partes iguales entre todos los nombres de la mesa.
-- **Qué vas a ver:** al lado del ítem, "· pidió Ana" cuando el mozo lo cargó a nombre de alguien (queda aunque después lo reasignes). Abajo, **"La cuenta"** se agrupa en **"Cuenta por persona"**: cada persona muestra sus ítems, el **"Subtotal"** y "Falta $X" o "Al día". Los ítems "De todos" no se repiten en cada persona: aparecen una sola vez en el grupo **"De todos"** ("Se reparte en partes iguales entre todos los nombres de la mesa."). Una persona sin ítems propios no tiene tarjeta; su parte compartida igual cuenta.
+- **Qué vas a ver:** al lado del ítem, "· pidió Ana" cuando el mozo lo cargó a nombre de alguien (queda aunque después lo reasignes). Abajo, **"La cuenta"** se agrupa por persona: cada una muestra su total y, al abrirla, sus ítems; si ya se pagó algo, también "Falta $X" o "Al día". Los ítems "De todos" no se repiten en cada persona: aparecen una sola vez en el grupo **"De todos"** ("Se reparte en partes iguales entre todos los nombres de la mesa."). Una persona sin ítems propios no tiene tarjeta; su parte compartida igual cuenta.
 - **Reglas:**
-  - Un ítem que ya tiene un pago, entero o en parte, o un pago en curso, **queda bloqueado**: se ve "🔒 Ya tiene un pago: no se puede cambiar de quién es." y se muestra a nombre de quién quedó.
+  - Un ítem que ya tiene un pago, entero o en parte, o un pago en curso, **queda bloqueado**: se ve "Ya tiene un pago: no se puede cambiar de quién es." y se muestra a nombre de quién quedó.
   - Si otra persona cambió el mismo ítem a la vez, la app avisa "Alguien cambió de quién es este ítem; revisalo." y muestra los botones como quedaron.
-  - Sin nombres cargados, la sección dice "Agregá los nombres de la mesa para marcar quién pidió cada cosa." y todo figura "De todos". Sin pedidos: "Todavía no hay nada pedido."
+  - Sin nombres cargados, solo se ve el campo para agregar el primero. Con todos los ítems pagados, el desplegable no aparece. Sin pedidos: "Todavía no hay nada pedido."
 - **Si algo falla:** [CO-17](solucion-de-problemas.md#co-17), [MZ-14](solucion-de-problemas.md#mz-14).
 
 <a id="gu-co-6"></a>
@@ -150,8 +151,8 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 - **Pasos:**
   1. Mirá la carta ([GU-CO-4](#gu-co-4)) y decile el pedido al mozo; o tocá **"Llamar al mozo"** → **"Quiero pedir"** ([GU-CO-7](#gu-co-7)).
   2. El mozo carga el pedido, a nombre de quien corresponda.
-  3. Entrá a **Mi mesa → "Pedidos"** y marcá quién pidió cada cosa si hace falta ([GU-CO-5](#gu-co-5)).
-- **Qué vas a ver:** los ítems en **"Pedidos"** y en **"La cuenta"**. El pedido desde el celular de la mesa todavía no existe: el pedido de mesa lo carga el mozo. Si entrás a la pestaña de pedir sin mesa, ves "Todavía no se toman pedidos" y "Muy pronto vas a poder pedir desde acá. ¡Marche!".
+  3. Entrá a **Mi mesa → "Dividir por persona"** y marcá quién pidió cada cosa si hace falta ([GU-CO-5](#gu-co-5)).
+- **Qué vas a ver:** los ítems en **"La cuenta"**. El pedido desde el celular de la mesa todavía no existe: el pedido de mesa lo carga el mozo. Si entrás a la pestaña de pedir sin mesa, ves "Todavía no se toman pedidos" y "Muy pronto vas a poder pedir desde acá. ¡Marche!".
 - **Si algo falla:** [CO-9](solucion-de-problemas.md#co-9).
 
 ---
@@ -165,9 +166,9 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 - **Para qué:** pedirle algo al mozo sin levantar la mano.
 - **Antes de empezar:** tener el acceso a la mesa ([GU-CO-1](#gu-co-1)).
 - **Pasos:**
-  1. En **Mi mesa → "Llamar al mozo"**, tocá el motivo: **"Pedir la cuenta"**, **"Quiero pedir"**, **"Necesito algo"** u **"Otro"**.
+  1. En **Mi mesa**, tocá **"Llamar al mozo"** y elegí el motivo: **"Pedir la cuenta"**, **"Quiero pedir"**, **"Necesito algo"** u **"Otro"**.
   2. Con **"Otro"**, escribí **"¿Qué necesitás?"** (de 1 a 80 caracteres) y tocá **"Avisar al mozo"**.
-  3. Para retirar el llamado, tocá **"Cancelar"** debajo de él.
+  3. Para retirar el llamado, tocá **"Cancelar"** al lado de él, debajo del título de la mesa.
 - **Qué vas a ver:** el llamado con su estado: **"Avisamos al mozo"**; cuando el mozo toca "Voy", **"El mozo va para tu mesa"** (se sigue viendo 2 minutos); si lo cancelás, "Cancelado".
 - **Reglas:** 1 llamado cada **30 segundos por dispositivo**; solo un llamado activo por mesa y motivo; el texto solo va en "Otro".
 - **Si algo falla:** [CO-10](solucion-de-problemas.md#co-10), [MZ-18](solucion-de-problemas.md#mz-18) (el mozo no se enteró).
@@ -185,10 +186,10 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 - **Para qué:** saldar la cuenta de la mesa de una sola vez.
 - **Antes de empezar:** que la cuenta tenga saldo. Si no: "Todavía no hay nada para pagar en la mesa." (o, ya saldada, "La mesa está pagada. ¡Gracias! El mozo la cierra cuando se vayan.").
 - **Pasos:**
-  1. En **Mi mesa → "Pagar la mesa"** mirás **"Falta pagar"** y tocás **"Pagar"**.
-  2. En **"¿Cómo querés pagar?"** elegí **"Todo lo que falta"**.
-  3. Elegí la propina ([GU-CO-13](#gu-co-13)) y el medio ("¿Con qué pagás?").
-  4. Revisá el resumen (**"Monto"**, **"Propina"**, **"Total a pagar"**) y confirmá con el botón: **"Pagar $X con Mercado Pago"**, o **"Pedir al mozo cobrar $X en efectivo"** / **"…en tarjeta"**.
+  1. En **Mi mesa**, abajo, mirás **"Falta pagar"** y tocás **"Pagar"**.
+  2. En **"¿Qué querés pagar?"** elegí **"Todo lo que falta"** y tocá **"Continuar"**. Las formas menos usadas están en **"Más opciones"**.
+  3. En **"¿Con qué pagás?"** elegí el medio y la propina ([GU-CO-13](#gu-co-13)).
+  4. Revisá el resumen (lo que pagás, **"Propina"** si hay, y **"Total a pagar"**) y confirmá con el botón: **"Pagar $X con Mercado Pago"**, o **"Pedir al mozo cobrar $X en efectivo"** / **"…en tarjeta"**.
 - **Qué vas a ver:** con Mercado Pago, "Preparando el pago…" y "Te llevamos a Mercado Pago…"; al volver, "Estamos esperando la confirmación de Mercado Pago…" y, aprobado, "¡Pago aprobado! Pagaste $X. Gracias." Con efectivo o tarjeta, "El mozo ya viene a cobrarte" ([GU-CO-13](#gu-co-13)).
 - **Reglas:** un pago con Mercado Pago de la mesa **vence a los 15 minutos**. Si el saldo cambió mientras elegías: "El saldo cambió mientras elegías: ahora el monto es $X. Confirmalo para pagar." y se confirma de nuevo con **"Confirmar y pagar $X"** (no se cobró nada antes).
 - **Si algo falla:** [CO-11](solucion-de-problemas.md#co-11), [CO-12](solucion-de-problemas.md#co-12), [CO-13](solucion-de-problemas.md#co-13), [CO-19](solucion-de-problemas.md#co-19).
@@ -199,9 +200,9 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 - **Para qué:** dividir la cuenta entre N personas y que cada una pague una parte.
 - **Antes de empezar:** la mesa tiene que tener 2 o más comensales cargados (la cantidad la fija el mozo).
 - **Pasos:**
-  1. **Mi mesa → "Pagar la mesa" → "Pagar"** y elegí **"Partes iguales"**.
+  1. **Mi mesa → "Pagar"** y elegí **"Partes iguales"**.
   2. En **"¿Entre cuántos pagan?"** escribí de 2 a la cantidad de comensales y tocá **"Dividir entre N"**. La división queda fija para toda la mesa.
-  3. Tocá **"Pagás una parte"**, elegí propina y medio y confirmá.
+  3. Dice "Pagás una parte": tocá **"Continuar"**, elegí medio y propina y confirmá.
   4. Cada persona repite el paso 3 con su celular hasta completar las partes.
 - **Qué vas a ver:** "La mesa está dividida en N." y "Faltan X de N". Cuando alguien ya empezó a pagar, **"Cambiar la división"** deja de funcionar: "Ya se empezó a pagar por partes: la división no se puede cambiar." Si ya están todas pagadas o en curso: "Ya se pagaron, o están en curso, todas las partes."
 - **Reglas:** nunca hay más partes que comensales ("De 2 a N personas: no puede haber más que comensales en la mesa. Queda así para toda la mesa."). Si faltan comensales en el sistema, el mozo los sube ([GU-MZ-6](#gu-mz-6)).
@@ -212,9 +213,9 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** pagar la cantidad que quieras (por ejemplo, la mitad de lo que falta).
 - **Pasos:**
-  1. **Mi mesa → "Pagar la mesa" → "Pagar"** y elegí **"Un monto"**.
+  1. **Mi mesa → "Pagar"** y elegí **"Un monto"** (puede estar en **"Más opciones"**).
   2. Escribí el importe en **"Monto a pagar"** (por ejemplo 5000 o 5.000,50). "Tiene que ser mayor a cero y no superar lo que falta."
-  3. Elegí propina y medio y confirmá.
+  3. Tocá **"Continuar"**, elegí medio y propina y confirmá.
 - **Qué vas a ver:** el total calculado y, al confirmar, lo mismo que en [GU-CO-8](#gu-co-8). Si el importe no es válido: "Escribí un importe válido, por ejemplo 5000 o 5.000,50."
 - **Si algo falla:** [CO-14](solucion-de-problemas.md#co-14).
 
@@ -224,9 +225,9 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 - **Para qué:** pagar todo lo que debe una persona de la mesa (sus ítems más su parte de lo compartido).
 - **Antes de empezar:** haber cargado los nombres ([GU-CO-3](#gu-co-3)) y que el mozo o los comensales hayan asignado los ítems ([GU-CO-5](#gu-co-5)).
 - **Pasos:**
-  1. **Mi mesa → "Pagar la mesa" → "Pagar"** y elegí **"Lo de una persona"**.
-  2. En **"¿Lo de quién pagás?"** tocá **"Pago lo de María"** (si ya elegiste "Soy …", viene preseleccionado). "Incluye su parte de lo que se comparte."
-  3. Elegí propina y medio y confirmá.
+  1. **Mi mesa → "Pagar"** y elegí **"Lo de una persona"**.
+  2. En **"¿Lo de quién pagás?"** tocá el nombre (si ya elegiste quién sos, viene preseleccionado). "Incluye su parte de lo que se comparte."
+  3. Tocá **"Continuar"**, elegí medio y propina y confirmá.
 - **Qué vas a ver:** el total de esa persona. Si ya pagó mientras elegías: "{nombre} ya no tiene nada pendiente de pago. Elegí de nuevo." Si nadie debe nada: "Nadie tiene nada pendiente de pago."
 - **Si algo falla:** [CO-16](solucion-de-problemas.md#co-16).
 
@@ -235,10 +236,10 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** pagar solo algunos ítems, o una parte de un ítem compartido (por ejemplo, un tercio de una pizza).
 - **Pasos:**
-  1. **Mi mesa → "Pagar la mesa" → "Pagar"** y elegí **"Ítems y fracciones"**.
+  1. **Mi mesa → "Pagar"** y elegí **"Ítems y fracciones"** (puede estar en **"Más opciones"**).
   2. En **"Elegí los ítems"**, tocá cada ítem que querés sumar. "Podés pagar solo una parte: 1/2, 1/3… hasta 1/10."
   3. Para una parte, elegí en **"Cuánto del ítem"**: **"Entero"** o **"1/2"**, **"1/3"**… hasta **"1/10"**.
-  4. Elegí propina y medio y confirmá.
+  4. Tocá **"Continuar"**, elegí medio y propina y confirmá.
 - **Qué vas a ver:** los ítems tomados quedan marcados: "Pagado", "Otra persona lo está pagando" o "Bonificado" (un ítem bonificado no se paga). Si alguien tomó un ítem mientras elegías: "Alguien ya eligió o pagó: …. Lo sacamos de lo que elegiste; revisá el monto." Si la mesa tiene menos saldo que lo elegido: "La mesa tiene menos saldo que lo que elegiste: pagás $X, que es lo que falta…"
 - **Si algo falla:** [CO-16](solucion-de-problemas.md#co-16).
 
@@ -259,11 +260,11 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 *Quién lo hace:* 🙋 comensal (y 🧑‍🍳 mozo si no es quien inició el pago: [GU-MZ-12](#gu-mz-12))
 - **Para qué:** retomar un pago que quedó a medias (volviste de Mercado Pago o recargaste la página) o liberarlo para pagar otro monto.
 - **Pasos:**
-  1. En **Mi mesa → "Pagar la mesa"** aparece **"Tenés un pago pendiente con Mercado Pago"** con el **"Total del pago"**.
+  1. Arriba en **Mi mesa** aparece **"Tenés un pago pendiente con Mercado Pago"** con el **"Total del pago"**.
   2. Para retomarlo, tocá **"Seguir con el pago"** (o **"Seguir en Mercado Pago"**).
   3. Para pagar otro monto, tocá **"Cancelar pago"** y empezá de nuevo ("Si querés pagar otro monto, cancelá este pago y empezá de nuevo.").
 - **Qué vas a ver:** "Estamos cancelando el pago en Mercado Pago…" mientras se confirma; si Mercado Pago ya lo está procesando: "Mercado Pago está procesando tu pago. Esperá la confirmación: por ahora no se puede cancelar." Si venció: "El tiempo para pagar terminó. Cancelá el pago para liberar el monto y empezá de nuevo."
-- **Reglas:** solo cancela quien inició el pago ("Solo quien inició el pago puede cancelarlo: avisale al mozo."). Mientras hay un pago abierto, **"Pagar"** no está disponible.
+- **Reglas:** solo cancela quien inició el pago ("Solo quien inició el pago puede cancelarlo: avisale al mozo."). Mientras hay un pago abierto, en lugar de **"Pagar"** aparece **"Ver mi pago"**.
 - **Si algo falla:** [CO-12](solucion-de-problemas.md#co-12), [CO-19](solucion-de-problemas.md#co-19), [MP-1](solucion-de-problemas.md#mp-1), [MP-10](solucion-de-problemas.md#mp-10).
 
 ---

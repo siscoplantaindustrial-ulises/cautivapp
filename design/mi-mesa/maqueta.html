@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi mesa: maqueta</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&display=swap">
+<style>
+:root{--bg:#0A0A0A;--sup:#1A1714;--tx:#F3EBDD;--mu:#BDB3A3;--oro:#DDB03F;--neg:#0A0A0A;--peligro:#FF8F85;--raya:color-mix(in oklab,var(--tx) 22%,transparent)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{font-size:106.25%}
+body{margin:0;background:#26221d;color:var(--tx);font-family:"Libre Baskerville",Georgia,serif;line-height:1.5}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--oro);outline-offset:3px}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+.marco{display:flex;gap:40px;justify-content:center;align-items:center;min-height:100dvh;padding:24px}
+.guia{max-width:300px;display:flex;flex-direction:column;gap:10px}
+.guia h2{font-weight:400;font-size:1.3rem}.guia p{color:var(--mu);font-size:.85rem}
+.guia button{min-height:44px;border:1px solid var(--raya);border-radius:12px;background:none;text-align:left;padding:8px 14px;font-size:.88rem}
+.guia button[aria-pressed=true]{background:var(--oro);color:var(--neg);font-weight:700}
+.tel{position:relative;width:390px;height:min(844px,calc(100dvh - 48px));background:var(--bg);border-radius:36px;overflow:hidden;box-shadow:0 20px 50px -15px #000;flex:none}
+.pag{height:100%;overflow-y:auto;padding:28px 16px 190px;display:flex;flex-direction:column;gap:16px;scrollbar-width:none}
+.pag>*{flex:none}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-weight:400;font-size:2.25rem;line-height:1.08}.tit{font-weight:400;font-size:1.45rem;line-height:1.15}
+.mu{color:var(--mu)}.ch{font-size:.875rem}.b{font-weight:700}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{min-height:48px;border-radius:20px;border:1px solid var(--raya);background:var(--sup);padding:0 16px;font-weight:700;line-height:1.25}
+.pri{background:var(--oro);border-color:var(--oro);color:var(--neg)}.btn:disabled{opacity:.45;cursor:default}
+.sel{background:var(--oro);color:var(--neg);border-color:var(--oro)}
+.link{background:none;border:0;min-height:44px;padding:0 4px;font-weight:700;color:var(--oro);text-align:left}
+.link.rojo{color:var(--peligro)}
+.tarj{background:var(--oro);color:var(--neg);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:12px;--mu:#3D3A33;--raya:rgb(0 0 0/.25);--oro2:#0A0A0A}
+.tarj .btn{background:none;border-color:rgb(0 0 0/.35)}.tarj .pri{background:var(--neg);color:var(--oro);border-color:var(--neg)}
+details>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px}
+summary::-webkit-details-marker{display:none}
+.fl{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+details[open]>summary .fl,[aria-expanded=true] .fl{transform:rotate(180deg)}
+.desp{border:1px solid var(--raya);border-radius:24px}.desp>summary{padding:10px 16px}.desp>div{padding:4px 16px 16px;display:flex;flex-direction:column;gap:16px}
+.gr{border-bottom:1px dashed var(--raya)}.item{display:flex;justify-content:space-between;gap:12px;padding:8px 0}
+.gr .item{padding-left:12px}
+.tot{border-top:2px dashed var(--raya);padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.tot .g{font-size:1.45rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:48px;border-radius:99px;border:1px solid var(--raya);background:var(--sup);padding:0 18px;font-weight:700}
+.chips .sel{background:var(--oro);color:var(--neg)}
+.ped{width:100%;background:none;border:0;min-height:56px;padding:8px 0;text-align:left}
+.ped span{display:block}.lin{border-bottom:1px solid var(--raya)}
+input{min-height:48px;width:100%;min-width:0;border-radius:20px;border:1px solid var(--raya);background:var(--sup);padding:0 14px}
+input::placeholder{color:var(--mu)}
+.barra{position:absolute;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--raya);padding:12px 16px 84px}
+.nav{position:absolute;inset:auto 0 0;height:72px;display:grid;grid-template-columns:repeat(6,1fr);background:var(--sup);border-radius:24px 24px 0 0;border-top:1px solid var(--raya);font-size:.66rem;text-align:center;color:var(--mu)}
+.nav span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1}
+.nav svg{width:46px;height:26px;padding:2px 12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;border-radius:99px;box-sizing:border-box}
+.nav .act{color:var(--tx);font-weight:700}.nav .act svg{background:var(--oro);color:var(--neg)}
+.velo{position:absolute;inset:0;background:rgb(0 0 0/.65);display:flex;align-items:flex-end}
+.hoja{width:100%;max-height:90%;background:var(--bg);border-radius:24px 24px 0 0;border-top:1px solid var(--raya);display:flex;flex-direction:column}
+.cuerpo{overflow-y:auto;padding:14px 20px 18px;display:flex;flex-direction:column;gap:18px}
+.pie{border-top:1px solid var(--raya);padding:12px 20px 20px}.col{display:flex;flex-direction:column;gap:8px}
+.ops .btn{min-height:56px;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.g3 .btn,.g4 .btn{padding:0 4px;min-height:56px;font-size:.88rem}
+.w{width:100%;min-height:56px}
+@media(max-width:820px){.marco{flex-direction:column;padding:0;gap:0}.tel{width:100%;height:100dvh;border-radius:0}.guia{padding:24px 16px;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="marco">
+  <div class="tel"><div class="pag" id="pag"></div><div class="barra" id="barra"></div><div class="nav" id="nav" aria-hidden="true"></div><div id="hoja"></div></div>
+  <div class="guia">
+    <h2>Maqueta de Mi mesa</h2>
+    <p>Tocá los botones del celular. Los datos son inventados y no se cobra nada.</p>
+    <p class="b">Ver la pantalla cuando…</p>
+    <button data-e="nombres">La mesa cargó los nombres</button>
+    <button data-e="sin">Recién llegan, sin nombres</button>
+    <button data-e="mozo">El mozo viene a cobrar</button>
+    <button data-e="pagada">Ya está todo pago</button>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s),p=n=>"$ "+Math.round(n).toLocaleString("es-AR"),esc=s=>s.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt()+";");
+const FL='<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const NAV=[["Hoy","M5 11h14l-1.2 7.2A2 2 0 0 1 15.8 20H8.2a2 2 0 0 1-2-1.8zM4 11h16"],["Carta","M6 3h12v18H6zM9 7h6M9 10h6M9 13h4"],["Mi mesa","M3 9h18M6 9v10M18 9v10M3 13h3M18 13h3M9 9v3h6V9"],["Take away","M4 18h16M6 18a6 6 0 0 1 12 0M12 9V7M10 7h4"],["Reservar","M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"],["Mi cuenta","M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0"]];
+$("#nav").innerHTML=NAV.map(([t,d])=>`<span class="${t=="Mi mesa"?"act":""}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${t}</span>`).join("");
+const FORMAS={todo:"Todo lo que falta",persona:"Lo de una persona",partes:"Partes iguales",items:"Ítems y fracciones",monto:"Un monto"};
+let S;
+function inicio(e){
+  S={e,pers:e=="sin"?[]:["Ana","Beto","Caro"],soy:e=="sin"?null:"Ana",items:[["Milanesa napolitana",1,18500,["Ana"]],["Bife de chorizo",1,24000,["Beto"]],["Ravioles con tuco",1,16000,["Caro"]],["Papas fritas",1,9000,[]],["Cerveza de litro",2,16000,["Beto","Caro"]],["Agua sin gas",1,3500,["Ana"]]].map(([n,c,m,q])=>({n,c,m,q:e=="sin"?[]:q})),
+  div:false,ped:null,agr:false,hoja:null,forma:"todo",mas:false,quien:"Ana",sel:[],partes:4,monto:"",prop:0,otra:"",medio:"Mercado Pago",llam:null,otro:false,pago:null,grupos:null};
+  if(e=="mozo")S.pago={medio:"Efectivo",total:total()};
+  document.querySelectorAll("[data-e]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.e==e));
+  $("#pag").scrollTop=0;pinta();
+}
+const total=()=>S.items.reduce((a,i)=>a+i.m,0);
+const deP=n=>S.items.reduce((a,i)=>a+(i.q.length==0?i.m/S.pers.length:i.q.includes(n)?i.m/i.q.length:0),0);
+const linea=(i,m,x="")=>`<div class="item"><span><span class="b">${i.c} × ${i.n}</span>${x?`<br><span class="ch mu">${x}</span>`:""}</span><span class="num">${p(m)}</span></div>`;
+function cuenta(){
+  let h;
+  if(!S.pers.length)h=S.items.map(i=>`<div class="gr">${linea(i,i.m)}</div>`).join("");
+  else{
+    const g=(k,nom,monto,cont,ab)=>`<details class="gr" data-g="${k}" ${(S.grupos?S.grupos[k]:ab)?"open":""}><summary><span><span class="b">${esc(nom)}</span>${k=="*"?`<br><span class="ch mu">Ya sumado en cada uno</span>`:""}</span><span class="fila"><span class="num b">${p(monto)}</span>${FL}</span></summary>${cont}</details>`;
+    h=S.pers.filter(n=>S.items.some(i=>i.q.includes(n))).map(n=>g(n,n,deP(n),S.items.filter(i=>i.q.includes(n)).map(i=>linea(i,i.m/i.q.length,i.q.length>1?"Compartido":"")).join("")+(S.items.some(i=>!i.q.length)?`<p class="ch mu" style="padding:0 0 10px 12px">Incluye su parte de lo que es de todos.</p>`:""),n==S.soy)).join("");
+    const t=S.items.filter(i=>!i.q.length);
+    if(t.length)h+=g("*","De todos",t.reduce((a,i)=>a+i.m,0),t.map(i=>linea(i,i.m)).join(""),false);
+  }
+  const pg=S.e=="pagada";
+  return `<section class="tarj"><h2 class="tit">La cuenta</h2><div>${h}</div><div class="tot">${pg?`<div class="fila"><span>Consumo</span><span class="num">${p(total())}</span></div><div class="fila"><span>Pagado</span><span class="num">${p(total())}</span></div>`:""}<div class="fila g"><span>${pg?"Falta pagar":"Total"}</span><span class="num">${p(pg?0:total())}</span></div></div></section>`;
+}
+function dividir(){
+  if(S.e=="pagada")return "";
+  const hay=S.pers.length;
+  const form=`<form data-f="nombre" class="col"><label for="nom" class="ch mu b">${hay?"Agregar a otra persona":"¿Cómo te llamás?"}</label><div class="fila"><input id="nom" placeholder="Ej.: María" maxlength="30" autocomplete="off"><button class="btn">Agregar</button></div></form>`;
+  return `<details class="desp" data-div ${S.div?"open":""}><summary><span><span class="b">Dividir por persona</span><br><span class="ch mu">${hay?S.pers.map(esc).join(", "):"Poné los nombres y cada uno paga lo suyo"}</span></span>${FL}</summary><div>
+  ${hay?`<div class="col"><span class="b">¿Quién sos?</span><div class="chips">${S.pers.map(n=>`<button data-a="soy" data-v="${esc(n)}" class="${S.soy==n?"sel":""}" aria-pressed="${S.soy==n}">${esc(n)}</button>`).join("")}</div>${S.agr?form:`<button class="link" data-a="agr">+ Agregar a otra persona</button>`}</div>
+  <div><h3 style="font-size:1rem">Quién pidió cada cosa</h3><p class="ch mu">Tocá un pedido para elegir de quién es. Si es de varios, se reparte en partes iguales.</p>${S.items.map((i,k)=>`<div class="lin"><button class="ped fila" data-a="ped" data-v="${k}" aria-expanded="${S.ped==k}"><span><span class="b">${i.c} × ${i.n}</span><span class="ch" style="color:var(--oro)">${i.q.length?i.q.map(esc).join(", "):"De todos"}</span></span>${FL}</button>${S.ped==k?`<div class="chips" style="padding-bottom:12px">${["*",...S.pers].map(n=>{const s=n=="*"?!i.q.length:i.q.includes(n);return `<button data-a="de" data-v="${esc(n)}" class="${s?"sel":""}" aria-pressed="${s}">${n=="*"?"De todos":esc(n)}</button>`}).join("")}</div>`:""}</div>`).join("")}</div>`:form}
+  </div></details>`;
+}
+function pinta(){
+  let est="";
+  if(S.pago)est=`<section class="tarj"><h2 class="b" style="font-size:1rem">${S.pago.medio=="Mercado Pago"?"Tenés un pago pendiente con Mercado Pago":"El mozo ya viene a cobrarte"}</h2><div class="fila"><span class="mu">${S.pago.medio=="Mercado Pago"?"Total del pago":S.pago.medio=="Efectivo"?"Pagás en efectivo":"Pagás con tarjeta"}</span><span class="num b" style="font-size:1.45rem">${p(S.pago.total)}</span></div>${S.pago.medio=="Mercado Pago"?'<button class="btn pri">Seguir con el pago →</button>':""}<button class="btn" data-a="cancelar">Cancelar</button></section>`;
+  $("#pag").innerHTML=`<header class="col"><div class="fila"><div><h1>Mesa 7</h1><p class="ch mu">Salón · 4 comensales</p></div><button class="btn" data-a="llamar">Llamar al mozo</button></div>${S.llam?`<div class="fila lin" role="status"><span><b>Avisamos al mozo</b> <span class="mu">· ${esc(S.llam)}</span></span><button class="link rojo" data-a="nollam">Cancelar</button></div>`:""}</header>${est}${dividir()}${S.e=="pagada"?`<details class="desp"><summary><span class="b">Recibos (1)</span>${FL}</summary><div><div class="fila"><span>Recibo N° 000123</span><span class="num">${p(total())}</span></div><button class="btn">Descargar recibo</button></div></details>`:""}${cuenta()}`;
+  $("#barra").innerHTML=S.e=="pagada"?`<p class="b" style="color:#8FD6AA">La mesa está pagada. ¡Gracias!</p>`:`<div class="fila"><div><span class="ch mu">Falta pagar</span><br><span class="num b" style="font-size:1.45rem;line-height:1.2">${p(total())}</span></div>${S.pago?'<button class="btn" data-a="ver">Ver mi pago</button>':'<button class="btn pri" data-a="pagar" style="min-height:56px;padding:0 36px;font-size:1.1rem">Pagar</button>'}</div>`;
+  hoja();
+}
+function monto(){
+  if(S.forma=="todo")return total();if(S.forma=="persona")return S.quien?deP(S.quien):0;if(S.forma=="partes")return total()/S.partes;
+  if(S.forma=="items")return S.sel.reduce((a,k)=>a+S.items[k].m,0);const m=+S.monto.replace(/\D/g,"");return m<=total()?m:0;
+}
+const propina=()=>S.prop=="otra"?+S.otra.replace(/\D/g,""):monto()*S.prop/100;
+function hoja(){
+  const y=$(".cuerpo")?.scrollTop||0;let c="",pie="";
+  if(!S.hoja){$("#hoja").innerHTML="";return}
+  const cab=(t,a,b)=>`<div class="fila"><h2 class="tit" tabindex="-1" style="outline:0">${t}</h2><button class="link" style="color:var(--mu)" data-a="${a}">${b}</button></div>`;
+  if(S.hoja=="llamar"){
+    c=cab("Llamar al mozo","cerrar","Cerrar")+`<div class="g2">${["Pedir la cuenta","Quiero pedir","Necesito algo"].map(m=>`<button class="btn w" data-a="motivo" data-v="${m}">${m}</button>`).join("")}<button class="btn w" data-a="otro" aria-expanded="${S.otro}">Otro</button></div>${S.otro?`<form data-f="otro" class="col"><label for="ot" class="ch mu b">¿Qué necesitás?</label><input id="ot" maxlength="80"><button class="btn pri">Avisar al mozo</button></form>`:""}`;
+  }else if(S.hoja=="que"){
+    const f=Object.keys(FORMAS).filter(k=>k!="persona"||S.pers.length),v=f.slice(0,3),m=f.slice(3),ab=S.mas||m.includes(S.forma);
+    c=cab("¿Qué querés pagar?","cerrar","Cerrar")+`<div class="col ops">${[...v,...(ab?m:[])].map(k=>`<button class="btn ${S.forma==k?"sel":""}" aria-pressed="${S.forma==k}" data-a="forma" data-v="${k}">${FORMAS[k]}${k=="todo"?`<span class="num">${p(total())}</span>`:""}</button>`).join("")}${ab?"":`<button class="link" data-a="mas">Más opciones</button>`}</div>`;
+    if(S.forma=="persona")c+=`<div class="col"><span class="b">¿Lo de quién pagás?</span><div class="chips">${S.pers.map(n=>`<button data-a="quien" data-v="${esc(n)}" class="${S.quien==n?"sel":""}" aria-pressed="${S.quien==n}">${esc(n)} · <span class="num">${p(deP(n))}</span></button>`).join("")}</div><p class="ch mu">Incluye su parte de lo que se comparte.</p></div>`;
+    if(S.forma=="partes")c+=`<div class="col"><span class="b">¿Entre cuántos pagan?</span><div class="chips">${[2,3,4].map(n=>`<button data-a="partes" data-v="${n}" class="${S.partes==n?"sel":""}" aria-pressed="${S.partes==n}">${n}</button>`).join("")}</div><p class="ch mu">Queda así para toda la mesa.</p></div>`;
+    if(S.forma=="items")c+=`<div class="col"><span class="b">Elegí los ítems</span>${S.items.map((i,k)=>`<button class="btn fila ${S.sel.includes(k)?"sel":""}" style="min-height:56px;text-align:left" aria-pressed="${S.sel.includes(k)}" data-a="sel" data-v="${k}"><span>${i.c} × ${i.n}</span><span class="num">${p(i.m)}</span></button>`).join("")}</div>`;
+    if(S.forma=="monto")c+=`<div class="col"><label for="mo" class="b">Monto a pagar</label><input id="mo" inputmode="numeric" placeholder="$" value="${esc(S.monto)}"></div>`;
+    pie=`<div class="fila"><div><span class="ch mu">Vas a pagar</span><br><span class="num b" id="va" style="font-size:1.25rem">${p(monto())}</span></div><button class="btn pri" id="sig" data-a="sigue" style="min-height:56px;padding:0 26px" ${monto()?"":"disabled"}>Continuar</button></div>`;
+  }else{
+    c=cab("¿Con qué pagás?","volver","Volver")+`<div class="g3">${["Mercado Pago","Efectivo","Tarjeta"].map(m=>`<button class="btn ${S.medio==m?"sel":""}" aria-pressed="${S.medio==m}" data-a="medio" data-v="${m}">${m}</button>`).join("")}</div>${S.medio=="Mercado Pago"?"":'<p class="ch mu">Avisamos al mozo: viene a la mesa a cobrarte.</p>'}
+    <div class="col"><span class="b">Propina (opcional)</span><div class="g4">${[[0,"Sin propina"],[10,"10 %"],[15,"15 %"],["otra","Otra"]].map(([v,t])=>`<button class="btn ${S.prop==v?"sel":""}" aria-pressed="${S.prop==v}" data-a="prop" data-v="${v}">${t}</button>`).join("")}</div>${S.prop=="otra"?`<label for="pr" class="ch mu b">Propina en pesos</label><input id="pr" inputmode="numeric" placeholder="$" value="${esc(S.otra)}">`:""}</div>
+    <div class="tot" style="border-top:1px solid var(--raya)"><div class="fila mu"><span>${FORMAS[S.forma]}</span><span class="num">${p(monto())}</span></div><div class="fila mu" ${propina()?"":"hidden"}><span>Propina</span><span class="num">${p(propina())}</span></div><div class="fila b" style="font-size:1.1rem"><span>Total a pagar</span><span class="num" id="tt">${p(monto()+propina())}</span></div></div>`;
+    pie=`<button class="btn pri w" data-a="confirma" id="cf">${textoPagar()}</button>`;
+  }
+  $("#hoja").innerHTML=`<div class="velo" data-a="velo"><div class="hoja" role="dialog" aria-modal="true" aria-label="${S.hoja=="llamar"?"Llamar al mozo":"Pagar"}"><div class="cuerpo">${c}</div>${pie?`<div class="pie">${pie}</div>`:""}</div></div>`;
+  $(".cuerpo").scrollTop=y;
+}
+const textoPagar=()=>S.medio=="Mercado Pago"?`Pagar ${p(monto()+propina())} con Mercado Pago`:`Pedir al mozo cobrar ${p(monto()+propina())} en ${S.medio.toLowerCase()}`;
+const A={
+  soy:v=>S.soy=S.quien=S.soy==v?null:v,agr:()=>{S.agr=true},ped:v=>S.ped=S.ped==v?null:+v,
+  de:v=>{const i=S.items[S.ped];i.q=v=="*"?[]:i.q.includes(v)?i.q.filter(x=>x!=v):[...i.q,v]},
+  llamar:()=>{S.hoja="llamar";S.otro=false},motivo:v=>{S.llam=v;S.hoja=null},otro:()=>{S.otro=!S.otro},nollam:()=>S.llam=null,
+  pagar:()=>{S.hoja="que"},cerrar:()=>S.hoja=null,volver:()=>S.hoja="que",sigue:()=>S.hoja="medio",
+  forma:v=>S.forma=v,mas:()=>S.mas=true,quien:v=>S.quien=v,partes:v=>S.partes=+v,sel:v=>{v=+v;S.sel=S.sel.includes(v)?S.sel.filter(x=>x!=v):[...S.sel,v]},
+  medio:v=>S.medio=v,prop:v=>S.prop=v=="otra"?v:+v,
+  confirma:()=>{S.pago={medio:S.medio,total:monto()+propina()};S.hoja=null;$("#pag").scrollTop=0},cancelar:()=>S.pago=null,ver:()=>$("#pag").scrollTo({top:0})
+};
+document.addEventListener("click",ev=>{
+  const e=ev.target.closest("[data-e]");if(e)return inicio(e.dataset.e);
+  const b=ev.target.closest("[data-a]");if(!b)return;
+  if(b.dataset.a=="velo"){if(ev.target==b){S.hoja=null;pinta()}return}
+  const{a,v}=b.dataset;A[a](v);const antes=$("#pag").scrollTop;pinta();$("#pag").scrollTop=antes;
+  const foco=[...document.querySelectorAll(`[data-a="${a}"]`)].find(x=>x.dataset.v==v);
+  (foco||(a=="agr"?$("#nom"):S.hoja?$(".hoja h2"):$('[data-a="pagar"]')))?.focus({preventScroll:true});
+});
+document.addEventListener("keydown",e=>{if(e.key=="Escape"&&S.hoja){S.hoja=null;pinta()}});
+document.addEventListener("toggle",e=>{if(!e.target.isConnected)return;if(e.target.matches("[data-div]"))S.div=e.target.open;if(e.target.dataset?.g){S.grupos={};document.querySelectorAll("[data-g]").forEach(d=>S.grupos[d.dataset.g]=d.open)}},true);
+document.addEventListener("input",e=>{
+  if(e.target.id=="mo"){S.monto=e.target.value;$("#va").textContent=p(monto());$("#sig").disabled=!monto()}
+  if(e.target.id=="pr"){S.otra=e.target.value;$("#tt").textContent=p(monto()+propina());$("#cf").textContent=textoPagar()}
+});
+document.addEventListener("submit",e=>{e.preventDefault();const i=e.target.querySelector("input"),v=i.value.trim();if(!v)return;
+  if(e.target.dataset.f=="otro"){S.llam=v;S.hoja=null}else{if(!S.pers.includes(v))S.pers.push(v);if(!S.soy)S.soy=S.quien=v;S.agr=false}pinta()});
+inicio("nombres");
+</script>
+</body>
+</html>
