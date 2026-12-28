@@ -19,6 +19,7 @@ import { PagarMesa } from "@/components/pago-mesa/pagar-mesa";
 import { LlamarMozo } from "@/components/llamados-comensal/llamar-mozo";
 import { MisRecibosDeMesa, ReciboCuentaMesa } from "@/components/recibos/lista-recibos";
 import { TicketCuenta } from "@/components/cuenta/ticket-cuenta";
+import { EnlaceOpinion } from "@/components/opiniones/enlace-opinion";
 import { PantallaVacia } from "@/components/pantalla-vacia";
 import { PedidosComensal } from "./acciones-comensal";
 import { Desplegable } from "./desplegable";
@@ -33,7 +34,7 @@ const CONFIG_RECIBO = configRecibo(laCautiva);
 type Vacio = { titulo: string; texto: string };
 
 /** S4 S11 S13: the table of this device, read with its own access. Nothing stored keeps the empty state. */
-export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi }) {
+export function MiMesa({ titulo, vacio, foto, erroresApi, enlaceOpinion }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi; enlaceOpinion: string }) {
   const router = useRouter();
   const { acceso, cargado, borrar } = useAcceso();
   const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
@@ -49,9 +50,9 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
 
   if (vista === "cargando" || vista === "esperando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
   if (vista === "vacio") return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
-  if (vista === "termino" || !sesion || !acceso) return <TerminoAcceso />;
+  if (vista === "termino" || !sesion || !acceso) return <TerminoAcceso enlaceOpinion={enlaceOpinion} />;
 
-  return <MesaAbierta acceso={acceso} sesion={sesion} cuenta={cuenta} erroresApi={erroresApi} />;
+  return <MesaAbierta acceso={acceso} sesion={sesion} cuenta={cuenta} erroresApi={erroresApi} enlaceOpinion={enlaceOpinion} />;
 }
 
 /**
@@ -63,11 +64,13 @@ function MesaAbierta({
   sesion,
   cuenta,
   erroresApi,
+  enlaceOpinion,
 }: {
   acceso: Acceso;
   sesion: { numero: number; sector: string | null; comensales: number };
   cuenta: Cuenta | null | undefined;
   erroresApi: MensajesApi;
+  enlaceOpinion: string;
 }) {
   const { soy: guardado, elegir } = useSoy(qrId);
   const personas = (cuenta?.porPersona?.personas ?? []).map((p) => ({ id: p.id, nombre: p.nombre }));
@@ -114,6 +117,7 @@ function MesaAbierta({
           </p>
         )}
       </PagarMesa>
+      <EnlaceOpinion texto={enlaceOpinion} />
     </div>
   );
 }
@@ -132,7 +136,7 @@ function RecibosDeLaMesa({ qrId, token }: { qrId: string; token: string }) {
   );
 }
 
-function TerminoAcceso() {
+function TerminoAcceso({ enlaceOpinion }: { enlaceOpinion: string }) {
   return (
     <div className={`${tarjeta} flex flex-col items-start gap-4`}>
       <p className="cartel text-2xl">{t.sesion.terminoTitulo}</p>
@@ -143,6 +147,7 @@ function TerminoAcceso() {
         {t.sesion.carta}
         <span aria-hidden="true">→</span>
       </Link>
+      <EnlaceOpinion texto={enlaceOpinion} className="self-start! text-left!" />
     </div>
   );
 }

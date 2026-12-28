@@ -87,6 +87,7 @@ export type Icono =
   | "usuarios"
   | "roles"
   | "auditoria"
+  | "opiniones"
   | "configuracion"
   | "llamados";
 
@@ -901,6 +902,19 @@ export interface BarCopy {
   usuarios: TextosUsuarios;
   roles: TextosRoles;
   auditoria: TextosAuditoria;
+  /** Quejas y reseñas: anonymous form of the diner and its list in the panel. */
+  opiniones: {
+    titulo: string;
+    /** Link from other diner screens. */
+    enlace: string;
+    campo: string;
+    anonimo: string;
+    enviar: string;
+    enviando: string;
+    gracias: string;
+    otra: string;
+    panel: { nota: string; cargando: string; vacio: string; mas: string };
+  };
   carta: TextosCarta;
   qr: TextosQr;
   conexion: { sinConexion: string; detalle: string };

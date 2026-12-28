@@ -1078,4 +1078,10 @@ export default defineSchema({
     eliminadaEn: v.optional(v.number()),
     eliminadaPor: v.optional(v.id("users")),
   }).index("by_orden", ["orden"]),
+
+  /**
+   * Quejas y reseñas: anonymous. Only the text; never add anything that identifies the diner
+   * (user, table, device, IP): the screen promises it.
+   */
+  opiniones: defineTable({ texto: v.string() }),
 });

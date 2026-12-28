@@ -140,6 +140,8 @@ export const PUBLIC_LEVEL = [
  * each validates every input itself and returns only what the caller created.
  */
 export const PUBLIC_MUTATIONS = [
+  // quejas y reseñas: anonymous text, length-checked and limited for the whole bar.
+  "opiniones:enviar",
   // reservas: booking without an account and cancelling with the link token.
   "reservas:crear",
   "reservas:cancelar",
