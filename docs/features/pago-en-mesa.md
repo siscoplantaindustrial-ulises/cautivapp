@@ -103,3 +103,5 @@ Pago pendiente de Mercado Pago (T10, S19, L15-L16, 26/11/2026):
 - API: `pagosMesa:cancelarMiPagoMp` (comensal) y `pagosMesa:cancelarPagoMp` (`payments.register`) devuelven `{ pagoId, estado, yaCancelado, solicitada }`; `solicitada` es que la orden se está cancelando en Mercado Pago y el resultado se ve en el estado del pago.
 
 Pendiente: probar en el celular (comensal, vuelta de Mercado Pago) y en la pantalla del mozo.
+
+Mozo, cobro rápido (`components/cuenta/cobro-rapido.tsx`): tres botones con el total, uno por medio, y una confirmación. Si el saldo cambió entre el toque y la confirmación, muestra el monto nuevo y pide confirmar otra vez. Dividir, propina, monto, persona e ítems están en "Dividir, propina u otro monto".

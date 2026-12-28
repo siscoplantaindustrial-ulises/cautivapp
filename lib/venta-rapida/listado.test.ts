@@ -38,9 +38,10 @@ describe("S4: confirmar → cerrar → mostrar el listado final", () => {
 });
 
 describe("T4: nav", () => {
-  it("Venta rápida va justo después de Carta, lejos de Caja", () => {
-    const labels = bars["la-cautiva"].copy.panel.nav.map((i) => i.label);
-    expect(labels.indexOf("Venta rápida")).toBe(labels.indexOf("Carta") + 1);
+  it("Venta rápida va en lo de todos los días, lejos de Caja", () => {
+    const { nav } = bars["la-cautiva"].copy.panel;
+    const labels = nav.map((i) => i.label);
+    expect(nav.find((i) => i.label === "Venta rápida")?.grupo).toBe("Hoy se trabaja");
     expect(labels.indexOf("Caja")).not.toBe(labels.indexOf("Venta rápida") - 1);
   });
 });

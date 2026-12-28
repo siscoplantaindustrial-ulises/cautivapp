@@ -1,10 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { copy } from "@/bars/la-cautiva/copy";
+import { AccesoProvider } from "@/components/acceso/contexto";
 import { PantallaCocina } from "./pantalla-cocina";
 
 const item = (_id: string, nombre: string) => ({
   _id,
+  productId: `p-${_id}`,
+  agotado: nombre === "Flan",
   nombre,
   cantidad: 1,
   variantes: [],
@@ -21,6 +24,7 @@ const pedido = (_id: string, sessionId: string | null, mesa: number | null, nomb
   canal: sessionId ? "mesa" : "takeaway",
   estado: "pendiente",
   creadoEn: 0,
+  tomadaEn: null,
   mesa,
   sessionId,
   cliente: sessionId ? null : "Ana",
@@ -56,6 +60,19 @@ describe("PantallaCocina", () => {
   it("cada comanda conserva sus propias acciones", () => {
     expect(tarjetas[0].match(/Todo listo/g)).toHaveLength(2);
     expect(tarjetas[1].match(/Todo listo/g)).toHaveLength(1);
+  });
+  it("cada plato entero es el botón de «Listo»", () => {
+    expect(html.match(/Marcar listo:/g)).toHaveLength(4);
+  });
+  it("«Se terminó» es solo para quien tiene el permiso, y avisa lo que ya no se ofrece", () => {
+    expect(html).not.toContain(">Se terminó<");
+    const conPermiso = renderToStaticMarkup(
+      <AccesoProvider valor={{ nombre: "n", email: "", rolNombre: null, permisos: ["products.availability"] }}>
+        <PantallaCocina textos={copy.cocina} copy={copy} />
+      </AccesoProvider>,
+    );
+    expect(conPermiso.match(/>Se terminó</g)).toHaveLength(3);
+    expect(conPermiso).toContain("Ya no se ofrece");
   });
   it("el take away sigue con su tarjeta propia", () => {
     expect(tarjetas[2]).toContain("Ana");

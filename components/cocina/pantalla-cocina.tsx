@@ -16,6 +16,8 @@ import { useAlmacenado } from "@/lib/cocina/almacen";
 import { TEXTOS_SIN_CONEXION } from "@/bars/la-cautiva/textos-sin-conexion";
 import { agruparPorMesa, esDemorado, haceMinutos, minutosTranscurridos, pedidosNuevos } from "@/lib/cocina/cola";
 import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
+import { useAcceso } from "@/components/acceso/contexto";
+import { BarraDeshacer, useDeshacer, type Registrar } from "./deshacer";
 import { LimiteError } from "./limite-error";
 import { TEXTOS_COCINA_EXTRA as extra } from "./textos";
 import { VentanaAvisos } from "./ventana-avisos";
@@ -64,12 +66,12 @@ const formatoHora = new Intl.DateTimeFormat("es-AR", {
  * K11: a second device already moved the item (or the order): the server answers INVALID_TRANSITION
  * and the live queue is about to show it. It is not an error for the cook, so it is ignored.
  */
-async function ignorandoYaMovido(accion: () => Promise<unknown>) {
+async function ignorandoYaMovido<T>(accion: () => Promise<T>): Promise<T | undefined> {
   try {
-    await accion();
+    return await accion();
   } catch (e) {
     const data: unknown = e instanceof ConvexError ? e.data : null;
-    if (typeof data === "object" && data !== null && (data as { code?: unknown }).code === "INVALID_TRANSITION") return;
+    if (typeof data === "object" && data !== null && (data as { code?: unknown }).code === "INVALID_TRANSITION") return undefined;
     throw e;
   }
 }
@@ -85,6 +87,7 @@ export function PantallaCocina(props: { textos: Textos; copy: BarCopy; foto?: st
 
 function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy; foto?: string }) {
   const ahora = useAhora();
+  const { registrar, recientes, deshacer } = useDeshacer(copy.erroresApi);
   const [guardado, guardarSector] = useAlmacenado(CLAVE_SECTOR);
   const [sonidoGuardado, guardarSonido] = useAlmacenado(CLAVE_SONIDO);
   const sonidoActivo = sonidoGuardado === "1";
@@ -188,16 +191,18 @@ function ContenidoCocina({ textos, copy, foto }: { textos: Textos; copy: BarCopy
               demora={cola.demoraMinutos}
               textos={textos}
               copy={copy}
+              registrar={registrar}
             />
           ))}
         </ul>
       )}
+      <BarraDeshacer recientes={recientes} alDeshacer={(r) => void deshacer(r)} />
     </div>
   );
 }
 
 /** One card per table with all its comandas, oldest first; take-away and vianda orders get a card of their own. */
-function TarjetaMesa({ pedidos, ...resto }: { pedidos: Pedido[] } & Omit<Parameters<typeof Comanda>[0], "pedido">) {
+function TarjetaMesa({ pedidos, ...resto }: { pedidos: Pedido[] } & Omit<Parameters<typeof Comanda>[0], "pedido" | "lugar">) {
   const { ahora, demora, textos } = resto;
   const [primero] = pedidos;
   const demorado = pedidos.some((p) => p.items.some((i) => esDemorado(i, ahora ?? p.creadoEn, demora)));
@@ -218,7 +223,7 @@ function TarjetaMesa({ pedidos, ...resto }: { pedidos: Pedido[] } & Omit<Paramet
       </div>
       <ul className="flex flex-col gap-5">
         {pedidos.map((pedido) => (
-          <Comanda key={pedido._id} pedido={pedido} {...resto} />
+          <Comanda key={pedido._id} pedido={pedido} lugar={titulo ?? textos.canales[primero.canal]} {...resto} />
         ))}
       </ul>
     </li>
@@ -232,8 +237,13 @@ function Comanda({
   demora,
   textos,
   copy,
+  lugar,
+  registrar,
 }: {
   pedido: Pedido;
+  /** Table or customer, for the "Deshacer" bar. */
+  lugar: string;
+  registrar: Registrar;
   sectorId: Id<"productionSectors"> | null;
   ahora: number | null;
   demora: number;
@@ -247,12 +257,21 @@ function Comanda({
   const empezarTodo = useMutation(api.cocina.empezarTodo);
   const todoListo = useMutation(api.cocina.todoListo);
   const accion = useAccion(copy.erroresApi);
-  const [confirmando, setConfirmando] = useState(false);
+  const deshacerListo = useMutation(api.cocina.deshacerListo);
   const vivos = pedido.items.filter((i) => !i.anulado);
   const hayPendientes = vivos.some((i) => i.estadoPreparacion === "pendiente");
   const hayPorHacer = vivos.some((i) => i.estadoPreparacion === "pendiente" || i.estadoPreparacion === "en_preparacion");
   const args = { orderId: pedido._id, ...(sectorId === null ? {} : { sectorId }) };
   const hora = formatoHora.format(pedido.creadoEn);
+
+  /** One tap, no question: what moved can be undone for a few seconds. */
+  async function marcarTodo() {
+    let movidos: Awaited<ReturnType<typeof todoListo>> = [];
+    await accion.correr(async () => {
+      movidos = (await ignorandoYaMovido(() => todoListo(args))) ?? [];
+    }, "");
+    if (movidos.length > 0) registrar(extra.deshacer.comandaLista(movidos.length, lugar), () => deshacerListo({ items: movidos }));
+  }
   return (
     <li aria-label={`${extra.comanda} ${hora}`} className="flex flex-col gap-3 border-t-2 border-ornament pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -280,87 +299,89 @@ function Comanda({
               {extra.acciones.empezarTodo}
             </button>
           )}
-          {!confirmando && (
-            <button
-              type="button"
-              className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
-              disabled={accion.pendiente}
-              onClick={() => setConfirmando(true)}
-            >
-              {extra.acciones.todoListo}
-            </button>
-          )}
-        </div>
-      )}
-      {hayPorHacer && confirmando && (
-        // K7 K8: the bulk action asks first; in "todos" it says it reaches every sector.
-        <div role="group" aria-label={extra.confirmarTodo.pregunta} className="flex flex-col gap-2 rounded border border-ornament p-3">
-          <p className="font-semibold">{extra.confirmarTodo.pregunta}</p>
-          <p className="text-sm">{sectorId === null ? extra.confirmarTodo.todosLosSectores : extra.confirmarTodo.unSector}</p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={`${botonPrincipal} min-h-14 flex-1 text-lg`}
-              disabled={accion.pendiente}
-              onClick={async () => {
-                setConfirmando(false);
-                await accion.correr(() => ignorandoYaMovido(() => todoListo(args)), "");
-              }}
-            >
-              {extra.confirmarTodo.confirmar}
-            </button>
-            <button type="button" className={`${botonSecundario} min-h-14 flex-1 text-lg`} onClick={() => setConfirmando(false)}>
-              {extra.confirmarTodo.cancelar}
-            </button>
-          </div>
+          <button type="button" className={`${botonPrincipal} min-h-14 flex-1 text-lg`} disabled={accion.pendiente} onClick={() => void marcarTodo()}>
+            {extra.acciones.todoListo}
+          </button>
         </div>
       )}
       <Avisos error={accion.error} hecho={null} />
       <ul className="flex flex-col divide-y divide-rule">
         {pedido.items.map((item) => (
-          <FilaItem key={item._id} item={item} demorado={esDemorado(item, reloj, demora)} textos={textos} copy={copy} />
+          <FilaItem key={item._id} item={item} demorado={esDemorado(item, reloj, demora)} textos={textos} copy={copy} lugar={lugar} registrar={registrar} />
         ))}
       </ul>
     </li>
   );
 }
 
-function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: boolean; textos: Textos; copy: BarCopy }) {
+function FilaItem({ item, demorado, textos, copy, lugar, registrar }: { item: Item; demorado: boolean; textos: Textos; copy: BarCopy; lugar: string; registrar: Registrar }) {
   const preparar = useMutation(api.orders.prepararItem);
+  const deshacerListo = useMutation(api.cocina.deshacerListo);
+  const marcarAgotado = useMutation(api.disponibilidad.marcarAgotado);
+  const marcarDisponible = useMutation(api.disponibilidad.marcarDisponible);
+  const puedeAgotar = (useAcceso()?.permisos ?? []).includes("products.availability");
   const accion = useAccion(copy.erroresApi);
-  // S4: from pendiente the item can go straight to "Listo" (forward action, primary) or start first.
-  const acciones: { estado: "en_preparacion" | "listo"; texto: string; principal: boolean }[] = item.anulado
-    ? []
-    : item.estadoPreparacion === "pendiente"
-      ? [
-          { estado: "en_preparacion", texto: textos.acciones.preparar, principal: false },
-          { estado: "listo", texto: textos.acciones.listo, principal: true },
-        ]
-      : item.estadoPreparacion === "en_preparacion"
-        ? [{ estado: "listo", texto: textos.acciones.listo, principal: true }]
-        : [];
+  const previo = item.estadoPreparacion;
+  const porHacer = !item.anulado && (previo === "pendiente" || previo === "en_preparacion");
+  const { productId } = item;
+
+  async function marcarListo() {
+    if (previo !== "pendiente" && previo !== "en_preparacion") return;
+    let movido = false;
+    await accion.correr(async () => {
+      // `null` is the answer of a move that happened; undefined, that another device had already done it.
+      movido = (await ignorandoYaMovido(() => preparar({ itemId: item._id, estado: "listo" }))) !== undefined;
+    }, "");
+    if (movido) {
+      registrar(extra.deshacer.itemListo(`${item.cantidad} × ${item.nombre}`, lugar), () => deshacerListo({ items: [{ itemId: item._id, estado: previo }] }));
+    }
+  }
+
+  async function seTermino() {
+    if (productId === null) return;
+    const ok = await accion.correr(() => marcarAgotado({ productId, hastaNuevoAviso: false }), "");
+    if (ok) registrar(extra.deshacer.seTermino(item.nombre), () => marcarDisponible({ productId }));
+  }
+
+  const detalle = (
+    <span className={`flex min-w-0 flex-1 flex-col break-words [overflow-wrap:anywhere] ${item.anulado ? "line-through" : ""}`}>
+      <span className="text-lg font-semibold">
+        {item.cantidad} × {item.nombre}
+      </span>
+      {item.variantes.map((v) => (
+        <span key={`${v.grupo}:${v.opcion}`} className="text-sm">
+          {v.grupo}: {v.opcion}
+        </span>
+      ))}
+      {item.notas && (
+        <span className="text-sm italic">
+          {textos.nota}: {item.notas}
+        </span>
+      )}
+    </span>
+  );
 
   return (
     <li className={`flex flex-col gap-2 py-3 ${demorado ? "text-danger" : ""}`}>
-      <div className={`break-words [overflow-wrap:anywhere] ${item.anulado ? "line-through" : ""}`}>
-        <p className="text-lg font-semibold">
-          {item.cantidad} × {item.nombre}
-        </p>
-        {item.variantes.map((v) => (
-          <p key={`${v.grupo}:${v.opcion}`} className="text-sm">
-            {v.grupo}: {v.opcion}
-          </p>
-        ))}
-        {item.notas && (
-          <p className="text-sm italic">
-            {textos.nota}: {item.notas}
-          </p>
-        )}
-      </div>
+      {porHacer ? (
+        // The whole plate is the button: a big target for wet hands.
+        <button
+          type="button"
+          disabled={accion.pendiente}
+          onClick={() => void marcarListo()}
+          className="flex min-h-16 w-full touch-manipulation items-center gap-3 rounded-xl border border-rule p-3 text-left transition active:scale-[0.98] disabled:opacity-50 motion-reduce:active:scale-100"
+        >
+          <span className="sr-only">{extra.marcarListo}</span>
+          {detalle}
+          <span aria-hidden="true" className={`${botonPrincipal} shrink-0 px-4!`}>
+            ✓ {textos.acciones.listo}
+          </span>
+        </button>
+      ) : (
+        detalle
+      )}
       <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-        <span className={`rounded-full px-3 py-1 ${INSIGNIA[item.estadoPreparacion] ?? "border-primary text-primary"}`}>
-          {textos.estadosItem[item.estadoPreparacion]}
-        </span>
+        <span className={`rounded-full px-3 py-1 ${INSIGNIA[previo] ?? "border-primary text-primary"}`}>{textos.estadosItem[previo]}</span>
         {item.libre?.rol === "porLaLibre" && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
         {item.agregado && <span className="rounded-full border border-info px-3 py-1 text-info">{textos.agregado}</span>}
         {item.anulado && (
@@ -370,22 +391,27 @@ function FilaItem({ item, demorado, textos, copy }: { item: Item; demorado: bool
           </span>
         )}
         {demorado && <span className="font-bold">{textos.demorado}</span>}
-      </div>
-      {acciones.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {acciones.map((a) => (
-            <button
-              key={a.estado}
-              type="button"
-              className={`${a.principal ? botonPrincipal : botonSecundario} min-h-14 flex-1 text-lg`}
-              disabled={accion.pendiente}
-              onClick={() => accion.correr(() => ignorandoYaMovido(() => preparar({ itemId: item._id, estado: a.estado })), "")}
-            >
-              {a.texto}
+        {!item.anulado && previo === "pendiente" && (
+          <button
+            type="button"
+            className={`${botonSecundario} ml-auto px-4!`}
+            disabled={accion.pendiente}
+            onClick={() => accion.correr(() => ignorandoYaMovido(() => preparar({ itemId: item._id, estado: "en_preparacion" })), "")}
+          >
+            {textos.acciones.preparar}
+          </button>
+        )}
+        {item.agotado ? (
+          <span className="text-text-muted">{extra.seTermino.ya}</span>
+        ) : (
+          puedeAgotar &&
+          productId !== null && (
+            <button type="button" aria-label={extra.seTermino.de(item.nombre)} className="min-h-12 px-2 font-semibold underline underline-offset-4" disabled={accion.pendiente} onClick={() => void seTermino()}>
+              {extra.seTermino.boton}
             </button>
-          ))}
-        </div>
-      )}
+          )
+        )}
+      </div>
       <Avisos error={accion.error} hecho={null} />
     </li>
   );

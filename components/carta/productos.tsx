@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation } from "convex/react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { BarCopy } from "@/bars";
 import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { Etiqueta } from "@/convex/_lib/carta";
 import { rellenar } from "@/lib/acceso/personal";
-import { formatearPesos } from "@/lib/carta/dinero";
+import { botonPrincipal, botonSecundario, campo } from "@/components/acceso/estilos";
+import { centavosATexto, formatearPesos, parsearPesos } from "@/lib/carta/dinero";
 import { etiquetaDisponibilidad } from "@/lib/carta/disponibilidad";
 import { mover } from "@/lib/carta/orden";
 import { sinSector } from "@/lib/carta/sectores";
@@ -119,6 +120,7 @@ function FilaProducto({
   sectores,
   copy,
   zonaHoraria,
+  puedeEditar,
   puedeDisponibilidad,
   onAbrir,
 }: Comunes & {
@@ -132,7 +134,11 @@ function FilaProducto({
   const d = textos.disponibilidad;
   const marcarAgotado = useMutation(api.disponibilidad.marcarAgotado);
   const marcarDisponible = useMutation(api.disponibilidad.marcarDisponible);
+  const actualizar = useMutation(api.products.actualizar);
   const accion = useAccionCarta(copy.erroresApi, textos.sobrescribio);
+  // `version`: the one seen when the field opened (S14), not one that arrives while typing.
+  const [precio, setPrecio] = useState<{ texto: string; version: number; mal: boolean } | null>(null);
+  const botonPrecio = useRef<HTMLButtonElement>(null);
   const id = producto._id;
   const nombresSectores = producto.sectores
     .map((s) => sectores.find((x) => x._id === s)?.nombre)
@@ -147,6 +153,26 @@ function FilaProducto({
     agotadoHasta: d.estadoAgotadoHasta,
     hastaNuevoAviso: d.estadoHastaNuevoAviso,
   });
+  const editandoPrecio = puedeEditar && !orden ? precio : null;
+
+  function cerrarPrecio() {
+    setPrecio(null);
+    botonPrecio.current?.focus();
+  }
+
+  async function guardarPrecio(e: FormEvent) {
+    e.preventDefault();
+    if (precio === null || accion.pendiente) return;
+    const centavos = parsearPesos(precio.texto);
+    if (centavos === null) {
+      setPrecio({ ...precio, mal: true });
+      return;
+    }
+    if (centavos === producto.precio) return cerrarPrecio();
+    const r = await accion.correr(() => actualizar({ productId: id, versionVista: precio.version, precio: centavos }), t.precioGuardado);
+    if (r.ok) cerrarPrecio();
+  }
+
   const apagado = producto.activo ? "" : "opacity-50";
   const claseEstado = `flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm font-semibold whitespace-nowrap ${
     producto.disponible ? "border-transparent text-text-muted" : "border-danger text-danger"
@@ -168,7 +194,7 @@ function FilaProducto({
       {/* El ::after estira el botón a toda la fila; lo demás que se toca va por encima (z-10). */}
       <button
         type="button"
-        aria-label={rellenar(t.abrir, { nombre: producto.nombre })}
+        aria-label={rellenar(puedeEditar ? t.form.tituloEditar : t.abrir, { nombre: producto.nombre })}
         onClick={() => onAbrir(id)}
         className="min-w-0 text-left after:absolute after:inset-0"
       >
@@ -178,9 +204,28 @@ function FilaProducto({
           {!producto.activo && detalle.length > 0 && " · "}
           {detalle.join(" · ")}
           {sinSector(producto) && <span className="font-semibold text-danger"> ⚠ {t.sinSectores}</span>}
+          {puedeEditar && (
+            <>
+              {(!producto.activo || detalle.length > 0 || sinSector(producto)) && " · "}
+              <span className="font-semibold text-primary underline underline-offset-4">{t.editar}</span>
+            </>
+          )}
         </span>
       </button>
-      <p className="cifras text-right font-bold">{formatearPesos(producto.precio)}</p>
+      {puedeEditar && !orden ? (
+        <button
+          ref={botonPrecio}
+          type="button"
+          aria-label={rellenar(t.cambiarPrecio, { nombre: producto.nombre, precio: formatearPesos(producto.precio) })}
+          aria-expanded={editandoPrecio !== null}
+          onClick={() => setPrecio(precio === null ? { texto: centavosATexto(producto.precio), version: producto.version, mal: false } : null)}
+          className="cifras relative z-10 min-h-11 justify-self-end rounded-lg px-2 text-right font-bold underline decoration-dotted underline-offset-4 hover:text-primary"
+        >
+          {formatearPesos(producto.precio)}
+        </button>
+      ) : (
+        <p className="cifras text-right font-bold">{formatearPesos(producto.precio)}</p>
+      )}
       <div className="col-span-2 col-start-2 justify-self-start @2xl:col-span-1 @2xl:col-start-auto @2xl:justify-self-end">
         {orden ? (
           <div className="relative z-10 flex gap-1.5">
@@ -204,9 +249,29 @@ function FilaProducto({
             </button>
           </div>
         ) : puedeDisponibilidad ? (
+          <div className="flex items-center gap-1">
+          {/* One tap: sold out for today, or back on sale. "Until further notice" stays in the menu. */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={producto.disponible}
+            aria-label={rellenar(t.interruptor, { nombre: producto.nombre, estado })}
+            disabled={accion.pendiente}
+            onClick={() =>
+              void (producto.disponible
+                ? accion.correr(() => marcarAgotado({ productId: id, hastaNuevoAviso: false }), d.hecho.agotado)
+                : accion.correr(() => marcarDisponible({ productId: id }), d.hecho.disponible))
+            }
+            className={`relative z-10 flex min-h-11 items-center gap-2 rounded-full px-1 text-left text-sm leading-tight font-semibold disabled:opacity-50 ${producto.disponible ? "text-text-muted" : "text-danger"}`}
+          >
+            <span aria-hidden="true" className={`flex h-6 w-10 flex-none items-center rounded-full p-0.5 transition-colors ${producto.disponible ? "justify-end bg-success" : "justify-start bg-danger"}`}>
+              <span className="size-5 rounded-full bg-bg shadow-sm" />
+            </span>
+            {estado}
+          </button>
           <Menu
             etiqueta={rellenar(t.cambiarEstado, { nombre: producto.nombre, estado })}
-            claseBoton={`${claseEstado} hover:border-rule`}
+            claseBoton="flex size-11 items-center justify-center rounded-full text-text-muted hover:text-text"
             deshabilitado={accion.pendiente}
             opciones={[
               {
@@ -224,10 +289,9 @@ function FilaProducto({
               },
             ]}
           >
-            {punto}
-            {estado}
             <span aria-hidden="true">▾</span>
           </Menu>
+          </div>
         ) : (
           <p className={claseEstado}>
             {punto}
@@ -235,13 +299,46 @@ function FilaProducto({
           </p>
         )}
       </div>
+      {editandoPrecio && (
+        <form
+          onSubmit={guardarPrecio}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") cerrarPrecio();
+          }}
+          className="relative z-10 col-span-full flex flex-wrap items-center justify-end gap-2 max-sm:[&>button]:px-4!"
+        >
+          <input
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            inputMode="decimal"
+            autoComplete="off"
+            aria-label={rellenar(t.precioNuevo, { nombre: producto.nombre })}
+            aria-invalid={editandoPrecio.mal}
+            aria-describedby={editandoPrecio.mal ? `precio-mal-${id}` : undefined}
+            className={`${campo} cifras w-36! min-w-24 text-right max-sm:w-0! max-sm:flex-1`}
+            value={editandoPrecio.texto}
+            onChange={(e) => setPrecio({ ...editandoPrecio, texto: e.target.value, mal: false })}
+          />
+          <button type="submit" className={botonPrincipal} disabled={accion.pendiente}>
+            {textos.comunes.guardar}
+          </button>
+          <button type="button" className={botonSecundario} onClick={cerrarPrecio}>
+            {textos.comunes.cancelar}
+          </button>
+          {editandoPrecio.mal && (
+            <p id={`precio-mal-${id}`} role="alert" className="w-full text-right text-sm font-semibold text-danger">
+              {t.form.precioInvalido}
+            </p>
+          )}
+        </form>
+      )}
       {/* El cambio de estado se ve en la fila: el aviso queda solo para lectores de pantalla. */}
       <p role="status" className="sr-only">
         {accion.hecho}
       </p>
-      {accion.error && (
+      {(accion.error || accion.aviso) && (
         <div className="col-span-full">
-          <AvisosCarta error={accion.error} hecho={null} aviso={null} />
+          <AvisosCarta error={accion.error} hecho={null} aviso={accion.aviso} />
         </div>
       )}
     </li>

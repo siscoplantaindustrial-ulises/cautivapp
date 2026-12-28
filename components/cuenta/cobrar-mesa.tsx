@@ -4,11 +4,11 @@ import { useConvex, useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { useEffect, useRef, useState } from "react";
 import type { BarCopy } from "@/bars";
-import { TEXTOS_CUENTA } from "@/bars/la-cautiva/textos-cuenta";
 import { TEXTOS_COBRO_MESA as t } from "@/bars/la-cautiva/textos-cobro-mesa";
 import { botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
 import { ElegirItemsCobro, ElegirPersonaCobro } from "@/components/cuenta/cobrar-detalle";
+import { CobroRapido, MEDIOS_MANUALES, type MedioManual } from "@/components/cuenta/cobro-rapido";
 import { api } from "@/convex/_generated/api";
 import type { Cuenta } from "@/convex/_lib/cuenta";
 import { mensajeDeError } from "@/lib/acceso/errores";
@@ -29,7 +29,7 @@ import {
 } from "@/lib/cobro-mesa/cobro-mesa";
 import { PROPINAS_SUGERIDAS, partesMaximas, puedeDividirEnPartes, type EleccionPropina, type Forma } from "@/lib/pago-mesa/pago-mesa";
 
-type Medio = "efectivo" | "transferencia" | "tarjeta";
+type Medio = MedioManual;
 type OpcionPropina = (typeof PROPINAS_SUGERIDAS)[number] | "libre";
 
 /**
@@ -69,6 +69,8 @@ export function CobrarMesa({
   const [textoPropina, setTextoPropina] = useState("");
   const [pendiente, setPendiente] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Quick charge: the amount on screen when the medio was tapped. */
+  const [montoVisto, setMontoVisto] = useState<number | null>(null);
   const enCurso = useRef(false);
   // pago-en-mesa R8: one key per collection, reused by every retry, so a double tap charges once.
   // It is dropped when the waiter changes what is charged, since that is a different collection.
@@ -154,6 +156,31 @@ export function CobrarMesa({
     }
   }
 
+  /** Back to the quick buttons: everything that could be charged by mistake later is cleared. */
+  function reiniciar() {
+    cambia();
+    setAbierto(false);
+    setMedio(null);
+    setForma("todo");
+    setPersonaId(null);
+    setSeleccion({});
+    setTomados([]);
+    setTextoMonto("");
+    setOpcionPropina(0);
+    setTextoPropina("");
+  }
+
+  function confirmarRapido() {
+    // The bill moved since the medio was tapped: show the new amount and ask for one more tap.
+    if (estado.disponible !== montoVisto) {
+      setMontoVisto(estado.disponible);
+      cambia();
+      setError(t.cobrar.cotizacion.cambio(formatearPesos(estado.disponible)));
+      return;
+    }
+    void confirmar();
+  }
+
   async function confirmar() {
     if (enCurso.current || medio === null || !armado.ok) return;
     enCurso.current = true;
@@ -173,15 +200,7 @@ export function CobrarMesa({
       const r = await cobrar({ mesaId, medio, clave: clave.current, ...(armado.args as Omit<FunctionArgs<typeof api.pagosMesa.cobrarManual>, "mesaId" | "medio" | "clave">) });
       clave.current = null;
       alCobrar(r.total); // the parent keeps the notice: this component may unmount once the table is paid
-      setAbierto(false);
-      setMedio(null);
-      setForma("todo");
-      setPersonaId(null);
-      setSeleccion({});
-      setTomados([]);
-      setTextoMonto("");
-      setOpcionPropina(0);
-      setTextoPropina("");
+      reiniciar();
     } catch (e) {
       const ids = itemIdsDeConflicto(e);
       if (ids.length > 0) {
@@ -201,16 +220,26 @@ export function CobrarMesa({
     return (
       <div className="flex flex-col gap-3">
         <Avisos error={error} hecho={null} />
-        <button
-          type="button"
-          className={`${botonPrincipal} min-h-12`}
-          onClick={() => {
+        <CobroRapido
+          monto={estado.disponible}
+          elegido={medio}
+          pendiente={pendiente}
+          alElegir={(m) => {
+            reiniciar();
+            setMedio(m);
+            setMontoVisto(estado.disponible);
+            setError(null);
+          }}
+          alConfirmar={confirmarRapido}
+          alVolver={() => {
+            reiniciar();
+            setError(null);
+          }}
+          alVerOpciones={() => {
             setAbierto(true);
             setError(null);
           }}
-        >
-          {TEXTOS_CUENTA.cobrar.boton}
-        </button>
+        />
       </div>
     );
   }
@@ -228,7 +257,7 @@ export function CobrarMesa({
       <p className="font-semibold">{t.cobrar.titulo}</p>
 
       <div role="group" aria-label={t.cobrar.medio} className="grid grid-cols-1 gap-3">
-        {(["efectivo", "tarjeta", "transferencia"] as const).map((m) => (
+        {MEDIOS_MANUALES.map((m) => (
           <button
             key={m}
             type="button"
@@ -396,7 +425,7 @@ export function CobrarMesa({
               ? t.cobrar.boton
               : t.cobrar.confirmar(t.cobrar[medio].toLowerCase(), formatearPesos(armado.monto), armado.args.propina > 0 ? formatearPesos(armado.args.propina) : null)}
         </button>
-        <button type="button" className={`${botonSecundario} min-h-12 w-full`} disabled={pendiente} onClick={() => setAbierto(false)}>
+        <button type="button" className={`${botonSecundario} min-h-12 w-full`} disabled={pendiente} onClick={() => { reiniciar(); setError(null); }}>
           {t.cobrar.cancelar}
         </button>
       </div>

@@ -9,13 +9,15 @@ export const TEXTOS_COCINA_EXTRA = {
   acciones: { empezarTodo: "Empezar todo", todoListo: "Todo listo", empezar: "Empezar" },
   comanda: "Comanda",
   comandas: "comandas",
-  confirmarTodo: {
-    pregunta: "¿Marcar todo como listo?",
-    todosLosSectores: "Se marcan listos los ítems de todos los sectores de esta comanda (cocina, barra y el resto), no solo los de uno.",
-    unSector: "Se marcan listos los ítems de esta comanda en este sector que todavía no lo están.",
-    confirmar: "Sí, todo listo",
-    cancelar: "No, volver",
+  marcarListo: "Marcar listo:",
+  /** Lo que se acaba de marcar, con su «Deshacer» por unos segundos. */
+  deshacer: {
+    boton: "Deshacer",
+    itemListo: (item: string, lugar: string) => `${item} listo · ${lugar}`,
+    comandaLista: (n: number, lugar: string) => `${n === 1 ? "1 ítem listo" : `${n} ítems listos`} · ${lugar}`,
+    seTermino: (nombre: string) => `Se terminó: ${nombre}. No se ofrece más por hoy.`,
   },
+  seTermino: { boton: "Se terminó", de: (nombre: string) => `Se terminó ${nombre}: dejar de ofrecerlo por hoy`, ya: "Ya no se ofrece" },
   ventana: {
     nombre: "Avisos de cocina",
     abrir: "Abrir ventana de avisos",

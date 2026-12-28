@@ -7,6 +7,7 @@ import { MENSAJES_PAGO_ONLINE, esperaPago } from "./_lib/pagosOrden";
 import { libreDeItem } from "./_lib/promosPedido";
 import { type EstadoItem, estadoPorItems, itemsDelPedido, type EstadoPedido } from "./_lib/pedidos";
 import { SECTOR_AJENO_MSG, sectoresAsignados } from "./_lib/sectores";
+import { estaDisponible } from "./_lib/tiempo";
 import { authMutation, authQuery, type AuthMutationCtx } from "./_lib/wrappers";
 
 /**
@@ -22,8 +23,11 @@ const porAntiguedad = (a: Doc<"orders">, b: Doc<"orders">) => a._creationTime - 
 
 const variantesSinMontos = (i: Doc<"orderItems">) => i.variantes.map((x) => ({ grupo: x.grupo, opcion: x.opcion }));
 
-const itemDeCola = (i: Doc<"orderItems">) => ({
+const itemDeCola = (i: Doc<"orderItems">, agotados: ReadonlySet<string>) => ({
   _id: i._id,
+  // "Se terminó": what to mark sold out, and whether it already is.
+  productId: i.productId ?? null,
+  agotado: i.productId !== undefined && agotados.has(i.productId),
   nombre: i.nombre,
   cantidad: i.cantidad,
   variantes: variantesSinMontos(i),
@@ -98,11 +102,21 @@ export const cola = authQuery({
         // The screen groups the comandas of one table by its open session.
         sessionId: order.sessionId ?? null,
         cliente: order.takeAway?.nombre ?? order.vianda?.nombre ?? null,
-        items: items.map(itemDeCola),
+        items,
       });
     }
+    const agotados = new Set<string>();
+    const ahora = Date.now();
+    for (const id of new Set(pedidos.flatMap((p) => p.items.flatMap((i) => i.productId ?? [])))) {
+      const producto = await ctx.db.get(id);
+      if (producto !== null && !estaDisponible(producto, ahora)) agotados.add(id);
+    }
     const { demoraMinutos } = await getConfiguracion(ctx);
-    return { sectores, demoraMinutos, pedidos };
+    return {
+      sectores,
+      demoraMinutos,
+      pedidos: pedidos.map((p) => ({ ...p, items: p.items.map((i) => itemDeCola(i, agotados)) })),
+    };
   },
 });
 
@@ -179,7 +193,8 @@ async function moverTodo(
     order.canal,
   );
   if (nuevoEstado !== order.estado) await ctx.db.patch(order._id, { estado: nuevoEstado });
-  return null;
+  // What moved and where it was, so the screen can undo exactly this (`deshacerListo`).
+  return aMover.map((i) => ({ itemId: i._id, estado: i.estadoPreparacion as "pendiente" | "en_preparacion" }));
 }
 
 const argsTodo = { orderId: v.id("orders"), sectorId: v.optional(v.id("productionSectors")) };
@@ -194,4 +209,36 @@ export const todoListo = authMutation({
   args: argsTodo,
   permission: "orders.prepare",
   handler: (ctx, args) => moverTodo(ctx, args, ["pendiente", "en_preparacion"], "listo"),
+});
+
+export const DESHACER_MSG = "Ya no se puede deshacer: el pedido se entregó o se anuló.";
+
+/**
+ * "Deshacer" of a mistaken "Listo": the items of ONE order go back to where they were. All or nothing, and only while they
+ * are still `listo` (delivered or voided ones do not come back). The order leaves `listo` for `en_preparacion`.
+ */
+export const deshacerListo = authMutation({
+  args: {
+    items: v.array(v.object({ itemId: v.id("orderItems"), estado: v.union(v.literal("pendiente"), v.literal("en_preparacion")) })),
+  },
+  permission: "orders.prepare",
+  handler: async (ctx, args) => {
+    const asignados = sectoresAsignados(ctx.membership);
+    const items: { item: Doc<"orderItems">; estado: EstadoItem }[] = [];
+    for (const { itemId, estado } of args.items) {
+      const item = await ctx.db.get(itemId);
+      if (item === null) throw accessError("NOT_FOUND");
+      if (asignados !== null && !item.sectores.some((s) => asignados.has(s))) throw accessError("FORBIDDEN", SECTOR_AJENO_MSG);
+      if (item.anulado || item.estadoPreparacion !== "listo") throw accessError("INVALID_TRANSITION", DESHACER_MSG);
+      items.push({ item, estado });
+    }
+    if (items.length === 0 || items.some((x) => x.item.orderId !== items[0].item.orderId)) throw accessError("INVALID_INPUT");
+    const order = await ctx.db.get(items[0].item.orderId);
+    if (order === null) throw accessError("NOT_FOUND");
+    await asegurarSesionAbierta(ctx.db, order);
+    if (order.estado !== "listo" && order.estado !== "en_preparacion") throw accessError("INVALID_TRANSITION", DESHACER_MSG);
+    for (const { item, estado } of items) await ctx.db.patch(item._id, { estadoPreparacion: estado });
+    if (order.estado === "listo") await ctx.db.patch(order._id, { estado: "en_preparacion" });
+    return null;
+  },
 });

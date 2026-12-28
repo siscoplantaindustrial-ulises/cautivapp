@@ -100,13 +100,14 @@ export function LlamarMozo({ qrId, token, children }: { qrId: string; token: str
   }
 
   return (
-    <header className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3 max-[359px]:flex-wrap">
+    <>
+      {/* Always on sight, like «Pagar» at the bottom: a long bill scrolls under it. */}
+      <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 max-[359px]:flex-wrap">
         <div className="flex min-w-0 flex-col gap-1">{children}</div>
         <button type="button" className={`${botonSecundario} shrink-0 px-4!`} aria-haspopup="dialog" onClick={abrir}>
           {t.boton}
         </button>
-      </div>
+      </header>
       {!abierto && aviso !== null && (
         <p role="alert" className="text-sm font-semibold text-danger">
           {aviso}
@@ -182,6 +183,6 @@ export function LlamarMozo({ qrId, token, children }: { qrId: string; token: str
           </div>
         </HojaOpciones>
       )}
-    </header>
+    </>
   );
 }

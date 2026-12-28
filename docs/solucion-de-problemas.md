@@ -602,9 +602,9 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 <a id="cb-4"></a>
 ### CB-4 · "Todo listo" / "Empezar todo" y pedido que no pasa a listo
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** al tocar "Todo listo" pide "¿Marcar todo como listo?"; o el pedido no figura en "Listos para entregar".
-- **Causa:** "Todo listo" pide confirmación porque marca listos de una vez los ítems pendientes. Si el pedido tiene ítems de varios sectores avisa: "Se marcan listos los ítems de todos los sectores de este pedido (cocina, barra y el resto), no solo los de uno."; si no, "Se marcan listos los ítems de este sector que todavía no lo están." El pedido pasa a "listo" solo cuando **todos** sus ítems no anulados lo están.
-- **Solución:** 1. Confirmar con "Sí, todo listo" solo si todo está terminado; si no, "No, volver". 2. Un ítem listo de a uno: botón "Listo". 3. Si otro sector no terminó, el pedido no aparece en "Listos".
+- **Problema:** se tocó "Todo listo" por error; o el pedido no figura en "Listos para entregar".
+- **Causa:** "Todo listo" marca de una vez los ítems que faltan, sin preguntar: con "Todos" elegido, los de todos los sectores; con un sector elegido, solo los de ese. El pedido pasa a "listo" solo cuando **todos** sus ítems no anulados lo están.
+- **Solución:** 1. Tocar "Deshacer" abajo antes de que se vaya (unos 8 segundos): cada ítem vuelve a como estaba, salvo que ya se haya entregado. 2. Un ítem listo de a uno: tocar el plato. 3. Si otro sector no terminó, el pedido no aparece en "Listos".
 
 <a id="cb-5"></a>
 ### CB-5 · Otro dispositivo ya lo marcó

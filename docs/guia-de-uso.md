@@ -83,7 +83,7 @@ Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo hab
 - **Antes de empezar:** tener el ingreso aceptado ([GU-CO-1](#gu-co-1)).
 - **Pasos:**
   1. Tocá **"Mi mesa"** en la barra de abajo (Hoy · Carta · Mi mesa · Take away · Reservar · Mi cuenta).
-  2. Arriba está el título "Mesa N" con el sector y la cantidad de comensales, y el botón **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Debajo, el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
+  2. Arriba, siempre a la vista, están el título "Mesa N" con el sector y la cantidad de comensales, y el botón **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Debajo, el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
   3. **"Falta pagar"** y el botón **"Pagar"** quedan siempre fijos abajo ([GU-CO-8](#gu-co-8)).
 - **Qué vas a ver:** en **"La cuenta"**, cada ítem con su cantidad y su precio, y al pie el "Total". Si hay descuentos o pagos, las líneas son "Consumo", "Descuentos" (si hay; cada promo aplicada con su propia línea, por ejemplo "Promo 2x1 −$ 14.000" o "Promo {nombre} −{monto}"), "Pagado", "En proceso" (si hay un pago en curso) y "Falta pagar" (o "A favor"). Con nombres cargados, cada persona es un renglón que se despliega (ver [GU-CO-5](#gu-co-5)); el tuyo ya viene abierto. La cuenta es solo de lectura y nunca muestra quién pagó. Si todavía no hay nada: "Todavía no hay nada en la cuenta." y el botón **"Ver la carta"**.
 - **Sin mesa:** si no escaneaste ningún QR, **Mi mesa** dice "Todavía no estás en una mesa" y "Cuando escanees el código de tu mesa, la vas a ver acá." Si el acceso terminó: "Tu acceso a la mesa terminó, escaneá el QR de nuevo".
@@ -225,7 +225,7 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 - **Para qué:** pagar todo lo que debe una persona de la mesa (sus ítems más su parte de lo compartido).
 - **Antes de empezar:** haber cargado los nombres ([GU-CO-3](#gu-co-3)) y que el mozo o los comensales hayan asignado los ítems ([GU-CO-5](#gu-co-5)).
 - **Pasos:**
-  1. **Mi mesa → "Pagar"** y elegí **"Lo de una persona"**.
+  1. **Mi mesa → "Pagar"** y elegí **"Lo de una persona"** (dice **"Lo mío"** si ya elegiste "Soy …" y debés algo).
   2. En **"¿Lo de quién pagás?"** tocá el nombre (si ya elegiste quién sos, viene preseleccionado). "Incluye su parte de lo que se comparte."
   3. Tocá **"Continuar"**, elegí medio y propina y confirmá.
 - **Qué vas a ver:** el total de esa persona. Si ya pagó mientras elegías: "{nombre} ya no tiene nada pendiente de pago. Elegí de nuevo." Si nadie debe nada: "Nadie tiene nada pendiente de pago."
@@ -480,6 +480,7 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   3. Ajustá la **"Cantidad"** con **"Menos"** / **"Más"** y, si hace falta, agregá una **"Nota"** para la cocina (por ejemplo "sin cebolla", hasta 140 caracteres).
   4. En **"A nombre de"** elegí quién lo pidió: un nombre, **"De todos"** o **"+ nombre"** para sumar a alguien (**"Nombre de la persona"**, hasta 30 caracteres, **"Agregar"**). El nombre elegido queda para los próximos ítems.
   5. Revisá **"Comanda"** (con "Tocá un producto para sumarlo." si está vacía) y tocá **"Enviar a cocina (N)"**.
+- **Si se terminó un producto:** con el permiso "Marcar platos sin stock", tocá **"¿Se terminó algo?"** y después el producto: deja de ofrecerse por hoy. Otro toque lo vuelve a ofrecer, y **"Listo"** vuelve a la carga. Sin internet no aparece.
 - **Qué vas a ver:** "Pedido enviado a cocina." y la app pasa a la pestaña **"Ítems de la mesa"**, donde el pedido figura una sola vez.
 - **Reglas:** hasta 50 ítems por pedido y cantidades de 1 a 99. Si se corta internet al enviar: "Sin conexión: el envío no está confirmado. Se reintenta solo con la misma clave; no lo cargues de nuevo." — **no cargues los ítems otra vez**: tocá **"Reintentar envío"** ("No pudimos confirmar el envío. Reintentá: no se duplica."). La comanda a medio armar se guarda **en este dispositivo**. Revisá la comanda antes de enviar: dos toques en el mismo instante pueden perder un ítem ([AB-3](solucion-de-problemas.md#ab-3)).
 - **Si algo falla:** [MZ-6](solucion-de-problemas.md#mz-6), [MZ-7](solucion-de-problemas.md#mz-7), [MZ-9](solucion-de-problemas.md#mz-9), [AB-3](solucion-de-problemas.md#ab-3).
@@ -560,8 +561,8 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
 - **Para qué:** registrar un cobro en efectivo, transferencia o tarjeta (todo, una parte, un monto, lo de una persona o ítems y fracciones).
 - **Antes de empezar:** permiso para registrar cobros y saldo pendiente ("La mesa no tiene saldo para cobrar." si no hay).
 - **Pasos:**
-  1. En **Mesa → "Cuenta"**, mirá **"Cómo viene el pago"** y tocá **"Cobrar la mesa"** (**"¿Cómo paga la mesa?"**).
-  2. En **"Medio de pago"** elegí **"Efectivo"**, **"Transferencia"** o **"Tarjeta"**.
+  1. En **Mesa → "Cuenta"**, mirá **"Cómo viene el pago"**. Para cobrar todo, tocá **"Efectivo"**, **"Tarjeta"** o **"Transferencia"** (cada botón muestra el total) y confirmá con **"Sí, cobrar"**. Listo.
+  2. Para dividir, sumar propina o cobrar otra cosa, tocá **"Dividir, propina u otro monto"**. En **"Medio de pago"** elegí **"Efectivo"**, **"Transferencia"** o **"Tarjeta"**.
   3. En **"Qué se cobra"** elegí **"Todo lo que falta"**, **"Una parte"** (primero **"¿Entre cuántos se divide la mesa?"** → **"Dividir entre N"**), **"Un monto"** (**"Monto a cobrar"**), **"Lo de una persona"** (**"¿Lo de quién?"**) o **"Ítems y fracciones"** (**"Elegí los ítems"**, 1/2 hasta 1/10).
   4. En **"Propina (va aparte)"** elegí **"Sin propina"**, **"10 %"**, **"15 %"** u **"Otro monto"**.
   5. Tocá el botón de confirmar, que dice por ejemplo **"Cobrar $X en efectivo"**.
@@ -660,8 +661,9 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** avisar en qué punto está cada plato.
 - **Pasos:**
   1. En la tarjeta del pedido, tocá **"Empezar"** cuando arrancás un ítem (pasa de **"Pendiente"** a **"En preparación"**).
-  2. Cuando está terminado, tocá **"Listo"**. Un ítem pendiente puede ir directo a "Listo".
+  2. Cuando está terminado, tocá el plato (todo el recuadro, con **"✓ Listo"**). Un ítem pendiente puede ir directo a "Listo". Si te equivocaste, tocá **"Deshacer"** abajo: está unos 8 segundos.
   3. Para marcar varios a la vez, usá **"Empezar todo"** (todos a "En preparación") o **"Todo listo"** ([GU-CB-3](#gu-cb-3)).
+  4. Si un producto se terminó, tocá **"Se terminó"** debajo del plato (con el permiso "Marcar platos sin stock"): deja de ofrecerse por hoy, y también se puede deshacer.
 - **Qué vas a ver:** el estado del ítem cambia (**"En preparación"**, **"Listo"**); un ítem que pasó del tiempo configurado (por defecto **20 minutos**) se marca **"Demorado"**; uno anulado, **"Anulado"**. Cuando **todos** los ítems no anulados de un pedido están listos, el pedido sale de la cola y aparece en "Listos para entregar" del mozo ([GU-MZ-15](#gu-mz-15)).
 - **Ojo:** si otra pantalla ya movió el mismo ítem, no pasa nada visible: la cola en vivo ya muestra el estado nuevo.
 - **Si algo falla:** [CB-3](solucion-de-problemas.md#cb-3), [CB-5](solucion-de-problemas.md#cb-5), [CB-7](solucion-de-problemas.md#cb-7), [CB-8](solucion-de-problemas.md#cb-8).
@@ -672,8 +674,8 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** cerrar de una vez un pedido cuando todo está terminado.
 - **Pasos:**
   1. En la tarjeta del pedido, tocá **"Todo listo"**.
-  2. Leé **"¿Marcar todo como listo?"**: si el pedido abarca varios sectores, avisa "Se marcan listos los ítems de todos los sectores de este pedido (cocina, barra y el resto), no solo los de uno."; si no, "Se marcan listos los ítems de este sector que todavía no lo están."
-  3. Confirmá con **"Sí, todo listo"** o tocá **"No, volver"**.
+  2. No pregunta nada: si fue un error, tocá **"Deshacer"** abajo (unos 8 segundos) y cada ítem vuelve a como estaba.
+- **Ojo:** con **"Todos"** elegido marca los ítems de todos los sectores que podés tocar; con un sector elegido, solo los de ese sector.
 - **Qué vas a ver:** el pedido sale de la cola y aparece como listo para entregar.
 - **Si algo falla:** [CB-4](solucion-de-problemas.md#cb-4), [CB-8](solucion-de-problemas.md#cb-8).
 
@@ -690,10 +692,11 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Pasos:**
   1. Ingresá ([GU-AC-1](#gu-ac-1)): `/panel` te lleva a la primera pestaña que podés ver.
   2. En la computadora, usá la **barra lateral**. En el celular, las 4 pestañas principales de la **barra de abajo** y **"Más"** (se abre **"Más secciones"**; **"Cerrar"** la cierra).
-  3. Las secciones habilitadas son: **Salón, Take away, Viandas, Pagos, Descuentos, Reservas, Carta, QR de la carta, Promos, Usuarios, Roles** y **Auditoría**. Algunas pestañas muestran un contador ("N para revisar").
+  3. Las secciones están agrupadas: **Hoy se trabaja** (Salón, Take away, Viandas, Venta rápida, Reservas, Pagos, Descuentos), **Carta y precios** (Carta, Promos, QR de la carta) y **Administración** (Quejas y reseñas, Usuarios, Roles, Auditoría). Algunas pestañas muestran un contador ("N para revisar").
   4. Las preferencias de avisos y **"Salir"** están al pie de la barra lateral (o en **"Más"**).
+  5. Si podés usar más de un área, arriba está el selector **Panel · Mozo · Cocina** para pasar de una a otra. También está en Mozo y Cocina.
 - **Qué vas a ver:** las secciones que tu rol permite. Sin ninguna: "Nada para mostrar todavía" y "Las secciones del panel se van a ir habilitando."
-- **Ojo:** el menú también lista **Caja, Puntos, Clientes, Stock, Reportes** y **Configuración**, pero todavía no tienen pantalla: no están habilitadas ([AB-5](solucion-de-problemas.md#ab-5)).
+- **Ojo:** **Caja, Puntos, Clientes, Stock, Reportes** y **Configuración** todavía no tienen pantalla, por eso no aparecen en el menú ([AB-5](solucion-de-problemas.md#ab-5)).
 - **Si algo falla:** [AC-3](solucion-de-problemas.md#ac-3), [AB-5](solucion-de-problemas.md#ab-5).
 
 ---
@@ -722,9 +725,9 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
 - **Para qué:** que el mozo y los comensales dejen de poder pedir lo que no hay.
 - **Antes de empezar:** permiso "Marcar platos sin stock".
 - **Pasos:**
-  1. **Panel → Carta →** la categoría **→** el plato **→ "Disponibilidad"**.
-  2. Elegí **"Agotado hoy"** (vence solo al cierre del día del bar) o **"Hasta nuevo aviso"** (no vence nunca).
-  3. Para reponerlo, elegí **"Disponible"**.
+  1. En **Panel → Carta**, tocá el interruptor del plato: queda agotado por hoy (vence solo al cierre del día del bar).
+  2. Si no vuelve pronto, tocá **▾** al lado y elegí **"Hasta nuevo aviso"** (no vence nunca).
+  3. Para reponerlo, tocá otra vez el interruptor.
 - **Qué vas a ver:** "Marcado como agotado." / "Vuelve a estar disponible." El estado se lee como "Agotado hasta {hora}" o "Agotado hasta nuevo aviso". Los comensales lo ven con **"Agotado"**, y el mozo no puede cargarlo.
 - **Si algo falla:** [PA-9](solucion-de-problemas.md#pa-9), [CO-8](solucion-de-problemas.md#co-8), [MZ-6](solucion-de-problemas.md#mz-6).
 
