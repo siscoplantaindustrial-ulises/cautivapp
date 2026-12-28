@@ -83,6 +83,18 @@ test.describe("RF1: the four entries load with their layout and navigation", () 
   }
 });
 
+test("quejas y reseñas: Hoy links to the form, which says it is anonymous and asks for a text", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: copy.opiniones.enlace }).click();
+  await expect(page).toHaveURL(/\/opiniones$/);
+  await expect(page.getByRole("heading", { level: 1, name: copy.opiniones.titulo })).toBeVisible();
+  await expect(page.getByText(copy.opiniones.anonimo)).toBeVisible();
+  await page.getByRole("button", { name: copy.opiniones.enviar }).click();
+  await expect(page.getByText("Escribí algo antes de enviar.")).toBeVisible();
+  await page.goto("/panel/opiniones");
+  await expect(page.getByRole("heading", { name: copy.acceso.sinAcceso.titulo })).toBeVisible();
+});
+
 test("S10: unknown routes show the branded not-found page", async ({ page }) => {
   const response = await page.goto("/no-existe-esta-pagina");
   expect(response?.status()).toBe(404);

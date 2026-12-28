@@ -42,6 +42,8 @@ const PATHS: Record<Icono, string> = {
   roles: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4",
   // Magnifier over a page.
   auditoria: "M5 3h10l4 4v6M5 3v18h7M15 3v4h4M17 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.2 19.2L21 21",
+  // Speech bubble with lines.
+  opiniones: "M4 4h16v12h-9l-5 4v-4H4zM8 8h8M8 12h5",
   // Sliders.
   configuracion: "M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4",
   // Bell.

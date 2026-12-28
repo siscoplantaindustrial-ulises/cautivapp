@@ -12,6 +12,7 @@ import { RUTA_CARTA, vistaMesa } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { PagarMesa } from "@/components/pago-mesa/pagar-mesa";
 import { LlamarMozo } from "@/components/llamados-comensal/llamar-mozo";
+import { EnlaceOpinion } from "@/components/opiniones/enlace-opinion";
 import { PantallaVacia } from "@/components/pantalla-vacia";
 import { TicketComensal } from "./ticket-comensal";
 import { useAcceso } from "./use-acceso";
@@ -21,7 +22,7 @@ const t = textosMesa;
 type Vacio = { titulo: string; texto: string };
 
 /** S4 S11 S13: the table of this device, read with its own access. Nothing stored keeps the empty state. */
-export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi }) {
+export function MiMesa({ titulo, vacio, foto, erroresApi, enlaceOpinion }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi; enlaceOpinion: string }) {
   const router = useRouter();
   const { acceso, cargado, borrar } = useAcceso();
   const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
@@ -37,7 +38,7 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
 
   if (vista === "cargando" || vista === "esperando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
   if (vista === "vacio") return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
-  if (vista === "termino" || !sesion) return <TerminoAcceso />;
+  if (vista === "termino" || !sesion) return <TerminoAcceso enlaceOpinion={enlaceOpinion} />;
 
   return (
     // On a computer: what the diner can do on the left, the table's bill on the right.
@@ -57,11 +58,12 @@ export function MiMesa({ titulo, vacio, foto, erroresApi }: { titulo: string; va
       </div>
       {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
       {cuenta && acceso ? <TicketComensal qrId={acceso.qrId} token={acceso.token} cuenta={cuenta} erroresApi={erroresApi} /> : <p role="status" className="text-text-muted">{TEXTOS_CUENTA.cargando}</p>}
+      <EnlaceOpinion texto={enlaceOpinion} className="lg:col-span-2 lg:justify-self-center" />
     </div>
   );
 }
 
-function TerminoAcceso() {
+function TerminoAcceso({ enlaceOpinion }: { enlaceOpinion: string }) {
   return (
     <div className={`${tarjeta} flex flex-col items-start gap-4`}>
       <p className="cartel text-2xl">{t.sesion.terminoTitulo}</p>
@@ -72,6 +74,7 @@ function TerminoAcceso() {
         {t.sesion.carta}
         <span aria-hidden="true">→</span>
       </Link>
+      <EnlaceOpinion texto={enlaceOpinion} className="self-start! text-left!" />
     </div>
   );
 }

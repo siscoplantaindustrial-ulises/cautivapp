@@ -35,13 +35,13 @@ Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explic
 
 ## Índice
 
-**Comensal** — [QR y mesa](#gu-comensal-qr-y-mesa) · [Carta](#gu-comensal-carta) · [Pedir y quién pidió qué](#gu-comensal-pedir) · [Llamar al mozo](#gu-comensal-llamar-al-mozo) · [Pagar en la mesa](#gu-comensal-pagar-en-la-mesa) · [Reservas](#gu-comensal-reservas) · [Take-away](#gu-comensal-take-away) · [Viandas](#gu-comensal-viandas) · [Perfil](#gu-comensal-perfil)
+**Comensal** — [QR y mesa](#gu-comensal-qr-y-mesa) · [Carta](#gu-comensal-carta) · [Pedir y quién pidió qué](#gu-comensal-pedir) · [Llamar al mozo](#gu-comensal-llamar-al-mozo) · [Pagar en la mesa](#gu-comensal-pagar-en-la-mesa) · [Reservas](#gu-comensal-reservas) · [Take-away](#gu-comensal-take-away) · [Viandas](#gu-comensal-viandas) · [Perfil](#gu-comensal-perfil) · [Quejas y reseñas](#gu-comensal-opiniones)
 
 **Mozo** — [Mesas y comandas](#gu-mozo-mesas-y-comandas) · [Cuenta, descuentos y cobros](#gu-mozo-cuenta-descuentos-y-cobros) · [Llamados y listos para entregar](#gu-mozo-llamados-y-listos)
 
 **Cocina y barra** — [Cola de trabajo](#gu-cocina-y-barra)
 
-**Panel (dueño)** — [Cómo moverse](#gu-panel-moverse) · [Carta](#gu-panel-carta) · [Salón y QR](#gu-panel-salon-y-qr) · [Take-away](#gu-panel-take-away) · [Reservas](#gu-panel-reservas) · [Viandas](#gu-panel-viandas) · [Promos y descuentos](#gu-panel-promos-y-descuentos) · [Pagos](#gu-panel-pagos) · [Usuarios y roles](#gu-panel-usuarios-y-roles) · [Auditoría](#gu-panel-auditoria)
+**Panel (dueño)** — [Cómo moverse](#gu-panel-moverse) · [Carta](#gu-panel-carta) · [Salón y QR](#gu-panel-salon-y-qr) · [Take-away](#gu-panel-take-away) · [Reservas](#gu-panel-reservas) · [Viandas](#gu-panel-viandas) · [Promos y descuentos](#gu-panel-promos-y-descuentos) · [Pagos](#gu-panel-pagos) · [Usuarios y roles](#gu-panel-usuarios-y-roles) · [Auditoría](#gu-panel-auditoria) · [Quejas y reseñas](#gu-panel-opiniones)
 
 **Acceso y sesión** — [Ingresar, salir y a dónde te lleva la app](#gu-acceso-y-sesion)
 
@@ -410,6 +410,21 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   2. Leé "¿Seguro que querés darte de baja?" y confirmá con **"Sí, borrar mis datos"** (o **"No, volver"**).
 - **Qué vas a ver:** "Borrando tus datos…". Se borran tu nombre, teléfono, email, perfil de cliente y cuenta de ingreso; **los pagos y registros contables del bar se conservan, sin tus datos personales**. No se puede deshacer. Si también sos personal del bar, tu cuenta de ingreso y tu acceso se mantienen y solo se borran tus datos de cliente.
 - **Si algo falla:** [CO-33](solucion-de-problemas.md#co-33).
+
+---
+
+<a id="gu-comensal-opiniones"></a>
+## Comensal · Quejas y reseñas
+
+<a id="gu-co-24"></a>
+### GU-CO-24 · Dejar una queja o reseña anónima
+*Quién lo hace:* 🙋 comensal
+- **Para qué:** contarle algo al bar sin decir quién sos.
+- **Pasos:**
+  1. En **Hoy** o en **Mi mesa**, tocá **"Dejanos tu queja o reseña anónima"**.
+  2. Escribí en **"Contanos qué te pareció"** (hasta 1000 caracteres) y tocá **"Enviar"**.
+- **Qué vas a ver:** "¡Gracias! Ya nos llegó tu mensaje."
+- **Reglas:** no se guarda tu nombre, tu cuenta, tu mesa ni ningún otro dato, aunque hayas ingresado. El bar ve solo el texto y el día.
 
 ---
 
@@ -990,6 +1005,21 @@ Tiene tres solapas, **"Agenda"**, **"Mes"** y **"Configuración"**, y el botón 
 - **Qué vas a ver:** una línea por hecho ("Cambió un precio", "Anuló un ítem de un pedido", "Registró un pago manual", "Aplicó un descuento"…). Al final: "No hay más registros."
 - **Reglas:** los registros **no se pueden editar ni borrar**. Cada anulación, descuento, devolución y cierre con saldo deja su motivo acá.
 - **Si algo falla:** [PA-27](solucion-de-problemas.md#pa-27).
+
+---
+
+<a id="gu-panel-opiniones"></a>
+## Panel · Quejas y reseñas
+
+<a id="gu-pa-22"></a>
+### GU-PA-22 · Leer las quejas y reseñas
+*Quién lo hace:* 👤 dueño desde el panel
+- **Para qué:** ver lo que escribieron los comensales.
+- **Antes de empezar:** permiso "Ver reportes" (de entrada, solo el dueño).
+- **Pasos:**
+  1. **Panel → Quejas y reseñas**. Las más nuevas van arriba.
+  2. Para ver más, **"Cargar más"**.
+- **Qué vas a ver:** el día y el texto de cada mensaje. No se puede saber quién lo escribió.
 
 ---
 

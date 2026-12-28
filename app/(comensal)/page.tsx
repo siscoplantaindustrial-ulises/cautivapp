@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { EnlaceOpinion } from "@/components/opiniones/enlace-opinion";
 import { botonPrincipal } from "@/components/pagina-aviso";
 import { HoyPromos } from "@/components/promos/hoy-promos";
 import { HoyVianda } from "@/components/viandas/hoy-vianda";
@@ -69,6 +70,7 @@ export default function HoyPage() {
         <Seccion id="hoy-promos" titulo={hoy.promos.titulo}>
           <HoyPromos textos={hoy.promos} />
         </Seccion>
+        <EnlaceOpinion texto={copy.opiniones.enlace} />
       </div>
     </div>
   );
