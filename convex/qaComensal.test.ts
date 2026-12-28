@@ -43,8 +43,6 @@ const api = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
-  aceptar: mut("mesas:aceptar"),
-  rechazar: mut("mesas:rechazar"),
   revocar: mut("mesas:revocar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   anularItem: mut("orders:anularItem"),
@@ -161,9 +159,8 @@ async function entrar(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, 
   const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
   if (!r.ok) throw new Error(r.mensaje);
   const acceso = await f.t.run(async (ctx) =>
-    (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "pendiente"),
+    (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo"),
   );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { token: r.token, accesoId: acceso!._id };
 }
 
@@ -199,7 +196,6 @@ const cuentaDe = (s: Salon) => s.f.t.query(api.cuenta, credA(s));
 const pagosDe = (f: Fixture) => f.t.run((ctx) => ctx.db.query("payments").collect());
 const holdsDe = (f: Fixture) => f.t.run((ctx) => ctx.db.query("balanceHolds").collect());
 const llamadosDe = (f: Fixture) => f.t.run((ctx) => ctx.db.query("waiterCalls").collect());
-const accesosDe = (f: Fixture) => f.t.run((ctx) => ctx.db.query("tableAccesses").collect());
 const TOTAL = 1_000_000;
 
 // ═════════════════════════════ 1. CARTA PÚBLICA ═════════════════════════════
@@ -303,53 +299,45 @@ describe("QR de la mesa: porQr / solicitar / estadoAcceso", () => {
     expect(await s.f.snapshot()).toEqual(antes);
   });
 
-  it("solicitar: 10 pending devices fill the queue, the 11th gets 'muchos'; the same device re-scanning does not add a row to the count", async () => {
-    const s = await salon({ pedido: false });
-    for (let i = 0; i < 10; i++) {
-      const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: `dispositivo-x-${String(i).padStart(4, "0")}` });
-      expect(r.ok, `device ${i}`).toBe(true);
-    }
+  it("scanning is enough: the new device reads the bill straight away", async () => {
+    const s = await salon();
+    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
+    if (!r.ok) throw new Error("solicitar failed");
+    expect(await s.f.t.query(api.cuenta, { qrId: s.qr3, token: r.token })).toMatchObject({ consumo: 1000000 });
+  });
+
+  it("R13: closing leaves nothing of the previous people for the next ones, and keeps the bar's accounts", async () => {
+    const s = await salon();
+    const viejo = { qrId: s.qr3, token: s.tokenA };
+    await s.f.as("mozo").mutation(mut("mesas:cambiarReferencia"), { mesaId: s.mesa3, referencia: "Cordero" });
+    await s.f.as("mozo").mutation(mut("personas:crear"), { mesaId: s.mesa3, nombre: "Anabella" });
+    await s.f.t.mutation(api.llamar, { ...viejo, motivo: "otro", texto: "soy Anabella, sin gluten" });
+    await s.f.as("mozo").mutation(mut("pagosMesa:cobrarManual"), { mesaId: s.mesa3, medio: "efectivo", clave: clavePago(), forma: "todo" });
     const antes = await s.f.snapshot();
-    const r11 = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-x-0010" });
-    expect(r11).toEqual({ ok: false, motivo: "muchos", mensaje: MESAS_MSG.muchos });
-    expect(await s.f.snapshot()).toEqual(antes);
-    // one of the 10 scans again: still allowed, and its previous pending request is replaced (vencido)
-    expect((await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-x-0000" })).ok).toBe(true);
-    const pendientes = (await accesosDe(s.f)).filter((a) => a.sessionId === s.s3 && a.estado === "pendiente");
-    expect(pendientes).toHaveLength(10);
-  });
+    expect(antes.payments).toHaveLength(1);
+    await s.f.as("mozo").mutation(api.cerrar, { sessionId: s.s3, motivo: "cierre" });
 
-  it("a pending (not yet accepted) token reads nothing and cannot call the waiter or pay", async () => {
-    const s = await salon();
-    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
-    if (!r.ok) throw new Error("solicitar failed");
-    expect(await s.f.t.query(api.estadoAcceso, { qrId: s.qr3, token: r.token })).toEqual({ estado: "pendiente" });
-    expect(await s.f.t.query(api.cuenta, { qrId: s.qr3, token: r.token })).toBeNull();
-    expect(await s.f.t.query(api.sesion, { qrId: s.qr3, token: r.token })).toBeNull();
-    expect(await s.f.t.query(api.estadoPago, { qrId: s.qr3, token: r.token })).toBeNull();
-    await expectRejectedUnchanged(s.f, () => s.f.t.mutation(api.llamar, { qrId: s.qr3, token: r.token, motivo: "pedir_cuenta" }), "NOT_FOUND");
-    await expectRejectedUnchanged(s.f, () => s.f.t.mutation(api.pagar, { qrId: s.qr3, token: r.token, clave: clavePago(), forma: "todo" }), "NOT_FOUND");
-  });
+    // Who was there reads nothing any more.
+    for (const q of [api.cuenta, api.sesion, api.estadoPago, qry("recibos:misDeMesa"), qry("recibos:deCuentaMesa")]) {
+      expect(await s.f.t.query(q as ReturnType<typeof qry>, viejo)).toBeNull();
+    }
+    // Their names are gone from the seating.
+    const despues = await s.f.snapshot();
+    expect(JSON.stringify([despues.sessionPersons, despues.tableSessions, despues.waiterCalls])).not.toMatch(/Anabella|Cordero/i);
+    expect(despues.sessionPersons.map((p) => p.nombre)).toEqual(["Persona 1"]);
+    // What the bar needs for its accounts stays.
+    expect(despues.payments).toEqual(antes.payments);
+    expect(despues.orders.map((o) => o._id)).toEqual(antes.orders.map((o) => o._id));
 
-  it("a pending request expires after 10 minutes: the diner is told 'vencido' and gets nothing", async () => {
-    const s = await salon();
-    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
+    // The next people start from an empty table.
+    await s.f.as("mozo").mutation(api.abrir, { mesaId: s.mesa3, comensales: 2 });
+    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-n-0009" });
     if (!r.ok) throw new Error("solicitar failed");
-    vi.setSystemTime(NOCHE + 11 * 60_000);
-    expect(await s.f.t.query(api.estadoAcceso, { qrId: s.qr3, token: r.token })).toEqual({ estado: "vencido" });
-    const acceso = (await accesosDe(s.f)).find((a) => a.dispositivo === "dispositivo-p-0009")!;
-    await expectError(s.f.as("mozo").mutation(api.aceptar, { accesoId: acceso._id }), "INVALID_TRANSITION", MESAS_MSG.noPendiente);
-    expect(await s.f.t.query(api.cuenta, { qrId: s.qr3, token: r.token })).toBeNull();
-  });
-
-  it("a rejected request reads as 'rechazado' and gives no access", async () => {
-    const s = await salon();
-    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
-    if (!r.ok) throw new Error("solicitar failed");
-    const acceso = (await accesosDe(s.f)).find((a) => a.dispositivo === "dispositivo-p-0009")!;
-    await s.f.as("mozo").mutation(api.rechazar, { accesoId: acceso._id });
-    expect(await s.f.t.query(api.estadoAcceso, { qrId: s.qr3, token: r.token })).toEqual({ estado: "rechazado" });
-    expect(await s.f.t.query(api.cuenta, { qrId: s.qr3, token: r.token })).toBeNull();
+    const nuevo = { qrId: s.qr3, token: r.token };
+    expect(await s.f.t.query(api.cuenta, nuevo)).toMatchObject({ items: [], consumo: 0, saldo: 0 });
+    expect(await s.f.t.query(qry("recibos:misDeMesa"), nuevo)).toEqual([]);
+    expect(await s.f.t.query(qry("recibos:deCuentaMesa"), nuevo)).toBeNull();
+    expect(await s.f.t.query(api.cuenta, viejo)).toBeNull();
   });
 
   it("estadoAcceso / cuenta / sesion: malformed tokens read as null (no crash)", async () => {
@@ -1605,7 +1593,6 @@ describe("staff-only data is closed to anonymous callers and to a diner's table 
       ["pagosMesa:cotizarMesa", { mesaId, forma: "todo" }],
       ["pagosMesa:cobrosDeMesa", { mesaId }],
       ["mesas:dispositivos", { sessionId: s.s3 }],
-      ["mesas:solicitudes", { sessionId: s.s3 }],
       ["takeaway:configuracion", {}],
       ["reservasPanel:agenda", { fecha: "2026-11-19" }],
       ["reservasPanel:configuracion", {}],
@@ -1622,9 +1609,6 @@ describe("staff-only data is closed to anonymous callers and to a diner's table 
     const s = await salon();
     const orderId = s.orden!;
     const mesaId = s.mesa3 as string;
-    const pendiente = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
-    expect(pendiente.ok).toBe(true);
-    const acceso = (await accesosDe(s.f)).find((a) => a.estado === "pendiente")!;
     const staffMutations: [string, Args][] = [
       ["orders:crear", { canal: "mesa", items: [] }],
       ["orders:cancelar", { orderId, motivo: "x" }],
@@ -1633,8 +1617,7 @@ describe("staff-only data is closed to anonymous callers and to a diner's table 
       ["pagosMesa:cobrarManual", { mesaId, medio: "efectivo", clave: clavePago(), forma: "todo" }],
       ["mesas:abrir", { mesaId: s.mesa5, comensales: 2 }],
       ["mesas:cerrar", { sessionId: s.s3, motivo: "x" }],
-      ["mesas:aceptar", { accesoId: acceso._id }],
-      ["mesas:rechazar", { accesoId: acceso._id }],
+      ["mesas:permitir", { accesoId: s.accesoA }],
       ["mesas:revocar", { accesoId: s.accesoA }],
       ["llamados:voyMesa", { sessionId: s.s3 }],
       ["personas:crear", { mesaId: s.mesa3, nombre: "Intruso" }],
@@ -1648,14 +1631,11 @@ describe("staff-only data is closed to anonymous callers and to a diner's table 
     expect(await s.f.snapshot()).toEqual(antes);
   });
 
-  it("a signed-in customer without membership can not accept their own table access or read staff data", async () => {
+  it("a signed-in customer without membership can not manage table accesses or read staff data", async () => {
     const s = await salon();
     const c = s.f.asIdentity("ana", { email: "ana@cliente.com", emailVerified: true, name: "Ana" });
     await c.mutation(api.ensureUser, {});
-    const pend = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
-    expect(pend.ok).toBe(true);
-    const acceso = (await accesosDe(s.f)).find((a) => a.estado === "pendiente")!;
-    await rechazadoSinCambios(s.f, () => c.mutation(api.aceptar, { accesoId: acceso._id }), ["FORBIDDEN", "NOT_FOUND"]);
+    await rechazadoSinCambios(s.f, () => c.mutation(mut("mesas:revocar"), { accesoId: s.accesoA }), ["FORBIDDEN", "NOT_FOUND"]);
     await rechazadoSinCambios(s.f, () => c.mutation(api.cerrar, { sessionId: s.s3, motivo: "x" }), ["FORBIDDEN", "NOT_FOUND"]);
     expect(["FORBIDDEN", "NOT_FOUND"]).toContain((await codigoDe(c.query(qry("orders:obtener"), { orderId: s.orden }))).code);
     expect(["FORBIDDEN", "NOT_FOUND"]).toContain((await codigoDe(c.query(qry("pagosMesa:estadoDeMesa"), { mesaId: s.mesa3 }))).code);

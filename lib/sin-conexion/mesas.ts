@@ -18,7 +18,7 @@ export function conAperturas(mesas: readonly MesaSalon[], cola: Cola): MesaSalon
   return mesas.map((m) => {
     const a = m.sesion === null ? aperturaDe(cola, m._id) : null;
     if (a === null) return m;
-    return { ...m, estado: "ocupada", sesion: { ...sesionDeApertura(a), dispositivos: 0, pendientes: 0, listos: 0, llamados: 0, llamadosMotivos: [] } };
+    return { ...m, estado: "ocupada", sesion: { ...sesionDeApertura(a), dispositivos: 0, listos: 0, llamados: 0, llamadosMotivos: [] } };
   });
 }
 

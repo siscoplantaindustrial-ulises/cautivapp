@@ -75,7 +75,7 @@ Alcance acordado: lo que existe hoy. Ver `odd/tasks/recibo-pdf.md`.
   - Las devoluciones de pagos de mesa generan su recibo nuevo (R6), como las de take-away.
   - En "Mi mesa": "Tu recibo" con "Descargar recibo" al aprobarse el pago, y el desplegable "Recibos" con "Tus recibos de esta mesa". Si la emisión falla, el pago sigue aprobado y se reintenta.
 - Límites conocidos (pendientes):
-  - si el comensal vuelve a pedir ingreso a la mesa, obtiene un acceso nuevo y deja de ver los recibos anteriores;
+  - si el comensal vuelve a entrar a la mesa desde otro navegador, obtiene un acceso nuevo y deja de ver los recibos anteriores;
   - el recibo de cuenta completa no se emite si el saldo llega a cero por anular un ítem;
   - al cerrarse la sesión, los comensales pierden el acceso al recibo de cuenta completa; el personal lo reimprime con la consulta `recibos:delaCuenta` (todavía no hay botón en el panel);
   - en los pagos por ítems o por persona los importes van netos y sin fila de descuento, porque los descuentos no se reparten entre los pagos.

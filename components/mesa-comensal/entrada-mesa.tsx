@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
 import { api } from "@/convex/_generated/api";
-import { RUTA_CARTA, RUTA_MESA, avisoDe, resolverSolicitud, vistaLanding } from "@/lib/mesa-comensal/acceso";
+import { RUTA_CARTA, RUTA_MESA, resolverSolicitud, vistaLanding } from "@/lib/mesa-comensal/acceso";
 import { botonPrincipal, tarjeta } from "@/components/acceso/estilos";
 import { dispositivoActual, useAcceso } from "./use-acceso";
 
 const t = textosMesa;
 
 /**
- * S4 S6 S18: landing of the table QR (`/m/<qrId>`). Scanning never requests entry by itself: the
- * diner taps one big button, so a stale tab or a link preview cannot flood the waiter with requests.
+ * S4 S6 S18: landing of the table QR (`/m/<qrId>`). Scanning an open table enters it straight away,
+ * with nothing to tap and nobody to wait for. A button only shows up when entering failed.
  */
 export function EntradaMesa({ qrId }: { qrId: string }) {
   const router = useRouter();
@@ -25,27 +25,30 @@ export function EntradaMesa({ qrId }: { qrId: string }) {
   const estado = useQuery(api.mesas.estadoAcceso, propio ? { qrId, token: propio.token } : "skip");
   const vista = !cargado ? "cargando" : vistaLanding(mesa, propio, propio ? estado : undefined);
   const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const aviso = avisoDe(propio ? estado : undefined);
+  const intentado = useRef(false);
+
+  const entrar = useCallback(async () => {
+    let mensaje: string = t.entrar.error;
+    try {
+      const r = resolverSolicitud(await solicitar({ qrId, dispositivo: dispositivoActual() }));
+      if (r.tipo === "ok") guardar({ qrId, token: r.token });
+      else mensaje = r.mensaje;
+    } catch {
+      /* the generic message */
+    }
+    // After a good entry this screen leaves for /mesa; the message is only seen if the phone could not keep the access.
+    setError(mensaje);
+  }, [solicitar, qrId, guardar]);
 
   useEffect(() => {
     if (vista === "carta") router.replace(RUTA_CARTA);
     if (vista === "mesa") router.replace(RUTA_MESA);
-  }, [vista, router]);
-
-  async function pedir() {
-    setEnviando(true);
-    setError(null);
-    borrar(); // a dead stored access is cleared when the diner asks again
-    try {
-      const r = resolverSolicitud(await solicitar({ qrId, dispositivo: dispositivoActual() }));
-      if (r.tipo === "ok") guardar({ qrId, token: r.token });
-      else setError(r.mensaje);
-    } catch {
-      setError(t.pedir.error);
+    if (vista === "entrar" && !intentado.current) {
+      intentado.current = true; // once per visit: a failure waits for the diner's tap
+      borrar(); // what was left of an earlier seating
+      void entrar();
     }
-    setEnviando(false);
-  }
+  }, [vista, router, borrar, entrar]);
 
   if (vista === "cargando" || vista === "carta" || vista === "mesa") {
     return <p className="text-text-muted">{t.cargando}</p>;
@@ -62,27 +65,28 @@ export function EntradaMesa({ qrId }: { qrId: string }) {
       </div>
     );
   }
-  if (vista === "esperando") {
+  if (error === null) {
     return (
-      <div className={`${tarjeta} flex flex-col gap-4`} role="status">
-        <h1 className="cartel text-4xl">{t.mesa(mesa.numero)}</h1>
-        <p className="text-2xl font-semibold">{t.espera.titulo}</p>
-        <p className="font-serif text-xl text-text-muted italic">{t.espera.aviso(mesa.numero)}</p>
-      </div>
+      <p role="status" className="cartel text-2xl">
+        {t.entrar.entrando(mesa.numero)}
+      </p>
     );
   }
-  const mensaje = error ?? (aviso !== null ? t.pedir.avisos[aviso] : null);
   return (
     <div className={`${tarjeta} flex flex-col gap-4`}>
       <h1 className="cartel text-4xl">{t.mesa(mesa.numero)}</h1>
-      <p className="font-serif text-xl text-text-muted italic">{t.pedir.intro}</p>
-      {mensaje !== null && (
-        <p role="alert" className="text-lg font-semibold text-danger">
-          {mensaje}
-        </p>
-      )}
-      <button type="button" className={`${botonPrincipal} text-2xl`} onClick={pedir} disabled={enviando}>
-        {enviando ? t.pedir.enviando : t.pedir.boton(mesa.numero)}
+      <p role="alert" className="text-lg font-semibold text-danger">
+        {error}
+      </p>
+      <button
+        type="button"
+        className={`${botonPrincipal} text-2xl`}
+        onClick={() => {
+          setError(null);
+          void entrar();
+        }}
+      >
+        {t.entrar.reintentar}
       </button>
     </div>
   );

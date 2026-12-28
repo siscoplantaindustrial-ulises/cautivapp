@@ -4,7 +4,7 @@
  */
 export const TEXTOS_CIERRE = {
   pregunta: "¿Cerrar la mesa?",
-  sinPendientes: "Se cierra la mesa y se liberan sus accesos.",
+  sinPendientes: "Los celulares de la mesa dejan de ver la cuenta y los pagos, y se borran los nombres.",
   anulan: (n: number) =>
     n === 1
       ? "Hay 1 ítem sin preparar: se anula con motivo «mesa cerrada» y sale de la cocina."

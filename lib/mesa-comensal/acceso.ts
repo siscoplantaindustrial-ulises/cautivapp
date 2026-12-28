@@ -63,13 +63,12 @@ export function borrarAcceso(almacen: Almacen | null): void {
 export type EstadoAcceso = "pendiente" | "activo" | "rechazado" | "vencido" | "revocado";
 /** `mesas:estadoAcceso` result: `undefined` while loading, `null` when the token is unknown. */
 export type RespuestaEstado = { estado: EstadoAcceso } | null | undefined;
-export type Aviso = "rechazado" | "vencido" | "revocado";
 
-export type VistaLanding = "cargando" | "no_encontrada" | "carta" | "mesa" | "esperando" | "pedir";
+export type VistaLanding = "cargando" | "no_encontrada" | "carta" | "mesa" | "entrar";
 
 /**
  * Which screen the QR landing shows. `estado` is `mesas:estadoAcceso` for the stored access
- * (`undefined` while loading or when there is nothing to query). A dead access shows `pedir` again.
+ * (`undefined` while loading or when there is nothing to query). A dead or missing access enters again (`entrar`).
  */
 export function vistaLanding(
   mesa: { numero: number; abierta: boolean } | null | undefined,
@@ -79,27 +78,18 @@ export function vistaLanding(
   if (mesa === undefined) return "cargando";
   if (mesa === null) return "no_encontrada";
   if (!mesa.abierta) return "carta";
-  if (acceso === null) return "pedir";
+  if (acceso === null) return "entrar";
   if (estado === undefined) return "cargando";
-  if (estado === null) return "pedir";
-  if (estado.estado === "activo") return "mesa";
-  return estado.estado === "pendiente" ? "esperando" : "pedir";
+  return estado?.estado === "activo" ? "mesa" : "entrar";
 }
 
-/** Why a stored access is dead (shown above the request button); null when alive or unknown. */
-export function avisoDe(estado: RespuestaEstado): Aviso | null {
-  if (!estado) return null;
-  return estado.estado === "rechazado" || estado.estado === "vencido" || estado.estado === "revocado" ? estado.estado : null;
-}
+export type VistaMesa = "vacio" | "cargando" | "datos" | "termino";
 
-export type VistaMesa = "vacio" | "cargando" | "datos" | "esperando" | "termino";
-
-/** `/mesa`: data only with a session; a pending access goes back to the waiting screen, not "ended". */
+/** `/mesa`: data only with a session. */
 export function vistaMesa(acceso: Acceso | null, sesion: unknown, estado: RespuestaEstado): VistaMesa {
   if (acceso === null) return "vacio";
   if (sesion !== undefined && sesion !== null) return "datos";
-  if (sesion === undefined || estado === undefined) return "cargando";
-  return estado !== null && estado.estado === "pendiente" ? "esperando" : "termino";
+  return sesion === undefined || estado === undefined ? "cargando" : "termino";
 }
 
 export type ResultadoSolicitud = { ok: true; token: string } | { ok: false; motivo: string; mensaje: string };

@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "convex/react";
 import type { MensajesApi } from "@/bars";
 import { laCautiva } from "@/bars/la-cautiva";
@@ -35,21 +34,22 @@ type Vacio = { titulo: string; texto: string };
 
 /** S4 S11 S13: the table of this device, read with its own access. Nothing stored keeps the empty state. */
 export function MiMesa({ titulo, vacio, foto, erroresApi, enlaceOpinion }: { titulo: string; vacio: Vacio; foto?: string; erroresApi: MensajesApi; enlaceOpinion: string }) {
-  const router = useRouter();
   const { acceso, cargado, borrar } = useAcceso();
   const args = acceso ? { qrId: acceso.qrId, token: acceso.token } : "skip";
   const sesion = useQuery(api.mesas.sesion, args);
   const estado = useQuery(api.mesas.estadoAcceso, args);
   const cuenta = useQuery(api.mesas.cuenta, args);
   const vista = !cargado ? "cargando" : vistaMesa(acceso, sesion, estado);
+  // Forgetting the access empties `acceso`: this keeps the "it ended" notice up instead of falling back to the empty state.
+  const [terminado, setTerminado] = useState(false);
+  if (vista === "termino" && !terminado) setTerminado(true);
 
   useEffect(() => {
     if (vista === "termino") borrar();
-    if (vista === "esperando" && acceso) router.replace(`/m/${acceso.qrId}`);
-  }, [vista, acceso, borrar, router]);
+  }, [vista, borrar]);
 
-  if (vista === "cargando" || vista === "esperando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
-  if (vista === "vacio") return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
+  if (vista === "cargando") return <p className="text-text-muted">{t.sesion.cargando}</p>;
+  if (vista === "vacio" && !terminado) return <PantallaVacia titulo={titulo} vacio={vacio} foto={foto} />;
   if (vista === "termino" || !sesion || !acceso) return <TerminoAcceso enlaceOpinion={enlaceOpinion} />;
 
   return <MesaAbierta acceso={acceso} sesion={sesion} cuenta={cuenta} erroresApi={erroresApi} enlaceOpinion={enlaceOpinion} />;

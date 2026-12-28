@@ -23,7 +23,7 @@ Prioridad: **A** = antes o justo después del lanzamiento, **B** = próxima etap
 | V2-08 | Botón en el panel para sembrar sectores | deuda | B | S | `odd/tasks/cocina-y-barra.md` L16 |
 | V2-09 | Mesas abiertas por días sin manejo de sesión vieja | hallazgo | A | S | `odd/tasks/blindaje-qa.md` L8 (B3) |
 | V2-10 | Comanda del mozo pierde ítems con toques en el mismo tick | hallazgo | C | S | `odd/tasks/blindaje-qa.md` L8 (B4) |
-| V2-11 | Límite por IP y relleno de pedidos de ingreso a mesa | deuda | C | M | `docs/features/mesas-y-sesiones.md:70`, `odd/tasks/mesas-y-sesiones.md` L13 |
+| V2-11 | Límite por IP en el ingreso a la mesa | deuda | C | M | `docs/features/mesas-y-sesiones.md:70`, `odd/tasks/mesas-y-sesiones.md` L13 |
 | V2-12 | Cargar la carta real en staging | infra | A | S | `odd/tasks/carta-admin.md` T4 |
 | V2-13 | Caja diaria | feature | B | L | `docs/features/caja-diaria.md`, `docs/features/pago-en-mesa.md:35` (R8) |
 | V2-14 | Stock | feature | C | L | `docs/features/stock.md`, `docs/features/README.md` (en pausa) |

@@ -27,7 +27,6 @@ const api = {
   aplicarAnfitrion: mut<{ ids: Id<"discounts">[] }>("descuentos:aplicarAnfitrion"),
   mesas: qry<{ _id: Id<"tables">; sesion: { reserva?: { nombre: string; personas: number; hora: string; puedeQuitar: boolean } } | null }[]>("salon:mesas"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   pedirPago: mut<{ ok: boolean }>("pagosMesa:pedirPago"),
   cobrarManual: mut("pagosMesa:cobrarManual"),
 };
@@ -315,8 +314,6 @@ describe("S10 R6: beneficio del anfitrión", () => {
     // The diner's bill is the same number.
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
     const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-    const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect())[0]);
-    await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso._id });
     const comensal = await e.f.t.query(api.cuentaComensal, { qrId: qr, token });
     expect(comensal).toMatchObject({ consumo: 2250000, descuentos: 2100000, saldo: 150000 });
     // Audit: one row per discount, with the motivo, and the catalog action.
@@ -377,8 +374,6 @@ describe("S10 R6: beneficio del anfitrión", () => {
     const e = await conReserva();
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
     const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-    const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect())[0]);
-    await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso._id });
     const r = await e.f.t.mutation(api.pedirPago, { qrId: qr, token, clave: clave(), medio: "efectivo", forma: "items", seleccion: [{ itemId: e.aguaItem, numerador: 1, denominador: 1 }] });
     expect(r.ok).toBe(true);
     await expectRejectedUnchanged(e.f, () => anfitrion(e, { itemIds: [e.flanItem] }), "CONFLICT", MSG_ANF.enCurso);

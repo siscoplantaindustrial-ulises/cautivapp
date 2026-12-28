@@ -22,7 +22,6 @@ const api = {
   cerrar: mut("mesas:cerrar"),
   cambiarComensales: mut<{ comensales: number }>("mesas:cambiarComensales"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   sesion: qry<{ comensales: number } | null>("mesas:sesion"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   crear: mut<{ id: Id<"sessionPersons"> }>("personas:crear"),
@@ -52,8 +51,6 @@ async function mesa(comensales: number) {
   const qr = await f.t.run(async (ctx) => (await ctx.db.get(ids[0]))!.qrId);
   const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales });
   const { token } = await f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { f, c, mesa3: ids[0], mesa5: ids[1], qr, token, sessionId };
 }
 type S = Awaited<ReturnType<typeof mesa>>;

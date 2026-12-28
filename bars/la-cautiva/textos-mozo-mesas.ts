@@ -1,6 +1,6 @@
 import { copy } from "./copy";
 
-/** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4/T10 (sin código: el mozo habilita el ingreso). */
+/** Copy de `/mozo` (Mis mesas): mesas-y-sesiones T4/T10 (el comensal entra solo al escanear el QR). */
 export const TEXTOS_MOZO_MESAS = {
   titulo: "Mis mesas",
   // The section contract (`copy.mozo`) owns these: the e2e entry test checks them on /mozo.
@@ -13,7 +13,6 @@ export const TEXTOS_MOZO_MESAS = {
   comensales: (n: number) => (n === 1 ? "1 comensal" : `${n} comensales`),
   abiertaHace: (t: string) => `Abierta hace ${t}`,
   dispositivos: (n: number) => (n === 1 ? "1 dispositivo" : `${n} dispositivos`),
-  quiereEntrar: (n: number) => (n === 1 ? "1 quiere entrar" : `${n} quieren entrar`),
   volver: "Volver a las mesas",
   pedidosDeLaMesa: "Pedidos de la mesa",
   cargarPedido: "Cargar pedido",
@@ -51,13 +50,6 @@ export const TEXTOS_MOZO_MESAS = {
     invalido: "Indicá una cantidad de comensales entre 1 y 50.",
     confirmar: "Abrir mesa",
   },
-  pedidos: {
-    titulo: "Pedidos de ingreso",
-    sinPedidos: "No hay pedidos de ingreso.",
-    pidioHace: (t: string) => `Pidió entrar ${t}`,
-    aceptar: "Aceptar",
-    rechazar: "Rechazar",
-  },
   dispositivosTitulo: "Dispositivos",
   sinDispositivos: "Todavía no hay dispositivos en esta mesa.",
   estadosAcceso: {
@@ -69,6 +61,7 @@ export const TEXTOS_MOZO_MESAS = {
   },
   desdeHace: (t: string) => `Desde ${t}`,
   revocar: "Revocar",
+  permitir: "Permitir de nuevo",
   cerrar: {
     boton: "Cerrar mesa",
     motivo: "Motivo del cierre",
@@ -77,9 +70,8 @@ export const TEXTOS_MOZO_MESAS = {
     cancelar: "Cancelar",
   },
   hechos: {
-    abierta: (n: number) => `Mesa ${n} abierta. Los comensales escanean el QR y vos los habilitás desde acá.`,
-    aceptado: "Pedido aceptado.",
-    rechazado: "Pedido rechazado.",
+    abierta: (n: number) => `Mesa ${n} abierta. Los comensales escanean el QR y entran solos.`,
     revocado: "Acceso revocado.",
+    permitido: "Listo: ya puede escanear el QR de nuevo.",
   },
 } as const;

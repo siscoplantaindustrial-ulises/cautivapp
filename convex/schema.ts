@@ -258,11 +258,11 @@ export default defineSchema({
     .index("by_reserva", ["reservaId"]),
 
   /**
-   * mesas-y-sesiones S11 (R5, L11): a diner device's entry request and access to one session.
-   * Only the sha256 of the random token is stored. Starts `pendiente` (`creadoEn` = request
-   * time; reads as `vencido` after 10 minutes); a waiter moves it to `activo` or `rechazado`
-   * (`resueltoPor`/`resueltoEn`). `vencido` when the session closes (R7), `revocado` by
-   * staff or when the same device is accepted again.
+   * mesas-y-sesiones S11 (R5, L11): a diner device's access to one session.
+   * Only the sha256 of the random token is stored. Created `activo` when the QR is
+   * scanned; `vencido` when the session closes (R7) or the same device enters again; `revocado` by
+   * staff, which keeps the device out until allowed again (`resueltoPor`/`resueltoEn`).
+   * `pendiente` and `rechazado` only on rows from when a waiter approved each entry.
    */
   tableAccesses: defineTable({
     sessionId: v.id("tableSessions"),
@@ -286,7 +286,8 @@ export default defineSchema({
 
   /**
    * pago-por-items S2 (L4): a person of a table session, a label and not a user account. `nombre` is
-   * trimmed, 1-30 chars; `nombreClave` (lowercase) is unique per session. Never deleted.
+   * trimmed, 1-30 chars; `nombreClave` (lowercase) is unique per session. Never deleted;
+   * closing the table renames everyone to "Persona N" (mesas-y-sesiones R13).
    */
   sessionPersons: defineTable({
     sessionId: v.id("tableSessions"),

@@ -36,10 +36,7 @@ const api = {
   actualizarMesa: mut("salon:actualizarMesa"),
   cambiarComensales: mut<{ comensales: number }>("mesas:cambiarComensales"),
   dispositivos: qry<{ _id: Id<"tableAccesses">; estado: string }[]>("mesas:dispositivos"),
-  solicitudes: qry<{ _id: Id<"tableAccesses"> }[]>("mesas:solicitudes"),
   solicitar: mut<{ ok: boolean; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
-  rechazarAcceso: mut("mesas:rechazar"),
   revocar: mut("mesas:revocar"),
   estadoAcceso: qry<{ estado: string } | null>("mesas:estadoAcceso"),
   cuentaMesas: qry<unknown>("mesas:cuenta"),
@@ -86,7 +83,6 @@ const MSG = {
   cerrada: "La mesa ya está cerrada.",
   saldo: "La mesa tiene saldo pendiente: indicá el motivo para cerrarla.",
   cierreEnCurso: "La mesa tiene un pago en curso: esperá a que se resuelva antes de cerrarla.",
-  noPendiente: "Ese pedido ya no está pendiente.",
   accesoInactivo: "Ese acceso ya no está activo.",
   clave: "La clave de envío no es válida.",
   claveUsada: "Esa clave de envío ya se usó en otra mesa.",
@@ -221,7 +217,6 @@ async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, 
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo),
   );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   // `accesoId` is not enumerable: `{ ...diner }` is exactly the {qrId, token} the public functions take.
   return Object.defineProperty({ qrId, token }, "accesoId", { value: acceso!._id, enumerable: false }) as { qrId: string; token: string; accesoId: Id<"tableAccesses"> };
 }
@@ -367,7 +362,7 @@ describe("S1 S2 Mis mesas: listing, opening and closing", () => {
     const mesas = await f.as("mozo").query(api.salonMesas, {});
     const m3 = mesas.find((m) => m._id === mesa3)!;
     const m5 = mesas.find((m) => m._id === mesa5)!;
-    expect(m3).toMatchObject({ numero: 3, activa: true, estado: "ocupada", sesion: { comensales: 30, dispositivos: 0, pendientes: 0, listos: 0, llamados: 0 } });
+    expect(m3).toMatchObject({ numero: 3, activa: true, estado: "ocupada", sesion: { comensales: 30, dispositivos: 0, listos: 0, llamados: 0 } });
     expect(m5).toMatchObject({ numero: 5, activa: true, estado: "libre", sesion: null });
     expect(await f.as("mozo").query(api.salonSectores, {})).toEqual([]);
   });
@@ -565,61 +560,23 @@ describe("S1 S2 Mis mesas: listing, opening and closing", () => {
 });
 
 /* ----------------------------------------------------------------------------------------------- */
-/* 3. Pedidos de ingreso y dispositivos                                                            */
+/* 3. Ingreso y dispositivos                                                                       */
 /* ----------------------------------------------------------------------------------------------- */
 
-describe("S1 S2 entry requests and devices", () => {
-  async function pedido(s: Escena, dispositivo = "dispositivo-a-0001") {
-    const { token } = await s.f.t.mutation(api.solicitar, { qrId: s.qr, dispositivo });
-    const [solicitud] = (await s.f.as("mozo").query(api.solicitudes, { sessionId: s.sessionId })).slice(-1);
-    return { token, accesoId: solicitud._id };
-  }
-
-  it("accept turns the request into an active device; reject kills it; both are listed and audited", async () => {
-    const s = await escena();
-    const a = await pedido(s, "dispositivo-a-0001");
-    const b = await pedido(s, "dispositivo-b-0002");
-    expect((await s.f.as("mozo").query(api.salonMesas, {})).find((m) => m._id === s.mesa3)!.sesion!.pendientes).toBe(2);
-    await s.f.as("mozo").mutation(api.aceptar, { accesoId: a.accesoId });
-    await s.f.as("mozo").mutation(api.rechazarAcceso, { accesoId: b.accesoId });
-    expect(await s.f.t.query(api.estadoAcceso, { qrId: s.qr, token: a.token })).toEqual({ estado: "activo" });
-    expect(await s.f.t.query(api.estadoAcceso, { qrId: s.qr, token: b.token })).toEqual({ estado: "rechazado" });
-    expect((await s.f.as("mozo").query(api.dispositivos, { sessionId: s.sessionId })).map((x) => x.estado).sort()).toEqual(["activo", "rechazado"]);
-    const acciones = await s.f.t.run(async (ctx) => (await ctx.db.query("auditLog").collect()).map((r) => r.accion));
-    expect(acciones).toEqual(expect.arrayContaining(["tables.acceptAccess", "tables.rejectAccess"]));
-  });
-
-  it("accepting or rejecting the same request twice (double tap / two waiters) is INVALID_TRANSITION and changes nothing", async () => {
-    const s = await escena();
-    const a = await pedido(s);
-    await s.f.as("mozo").mutation(api.aceptar, { accesoId: a.accesoId });
-    await rechazado(s.f, () => s.f.as("encargado").mutation(api.aceptar, { accesoId: a.accesoId }), "INVALID_TRANSITION", MSG.noPendiente);
-    await rechazado(s.f, () => s.f.as("encargado").mutation(api.rechazarAcceso, { accesoId: a.accesoId }), "INVALID_TRANSITION", MSG.noPendiente);
-  });
-
-  it("a request older than 10 minutes cannot be accepted any more", async () => {
-    const s = await escena();
-    const a = await pedido(s);
-    vi.setSystemTime(AHORA + 10 * 60_000 + 1000);
-    expect(await s.f.as("mozo").query(api.solicitudes, { sessionId: s.sessionId })).toEqual([]);
-    await rechazado(s.f, () => s.f.as("mozo").mutation(api.aceptar, { accesoId: a.accesoId }), "INVALID_TRANSITION", MSG.noPendiente);
-  });
-
-  it("revoking a device kills its access; revoking twice or a pending / rejected one is INVALID_TRANSITION", async () => {
+describe("S1 S2 entry and devices", () => {
+  it("scanning joins the table at once and the device is listed", async () => {
     const s = await escena();
     const a = await unirse(s.f, s.qr, s.sessionId, "dispositivo-a-0001");
-    const p = await pedido(s, "dispositivo-b-0002");
+    expect(await s.f.t.query(api.estadoAcceso, a)).toEqual({ estado: "activo" });
+    expect((await s.f.as("mozo").query(api.dispositivos, { sessionId: s.sessionId })).map((x) => x.estado)).toEqual(["activo"]);
+  });
+
+  it("revoking a device kills its access; revoking twice is INVALID_TRANSITION", async () => {
+    const s = await escena();
+    const a = await unirse(s.f, s.qr, s.sessionId, "dispositivo-a-0001");
     await s.f.as("mozo").mutation(api.revocar, { accesoId: a.accesoId });
     expect(await s.f.t.query(api.estadoAcceso, a)).toEqual({ estado: "revocado" });
     await rechazado(s.f, () => s.f.as("mozo").mutation(api.revocar, { accesoId: a.accesoId }), "INVALID_TRANSITION", MSG.accesoInactivo);
-    await rechazado(s.f, () => s.f.as("mozo").mutation(api.revocar, { accesoId: p.accesoId }), "INVALID_TRANSITION", MSG.accesoInactivo);
-  });
-
-  it("stale requests of a closed session cannot be accepted (the close expires them)", async () => {
-    const s = await escena();
-    const a = await pedido(s);
-    await cerrarConMotivo(s);
-    await rechazado(s.f, () => s.f.as("mozo").mutation(api.aceptar, { accesoId: a.accesoId }), "INVALID_TRANSITION", MSG.noPendiente);
   });
 });
 

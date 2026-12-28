@@ -40,7 +40,6 @@ const api = {
   asignar: mut("personas:asignar"),
   asignarComensal: mut("personas:asignarComensal"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   cotizar: qry<Cotizado>("pagosMesa:cotizar"),
   estado: qry<Estado>("pagosMesa:estado"),
   pagar: mut<Inicio>("pagosMesa:pagar"),
@@ -125,8 +124,6 @@ afterEach(() => {
 type Diner = { qrId: string; token: string };
 async function unirse(f: Fixture, qrId: string, dispositivo: string): Promise<Diner> {
   const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === dispositivo));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { qrId, token };
 }
 

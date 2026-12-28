@@ -24,7 +24,7 @@ import { beep, crearContextoAudio } from "@/lib/cocina/sonido";
 import { clavesLlamados, llamadosNuevos } from "@/lib/llamados/llamados";
 import { TEXTOS_COBRO_MESA as tc } from "@/bars/la-cautiva/textos-cobro-mesa";
 import { esLlamadoDePago, rutaDeCuenta, textoDeLlamado } from "@/lib/cobro-mesa/cobro-mesa";
-import { agruparPorSector, esSaldoPendiente, filtrarMesas, FILTROS_MESAS, type FiltroMesas, hace, mesasConPedidos, tiempoAbierta } from "@/lib/mozo-mesas/mesas";
+import { agruparPorSector, esSaldoPendiente, filtrarMesas, FILTROS_MESAS, type FiltroMesas, tiempoAbierta } from "@/lib/mozo-mesas/mesas";
 import { nuevaClave } from "@/lib/comandas/comanda";
 import { aperturaDe, comandasDeSesion, esSesionLocal, nuevaApertura, quitar, sePuedeCorregir } from "@/lib/sin-conexion/cola";
 import { conAperturas } from "@/lib/sin-conexion/mesas";
@@ -110,9 +110,7 @@ function mensajeDe(e: unknown): string {
 }
 
 /**
- * `/mozo`: mis mesas por sector, abrir/cerrar, pedidos de ingreso y dispositivos (mesas-y-sesiones T4/T10).
- * Arriba, una franja "Pedidos de ingreso" con Aceptar/Rechazar por mesa; en la grilla, las mesas con
- * pedidos se resaltan y van primero dentro de su sector.
+ * `/mozo`: mis mesas por sector, abrir/cerrar y dispositivos (mesas-y-sesiones T4/T10).
  *
  * En computadora (`lg`) es un tablero: las mesas a la izquierda, con filtros, y una columna fija a la derecha con el detalle
  * de la mesa elegida y lo que hay para hacer. En el celular la mesa elegida ocupa la pantalla.
@@ -141,7 +139,6 @@ export function PantallaMozoMesas({ copy, listos }: { copy: BarCopy; listos?: Re
   }, [hayElegida]);
 
   const activas = mesas?.filter((m) => m.activa) ?? [];
-  const conPedidos = mesasConPedidos(activas);
   const visibles = filtrarMesas(activas, filtro);
   /** Con una mesa elegida el celular muestra solo su detalle; la computadora sigue mostrando el tablero. */
   const soloSinElegida = hayElegida ? "max-lg:hidden" : "";
@@ -183,20 +180,6 @@ export function PantallaMozoMesas({ copy, listos }: { copy: BarCopy; listos?: Re
         <fieldset disabled={sinConexion} className="contents">
           {listos}
         </fieldset>
-        {conPedidos.length > 0 && (
-          <section aria-label={t.pedidos.titulo} className={`flex flex-col gap-3 ${soloSinElegida}`}>
-            <h2 className="cartel text-2xl">{t.pedidos.titulo}</h2>
-            {conPedidos.map((m) => (
-              <div key={m._id} className={`${tarjeta} flex flex-col gap-3 border-2 border-accent`}>
-                <h3 className="cartel text-2xl">
-                  {t.mesa(m.numero)}
-                  {m.sesion?.referencia != null && <span className="ml-2 text-lg font-semibold text-accent">“{m.sesion.referencia}”</span>}
-                </h3>
-                {m.sesion && <ListaPedidos sessionId={m.sesion._id} copy={copy} ahora={ahora} />}
-              </div>
-            ))}
-          </section>
-        )}
         {mesa ? (
           <section
             aria-label={t.tablero.detalle}
@@ -238,7 +221,6 @@ export function PantallaMozoMesas({ copy, listos }: { copy: BarCopy; listos?: Re
 
 function TarjetaMesa({ mesa, elegida, copy, ahora, atiende, alElegir }: { mesa: Mesa; elegida: boolean; copy: BarCopy; ahora: number | null; atiende: boolean; alElegir: () => void }) {
   const s = mesa.sesion;
-  const pedidos = s?.pendientes ?? 0;
   const listos = s?.listos ?? 0;
   const llamados = s?.llamadosMotivos ?? [];
   const puedeCargar = (useAcceso()?.permisos ?? []).includes("orders.create");
@@ -246,7 +228,7 @@ function TarjetaMesa({ mesa, elegida, copy, ahora, atiende, alElegir }: { mesa: 
   return (
     // One card per table, so the row keeps even heights. On a computer a free table is an outline (`.mesa-libre`) and the busy ones stand out.
     <div
-      className={`papel flex h-full flex-col transition lg:hover:-translate-y-0.5 ${s ? "" : "mesa-libre"} ${pedidos > 0 ? "border-2 border-accent ring-4 ring-accent/40" : ""}`}
+      className={`papel flex h-full flex-col transition lg:hover:-translate-y-0.5 ${s ? "" : "mesa-libre"}`}
     >
       <button type="button" onClick={alElegir} aria-pressed={elegida} className="flex min-h-32 w-full min-w-0 flex-1 flex-col items-start gap-2 overflow-hidden rounded-2xl p-5 text-left lg:min-h-28 lg:p-4">
         {/* Title on one line, status badge under it: a narrow phone card has no room for both side by side. */}
@@ -261,7 +243,6 @@ function TarjetaMesa({ mesa, elegida, copy, ahora, atiende, alElegir }: { mesa: 
           </span>
         )}
         {listos > 0 && <span className={`${insigniaAcento} ring-2 ring-accent/60`}>{t.listos(listos)}</span>}
-        {pedidos > 0 && <span className={`${insigniaAcento} animate-pulse`}>{t.quiereEntrar(pedidos)}</span>}
       </button>
       {s && puedeCargar && (
         // The most repeated action of the shift, without going through the table's detail.
@@ -299,35 +280,6 @@ function BotonVoy({ sessionId, copy }: { sessionId: Id<"tableSessions">; copy: B
       </button>
       <Avisos error={accion.error} hecho={accion.hecho} />
     </>
-  );
-}
-
-function ListaPedidos({ sessionId, copy, ahora }: { sessionId: Id<"tableSessions">; copy: BarCopy; ahora: number | null }) {
-  const pedidos = useConsultaViva(api.mesas.solicitudes, { sessionId });
-  const aceptar = useMutation(api.mesas.aceptar);
-  const rechazar = useMutation(api.mesas.rechazar);
-  const accion = useAccion(copy.erroresApi);
-  if (pedidos === undefined) return <p role="status" className="text-text-muted">{t.cargando}</p>;
-  return (
-    <div className="flex flex-col gap-3">
-      {pedidos.length === 0 && <p className="text-text-muted">{t.pedidos.sinPedidos}</p>}
-      <ul className="flex flex-col gap-3">
-        {pedidos.map((p) => (
-          <li key={p._id} className="flex flex-col gap-2">
-            {ahora !== null && <span className="font-semibold">{t.pedidos.pidioHace(hace(p.solicitadoEn, ahora))}</span>}
-            <span className="grid grid-cols-2 gap-3">
-              <button type="button" className={`${botonPrincipal} min-h-14 text-lg`} disabled={accion.pendiente} onClick={() => accion.correr(() => aceptar({ accesoId: p._id }), t.hechos.aceptado)}>
-                {t.pedidos.aceptar}
-              </button>
-              <button type="button" className={`${botonPeligro} min-h-14 text-lg`} disabled={accion.pendiente} onClick={() => accion.correr(() => rechazar({ accesoId: p._id }), t.hechos.rechazado)}>
-                {t.pedidos.rechazar}
-              </button>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <Avisos error={accion.error} hecho={accion.hecho} />
-    </div>
   );
 }
 
@@ -463,6 +415,7 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
   const sinConexion = useAvisoConexion();
   const dispositivos = useConsultaViva(api.mesas.dispositivos, { sessionId });
   const revocar = useMutation(api.mesas.revocar);
+  const permitir = useMutation(api.mesas.permitir);
   const cerrar = useMutation(api.mesas.cerrar);
   const accion = useAccion(copy.erroresApi);
   const [pidiendoMotivo, setPidiendoMotivo] = useState(false);
@@ -501,11 +454,6 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
       <ReferenciaDeMesa mesaId={mesaId} referencia={sesion.referencia} puedeCambiar={puedeAbrir} copy={copy} />
       <ReservaDeMesa sessionId={sessionId} reserva={sesion.reserva} copy={copy} />
 
-      <section aria-label={t.pedidos.titulo} className={`${tarjeta} flex flex-col gap-3 ${sesion.pendientes > 0 ? "border-2 border-accent" : ""}`}>
-        <h3 className="font-semibold">{t.pedidos.titulo}</h3>
-        <ListaPedidos sessionId={sessionId} copy={copy} ahora={ahora} />
-      </section>
-
       <section className={`${tarjeta} flex flex-col gap-3`}>
         <h3 className="font-semibold">{t.dispositivosTitulo}</h3>
         {dispositivos === undefined ? (
@@ -523,6 +471,11 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
                 {d.estado === "activo" && (
                   <button type="button" className={botonPeligro} disabled={accion.pendiente} onClick={() => accion.correr(() => revocar({ accesoId: d._id }), t.hechos.revocado)}>
                     {t.revocar}
+                  </button>
+                )}
+                {d.estado === "revocado" && (
+                  <button type="button" className={botonSecundario} disabled={accion.pendiente} onClick={() => accion.correr(() => permitir({ accesoId: d._id }), t.hechos.permitido)}>
+                    {t.permitir}
                   </button>
                 )}
               </li>

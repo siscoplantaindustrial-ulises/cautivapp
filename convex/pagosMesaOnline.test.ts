@@ -36,7 +36,6 @@ const api = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   estado: qry<Estado | null>("pagosMesa:estado"),
   cotizar: qry("pagosMesa:cotizar"),
@@ -122,8 +121,6 @@ afterEach(() => {
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
   const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { qrId, token };
 }
 
@@ -134,8 +131,6 @@ async function salon() {
   const qr = await f.t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))!.qrId)));
   const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 3 });
   const { token } = await f.t.mutation(api.solicitar, { qrId: qr[0], dispositivo: "dispositivo-a-0001" });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   // The owner can be notified (a push subscription), so a revision leaves a visible aviso.
   await f.t.run((ctx) => ctx.db.insert("pushSubscriptions", { userId: f.users.dueno, endpoint: "https://fcm.googleapis.com/fcm/send/1", p256dh: "k", auth: "a", creadoEn: 0 }));
   return { f, c, mesa3: ids[0], qr3: qr[0], token, sessionId };

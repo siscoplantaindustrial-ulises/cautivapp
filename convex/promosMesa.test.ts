@@ -25,7 +25,6 @@ const api = {
   cobrarManual: mut<{ monto: number }>("pagosMesa:cobrarManual"),
   cotizar: qry<{ monto: number }>("pagosMesa:cotizar"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   anfitrion: mut<{ ids: Id<"discounts">[] }>("descuentos:aplicarAnfitrion"),
   asociar: mut("reservasMesa:asociar"),
   confirmarTakeaway: mut<{ token: string }>("takeaway:confirmar"),
@@ -376,8 +375,6 @@ describe("S12: el comensal no ve la promo por ítem", () => {
     await enviar(e.f, e.mesa3, [flanX(e)]);
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
     const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-    const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === "dispositivo-a-0001"));
-    await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
     const comensal = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))!;
     expect(comensal).toMatchObject({ consumo: 300000, descuentos: 60000, saldo: 240000 });
     expect(JSON.stringify(comensal)).not.toContain('"promo"');
@@ -541,8 +538,6 @@ describe("S12: la cuenta del comensal con personas", () => {
     await e.f.as("mozo").mutation(mut("personas:asignar"), { mesaId: e.mesa3, itemId: flanItem._id, personaIds: [personaId] });
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
     const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-    const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === "dispositivo-a-0001"));
-    await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
     const c = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))! as unknown as { items: Record<string, unknown>[]; porPersona?: unknown; descuentos: number };
     expect(c.porPersona).toBeDefined();
     expect(c.items[0]).toMatchObject({ descuento: 60000 });
@@ -654,8 +649,6 @@ describe("S14: una promo borrada no aplica más, pero lo ya cargado se queda", (
 async function billComensal(e: E) {
   const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
   const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
-  const acceso = await e.f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === "dispositivo-a-0001"));
-  await e.f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))! as unknown as { promos?: unknown; descuentos: number; saldo: number; items: Record<string, unknown>[] };
 }
 

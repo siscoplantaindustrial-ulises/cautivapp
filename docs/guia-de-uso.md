@@ -25,7 +25,7 @@ Guía para usar La Cautiva paso a paso: qué toca el comensal, qué toca el mozo
 Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explica.
 
 1. **Antes de abrir.** El dueño revisa que la carta esté al día y marca lo que no hay ([GU-PA-3](#gu-pa-3)), carga el menú de viandas si corresponde ([GU-PA-14](#gu-pa-14)) y confirma que el take away esté activo ([GU-PA-9](#gu-pa-9)). El mozo entra a **Mis mesas** y activa el sonido de llamados ([GU-MZ-1](#gu-mz-1)); la cocina entra a **Cocina** ([GU-CB-1](#gu-cb-1)).
-2. **Llega una mesa.** El mozo la abre con la cantidad de comensales ([GU-MZ-2](#gu-mz-2)). Cada comensal escanea el QR de la mesa y toca "Pedir ingreso a la mesa N" ([GU-CO-1](#gu-co-1)); el mozo lo acepta ([GU-MZ-3](#gu-mz-3)).
+2. **Llega una mesa.** El mozo la abre con la cantidad de comensales ([GU-MZ-2](#gu-mz-2)). Cada comensal escanea el QR de la mesa y entra solo ([GU-CO-1](#gu-co-1)).
 3. **Piden.** Los comensales miran la carta ([GU-CO-4](#gu-co-4)) y le dicen el pedido al mozo, que lo carga a nombre de quien corresponda ([GU-MZ-4](#gu-mz-4)). Cada uno marca qué es suyo en "Dividir por persona" ([GU-CO-5](#gu-co-5)). Si necesitan algo, tocan "Llamar al mozo" ([GU-CO-7](#gu-co-7)) y el mozo contesta "Voy" ([GU-MZ-14](#gu-mz-14)).
 4. **Preparan.** La cocina y la barra ven la comanda y marcan "Empezar" y "Listo" ([GU-CB-2](#gu-cb-2)). El mozo ve el pedido en "Listos para entregar" y lo entrega ([GU-MZ-15](#gu-mz-15)).
 5. **Piden la cuenta.** Los comensales ven "La cuenta" en **Mi mesa** ([GU-CO-2](#gu-co-2)) y pagan lo suyo con Mercado Pago, efectivo o tarjeta ([GU-CO-8](#gu-co-8) a [GU-CO-13](#gu-co-13)). Con efectivo o tarjeta, el mozo cobra en la mesa ([GU-MZ-11](#gu-mz-11)); también puede cobrar él mismo ([GU-MZ-10](#gu-mz-10)) o aplicar un descuento autorizado ([GU-MZ-8](#gu-mz-8)).
@@ -56,31 +56,26 @@ Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explic
 <a id="gu-comensal-qr-y-mesa"></a>
 ## Comensal · QR y mesa
 
-Cada mesa tiene un QR. El comensal lo escanea y **pide ingreso**; el mozo lo habilita desde **Mis mesas**. No hay código que escribir.
+Cada mesa tiene un QR. Con la mesa abierta, el comensal lo escanea y **entra directo**: no hay código que escribir ni que esperar al mozo.
 
 <a id="gu-co-1"></a>
 ### GU-CO-1 · Entrar a la mesa con el QR
-*Quién lo hace:* 🙋 comensal (y 🧑‍🍳 mozo, que lo habilita: [GU-MZ-3](#gu-mz-3))
+*Quién lo hace:* 🙋 comensal
 - **Para qué:** ver la cuenta de tu mesa, llamar al mozo y pagar desde tu celular.
 - **Antes de empezar:** el mozo tiene que haber abierto la mesa ([GU-MZ-2](#gu-mz-2)). Con la mesa sin abrir, el QR te muestra solo la carta.
 - **Pasos:**
   1. Escaneá el QR de tu mesa con la cámara del celular, con el QR entero dentro del cuadro.
-  2. Se abre **"Mesa N"** con el texto "Para ver tu mesa, pedile ingreso al mozo."
-  3. Tocá **"Pedir ingreso a la mesa N"**. Escanear no pide el ingreso solo: lo pedís vos con este botón.
-  4. Esperá que el mozo te acepte. Si querés, avisale: "Avisale al mozo que estás en la mesa N".
-- **Qué vas a ver:** mientras esperás, "Esperando que el mozo te habilite". Cuando el mozo acepta, la app te lleva sola a **Mi mesa** ([GU-CO-2](#gu-co-2)). Si el pedido no prospera ves "El mozo no habilitó el ingreso", "El pedido venció" o "Tu acceso a la mesa terminó": escaneá de nuevo y pedí ingreso otra vez.
+- **Qué vas a ver:** "Entrando a la mesa N…" un instante y después **Mi mesa** ([GU-CO-2](#gu-co-2)).
 - **Reglas que conviene saber:**
-  - Un pedido de ingreso sin respuesta **vence a los 10 minutos**.
   - Un celular guarda **un solo acceso**: escanear otra mesa reemplaza al anterior.
-  - Una mesa admite hasta 10 pedidos de ingreso pendientes a la vez.
-  - Cuando el mozo cierra la mesa, todos los accesos terminan.
-- **Si algo falla:** [CO-1](solucion-de-problemas.md#co-1) (Mesa no encontrada), [CO-2](solucion-de-problemas.md#co-2) (el QR muestra la carta), [CO-3](solucion-de-problemas.md#co-3) (esperando), [CO-4](solucion-de-problemas.md#co-4) (rechazado o vencido), [CO-5](solucion-de-problemas.md#co-5) (muchos pedidos de ingreso).
+  - Cuando el mozo cierra la mesa, tu celular deja de ver la cuenta, los pagos y los recibos, y se borran los nombres. Quien se siente después empieza con la mesa vacía.
+- **Si algo falla:** [CO-1](solucion-de-problemas.md#co-1) (Mesa no encontrada), [CO-2](solucion-de-problemas.md#co-2) (el QR muestra la carta), [CO-3](solucion-de-problemas.md#co-3) (no pudo entrar), [CO-4](solucion-de-problemas.md#co-4) (el acceso terminó), [CO-5](solucion-de-problemas.md#co-5) (demasiados celulares).
 
 <a id="gu-co-2"></a>
 ### GU-CO-2 · Mi mesa: qué muestra la pantalla
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** tener en un solo lugar tu mesa, tus pedidos, la cuenta, el llamado al mozo y el pago.
-- **Antes de empezar:** tener el ingreso aceptado ([GU-CO-1](#gu-co-1)).
+- **Antes de empezar:** haber entrado a la mesa ([GU-CO-1](#gu-co-1)).
 - **Pasos:**
   1. Tocá **"Mi mesa"** en la barra de abajo (Hoy · Carta · Mi mesa · Take away · Reservar · Mi cuenta).
   2. Arriba, siempre a la vista, están el título "Mesa N" con el sector y la cantidad de comensales, y el botón **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Debajo, el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
@@ -435,13 +430,13 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
 <a id="gu-mz-1"></a>
 ### GU-MZ-1 · Entrar a "Mis mesas" y activar el sonido
 *Quién lo hace:* 🧑‍🍳 personal del bar (mozo)
-- **Para qué:** ver tu salón: mesas libres y ocupadas, pedidos de ingreso, llamados y pedidos listos.
+- **Para qué:** ver tu salón: mesas libres y ocupadas, llamados y pedidos listos.
 - **Antes de empezar:** tener cuenta de personal con el permiso "Abrir mesas" ([GU-AC-1](#gu-ac-1)). La app te lleva sola a **Mis mesas**.
 - **Pasos:**
   1. Entrá por **Ingresar** ([GU-AC-1](#gu-ac-1)): aterrizás en **"Mis mesas"**.
   2. Si atendés llamados, tocá **"Activar sonido de llamados"** (el navegador pide un toque para habilitar el audio; se recuerda **por dispositivo**). Para apagarlo, **"Silenciar llamados"**.
   3. Mirá las mesas agrupadas por sector (o "Sin sector"). Cada tarjeta dice **"Libre"** u **"Ocupada"**, con "N comensales", "Abierta hace …" y "N dispositivos".
-- **Qué vas a ver:** en las mesas con novedades, "N quiere entrar" / "N quieren entrar" (pedidos de ingreso), "N listo" / "N listos" (pedidos para entregar) y, si un comensal llama, los motivos con el botón **"Voy"**. Arriba, la franja **"Pedidos de ingreso"** junta los pedidos de todas las mesas. Sin mesas activas: "Salón tranquilo" y "Cuando haya mesas activas en el salón, aparecen acá." Cuando entra un llamado nuevo se anuncia "Llamado nuevo".
+- **Qué vas a ver:** en las mesas con novedades, "N listo" / "N listos" (pedidos para entregar) y, si un comensal llama, los motivos con el botón **"Voy"**. Sin mesas activas: "Salón tranquilo" y "Cuando haya mesas activas en el salón, aparecen acá." Cuando entra un llamado nuevo se anuncia "Llamado nuevo".
 - **Si algo falla:** [MZ-18](solucion-de-problemas.md#mz-18), [CX-1](solucion-de-problemas.md#cx-1), [AC-1](solucion-de-problemas.md#ac-1), [AC-3](solucion-de-problemas.md#ac-3).
 
 <a id="gu-mz-2"></a>
@@ -454,20 +449,20 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   2. Escribí la **"Cantidad de comensales"** ("Entre 1 y 50.").
   3. Si la mesa tiene reserva, elegila en **"Reserva de hoy"** (opcional: [GU-MZ-9](#gu-mz-9)).
   4. Tocá **"Abrir mesa"**.
-- **Qué vas a ver:** "Mesa N abierta. Los comensales escanean el QR y vos los habilitás desde acá." La mesa pasa a **"Ocupada"**.
+- **Qué vas a ver:** "Mesa N abierta. Los comensales escanean el QR y entran solos." La mesa pasa a **"Ocupada"**.
 - **Si algo falla:** [MZ-1](solucion-de-problemas.md#mz-1).
 
 <a id="gu-mz-3"></a>
-### GU-MZ-3 · Aceptar o rechazar pedidos de ingreso y sacar dispositivos
+### GU-MZ-3 · Sacar un celular de la mesa
 *Quién lo hace:* 🧑‍🍳 personal del bar (mozo)
-- **Para qué:** decidir quién entra a la mesa desde su celular.
+- **Para qué:** los comensales entran solos al escanear el QR; si entró alguien que no está en la mesa, lo sacás desde acá.
 - **Pasos:**
-  1. En **"Mis mesas"**, las mesas con pedidos se resaltan ("N quiere entrar"). Tocá la mesa (o usá la franja **"Pedidos de ingreso"** de arriba).
-  2. En **"Pedidos de ingreso"** ("Pidió entrar hace …") tocá **"Aceptar"** a quien está en la mesa o **"Rechazar"** al resto.
-  3. Para sacar a un dispositivo que ya estaba, en **"Dispositivos"** tocá **"Revocar"** junto a su fila (estado **"Activo"**).
-- **Qué vas a ver:** "Pedido aceptado.", "Pedido rechazado." o "Acceso revocado." Los estados de cada dispositivo: **"Esperando"**, **"Activo"**, **"Rechazado"**, **"Revocado"**, **"Vencido"**.
-- **Reglas:** un pedido sin respuesta vence a los 10 minutos; el nuevo pedido de un mismo celular reemplaza al anterior.
-- **Si algo falla:** [MZ-5](solucion-de-problemas.md#mz-5), [CO-3](solucion-de-problemas.md#co-3), [CO-5](solucion-de-problemas.md#co-5).
+  1. En **"Mis mesas"**, tocá la mesa y buscá **"Dispositivos"**.
+  2. Tocá **"Revocar"** junto a la fila (estado **"Activo"**).
+  3. Si fue un error, tocá **"Permitir de nuevo"** en esa fila y pedile al comensal que escanee el QR otra vez.
+- **Qué vas a ver:** "Acceso revocado." o "Listo: ya puede escanear el QR de nuevo."
+- **Reglas:** un celular revocado no puede volver a entrar a esa mesa hasta que lo permitas o la mesa se cierre y se abra de nuevo.
+- **Si algo falla:** [MZ-5](solucion-de-problemas.md#mz-5).
 
 <a id="gu-mz-4"></a>
 ### GU-MZ-4 · Cargar la comanda (pedido de la mesa)
@@ -1122,7 +1117,6 @@ Todo lo de esta sección es 🛠️ **quien mantiene la app**: variables de ento
 | Palabra | Qué significa |
 | --- | --- |
 | **Mesa abierta / sesión de mesa** | Lo que dura una sentada: desde que el mozo abre la mesa hasta que la cierra |
-| **Pedido de ingreso** | El pedido de un celular para entrar a una mesa abierta; el mozo lo acepta o lo rechaza (vence a los 10 minutos) |
 | **Acceso de mesa / dispositivo** | La credencial que recibe un celular al entrar a una mesa; vence cuando se cierra la mesa |
 | **Comanda** | El pedido de una mesa, cargado por el mozo y enviado a cocina y barra |
 | **Ítem** | Cada plato o bebida de un pedido, con su propio estado (Pendiente, En preparación, Listo, Entregado) |

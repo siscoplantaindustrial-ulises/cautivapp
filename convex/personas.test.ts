@@ -25,7 +25,6 @@ const api = {
   asignarComensalConjunto: mut("personas:asignarComensalConjunto"),
   pedirPago: mut("pagosMesa:pedirPago"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   cuentaMozo: qry<Cuenta | null>("comandas:cuenta"),
   cuentaComensal: qry<Cuenta | null>("mesas:cuenta"),
 };
@@ -51,10 +50,6 @@ async function mesa() {
 
 async function comensal(f: Fixture, qrId: string, dispositivo = "dispositivo-a-0001") {
   const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
-  const acceso = await f.t.run(async (ctx) =>
-    (await ctx.db.query("tableAccesses").collect()).find((a) => a.dispositivo === dispositivo && a.estado === "pendiente"),
-  );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return r.token;
 }
 

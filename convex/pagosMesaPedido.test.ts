@@ -39,7 +39,6 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   estado: qry<Estado | null>("pagosMesa:estado"),
   estadoDeMesa: qry<Estado | null>("pagosMesa:estadoDeMesa"),
@@ -92,10 +91,6 @@ const enviar = async (f: Fixture, mesaId: Id<"tables">, items: Args[]) =>
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
   const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
-  const acceso = await f.t.run(async (ctx) =>
-    (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo),
-  );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { qrId, token };
 }
 

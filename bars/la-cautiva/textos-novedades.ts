@@ -14,7 +14,11 @@ export const TEXTOS_NOVEDADES = {
   titulo: "Hay cosas nuevas",
   entendido: "Entendido",
   pantallas: {
-    mesas: [],
+    mesas: [
+      { titulo: "Los comensales entran solos", texto: "Con la mesa abierta, escanean el QR y listo: ya no hay que aceptarlos." },
+      { titulo: "Sacar un celular", texto: "En la mesa, «Dispositivos» y «Revocar». No vuelve a entrar salvo que toques «Permitir de nuevo»." },
+      { titulo: "Al cerrar, la mesa queda en blanco", texto: "Los que estaban dejan de ver la cuenta y los pagos, y se borran los nombres." },
+    ],
     mesa: [
       { titulo: "Cobrar en dos toques", texto: "En «Cuenta», tocá el medio de pago y confirmá. Dividir y propina están en «Dividir, propina u otro monto».", permiso: "payments.register" },
       { titulo: "Anular sin escribir", texto: "Elegís el motivo con un toque. Solo «Otro» pide escribir.", permiso: "orders.cancel" },

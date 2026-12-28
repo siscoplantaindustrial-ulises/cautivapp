@@ -25,7 +25,6 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   cobrar: mut<{ pagos: number; total: number }>("comandas:cobrar"),
   cuenta: qry<Cuenta | null>("mesas:cuenta"),
@@ -63,8 +62,6 @@ async function salon() {
   const qr = await f.t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))!.qrId)));
   const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 30 });
   const { token } = await f.t.mutation(api.solicitar, { qrId: qr[0], dispositivo: "dispositivo-a-0001" });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { f, c, mesa3: ids[0], qr3: qr[0], token, sessionId };
 }
 

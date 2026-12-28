@@ -10,6 +10,8 @@ import {
   nuevoDispositivo,
   type Acceso,
 } from "@/lib/mesa-comensal/acceso";
+import { borrarSoy } from "@/lib/mesa-comensal/soy";
+import { olvidarPagoEnCurso } from "@/lib/pago-mesa/pago-mesa";
 
 const EVENTO = "mesa:acceso-cambio";
 
@@ -44,8 +46,19 @@ export function useAcceso(): { acceso: Acceso | null; cargado: boolean; guardar:
     guardarAcceso(almacen(), a);
     window.dispatchEvent(new Event(EVENTO));
   }, []);
+  // Everything this phone kept about the table goes with the access: who the diner was and the payment they started.
   const borrar = useCallback(() => {
-    borrarAcceso(almacen());
+    const local = almacen();
+    const qrId = leerAcceso(local)?.qrId;
+    if (qrId !== undefined) {
+      if (local !== null) borrarSoy(local, qrId);
+      try {
+        olvidarPagoEnCurso(window.sessionStorage, qrId);
+      } catch {
+        /* storage unavailable: nothing was kept */
+      }
+    }
+    borrarAcceso(local);
     window.dispatchEvent(new Event(EVENTO));
   }, []);
   return { acceso, cargado: raw !== null, guardar, borrar };

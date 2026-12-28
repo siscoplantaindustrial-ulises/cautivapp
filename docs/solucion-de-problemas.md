@@ -61,7 +61,7 @@ Si un error no trae un texto propio, la app muestra uno de estos según el tipo 
 <a id="comensal-qr-y-mesa"></a>
 ## Comensal · QR y mesa
 
-El comensal escanea el QR de su mesa y **pide ingreso**; el mozo lo habilita desde Mis mesas. No hay código que escribir.
+Con la mesa abierta, el comensal escanea el QR y entra directo, sin código ni aprobación del mozo.
 
 <a id="co-1"></a>
 ### CO-1 · Mesa no encontrada
@@ -77,40 +77,34 @@ El comensal escanea el QR de su mesa y **pide ingreso**; el mozo lo habilita des
 <a id="co-2"></a>
 ### CO-2 · El QR muestra la carta en vez de la mesa (mesa cerrada / sin abrir)
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** el comensal escanea y ve solo la carta, sin botón de pedir ingreso. O toca "Pedir ingreso a la mesa N" y ve "La mesa no está abierta."
+- **Problema:** el comensal escanea y ve solo la carta.
 - **Causa:** la mesa no tiene una sesión abierta (nadie la abrió todavía, o el mozo la cerró). Con mesa cerrada la app muestra la carta de consulta.
 - **Solución:**
   1. El mozo abre la mesa en **Mis mesas** (cantidad de comensales de 1 a 50, botón "Abrir mesa").
   2. El comensal escanea de nuevo.
 
 <a id="co-3"></a>
-### CO-3 · "Esperando que el mozo te habilite"
-*Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** el comensal ve "Esperando que el mozo te habilite" y "Avisale al mozo que estás en la mesa N".
-- **Causa:** su pedido de ingreso está pendiente. El mozo recibe un aviso ("Quieren entrar a la mesa") y lo ve en la tarjeta de la mesa como "1 quiere entrar". Un pedido sin respuesta **vence a los 10 minutos**.
-- **Solución:**
-  1. El mozo abre la mesa en Mis mesas → **Pedidos de ingreso** → **Aceptar** (o **Rechazar**).
-  2. Si el comensal ya vio "El pedido venció", que toque otra vez "Pedir ingreso a la mesa N" (el nuevo pedido reemplaza al anterior).
-  3. Si el mozo no ve el pedido, revisar el banner "Sin conexión" ([CX-1](#cx-1)).
+### CO-3 · "No pudimos abrir tu mesa. Probá de nuevo."
+*Quién lo resuelve:* 🙋 comensal
+- **Problema:** al escanear el QR aparece ese mensaje en lugar de la mesa.
+- **Causa:** falló la conexión, o el navegador no deja guardar datos (por ejemplo, con el almacenamiento bloqueado).
+- **Solución:** 1. Tocar "Probar de nuevo". 2. Si sigue igual, abrir el QR en el navegador normal del celular, fuera del modo privado.
 
 <a id="co-4"></a>
-### CO-4 · Rechazado, vencido o "Tu acceso a la mesa terminó"
+### CO-4 · "Tu acceso a la mesa terminó" o "El mozo sacó este celular de la mesa"
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** aparece "El mozo no habilitó el ingreso", "El pedido venció" o "Tu acceso a la mesa terminó, escaneá el QR de nuevo".
-- **Causa:** el mozo rechazó el pedido, pasaron 10 minutos, o el acceso se revocó (el mozo lo revocó o cerró la mesa; cerrar revoca todos los accesos). Un celular guarda **un solo acceso**: escanear otra mesa reemplaza al anterior.
+- **Problema:** el comensal ve uno de esos mensajes.
+- **Causa:** el mozo cerró la mesa (terminan todos los accesos) o revocó ese celular.
 - **Solución:**
-  1. Escanear el QR de nuevo y pedir ingreso.
-  2. El mozo acepta en Mis mesas. Para sacar a un dispositivo: botón "Revocar" en la lista **Dispositivos**.
-  3. Si al revocar sale "Ese acceso ya no está activo.", ya estaba terminado: no hay nada más que hacer.
+  1. Si la mesa se cerró por error, el mozo la abre de nuevo y el comensal escanea el QR. La cuenta empieza de cero.
+  2. Si se revocó por error, el mozo toca "Permitir de nuevo" en **Dispositivos** y el comensal escanea el QR.
 
 <a id="co-5"></a>
-### CO-5 · "Hay muchos pedidos de ingreso; llamá al mozo."
+### CO-5 · "Hay demasiados celulares en esta mesa; llamá al mozo."
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** al pedir ingreso aparece "Hay muchos pedidos de ingreso; llamá al mozo." (o "No pudimos pedir el ingreso. Probá de nuevo.").
-- **Causa:** la mesa ya tiene 10 pedidos pendientes de otros dispositivos. Es un tope contra abuso. El segundo mensaje es un fallo de red.
-- **Solución:**
-  1. El mozo atiende la lista **Pedidos de ingreso**: Aceptar a quienes están en la mesa, Rechazar al resto.
-  2. El comensal reintenta.
+- **Problema:** al escanear el QR aparece ese mensaje.
+- **Causa:** la mesa ya tiene 50 celulares conectados. Es un tope contra abuso.
+- **Solución:** el mozo revoca en **Dispositivos** los que no son de la mesa y el comensal reintenta.
 
 <a id="comensal-carta"></a>
 ## Comensal · Carta
@@ -443,11 +437,11 @@ Se pide en `/take-away` (la carta del QR es solo de consulta). El carrito y la l
   3. Reintentar cerrar o cobrar.
 
 <a id="mz-5"></a>
-### MZ-5 · Pedidos de ingreso y dispositivos
+### MZ-5 · Dispositivos de la mesa
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** "Ese pedido ya no está pendiente." al aceptar o rechazar; o "Ese acceso ya no está activo." al revocar.
-- **Causa:** el pedido venció (10 minutos), lo resolvió otro mozo, o el comensal volvió a pedir ingreso (el nuevo reemplaza al anterior).
-- **Solución:** 1. Mirar la lista actualizada: el pedido vigente tiene "Aceptar". 2. Si el comensal ya entró, no hace falta nada.
+- **Problema:** "Ese acceso ya no está activo." al revocar, o "Ese dispositivo no está revocado." al permitir de nuevo.
+- **Causa:** otro mozo ya lo hizo, o el comensal volvió a entrar y su acceso anterior terminó.
+- **Solución:** mirar la lista actualizada: el acceso vigente figura "Activo".
 
 <a id="mz-6"></a>
 ### MZ-6 · Cargar la comanda: errores al enviar
@@ -911,7 +905,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
 - **Problema:** en otro celular o navegador hay que volver a ingresar, el comensal no está en su mesa, el carrito está vacío, "Tus pedidos" no lista nada, o la comanda a medio armar desapareció.
 - **Causa:** la sesión de Clerk y varios datos viven **en cada navegador**, no en la cuenta: el acceso a la mesa (un solo acceso por dispositivo), el nombre "Soy …", el carrito y los pedidos de take-away (`takeaway:carrito`, `takeaway:pedidos`, hasta 10 enlaces), la comanda a medio cargar de cada mesa, y las preferencias de sonido y de sector de cocina. Modo privado o borrar datos los pierde. El seguimiento y las reservas se recuperan **con su enlace**.
-- **Solución:** 1. Ingresar de nuevo en ese dispositivo. 2. Mesa: escanear el QR y pedir ingreso ([CO-4](#co-4)). 3. Take-away y reservas: abrir el enlace guardado. 4. Comanda: rearmarla en el dispositivo donde se está trabajando. 5. Cocina o mozo: volver a elegir sector y a activar el sonido.
+- **Solución:** 1. Ingresar de nuevo en ese dispositivo. 2. Mesa: escanear el QR ([CO-4](#co-4)). 3. Take-away y reservas: abrir el enlace guardado. 4. Comanda: rearmarla en el dispositivo donde se está trabajando. 5. Cocina o mozo: volver a elegir sector y a activar el sonido.
 
 <a id="ac-7"></a>
 ### AC-7 · Perfil y baja desde "Mi cuenta"
