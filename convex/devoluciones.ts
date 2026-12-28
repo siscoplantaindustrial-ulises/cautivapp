@@ -59,6 +59,7 @@ export const lista = authQuery({
         creadoEn: p.creadoEn,
         medio: p.medio,
         monto: p.monto,
+        propina: p.propina ?? 0,
         estado: p.estado,
         revision: p.revision?.motivo ?? null,
         revisionCodigo: p.revision?.codigo ?? null,
