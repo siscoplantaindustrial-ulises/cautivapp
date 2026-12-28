@@ -558,7 +558,7 @@ Se pide en `/take-away` (la carta del QR es solo de consulta). El carrito y la l
 *Quién lo resuelve:* 🧑‍🍳 personal del bar → 🛠️ quien mantiene la app
 - **Problema:** el comensal llamó y el mozo no se enteró.
 - **Causa:** el sonido está apagado ("Activar sonido de llamados"; el navegador exige un toque para activar el audio y se recuerda **por dispositivo**), el celular no tiene avisos push activos, o está sin conexión. Un "Voy" no hace sonar; el mismo motivo vuelto a llamar después de un "Voy" sí. En pantalla aparece "Llamado nuevo".
-- **Solución:** 1. En **Mis mesas**, tocar "Activar sonido de llamados". 2. Activar avisos en el dispositivo ([CX-3](#cx-3), [CX-4](#cx-4)). 3. Mirar siempre el contador de llamados en la tarjeta de la mesa. 4. Para responder, tocar **"Voy"** ("Listo, avisaste que vas."). Si dice "Ese llamado ya no está pendiente.", otro mozo ya lo atendió o se canceló al cerrar la mesa.
+- **Solución:** 1. En **Mis mesas**, tocar "Activar sonido de llamados". 2. Mirar siempre el contador de llamados en la tarjeta de la mesa. 3. Para responder, tocar **"Voy"** ("Listo, avisaste que vas."). Si dice "Ese llamado ya no está pendiente.", otro mozo ya lo atendió o se canceló al cerrar la mesa.
 
 <a id="mz-19"></a>
 ### MZ-19 · Asociar reserva o beneficio del anfitrión
@@ -602,9 +602,9 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 <a id="cb-4"></a>
 ### CB-4 · "Todo listo" / "Empezar todo" y pedido que no pasa a listo
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** al tocar "Todo listo" pide "¿Marcar todo como listo?"; o el pedido no figura en "Listos para entregar".
-- **Causa:** "Todo listo" pide confirmación porque marca listos de una vez los ítems pendientes. Si el pedido tiene ítems de varios sectores avisa: "Se marcan listos los ítems de todos los sectores de este pedido (cocina, barra y el resto), no solo los de uno."; si no, "Se marcan listos los ítems de este sector que todavía no lo están." El pedido pasa a "listo" solo cuando **todos** sus ítems no anulados lo están.
-- **Solución:** 1. Confirmar con "Sí, todo listo" solo si todo está terminado; si no, "No, volver". 2. Un ítem listo de a uno: botón "Listo". 3. Si otro sector no terminó, el pedido no aparece en "Listos".
+- **Problema:** se tocó "Todo listo" por error; o el pedido no figura en "Listos para entregar".
+- **Causa:** "Todo listo" marca de una vez los ítems que faltan, sin preguntar: con "Todos" elegido, los de todos los sectores; con un sector elegido, solo los de ese. El pedido pasa a "listo" solo cuando **todos** sus ítems no anulados lo están.
+- **Solución:** 1. Tocar "Deshacer" abajo antes de que se vaya (unos 8 segundos): cada ítem vuelve a como estaba, salvo que ya se haya entregado. 2. Un ítem listo de a uno: tocar el plato. 3. Si otro sector no terminó, el pedido no aparece en "Listos".
 
 <a id="cb-5"></a>
 ### CB-5 · Otro dispositivo ya lo marcó
@@ -957,7 +957,7 @@ La cocina ve su cola **sin importes** y solo cambia estados (no anula ni borra).
 *Quién lo resuelve:* 🛠️ quien mantiene la app (y personal para reactivar)
 - **Problema:** "Los avisos todavía no están configurados en este sitio.", "No pudimos registrar este dispositivo. Probá de nuevo.", o dejaron de llegar avisos a un dispositivo que andaba.
 - **Causa:** (a) falta `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (se lee **en el build**) o las `VAPID_*` en Convex; (b) la suscripción no es válida: el servicio de push debe ser uno permitido (FCM, Mozilla, Apple, Windows), con claves completas — un navegador raro o una suscripción incompleta se rechaza; (c) suscripción **vencida**: el servicio push responde 404 o 410 y la app la elimina; (d) fallos de envío se reintentan hasta 3 veces y **nunca** revierten el pedido.
-- **Solución:** 1. Personal: "Desactivar avisos" y "Activar avisos" ("Listo, este dispositivo ya recibe avisos."). 2. Quien mantiene: cargar las variables VAPID en cada deployment ([DV-12](#dv-12)) y **volver a compilar** si faltaba la pública. 3. Confirmar con un evento real (llamado de mesa o pedido).
+- **Solución:** 1. Personal: el panel ya no tiene dónde activar avisos en un dispositivo. 2. Quien mantiene: cargar las variables VAPID en cada deployment ([DV-12](#dv-12)) y **volver a compilar** si faltaba la pública. 3. Confirmar con un evento real (llamado de mesa o pedido).
 
 ---
 

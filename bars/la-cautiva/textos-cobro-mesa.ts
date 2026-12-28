@@ -19,6 +19,15 @@ export const TEXTOS_COBRO_MESA = {
   },
   cobrar: {
     boton: "Cobrar",
+    /** Lo de siempre: toda la cuenta, un medio y una confirmación. */
+    rapido: {
+      titulo: "Cobrar todo lo que falta",
+      pregunta: (total: string, medio: "efectivo" | "tarjeta" | "transferencia") =>
+        `¿Cobrás ${total} ${{ efectivo: "en efectivo", tarjeta: "con tarjeta", transferencia: "por transferencia" }[medio]}?`,
+      si: "Sí, cobrar",
+      volver: "Volver",
+      opciones: "Dividir, propina u otro monto",
+    },
     titulo: "¿Cómo paga la mesa?",
     medio: "Medio de pago",
     efectivo: "Efectivo",

@@ -21,6 +21,8 @@ import { Frecuentes } from "@/components/comandas/frecuentes";
 import { HojaOpciones } from "@/components/comandas/hoja-opciones";
 import { ProductoCargable } from "@/components/comandas/producto-cargable";
 import { useMinuto } from "@/components/comandas/use-minuto";
+import { SelectorMotivo } from "@/components/motivos/selector-motivo";
+import { MOTIVOS_ANULAR } from "@/lib/motivos/motivos";
 import { AsignarMesa } from "@/components/cuenta/asignar-mesa";
 import { CobrarMesa } from "@/components/cuenta/cobrar-mesa";
 import { CobrosManualesMesa } from "@/components/cuenta/cobros-manuales-mesa";
@@ -349,7 +351,7 @@ function ItemsMesa({
   const anular = useMutation(api.orders.anularItem);
   const accion = useAccion(copy.erroresApi);
   const [anulando, setAnulando] = useState<string | null>(null);
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState<string | null>(null);
 
   if (items.length === 0) return <p className="text-text-muted">{t.items.vacio}</p>;
   return (
@@ -392,7 +394,7 @@ function ItemsMesa({
                     disabled={accion.pendiente}
                     onClick={() => {
                       setAnulando(i._id);
-                      setMotivo("");
+                      setMotivo(null);
                     }}
                   >
                     {t.items.anular}
@@ -406,17 +408,14 @@ function ItemsMesa({
                 className="flex flex-col gap-3"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (motivo.trim() === "") return;
-                  const ok = await accion.correr(() => anular({ itemId: i._id as Id<"orderItems">, motivo: motivo.trim() }), t.items.hechoAnulado);
+                  if (motivo === null) return;
+                  const ok = await accion.correr(() => anular({ itemId: i._id as Id<"orderItems">, motivo }), t.items.hechoAnulado);
                   if (ok) setAnulando(null);
                 }}
               >
-                <label className={etiqueta}>
-                  {t.items.motivo}
-                  <input className={campo} value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
-                </label>
+                <SelectorMotivo motivos={MOTIVOS_ANULAR} legend={t.items.motivo} onChange={setMotivo} />
                 <div className="flex gap-3">
-                  <button type="submit" className={botonPeligro} disabled={motivo.trim() === "" || accion.pendiente}>
+                  <button type="submit" className={botonPeligro} disabled={motivo === null || accion.pendiente}>
                     {t.items.confirmarAnular}
                   </button>
                   <button type="button" className={botonSecundario} onClick={() => setAnulando(null)}>
@@ -480,6 +479,13 @@ function Cargador({
   /** Category filter; a search looks in the whole carta. */
   const [categoria, setCategoria] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<Producto | null>(null);
+  // "Se terminó": while it is on, tapping a product marks it sold out (or back on sale) instead of loading it.
+  const puedeAgotar = (useAcceso()?.permisos ?? []).includes("products.availability") && !sinConexion;
+  const [marcandoAgotados, setMarcandoAgotados] = useState(false);
+  const agotando = marcandoAgotados && puedeAgotar;
+  const marcarAgotado = useMutation(api.disponibilidad.marcarAgotado);
+  const marcarDisponible = useMutation(api.disponibilidad.marcarDisponible);
+  const agotar = useAccion(copy.erroresApi);
   const enColumna = useEnColumna();
   // Read once per visit, so the row does not move under the thumb.
   const [usos] = useState(() => (typeof window === "undefined" ? {} : usosGuardados()));
@@ -551,6 +557,12 @@ function Cargador({
     // A new object each tap: tapping it again brings the open chooser back into view.
     if (p.tieneVariantes) setEligiendo({ ...p });
     else cambiar(agregarItem(comanda, { productId: p._id, nombre: p.nombre, opciones: [], variantes: [], cantidad: 1, notas: "", ...(persona ? { persona } : {}) }));
+  }
+
+  function alternarAgotado(p: Producto) {
+    void (p.disponible
+      ? agotar.correr(() => marcarAgotado({ productId: p._id, hastaNuevoAviso: false }), t.seTermino.hecho(p.nombre))
+      : agotar.correr(() => marcarDisponible({ productId: p._id }), t.seTermino.vuelve(p.nombre)));
   }
 
   function filtrar(id: string | null) {
@@ -705,14 +717,37 @@ function Cargador({
 
       {!bloqueada && (
         <div className="flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-2">
-          <Frecuentes productos={frecuentes} cantidades={enComanda} alElegir={elegir} />
+          {puedeAgotar && !agotando && (
+            <button
+              type="button"
+              className="min-h-11 self-start px-1 font-semibold text-primary underline-offset-4 hover:underline"
+              onClick={() => {
+                setEligiendo(null);
+                setMarcandoAgotados(true);
+              }}
+            >
+              {t.seTermino.abrir}
+            </button>
+          )}
+          {agotando && (
+            <section aria-label={t.seTermino.abrir} className={`${tarjeta} sticky top-0 z-20 flex flex-col gap-2 border-2 border-danger py-3!`}>
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-semibold">{t.seTermino.ayuda}</p>
+                <button type="button" className={`${botonPrincipal} shrink-0`} onClick={() => setMarcandoAgotados(false)}>
+                  {t.seTermino.listo}
+                </button>
+              </div>
+              <Avisos error={agotar.error} hecho={agotar.hecho} />
+            </section>
+          )}
+          {!agotando && <Frecuentes productos={frecuentes} cantidades={enComanda} alElegir={elegir} />}
           <div ref={inicioLista} className="-mb-4" />
           {(carta ?? []).length > 1 && (
             // One row that scrolls sideways on the phone; all of them in view on a computer.
             <div
               role="group"
               aria-label={t.cargar.categorias}
-              className="sticky top-0 z-10 -mx-2 flex gap-2 rounded-b-xl bg-bg/95 p-2 backdrop-blur max-lg:overflow-x-auto max-lg:[scrollbar-width:none] lg:flex-wrap"
+              className={`${agotando ? "" : "sticky top-0 z-10"} -mx-2 flex gap-2 rounded-b-xl bg-bg/95 p-2 backdrop-blur max-lg:overflow-x-auto max-lg:[scrollbar-width:none] lg:flex-wrap`}
             >
               {[{ _id: null, nombre: t.cargar.todas }, ...(carta ?? [])].map((c) => (
                 <button
@@ -761,7 +796,9 @@ function Cargador({
                         producto={p}
                         cantidad={enComanda.get(p._id) ?? 0}
                         avisoDosPorUno={conDosPorUno.has(p._id) ? copy.comensal.hoy.promos.dosPorUno : null}
-                        alElegir={() => elegir(p)}
+                        agotando={agotando}
+                        ocupado={agotar.pendiente}
+                        alElegir={() => (agotando ? alternarAgotado(p) : elegir(p))}
                       />
                     </li>
                   ))}

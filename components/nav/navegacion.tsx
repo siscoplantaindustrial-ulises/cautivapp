@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Fragment } from "react";
 import type { NavItem } from "@/bars";
 import { navegarSinRed } from "@/lib/sin-conexion/rutas";
 import { etiquetaContador, textoContador } from "@/lib/panel/contador";
@@ -67,6 +68,19 @@ export function Contador({
   );
 }
 
+/** The items split by their `grupo`, in order; without groups, a single one with no heading. */
+export function agruparNav<T extends NavItem>(items: readonly T[]): { grupo: string | undefined; items: T[] }[] {
+  const grupos: { grupo: string | undefined; items: T[] }[] = [];
+  for (const item of items) {
+    const ultimo = grupos.at(-1);
+    if (ultimo && ultimo.grupo === item.grupo) ultimo.items.push(item);
+    else grupos.push({ grupo: item.grupo, items: [item] });
+  }
+  return grupos;
+}
+
+export const tituloGrupo = "rotulo px-3 pb-1 text-text-muted";
+
 export function Navegacion({
   items,
   variante,
@@ -91,8 +105,11 @@ export function Navegacion({
 
   return (
     <nav aria-label={etiqueta}>
-      <ul className={e.lista}>
-        {items.map((item) => {
+      {agruparNav(items).map((g) => (
+      <Fragment key={g.grupo ?? ""}>
+      {g.grupo !== undefined && <h2 className={`${tituloGrupo} not-first:mt-4`}>{g.grupo}</h2>}
+      <ul aria-label={g.grupo} className={e.lista}>
+        {g.items.map((item) => {
           const contenido = (
             <>
               {item.icono && <IconoNav nombre={item.icono} className="size-6" />}
@@ -125,6 +142,8 @@ export function Navegacion({
           );
         })}
       </ul>
+      </Fragment>
+      ))}
     </nav>
   );
 }

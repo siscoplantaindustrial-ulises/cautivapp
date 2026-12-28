@@ -43,6 +43,16 @@ export const TEXTOS_COMANDAS = {
     otra: "Otra",
     otraDe: (nombre: string) => `Sumar otra vez ${nombre} a la comanda`,
   },
+  /** Marcar lo que se terminó sin salir de la mesa (con permiso de disponibilidad). */
+  seTermino: {
+    abrir: "¿Se terminó algo?",
+    ayuda: "Tocá lo que se terminó: deja de ofrecerse por hoy.",
+    listo: "Listo",
+    marcar: "Se terminó",
+    volver: "Volver a ofrecer",
+    hecho: (nombre: string) => `${nombre}: ya no se ofrece por hoy.`,
+    vuelve: (nombre: string) => `${nombre}: se vuelve a ofrecer.`,
+  },
   cargar: {
     buscar: "Buscar producto",
     buscarAyuda: "Escribí parte del nombre.",

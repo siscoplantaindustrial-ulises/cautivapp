@@ -99,6 +99,8 @@ export interface NavItem {
   disponible: boolean;
   /** Permission that enables the item (docs/arquitectura.md matrix). No `permiso`: every active member sees it. */
   permiso?: Permission;
+  /** Heading it goes under in the panel; items of the same group are consecutive. */
+  grupo?: string;
 }
 
 /** Codes of the access layer (convex/_lib/errors.ts) plus a catch-all, with a fallback message each. */
@@ -277,6 +279,12 @@ export interface TextosCarta {
     finOrden: string;
     abrir: string;
     cambiarEstado: string;
+    /** Accessible name of the available / sold out switch of a row. */
+    interruptor: string;
+    editar: string;
+    cambiarPrecio: string;
+    precioNuevo: string;
+    precioGuardado: string;
     datos: string;
     vacio: string;
     nuevo: string;
@@ -878,6 +886,8 @@ export interface BarCopy {
     nav: NavItem[];
     vacio: { titulo: string; texto: string };
     paraRevisar: string;
+    /** Accessible name of the Panel | Mozo | Cocina switcher. */
+    areas: string;
     /** panel-mobile-y-pagos S1: the "Más" button and sheet of the phone bottom bar. */
     mas: { etiqueta: string; titulo: string; cerrar: string };
   };

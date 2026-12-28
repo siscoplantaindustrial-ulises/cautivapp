@@ -79,3 +79,5 @@ Sectores de producción reales (por defecto: cocina y barra).
 ## 17. Media porción
 
 Cada plato tiene una casilla opcional "Se puede pedir media porción" (`products.mediaPorcion`). La media cuesta la mitad del precio total, adicionales incluidos (`precioMedia`), y el ítem queda como "… (media porción)" en cocina, cuenta y recibo. La pide el mozo en la comanda y el cliente en take away; venta rápida no la tiene. Las promos por porcentaje se le aplican; las de monto fijo y el 2x1, no.
+
+En la lista, el interruptor de cada plato alterna disponible / agotado por hoy; "Hasta nuevo aviso" está en el menú **▾** de al lado. El precio se cambia tocándolo en la fila (`products:actualizar`, con auditoría y aviso de edición simultánea como en el editor).
