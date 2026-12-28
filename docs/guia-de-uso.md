@@ -693,7 +693,7 @@ La cocina ve su cola **sin importes** y solo cambia estados de preparación (no 
   1. Ingresá ([GU-AC-1](#gu-ac-1)): `/panel` te lleva a la primera pestaña que podés ver.
   2. En la computadora, usá la **barra lateral**. En el celular, las 4 pestañas principales de la **barra de abajo** y **"Más"** (se abre **"Más secciones"**; **"Cerrar"** la cierra).
   3. Las secciones están agrupadas: **Hoy se trabaja** (Salón, Take away, Viandas, Venta rápida, Reservas, Pagos, Descuentos), **Carta y precios** (Carta, Promos, QR de la carta) y **Administración** (Quejas y reseñas, Usuarios, Roles, Auditoría). Algunas pestañas muestran un contador ("N para revisar").
-  4. Las preferencias de avisos y **"Salir"** están al pie de la barra lateral (o en **"Más"**).
+  4. **"Salir"** está al pie de la barra lateral (o en **"Más"**).
   5. Si podés usar más de un área, arriba está el selector **Panel · Mozo · Cocina** para pasar de una a otra. También está en Mozo y Cocina.
 - **Qué vas a ver:** las secciones que tu rol permite. Sin ninguna: "Nada para mostrar todavía" y "Las secciones del panel se van a ir habilitando."
 - **Ojo:** **Caja, Puntos, Clientes, Stock, Reportes** y **Configuración** todavía no tienen pantalla, por eso no aparecen en el menú ([AB-5](solucion-de-problemas.md#ab-5)).
@@ -1090,14 +1090,8 @@ Tiene tres solapas, **"Agenda"**, **"Mes"** y **"Configuración"**, y el botón 
 
 <a id="gu-cx-3"></a>
 ### GU-CX-3 · Activar los avisos en este dispositivo
-*Quién lo hace:* 👤 dueño desde el panel (y 🙋 comensal para el recordatorio de reserva: [GU-CO-16](#gu-co-16))
-- **Para qué:** recibir avisos en el celular (por ejemplo, "Descuento para aprobar").
-- **Antes de empezar:** en iPhone, agregá primero la app a la pantalla de inicio y abrila desde ahí. En el Panel, las preferencias están al pie de la barra lateral o en **"Más"**.
-- **Pasos:**
-  1. En **"Avisos"** (o **"Administrar avisos"**), tocá **"Activar avisos"** y aceptá el permiso del navegador.
-  2. En **"Cómo querés recibirlos"** dejá tildado **"Notificaciones en el dispositivo"**.
-  3. Para apagarlos, **"Desactivar avisos"**.
-- **Qué vas a ver:** "Listo, este dispositivo ya recibe avisos." (o "Listo, este dispositivo dejó de recibir avisos.") y "Preferencias guardadas."
+*Quién lo hace:* 🙋 comensal, para el recordatorio de su reserva ([GU-CO-16](#gu-co-16))
+- **Personal:** el panel ya no tiene el recuadro para activar avisos. Los dispositivos que ya los tenían activados los siguen recibiendo; para apagarlos, bloqueá las notificaciones del sitio en los ajustes del navegador.
 - **Reglas:** un fallo de avisos nunca impide confirmar un pago ni cargar un pedido: los avisos son una ayuda, no la fuente de verdad.
 - **Si algo falla:** [CX-3](solucion-de-problemas.md#cx-3), [CX-4](solucion-de-problemas.md#cx-4).
 

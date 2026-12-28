@@ -4,7 +4,6 @@ import type { NavItem } from "@/bars";
 import { CerrarSesion } from "./acceso/cerrar-sesion";
 import { CuerpoStaff } from "./acceso/cuerpo-staff";
 import { ConnectionBanner } from "./conexion/connection-banner";
-import { PreferenciasAvisos } from "./avisos/preferencias-avisos";
 import { Logotipo } from "./logotipo";
 import { currentBar } from "@/lib/brand/current";
 import { clerkConfigurado } from "@/lib/acceso/clerk";
@@ -46,14 +45,7 @@ export function StaffShell({
       <span className="rotulo text-on-barra">{titulo}</span>
     </Link>
   );
-  // panel-contadores S1: the push preferences live with the account controls (sidebar foot on desktop, "Más" sheet on phones).
-  const avisos = lateral ? <PreferenciasAvisos compacto copy={copy.avisos} erroresApi={copy.erroresApi} /> : null;
-  const salir = activo ? (
-    <>
-      {avisos}
-      <CerrarSesion etiqueta={copy.acceso.cerrarSesion} className="w-full" />
-    </>
-  ) : null;
+  const salir = activo ? <CerrarSesion etiqueta={copy.acceso.cerrarSesion} className="w-full" /> : null;
 
   return (
     <div
