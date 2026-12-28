@@ -31,7 +31,7 @@ function libresPorItem(c: Cuenta) {
 }
 
 /** cuenta-en-vivo S1 S2 S12: la cuenta de la mesa como ticket. Sin datos de quién pagó (R3). */
-export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuenta: Cuenta; /** promos RF2: solo el personal pasa el texto de la etiqueta; el comensal no (S12). */ textoPromo?: string; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
+export function TicketCuenta({ cuenta: original, acciones, textoPromo, comensal }: { cuenta: Cuenta; /** «Mi mesa»: the short version for the diner. Only their own group starts open and the totals say only what matters. */ comensal?: { soy: string | null }; /** promos RF2: solo el personal pasa el texto de la etiqueta; el comensal no (S12). */ textoPromo?: string; /** pago-por-items: actions under each item / person in the grouped view (T4). */ acciones?: AccionesCuentaPorPersona }) {
   // Identical items in one line, never mixing people. With actions each row needs its own item, so nothing is joined.
   const cuenta = acciones === undefined ? unirIguales(original) : original;
   const v = vistaCuenta(cuenta);
@@ -39,6 +39,8 @@ export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuent
   const porPersona = vistaPorPersona(cuenta);
   // promos RF2: la promo de cada ítem por id, para la vista agrupada (solo con `textoPromo`).
   const promos = textoPromo === undefined ? undefined : promosPorItem(cuenta);
+  // The diner with nothing paid nor discounted sees one line: every other one would repeat the same amount or a zero.
+  const soloTotal = comensal !== undefined && cuenta.saldo === cuenta.consumo;
   return (
     <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-4`}>
       <h2 className="cartel text-2xl">{t.titulo}</h2>
@@ -47,7 +49,7 @@ export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuent
       ) : (
         <>
           {porPersona ? (
-            <CuentaPorPersona vista={porPersona} acciones={acciones} promos={promos} textoPromo={textoPromo} libres={libresPorItem(cuenta)} />
+            <CuentaPorPersona vista={porPersona} acciones={acciones} promos={promos} textoPromo={textoPromo} libres={libresPorItem(cuenta)} comensal={comensal} />
           ) : (
           <ul className="flex flex-col gap-3">
             {cuenta.items.map((i, n) => (
@@ -69,7 +71,7 @@ export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuent
                   {!i.anulado && !i.pagado && i.enProceso && <span className="text-sm font-semibold text-text-muted">{t.enProceso}</span>}
                 </div>
                 {!i.anulado && (
-                  <span className="cifras flex flex-col items-end">
+                  <span className="cifras flex shrink-0 flex-col items-end whitespace-nowrap">
                     {v.items[n].conDescuento && <span className="text-sm text-text-muted line-through">{formatearPesos(i.subtotal)}</span>}
                     <span>{formatearPesos(v.items[n].conDescuento ? v.items[n].neto : i.subtotal)}</span>
                   </span>
@@ -89,11 +91,11 @@ export function TicketCuenta({ cuenta: original, acciones, textoPromo }: { cuent
             </ul>
           )}
           <dl className="flex flex-col gap-1 border-t-2 border-dashed border-rule pt-3">
-            <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />
+            {!soloTotal && <Linea etiqueta={t.lineas.consumo} monto={cuenta.consumo} />}
             {v.mostrarDescuentos && <Linea etiqueta={t.lineas.descuentos} monto={-cuenta.descuentos} />}
-            <Linea etiqueta={t.lineas.pagado} monto={cuenta.pagado} />
+            {(comensal === undefined || cuenta.pagado !== 0) && <Linea etiqueta={t.lineas.pagado} monto={cuenta.pagado} />}
             {v.mostrarEnProceso && <Linea etiqueta={t.lineas.enProceso} monto={cuenta.enProceso} />}
-            <Linea etiqueta={v.aFavor ? t.lineas.aFavor : t.lineas.saldo} monto={v.saldoMostrado} fuerte />
+            <Linea etiqueta={v.aFavor ? t.lineas.aFavor : soloTotal ? t.lineas.total : comensal ? t.lineas.faltaPagar : t.lineas.saldo} monto={v.saldoMostrado} fuerte />
           </dl>
         </>
       )}

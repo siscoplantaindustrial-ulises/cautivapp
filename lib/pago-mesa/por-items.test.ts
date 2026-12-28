@@ -1,7 +1,7 @@
 import { ConvexError } from "convex/values";
 import { describe, expect, it } from "vitest";
 import type { Cuenta } from "@/convex/_lib/cuenta";
-import { detalleDeForma, faltaElegir, nombresDeItems, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona } from "./por-items";
+import { detalleDeForma, faltaElegir, formasParaElegir, nombresDeItems, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona } from "./por-items";
 
 const item = (itemId: string, nombre: string, o: object = {}) => ({ anulado: false as const, nombre, opciones: [], cantidad: 1, precioUnitario: 100, subtotal: 100, descuento: 0, pagado: false, itemId, ...o });
 const cuenta = {
@@ -94,5 +94,15 @@ describe("S5: la persona elegida terminó de pagar mientras se elegía", () => {
   it("si «Soy» tampoco debe (o no hay) queda sin elegir", () => {
     expect(resolverPersona("p2", cuenta, "p3")).toEqual({ personaId: null, reiniciada: true, nombre: "Beto" });
     expect(resolverPersona("p2", cuenta, null)).toEqual({ personaId: null, reiniciada: true, nombre: "Beto" });
+  });
+});
+
+describe("«¿Qué querés pagar?»: tres formas a la vista y el resto en «Más opciones»", () => {
+  it("con nombres y partes: todo, persona y partes a la vista", () => {
+    expect(formasParaElegir({ conNombres: true, conPartes: true })).toEqual({ aLaVista: ["todo", "persona", "partes"], mas: ["items", "monto"] });
+  });
+  it("sin nombres no ofrece «Lo de una persona»; sin división posible, tampoco «Partes iguales»", () => {
+    expect(formasParaElegir({ conNombres: false, conPartes: true })).toEqual({ aLaVista: ["todo", "partes", "items"], mas: ["monto"] });
+    expect(formasParaElegir({ conNombres: false, conPartes: false })).toEqual({ aLaVista: ["todo", "items", "monto"], mas: [] });
   });
 });

@@ -18,6 +18,9 @@ export const TEXTOS_CUENTA = {
     enProceso: "En proceso",
     saldo: "Saldo",
     aFavor: "A favor",
+    /** Solo en la cuenta del comensal: sin descuentos ni pagos hay una sola línea, «Total»; si no, el saldo es «Falta pagar». */
+    total: "Total",
+    faltaPagar: "Falta pagar",
   },
   enProceso: "En proceso",
   pendiente: "Pendiente",
@@ -30,6 +33,9 @@ export const TEXTOS_CUENTA = {
     sinItems: "Todavía no tiene ítems.",
     sinAsignar: "De todos",
     sinAsignarAyuda: "Se reparte en partes iguales entre todos los nombres de la mesa.",
+    /** Cuenta del comensal: los grupos van cerrados y los montos tienen que cerrar con el total. */
+    yaSumado: "Ya sumado en cada uno",
+    incluyeDeTodos: "Incluye su parte de lo que es de todos.",
     compartido: "Compartido",
     suParte: (monto: string) => `Su parte ${monto}`,
     totalDelItem: (monto: string) => `Total ${monto}`,
@@ -60,9 +66,8 @@ export const TEXTOS_CUENTA = {
   },
   /** pago-por-items S2 S3: la sección «Pedidos» del comensal: todo lo pedido y quién lo pidió. */
   pedidos: {
-    titulo: "Pedidos",
-    ayuda: "Tocá los nombres de quienes pidieron cada cosa. Si lo pidieron varios, se reparte en partes iguales entre ellos.",
-    sinNombres: "Agregá los nombres de la mesa para marcar quién pidió cada cosa.",
+    titulo: "Quién pidió cada cosa",
+    ayuda: "Tocá un pedido para elegir de quién es. Si es de varios, se reparte en partes iguales.",
     sinItems: "Todavía no hay nada pedido.",
     deTodos: "De todos",
     pidio: (nombres: string) => `pidió ${nombres}`,

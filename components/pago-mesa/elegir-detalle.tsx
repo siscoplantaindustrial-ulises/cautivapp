@@ -22,7 +22,6 @@ export function ElegirPersona({
 }) {
   const deben = personasQueDeben(cuenta);
   if (deben.length === 0) return <p className="text-text-muted">{t.persona.nadie}</p>;
-  const elegida = deben.find((p) => p.id === personaId);
   return (
     <div className="flex flex-col gap-2">
       <span className="font-semibold">{t.persona.elegir}</span>
@@ -33,7 +32,6 @@ export function ElegirPersona({
         alElegir={(id) => alElegir(id === personaId ? null : id)}
         deshabilitado={deshabilitado}
       />
-      {elegida ? <p className="font-semibold">{t.persona.pagoLoDe(elegida.nombre)}</p> : null}
       <p className="text-sm text-text-muted">{t.persona.ayuda}</p>
     </div>
   );
@@ -57,7 +55,7 @@ export function ElegirItems({
     <div className="flex flex-col gap-3">
       <span className="font-semibold">{t.items.elegir}</span>
       <p className="text-sm text-text-muted">{t.items.ayuda}</p>
-      <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto overscroll-contain">
+      <ul className="flex flex-col gap-2">
         {filas.map((i) => {
           const elegible = itemElegible(i);
           const elegido = Object.hasOwn(seleccion, i.itemId);
