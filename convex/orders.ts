@@ -72,7 +72,7 @@ export const agregarItems = authMutation({
     if (!ADMITE_ITEMS.includes(order.estado)) throw accessError("CONFLICT", AGREGAR_MSG.cerrado);
     const ahora = Date.now();
     const libres = args.libres ?? [];
-    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
+    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas, media: i.media }));
     const armados = libres.length > 0 && entradas.length === 0 ? [] : await rutearItems(ctx, await armarItems(ctx, entradas, ahora));
     // promos S5: an order of a table session is the mesa channel; one without a session never gets promos (nor a libre).
     let items = armados;

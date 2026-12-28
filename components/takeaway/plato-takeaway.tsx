@@ -31,6 +31,7 @@ export function PlatoTakeAway({
             g.opciones.filter((o) => elegidas.includes(o._id)).map((o) => `${g.nombre}: ${o.nombre}`),
           )}
           precioUnitario={precioUnitario}
+          mediaPorcion={plato.mediaPorcion === true}
         />
       )}
     />

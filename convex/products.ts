@@ -66,6 +66,7 @@ export const crear = authMutation({
     etiquetas: v.array(v.string()),
     sectores: v.array(v.id("productionSectors")),
     modelo3dId: v.optional(v.string()),
+    mediaPorcion: v.optional(v.boolean()),
   },
   permission: "products.write",
   handler: async (ctx, args) => {
@@ -80,6 +81,7 @@ export const crear = authMutation({
       sectores: await validSectores(ctx, args.sectores),
       modelo3dId: args.modelo3dId === undefined ? undefined : validModelo3d(args.modelo3dId),
       controlaStock: false,
+      mediaPorcion: args.mediaPorcion,
       activo: true,
       orden: await ordenAlFinalDeCategoria(ctx, args.categoryId),
       version: 1,
@@ -104,6 +106,7 @@ export const actualizar = authMutation({
     etiquetas: v.optional(v.array(v.string())),
     sectores: v.optional(v.array(v.id("productionSectors"))),
     modelo3dId: v.optional(v.string()),
+    mediaPorcion: v.optional(v.boolean()),
   },
   permission: "products.write",
   handler: async (ctx, args) => {
@@ -114,6 +117,7 @@ export const actualizar = authMutation({
     if (args.descripcion !== undefined) patch.descripcion = validDescripcion(args.descripcion);
     if (args.precio !== undefined) patch.precio = validPrecioProducto(args.precio);
     if (args.etiquetas !== undefined) patch.etiquetas = validEtiquetas(args.etiquetas);
+    if (args.mediaPorcion !== undefined) patch.mediaPorcion = args.mediaPorcion;
     // S11: an edit never leaves a product without sector, but a legacy sectorless one may keep saving.
     if (args.sectores !== undefined && product.sectores.length > 0) assertConSector(args.sectores);
     if (args.sectores !== undefined) patch.sectores = await validSectores(ctx, args.sectores);

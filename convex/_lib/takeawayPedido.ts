@@ -85,9 +85,9 @@ export function normalizarRedSocial(redSocial: string | undefined): string | nul
 const REPETIDO_MS = 30_000;
 
 /** Order of a line, ignoring ids: the same cart always yields the same signature. */
-function firmaDeItems(items: ReadonlyArray<{ productId?: unknown; variantes: ReadonlyArray<{ opcionId: unknown }>; cantidad: number; notas?: string }>): string {
+function firmaDeItems(items: ReadonlyArray<{ productId?: unknown; variantes: ReadonlyArray<{ opcionId: unknown }>; cantidad: number; notas?: string; media?: boolean }>): string {
   return items
-    .map((i) => JSON.stringify([i.productId, i.variantes.map((x) => x.opcionId), i.cantidad, i.notas ?? null]))
+    .map((i) => JSON.stringify([i.productId, i.variantes.map((x) => x.opcionId), i.cantidad, i.notas ?? null, i.media === true]))
     .sort()
     .join("|");
 }

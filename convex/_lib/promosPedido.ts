@@ -83,7 +83,8 @@ export async function aplicarPromosMesa(ctx: Ctx, sessionId: Id<"tableSessions">
     const datos = { productId: item.productId, categoryId: producto.categoryId, precioUnitario: item.precioUnitario, cantidad: item.cantidad };
     let mejor: { promo: PromoAutomatica; porUnidad: number[]; total: number } | null = null;
     const pares: Id<"promos">[] = [];
-    for (const p of activas) {
+    // A half portion only takes percentage promos: a fixed amount is meant for a whole dish and a 2x1 never pairs halves.
+    for (const p of item.media === true ? activas.filter((a) => a.tipo === "porcentaje") : activas) {
       const motor = aMotor(p, usos.get(p._id)!);
       if (dosPorUnoAplica(motor, item.productId, producto.categoryId, ahora, zonaHoraria)) pares.push(p._id);
       const r = evaluarPromo({ promos: [motor], item: datos, ahora, zonaHoraria, unidadesPrevias2x1: previasDe(p._id, item.productId) });
