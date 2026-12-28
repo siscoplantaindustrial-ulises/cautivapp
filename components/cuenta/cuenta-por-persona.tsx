@@ -36,7 +36,10 @@ function Fila({
   textoPromo,
   libre,
   tono,
+  sinPendiente = false,
 }: {
+  /** The diner's bill: «Pendiente» on every row says nothing, so only paid or in process show. */
+  sinPendiente?: boolean;
   tono?: "atenuado" | "destacado";
   nombre: string;
   opciones: string[];
@@ -53,7 +56,7 @@ function Fila({
     <li className={`flex flex-col gap-2 border-b border-dashed border-rule py-3 last:border-0 ${tono === "atenuado" ? "text-text-muted" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className={`truncate ${tono === "atenuado" ? "font-medium" : "font-semibold"}`}>
+          <span className={`${sinPendiente ? "" : "truncate "}${tono === "atenuado" ? "font-medium" : "font-semibold"}`}>
             {cantidad} × {nombre}
           </span>
           {opciones.length > 0 && <span className="text-sm text-text-muted">{opciones.join(" · ")}</span>}
@@ -63,25 +66,30 @@ function Fila({
         </div>
         <span className="cifras shrink-0 whitespace-nowrap">{formatearPesos(monto)}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <EstadoItem estado={estado} />
-        {accion}
-      </div>
+      {(!sinPendiente || estado !== "pendiente" || accion) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(!sinPendiente || estado !== "pendiente") && <EstadoItem estado={estado} />}
+          {accion}
+        </div>
+      )}
     </li>
   );
 }
 
-function Grupo({ nombre, resumen, abierto, children }: { nombre: string; resumen: ReactNode; abierto: boolean; children: ReactNode }) {
+function Grupo({ nombre, nota, resumen, abierto, plano = false, children }: { /** The diner's bill: rows with a line between them instead of a box each. */ plano?: boolean; nombre: string; nota?: string; resumen: ReactNode; abierto: boolean; children: ReactNode }) {
   return (
-    <details open={abierto} className="group rounded-xl border border-rule bg-surface/60">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+    <details open={abierto} className={`group ${plano ? "border-b border-dashed border-rule last:border-0" : "rounded-xl border border-rule bg-surface/60"}`}>
+      <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-2 ${plano ? "" : "px-4"} [&::-webkit-details-marker]:hidden`}>
         <span className="flex min-w-0 items-center gap-2">
           <span aria-hidden className="text-text-muted transition group-open:rotate-90">▸</span>
-          <span className="truncate font-semibold">{nombre}</span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-semibold">{nombre}</span>
+            {nota && <span className="text-sm text-text-muted">{nota}</span>}
+          </span>
         </span>
         <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-right">{resumen}</span>
       </summary>
-      <div className="px-4 pb-2">{children}</div>
+      <div className={plano ? "pb-2 pl-6" : "px-4 pb-2"}>{children}</div>
     </details>
   );
 }
@@ -97,8 +105,11 @@ export function CuentaPorPersona({
   promos,
   textoPromo,
   libres,
+  comensal,
 }: {
   vista: VistaPorPersona;
+  /** «Mi mesa»: the groups start closed, except the diner's own one («Soy …») or the only one there is. */
+  comensal?: { soy: string | null };
   acciones?: AccionesCuentaPorPersona;
   /** promos RF2 (solo personal): la promo de cada ítem por id y el texto de su etiqueta. */
   promos?: Record<string, { nombre: string; descuento: number }>;
@@ -107,20 +118,22 @@ export function CuentaPorPersona({
   libres?: Record<string, { rol: "cobro" | "porLaLibre"; precioUnitario: number }>;
 }) {
   const pocos = vista.personas.length + 1 <= 4;
+  const unico = vista.personas.length + (vista.sinAsignar.items.length > 0 ? 1 : 0) === 1;
   return (
-    <div className="flex flex-col gap-3" aria-label={t.porPersona.titulo}>
+    <div className={`flex flex-col ${comensal ? "" : "gap-3"}`} aria-label={t.porPersona.titulo}>
       {vista.personas.map((p) => (
         <Grupo
           key={p.id}
+          plano={comensal !== undefined}
           nombre={p.nombre}
-          abierto={pocos || p.falta > 0}
+          abierto={comensal ? unico || p.id === comensal.soy : pocos || p.falta > 0}
           resumen={
             <>
               <span className="cifras font-semibold">{formatearPesos(p.subtotal)}</span>
               {p.saldada ? (
                 <span className="text-sm font-semibold text-success">✓ {t.porPersona.alDia}</span>
               ) : (
-                p.falta > 0 && <span className="cifras text-sm text-text-muted">{t.porPersona.falta(formatearPesos(p.falta))}</span>
+                p.falta > 0 && (!comensal || p.falta !== p.subtotal) && <span className="cifras text-sm text-text-muted">{t.porPersona.falta(formatearPesos(p.falta))}</span>
               )}
             </>
           }
@@ -139,6 +152,7 @@ export function CuentaPorPersona({
                   monto={i.monto}
                   detalle={i.bonificado ? t.porPersona.bonificado : i.compartido ? `${t.porPersona.compartido} · ${t.porPersona.suParte(formatearPesos(i.monto))}` : null}
                   estado={i.estado}
+                  sinPendiente={comensal !== undefined}
                   promo={promos?.[i.itemId]}
                   textoPromo={textoPromo}
                   libre={libres?.[i.itemId]}
@@ -148,12 +162,15 @@ export function CuentaPorPersona({
               ))}
             </ul>
           )}
+          {comensal && vista.sinAsignar.items.length > 0 && <p className="pb-2 text-sm text-text-muted">{t.porPersona.incluyeDeTodos}</p>}
         </Grupo>
       ))}
       {vista.sinAsignar.items.length > 0 && (
         <Grupo
+          plano={comensal !== undefined}
           nombre={t.porPersona.sinAsignar}
-          abierto={pocos}
+          nota={comensal && vista.personas.length > 0 ? t.porPersona.yaSumado : undefined}
+          abierto={comensal ? unico : pocos}
           resumen={<span className="cifras font-semibold">{formatearPesos(vista.sinAsignar.total)}</span>}
         >
           {acciones?.grupo?.(null)}
@@ -168,6 +185,7 @@ export function CuentaPorPersona({
                 monto={i.neto}
                 detalle={i.bonificado ? t.porPersona.bonificado : null}
                 estado={i.estado}
+                sinPendiente={comensal !== undefined}
                 promo={promos?.[i.itemId]}
                 textoPromo={textoPromo}
                 libre={libres?.[i.itemId]}

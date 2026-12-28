@@ -1,11 +1,12 @@
 "use client";
 
 import { useConvex, useMutation, useQuery } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MensajesApi } from "@/bars";
 import { TEXTOS_PAGO_MESA as t } from "@/bars/la-cautiva/textos-pago-mesa";
 import { botonPrincipal, botonSecundario, botonSeleccionado, campo, etiqueta, tarjeta } from "@/components/acceso/estilos";
 import { Avisos } from "@/components/acceso/use-accion";
+import { HojaOpciones } from "@/components/comandas/hoja-opciones";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { mensajeDeError } from "@/lib/acceso/errores";
@@ -14,9 +15,9 @@ import { nuevaClave } from "@/lib/comandas/comanda";
 import { useSoy } from "@/components/mesa-comensal/use-soy";
 import { soyVigente } from "@/lib/mesa-comensal/soy";
 import type { SeleccionItems } from "@/lib/cobro-mesa/cobro-mesa";
-import { detalleDeForma, faltaElegir, FORMAS_DINER, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
+import { detalleDeForma, faltaElegir, formasParaElegir, personaInicial, personasQueDeben, quitarTomadosDeError, resolverPersona, type FormaDiner } from "@/lib/pago-mesa/por-items";
 import { laCautiva } from "@/bars/la-cautiva";
-import { MisRecibosDeMesa, ReciboCuentaMesa, ReciboDeMiPagoMesa } from "@/components/recibos/lista-recibos";
+import { ReciboDeMiPagoMesa } from "@/components/recibos/lista-recibos";
 import { configRecibo } from "@/lib/recibos/config";
 import { ElegirItems, ElegirPersona } from "./elegir-detalle";
 import { usePagoEnCurso } from "./use-pago-en-curso";
@@ -47,8 +48,12 @@ type Cotizacion = { monto: number; propina: number; total: number; /** S7: the s
 /**
  * pago-en-mesa T4 (S1 S3 S4 S8 S12 S13): the diner pays the table from "Mi mesa". The server
  * computes every amount (`cotizar`); this component only shows it and sends what the diner picked.
+ *
+ * Three pieces around the bill (`children`): the state of the diner's own payment on top, only while there is one; the bar with
+ * what is missing and «Pagar», fixed over the bottom nav on the phone and beside the bill on a computer; and the sheet, in two
+ * steps: what to pay, then tip and medio. `extras` are the closed sections that go next to the bar.
  */
-export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: string; erroresApi: MensajesApi }) {
+export function PagarMesa({ qrId, token, erroresApi, extras, children }: { qrId: string; token: string; erroresApi: MensajesApi; extras: ReactNode; children: ReactNode }) {
   const convex = useConvex();
   const estado = useQuery(api.pagosMesa.estado, { qrId, token });
   const dividir = useMutation(api.pagosMesa.dividir);
@@ -58,6 +63,9 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const cancelarMiPagoMp = useMutation(api.pagosMesa.cancelarMiPagoMp);
 
   const [abierto, setAbierto] = useState(false);
+  const [paso, setPaso] = useState<"que" | "medio">("que");
+  const [masFormas, setMasFormas] = useState(false);
+  const tituloPaso = useRef<HTMLHeadingElement>(null);
   const cuenta = useQuery(api.mesas.cuenta, { qrId, token });
   const { soy: soyGuardado } = useSoy(qrId);
   const [forma, setForma] = useState<FormaDiner>("todo");
@@ -65,7 +73,7 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const [seleccion, setSeleccion] = useState<SeleccionItems>({});
   const [avisoItems, setAvisoItems] = useState<string | null>(null);
   const [textoMonto, setTextoMonto] = useState("");
-  const [participantes, setParticipantes] = useState("2");
+  const [participantesElegidos, setParticipantes] = useState<string | null>(null);
   const [cambiandoDivision, setCambiandoDivision] = useState(false);
   const [medio, setMedio] = useState<Medio>("mercadopago");
   const [resultado, setResultado] = useState<{ tipo: "cobrado"; total: string; pagoId: string } | { tipo: "cancelado" } | null>(null);
@@ -114,8 +122,11 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const vistaPago: VistaPago | null = pagoId === null ? null : vistaDelPago(pago ?? null);
   const vista = vistaDelEstado(estado ?? null);
   const division = estadoDeDivision(estado?.division ?? null);
-  // The device's own view of the payment (redirect, final result) is not repeated while the pending panel shows it.
-  const sinPagoEnCurso = vistaPago === null || vistaPago.tipo === "cargando";
+  // Until the diner says otherwise, the split is among everybody at the table.
+  const participantes = participantesElegidos ?? String(Math.max(2, partesMaximas(estado?.comensales ?? 2)));
+  // A finished payment does not block the next one: «Pagar» puts its result away.
+  const pagoTerminado = vistaPago !== null && (vistaPago.tipo === "aprobado" || vistaPago.tipo === "no_aprobado");
+  const puedePagar = vista.tipo === "pagable" && pedidoMozo === null && pagoMp === null && (vistaPago === null || pagoTerminado);
   const mostrarPagoMp = pagoMp !== null && !iniciado;
 
   // A payment that is not this session's (or is gone) is forgotten.
@@ -185,6 +196,16 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   const propinaCentavos = elegida?.ok ? elegida.propina : 0;
   const errorPropina = elegida && !elegida.ok ? (elegida.motivo === "maxima" ? t.propina.maxima : t.propina.invalida) : null;
 
+  // Somebody else's payment took what was left, or the table was paid: the sheet closes for good and the bar says why.
+  if (abierto && !puedePagar && vista.tipo !== "cargando") setAbierto(false);
+  // Without an amount (the item or the person is gone) there is nothing to pay in the second step.
+  if (paso === "medio" && cotizacion === null) setPaso("que");
+
+  function irAPaso(p: "que" | "medio") {
+    setPaso(p);
+    requestAnimationFrame(() => tituloPaso.current?.focus());
+  }
+
   async function fijarDivision() {
     const n = Number(participantes);
     if (!partesValidas(n, estado?.comensales)) return setError(t.partes.invalida(partesMaximas(estado?.comensales)));
@@ -238,6 +259,8 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
         guardarPago(r.pagoId);
       }
       setAbierto(false);
+      // The state of the payment shows at the top of the page.
+      requestAnimationFrame(irArriba);
     } catch (e) {
       // S6 §9: an item was taken between the quote and the payment: nothing was charged; drop it and ask to confirm again.
       const tomados = quitarTomadosDeError(e, seleccion, cuenta);
@@ -289,6 +312,8 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
   }
 
   function abrir() {
+    if (pagoTerminado) terminarPago();
+    setPaso("que");
     setAbierto(true);
     setResultado(null);
     setAviso(null);
@@ -311,29 +336,37 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
   const faltaTexto = formatearPesos(vista.tipo === "pagable" || vista.tipo === "en_curso" ? vista.falta : 0);
   const totalAPagar = cotizacion === null ? 0 : cotizacion.monto + propinaCentavos;
+  const formas = formasParaElegir({ conNombres: (cuenta?.porPersona?.personas.length ?? 0) > 0, conPartes: puedeDividirEnPartes(estado ?? null) });
+  const conMasFormas = masFormas || formas.mas.includes(forma);
+  const propioEnCurso = pagoMp !== null || pedidoMozo !== null || (vistaPago !== null && vistaPago.tipo !== "cargando" && !pagoTerminado);
+  const avisosDelPago = (
+    <>
+      {aviso !== null && (
+        <p role="alert" className="font-semibold text-danger">
+          {aviso}
+        </p>
+      )}
+      {(avisoItems ?? avisoPersona) !== null && (
+        <p role="alert" className="font-semibold text-danger">
+          {avisoItems ?? avisoPersona}
+        </p>
+      )}
+      {errorCotizacion !== null && (
+        <p role="alert" className="font-semibold text-danger">
+          {errorCotizacion}
+        </p>
+      )}
+      <Avisos error={error} hecho={null} />
+    </>
+  );
 
   return (
-    <section aria-label={t.titulo} className={`${tarjeta} flex flex-col gap-5`}>
-      <h2 className="cartel text-2xl">{t.titulo}</h2>
-      {vista.tipo === "cargando" ? (
-        <p role="status" className="text-text-muted">
-          {t.cargando}
-        </p>
-      ) : (
-        <>
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="text-text-muted">{t.falta}</span>
-            <span className="whitespace-nowrap text-2xl font-semibold tabular-nums">{faltaTexto}</span>
-          </p>
-          {division.tipo === "fija" && <p className="text-sm text-text-muted">{t.partes.faltan(division.faltan, division.partes)}</p>}
-        </>
-      )}
-
+    <>
       {pagoMp !== null && mostrarPagoMp && (
-        <section aria-label={t.pagoMp.titulo} className="flex flex-col gap-3 rounded-xl border border-rule bg-surface p-4">
-          <h3 role="status" className="font-semibold">
+        <section aria-label={t.pagoMp.titulo} className={`${tarjeta} flex flex-col gap-3`}>
+          <h2 role="status" className="font-semibold">
             {t.pagoMp.titulo}
-          </h3>
+          </h2>
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="text-text-muted">{t.pagoMp.total}</span>
             <span className="whitespace-nowrap text-2xl font-semibold tabular-nums">{formatearPesos(pagoMp.total)}</span>
@@ -369,17 +402,19 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
       )}
 
       {vistaPago !== null && vistaPago.tipo !== "cargando" && (pagoMp === null || iniciado) && (
-        <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} ocupado={ocupado || cancelandoMp} />
+        <div className={`${tarjeta} flex flex-col gap-3`}>
+          <EstadoDelPago vista={vistaPago} total={pago ? formatearPesos(pago.total) : ""} iniciado={iniciado} alTerminar={terminarPago} ocupado={ocupado || cancelandoMp} />
+        </div>
       )}
       {vistaPago !== null && vistaPago.tipo === "aprobado" && pagoId !== null && (pagoMp === null || iniciado) && (
         <ReciboDeMiPagoMesa qrId={qrId} token={token} pagoId={pagoId} config={CONFIG_RECIBO} />
       )}
 
       {pedidoMozo !== null && (
-        <section aria-label={t.pedido.titulo} className="flex flex-col gap-3 rounded-xl border border-rule bg-surface p-4">
-          <h3 role="status" className="font-semibold">
+        <section aria-label={t.pedido.titulo} className={`${tarjeta} flex flex-col gap-3`}>
+          <h2 role="status" className="font-semibold">
             {t.pedido.titulo}
-          </h3>
+          </h2>
           <p>{t.pedido.medio(pedidoMozo.medio)}</p>
           <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <span className="text-text-muted">{t.pedido.total}</span>
@@ -396,234 +431,270 @@ export function PagarMesa({ qrId, token, erroresApi }: { qrId: string; token: st
 
       {pedidoMozo === null && resultado !== null && (
         <>
-          <p role="status" className={`font-semibold ${resultado.tipo === "cobrado" ? "text-success" : "text-text-muted"}`}>
-            {resultado.tipo === "cobrado" ? t.pedido.cobrado(resultado.total) : t.pedido.cancelado}
-          </p>
+          <div className={`${tarjeta} flex flex-col gap-3`}>
+            <p role="status" className={`font-semibold ${resultado.tipo === "cobrado" ? "text-success" : ""}`}>
+              {resultado.tipo === "cobrado" ? t.pedido.cobrado(resultado.total) : t.pedido.cancelado}
+            </p>
+            <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={() => setResultado(null)}>
+              {t.pedido.listo}
+            </button>
+          </div>
           {resultado.tipo === "cobrado" && <ReciboDeMiPagoMesa qrId={qrId} token={token} pagoId={resultado.pagoId} config={CONFIG_RECIBO} />}
-          <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={() => setResultado(null)}>
-            {t.pedido.listo}
-          </button>
         </>
       )}
 
-      <MisRecibosDeMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
-      <ReciboCuentaMesa qrId={qrId} token={token} config={CONFIG_RECIBO} />
-
-      {sinPagoEnCurso && vista.tipo === "pagada" && (
-        <p role="status" className="font-semibold text-success">
-          {t.pagada}
-        </p>
-      )}
-      {sinPagoEnCurso && vista.tipo === "sin_saldo" && <p className="text-text-muted">{t.sinSaldo}</p>}
-      {sinPagoEnCurso && pagoMp === null && vista.tipo === "en_curso" && (
-        <p role="status" className="text-text-muted">
-          {t.enCurso}
-        </p>
-      )}
-
-      {sinPagoEnCurso && pedidoMozo === null && pagoMp === null && vista.tipo === "pagable" && !abierto && (
-        <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado || cancelando || cancelandoMp} onClick={abrir}>
-          {t.boton}
-        </button>
-      )}
-
-      {abierto && pedidoMozo === null && pagoMp === null && vista.tipo === "pagable" && vistaPago === null && (
-        <div className="flex flex-col gap-5">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 font-semibold">{t.formas.titulo}</legend>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {FORMAS_DINER.filter((f) => f !== "partes" || puedeDividirEnPartes(estado ?? null)).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  aria-pressed={forma === f}
-                  disabled={ocupado}
-                  onClick={() => elegirForma(f)}
-                  className={`${forma === f ? botonSeleccionado : botonSecundario} min-h-14 px-4`}
-                >
-                  {t.formas[f]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          {forma === "persona" && (cuenta ? <ElegirPersona cuenta={cuenta} personaId={personaId} alElegir={setPersonaId} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
-          {forma === "items" && (cuenta ? <ElegirItems cuenta={cuenta} seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
-          {(avisoItems ?? avisoPersona) !== null && (
-            <p role="alert" className="font-semibold text-danger">
-              {avisoItems ?? avisoPersona}
-            </p>
-          )}
-
-          {forma === "partes" && (
-            <div className="flex flex-col gap-2">
-              {division.tipo === "fija" && !cambiandoDivision ? (
-                <>
-                  <p className="font-semibold">{t.partes.dividida(division.partes)}</p>
-                  <p className="text-text-muted">{division.libres > 0 ? t.partes.unaParte : t.partes.agotadas}</p>
-                  {division.puedeCambiar ? (
-                    <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto sm:self-start`} onClick={() => setCambiandoDivision(true)}>
-                      {t.partes.cambiar}
-                    </button>
-                  ) : (
-                    <p className="text-sm text-text-muted">{t.partes.noSeCambia}</p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <label className={etiqueta}>
-                    {t.partes.cuantos}
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={2}
-                      max={partesMaximas(estado?.comensales)}
-                      step={1}
-                      className={campo}
-                      value={participantes}
-                      onChange={(e) => setParticipantes(e.target.value)}
-                    />
-                  </label>
-                  <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales))}</p>
-                  <button type="button" className={`${botonPrincipal} min-h-12 w-full sm:w-auto sm:self-start`} disabled={ocupado} onClick={fijarDivision}>
-                    {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-
-          {forma === "monto" && (
-            <label className={etiqueta}>
-              {t.monto.etiqueta}
-              <input type="text" inputMode="decimal" className={campo} placeholder="$" value={textoMonto} onChange={(e) => setTextoMonto(e.target.value)} />
-              <span className="font-normal">{t.monto.ayuda}</span>
-            </label>
-          )}
-
-          {errorCotizacion !== null && (
-            <p role="alert" className="font-semibold text-danger">
-              {errorCotizacion}
-            </p>
-          )}
-
-          {cotizacion !== null && (
-            <>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 font-semibold">{t.propina.titulo}</legend>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {PROPINAS_SUGERIDAS.map((pct) => {
-                    const activa = propina.tipo === "pct" && propina.pct === pct;
-                    return (
-                      <button
-                        key={pct}
-                        type="button"
-                        aria-pressed={activa}
-                        onClick={() => setPropina({ tipo: "pct", pct })}
-                        className={`${activa ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
-                      >
-                        {pct === 0 ? t.propina.sin : t.propina.pct(pct)}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={propina.tipo === "libre"}
-                    onClick={() => setPropina({ tipo: "libre", texto: "" })}
-                    className={`${propina.tipo === "libre" ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
-                  >
-                    {t.propina.otra}
-                  </button>
-                </div>
-                {propina.tipo === "libre" && (
-                  <label className={etiqueta}>
-                    {t.propina.etiquetaLibre}
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className={campo}
-                      placeholder="$"
-                      value={propina.texto}
-                      onChange={(e) => setPropina({ tipo: "libre", texto: e.target.value })}
-                    />
-                  </label>
-                )}
-                <p className="text-sm text-text-muted">{t.propina.ayuda}</p>
-                {errorPropina !== null && (
-                  <p role="alert" className="font-semibold text-danger">
-                    {errorPropina}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-4 lg:order-last">
+          {extras}
+          {vista.tipo !== "cargando" && vista.tipo !== "sin_saldo" && (
+            // On the phone it sits behind the bottom nav (z-40), which covers its lower padding: no gap whatever the nav measures.
+            <section
+              aria-label={t.titulo}
+              className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-3xl border-t border-rule bg-bg pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:static lg:order-first lg:rounded-2xl lg:border lg:pb-0"
+            >
+              <div className="flex min-h-20 items-center justify-between gap-4 px-4 py-3">
+                {vista.tipo === "pagada" ? (
+                  <p role="status" className="font-semibold text-success">
+                    {t.pagada}
                   </p>
+                ) : (
+                  <>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="text-sm text-text-muted">{t.falta}</span>
+                      <span className="cifras text-2xl leading-tight font-semibold whitespace-nowrap">{faltaTexto}</span>
+                      {division.tipo === "fija" && <span className="text-sm text-text-muted">{t.partes.faltan(division.faltan, division.partes)}</span>}
+                    </div>
+                    {propioEnCurso ? (
+                      <button type="button" className={`${botonSecundario} shrink-0 px-4!`} onClick={irArriba}>
+                        {t.verPago}
+                      </button>
+                    ) : vista.tipo === "en_curso" ? (
+                      <p role="status" className="max-w-[55%] text-sm text-text-muted">
+                        {t.enCurso}
+                      </p>
+                    ) : (
+                      <button type="button" className={`${botonPrincipal} min-h-14 shrink-0 px-8! text-lg`} aria-haspopup="dialog" disabled={!puedePagar || ocupado || cancelando || cancelandoMp} onClick={abrir}>
+                        {t.boton}
+                      </button>
+                    )}
+                  </>
                 )}
-              </fieldset>
+              </div>
+            </section>
+          )}
+        </div>
+        {children}
+      </div>
 
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 font-semibold">{t.medios.titulo}</legend>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  {MEDIOS.map((m) => (
+      {abierto && puedePagar && (
+        <HojaOpciones etiqueta={t.titulo} alCerrar={() => !ocupado && setAbierto(false)}>
+          <div className="flex flex-col gap-5 px-2 pt-2">
+            <div className="flex items-center justify-between gap-3">
+              <h2 ref={tituloPaso} tabIndex={-1} className="cartel text-2xl outline-none">
+                {paso === "que" ? t.formas.titulo : t.medios.titulo}
+              </h2>
+              <button type="button" className="min-h-11 shrink-0 px-2 font-semibold text-text-muted hover:text-text" disabled={ocupado} onClick={() => (paso === "que" ? setAbierto(false) : irAPaso("que"))}>
+                {paso === "que" ? t.cerrar : t.volver}
+              </button>
+            </div>
+
+            {paso === "que" ? (
+              <>
+                <div role="group" aria-label={t.formas.titulo} className="flex flex-col gap-2">
+                  {[...formas.aLaVista, ...(conMasFormas ? formas.mas : [])].map((f) => (
                     <button
-                      key={m}
+                      key={f}
                       type="button"
-                      aria-pressed={medio === m}
+                      aria-pressed={forma === f}
                       disabled={ocupado}
-                      onClick={() => {
-                        setMedio(m);
-                        setError(null);
-                      }}
-                      className={`${medio === m ? botonSeleccionado : botonSecundario} min-h-12 px-3`}
+                      onClick={() => elegirForma(f)}
+                      className={`${forma === f ? botonSeleccionado : botonSecundario} min-h-14 justify-between! px-4! text-left`}
                     >
-                      {t.medios[m]}
+                      {t.formas[f]}
+                      {f === "todo" && <span className="cifras whitespace-nowrap">{formatearPesos(disponible)}</span>}
                     </button>
                   ))}
+                  {!conMasFormas && formas.mas.length > 0 && (
+                    <button type="button" className="min-h-11 self-start px-1 font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setMasFormas(true)}>
+                      {t.formas.mas}
+                    </button>
+                  )}
                 </div>
-                {medio !== "mercadopago" && <p className="text-sm text-text-muted">{t.medios.ayudaMozo}</p>}
-              </fieldset>
+                {forma === "persona" && (cuenta ? <ElegirPersona cuenta={cuenta} personaId={personaId} alElegir={setPersonaId} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
+                {forma === "items" && (cuenta ? <ElegirItems cuenta={cuenta} seleccion={seleccion} alCambiar={setSeleccion} deshabilitado={ocupado} /> : <p className="text-text-muted">{t.cargando}</p>)}
+                {forma === "partes" && (
+                  <div className="flex flex-col gap-2">
+                    {division.tipo === "fija" && !cambiandoDivision ? (
+                      <>
+                        <p className="font-semibold">{t.partes.dividida(division.partes)}</p>
+                        <p className="text-text-muted">{division.libres > 0 ? t.partes.unaParte : t.partes.agotadas}</p>
+                        {division.puedeCambiar ? (
+                          <button type="button" className="min-h-11 self-start font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setCambiandoDivision(true)}>
+                            {t.partes.cambiar}
+                          </button>
+                        ) : (
+                          <p className="text-sm text-text-muted">{t.partes.noSeCambia}</p>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <label className={etiqueta}>
+                          {t.partes.cuantos}
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={2}
+                            max={partesMaximas(estado?.comensales)}
+                            step={1}
+                            className={campo}
+                            value={participantes}
+                            onChange={(e) => setParticipantes(e.target.value)}
+                          />
+                        </label>
+                        <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales))}</p>
+                      </>
+                    )}
+                  </div>
+                )}
 
-              <dl className="flex flex-col gap-1.5 border-t border-rule pt-4">
-                <Fila nombre={t.resumen.monto} valor={formatearPesos(cotizacion.monto)} />
-                <Fila nombre={t.resumen.propina} valor={formatearPesos(propinaCentavos)} />
-                <Fila nombre={t.resumen.total} valor={formatearPesos(totalAPagar)} fuerte />
-              </dl>
-              {cotizacion.recortado && <p className="text-sm font-semibold">{t.recortado(formatearPesos(cotizacion.monto))}</p>}
-            </>
-          )}
+                {forma === "monto" && (
+                  <label className={etiqueta}>
+                    {t.monto.etiqueta}
+                    <input type="text" inputMode="decimal" className={campo} placeholder="$" value={textoMonto} onChange={(e) => setTextoMonto(e.target.value)} />
+                    <span className="font-normal">{t.monto.ayuda}</span>
+                  </label>
+                )}
 
-          {aviso !== null && (
-            <p role="alert" className="font-semibold text-danger">
-              {aviso}
-            </p>
-          )}
-          <Avisos error={error} hecho={null} />
+                {avisosDelPago}
+              </>
+            ) : (
+              <>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="sr-only">{t.medios.titulo}</legend>
+                  <div className="grid grid-cols-3 gap-2">
+                    {MEDIOS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={medio === m}
+                        disabled={ocupado}
+                        onClick={() => {
+                          setMedio(m);
+                          setError(null);
+                        }}
+                        className={`${medio === m ? botonSeleccionado : botonSecundario} min-h-14 px-1! text-center text-[0.94rem] leading-tight`}
+                      >
+                        {t.medios[m]}
+                      </button>
+                    ))}
+                  </div>
+                  {medio !== "mercadopago" && <p className="text-sm text-text-muted">{t.medios.ayudaMozo}</p>}
+                </fieldset>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <button
-              type="button"
-              className={`${botonPrincipal} min-h-12 w-full sm:flex-1`}
-              disabled={ocupado || cotizacion === null || errorPropina !== null || eligiendoDivision}
-              onClick={confirmar}
-            >
-              {ocupado
-                ? medio === "mercadopago"
-                  ? t.iniciando
-                  : t.pidiendo
-                : cotizacion === null
-                  ? errorCotizacion !== null
-                    ? t.sinMonto
-                    : t.calculando
-                  : medio === "mercadopago"
-                    ? (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))
-                    : aviso !== null
-                      ? t.pedirNuevo(formatearPesos(totalAPagar))
-                      : t.pedirMozo(formatearPesos(totalAPagar), medio)}
-            </button>
-            <button type="button" className={`${botonSecundario} min-h-12 w-full sm:w-auto`} disabled={ocupado} onClick={() => setAbierto(false)}>
-              {t.cancelar}
-            </button>
+                <fieldset className="flex flex-col gap-2">
+                  <legend className="mb-1 font-semibold">{t.propina.titulo}</legend>
+                  <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-2">
+                    {PROPINAS_SUGERIDAS.map((pct) => {
+                      const activa = propina.tipo === "pct" && propina.pct === pct;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          aria-pressed={activa}
+                          onClick={() => setPropina({ tipo: "pct", pct })}
+                          className={`${activa ? botonSeleccionado : botonSecundario} min-h-14 px-1! text-[0.94rem] leading-tight`}
+                        >
+                          {pct === 0 ? t.propina.sin : t.propina.pct(pct)}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      aria-pressed={propina.tipo === "libre"}
+                      onClick={() => setPropina({ tipo: "libre", texto: "" })}
+                      className={`${propina.tipo === "libre" ? botonSeleccionado : botonSecundario} min-h-14 px-1! text-[0.94rem] leading-tight`}
+                    >
+                      {t.propina.otra}
+                    </button>
+                  </div>
+                  {propina.tipo === "libre" && (
+                    <label className={etiqueta}>
+                      {t.propina.etiquetaLibre}
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        className={campo}
+                        placeholder="$"
+                        value={propina.texto}
+                        onChange={(e) => setPropina({ tipo: "libre", texto: e.target.value })}
+                      />
+                    </label>
+                  )}
+                  <p className="text-sm text-text-muted">{t.propina.ayuda}</p>
+                  {errorPropina !== null && (
+                    <p role="alert" className="font-semibold text-danger">
+                      {errorPropina}
+                    </p>
+                  )}
+                </fieldset>
+
+                {cotizacion !== null && (
+                  <dl className="flex flex-col gap-1.5 border-t border-rule pt-4">
+                    <Fila nombre={t.formas[forma]} valor={formatearPesos(cotizacion.monto)} />
+                    {propinaCentavos > 0 && <Fila nombre={t.resumen.propina} valor={formatearPesos(propinaCentavos)} />}
+                    <Fila nombre={t.resumen.total} valor={formatearPesos(totalAPagar)} fuerte />
+                  </dl>
+                )}
+                {cotizacion?.recortado && <p className="text-sm font-semibold">{t.recortado(formatearPesos(cotizacion.monto))}</p>}
+                {avisosDelPago}
+              </>
+            )}
           </div>
-        </div>
+
+          {/* The next step is always on sight, however long the list above is. */}
+          <div className="sticky bottom-0 -mx-3 mt-5 flex items-center justify-between gap-4 border-t border-rule bg-bg px-5 pt-3 pb-1">
+            {paso === "medio" ? (
+              <button type="button" className={`${botonPrincipal} min-h-14 w-full px-3!`} disabled={ocupado || cotizacion === null || errorPropina !== null} onClick={confirmar}>
+                {ocupado
+                  ? medio === "mercadopago"
+                    ? t.iniciando
+                    : t.pidiendo
+                  : cotizacion === null
+                    ? errorCotizacion !== null
+                      ? t.sinMonto
+                      : t.calculando
+                    : medio === "mercadopago"
+                      ? (aviso !== null ? t.confirmarNuevo : t.confirmar)(formatearPesos(totalAPagar))
+                      : aviso !== null
+                        ? t.pedirNuevo(formatearPesos(totalAPagar))
+                        : t.pedirMozo(formatearPesos(totalAPagar), medio)}
+              </button>
+            ) : eligiendoDivision ? (
+              <button type="button" className={`${botonPrincipal} min-h-14 w-full px-3!`} disabled={ocupado} onClick={fijarDivision}>
+                {ocupado ? t.partes.dividiendo : t.partes.dividir(Number(participantes) || 0)}
+              </button>
+            ) : (
+              <>
+                {cotizacion !== null && (
+                  <p className="flex min-w-0 flex-col">
+                    <span className="text-sm text-text-muted">{t.aPagar}</span>
+                    <span className="cifras text-xl leading-tight font-semibold whitespace-nowrap">{formatearPesos(cotizacion.monto)}</span>
+                  </p>
+                )}
+                <button type="button" className={`${botonPrincipal} ml-auto min-h-14 shrink-0`} disabled={ocupado || cotizacion === null} onClick={() => irAPaso("medio")}>
+                  {t.continuar}
+                </button>
+              </>
+            )}
+          </div>
+        </HojaOpciones>
       )}
-    </section>
+    </>
   );
 }
+
+/** The state of the diner's own payment is the first thing under the title. */
+const irArriba = () => window.scrollTo({ top: 0 });
 
 function Fila({ nombre, valor, fuerte = false }: { nombre: string; valor: string; fuerte?: boolean }) {
   return (

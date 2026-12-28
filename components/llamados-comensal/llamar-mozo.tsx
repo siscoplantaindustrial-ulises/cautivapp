@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
-import { botonPeligro, botonSecundario, campo, insigniaAcento, tarjeta } from "@/components/acceso/estilos";
+import { textosMesa } from "@/bars/la-cautiva/textos-mesa";
+import { botonPrincipal, botonSecundario, campo } from "@/components/acceso/estilos";
+import { HojaOpciones } from "@/components/comandas/hoja-opciones";
 import {
   MOTIVOS,
   MOTIVO_ROTULO,
@@ -18,6 +20,7 @@ import {
   type Motivo,
 } from "@/lib/llamados-comensal/llamados";
 
+const t = textosMesa.llamar;
 const CADA_15S = 15_000;
 
 /** Hora actual; `null` hasta montar (leer el reloj en el render rompe el prerender). */
@@ -35,11 +38,15 @@ function useAhora(): number | null {
   return ahora;
 }
 
-/** llamar-mozo S2: temporary on-screen button; the physical device will replace it. */
-export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
+/**
+ * llamar-mozo S2: temporary on-screen button; the physical device will replace it. `children` is the title of the table: the
+ * button sits next to it and the reasons open in a sheet. The calls on their way stay on sight below.
+ */
+export function LlamarMozo({ qrId, token, children }: { qrId: string; token: string; children: ReactNode }) {
   const crear = useMutation(api.llamados.crear);
   const cancelar = useMutation(api.llamados.cancelar);
   const propios = useQuery(api.llamados.propios, { qrId, token });
+  const [abierto, setAbierto] = useState(false);
   const [otro, setOtro] = useState(false);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -60,7 +67,7 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
       const r = resolverCrear(
         await crear({ qrId, token, motivo, ...(motivo === "otro" ? { texto: v.texto } : {}) }),
       );
-      if (r.tipo === "creado") setAviso(null);
+      if (r.tipo === "creado") setAbierto(false);
       else setAviso(r.tipo === "espera" ? `${r.mensaje} (${r.segundos} s)` : r.mensaje);
       if (motivo === "otro" && r.tipo !== "espera") {
         setOtro(false);
@@ -86,66 +93,95 @@ export function LlamarMozo({ qrId, token }: { qrId: string; token: string }) {
     }
   }
 
+  function abrir() {
+    setAviso(null);
+    setOtro(false);
+    setAbierto(true);
+  }
+
   return (
-    <section className={`${tarjeta} flex flex-col gap-4`} aria-labelledby="llamar-mozo-titulo">
-      <h2 id="llamar-mozo-titulo" className="cartel text-2xl">
-        Llamar al mozo
-      </h2>
-      <div className="grid grid-cols-2 gap-2">
-        {MOTIVOS.map((m) =>
-          m === "otro" ? (
-            <button key={m} type="button" className={botonSecundario} aria-expanded={otro} onClick={() => setOtro((o) => !o)}>
-              {MOTIVO_ROTULO[m]}
-            </button>
-          ) : (
-            <button key={m} type="button" className={botonSecundario} disabled={enviando} onClick={() => void llamar(m)}>
-              {MOTIVO_ROTULO[m]}
-            </button>
-          ),
-        )}
+    <header className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3 max-[359px]:flex-wrap">
+        <div className="flex min-w-0 flex-col gap-1">{children}</div>
+        <button type="button" className={`${botonSecundario} shrink-0 px-4!`} aria-haspopup="dialog" onClick={abrir}>
+          {t.boton}
+        </button>
       </div>
-      {otro && (
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (v.valido) void llamar("otro");
-          }}
-        >
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-text-muted">
-            ¿Qué necesitás?
-            <input className={campo} value={texto} maxLength={TEXTO_MAX * 2} onChange={(e) => setTexto(e.target.value)} aria-describedby="llamar-mozo-contador" />
-          </label>
-          <p id="llamar-mozo-contador" className={`text-sm ${v.restantes < 0 ? "text-danger" : "text-text-muted"}`}>
-            {v.usados}/{TEXTO_MAX}
-          </p>
-          <button type="submit" className={botonSecundario} disabled={!v.valido || enviando}>
-            Avisar al mozo
-          </button>
-        </form>
-      )}
-      {aviso !== null && (
-        <p role="status" className="text-sm text-text-muted">
+      {!abierto && aviso !== null && (
+        <p role="alert" className="text-sm font-semibold text-danger">
           {aviso}
         </p>
       )}
+      <div role="status" className={pendientes.length === 0 ? "sr-only" : undefined}>
       {pendientes.length > 0 && (
-        <ul className="flex flex-col gap-2">
-          {pendientes.map((l) => (
-            <li key={l._id} className="flex items-center justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <span className="font-semibold">{l.texto ?? MOTIVO_ROTULO[l.motivo]}</span>
-                <span className={insigniaAcento}>{textoEstado(l.estado as EstadoLlamado)}</span>
-              </div>
-              {l.estado === "activo" && (
-                <button type="button" className={botonPeligro} disabled={quitando} onClick={() => void quitar(l._id)}>
-                  Cancelar
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
+      <ul className="flex flex-col">
+        {pendientes.map((l) => (
+          <li key={l._id} className="flex min-h-12 items-center justify-between gap-3 border-b border-rule last:border-0">
+            <span className="min-w-0">
+              <span className="font-semibold">{textoEstado(l.estado as EstadoLlamado)}</span>
+              <span className="text-text-muted"> · {l.texto ?? MOTIVO_ROTULO[l.motivo]}</span>
+            </span>
+            {l.estado === "activo" && (
+              <button type="button" className="min-h-11 shrink-0 px-2 font-semibold text-danger underline-offset-4 hover:underline disabled:opacity-50" disabled={quitando} onClick={() => void quitar(l._id)}>
+                Cancelar
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       )}
-    </section>
+      </div>
+      {abierto && (
+        <HojaOpciones etiqueta={t.boton} alCerrar={() => setAbierto(false)}>
+          <div className="flex flex-col gap-4 p-2">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="cartel text-2xl">{t.boton}</h2>
+              <button type="button" className="min-h-11 px-2 font-semibold text-text-muted hover:text-text" onClick={() => setAbierto(false)}>
+                {t.cerrar}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {MOTIVOS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`${botonSecundario} min-h-14 px-2!`}
+                  aria-expanded={m === "otro" ? otro : undefined}
+                  disabled={m !== "otro" && enviando}
+                  onClick={() => (m === "otro" ? setOtro((o) => !o) : void llamar(m))}
+                >
+                  {MOTIVO_ROTULO[m]}
+                </button>
+              ))}
+            </div>
+            {otro && (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (v.valido) void llamar("otro");
+                }}
+              >
+                <label className="flex flex-col gap-1.5 text-sm font-semibold text-text-muted">
+                  ¿Qué necesitás?
+                  <input autoFocus className={campo} value={texto} maxLength={TEXTO_MAX * 2} onChange={(e) => setTexto(e.target.value)} aria-describedby="llamar-mozo-contador" />
+                </label>
+                <p id="llamar-mozo-contador" className={`text-sm ${v.restantes < 0 ? "text-danger" : "text-text-muted"}`}>
+                  {v.usados}/{TEXTO_MAX}
+                </p>
+                <button type="submit" className={botonPrincipal} disabled={!v.valido || enviando}>
+                  Avisar al mozo
+                </button>
+              </form>
+            )}
+            {aviso !== null && (
+              <p role="status" className="font-semibold">
+                {aviso}
+              </p>
+            )}
+          </div>
+        </HojaOpciones>
+      )}
+    </header>
   );
 }
