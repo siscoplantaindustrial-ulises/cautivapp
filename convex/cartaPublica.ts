@@ -61,6 +61,7 @@ async function tarjeta(ctx: QueryCtx, p: Doc<"products">, now: number) {
     nombre: p.nombre,
     descripcion: p.descripcion ?? null,
     precio: p.precio,
+    ...(p.mediaPorcion === true ? { mediaPorcion: true } : {}),
     etiquetas: p.etiquetas,
     // R2: no photo means null, never a placeholder.
     fotoUrl: p.fotoId === undefined ? null : await ctx.storage.getUrl(p.fotoId),

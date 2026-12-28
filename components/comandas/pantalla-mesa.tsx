@@ -44,6 +44,7 @@ import { puedeDescontarItem } from "@/lib/descuentos/descuentos";
 import { alternarOpcion, opcionesElegidas, reglaGrupo, type Seleccion } from "@/lib/carta/seleccion";
 import {
   agregarItem,
+  alternarMedia,
   cambiarCantidad,
   cambiarNotas,
   COMANDA_VACIA,
@@ -530,6 +531,7 @@ function Cargador({
   }
 
   // promo-libre S2: "Va por la libre" is offered only with a libre on the table (live item or in this comanda) and on a product it covers.
+  const conMedia = new Set((carta ?? []).flatMap((c) => c.productos.filter((p) => p.mediaPorcion).map((p) => p._id as string)));
   const hayLibre = libreEnMesa || (comanda.libres ?? []).length > 0;
   const categoriaDe = new Map((carta ?? []).flatMap((c) => c.productos.map((p) => [p._id as string, c._id as string] as const)));
   const buscando = consulta.trim() !== "";
@@ -663,6 +665,9 @@ function Cargador({
                     </label>
                   )}
                   {i.porLaLibre === true && <EtiquetaLibre texto={copy.libre.porLaLibre} />}
+                  {(conMedia.has(i.productId) || i.media === true) && (
+                    <CasillaMedia marcada={i.media === true} deshabilitada={bloqueada} alCambiar={() => cambiar(alternarMedia(comanda, i.id))} />
+                  )}
                   <div className="flex items-center gap-3">
                     <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={bloqueada || i.cantidad <= 1} onClick={() => cambiar(cambiarCantidad(comanda, i.id, -1))}>
                       −
@@ -773,6 +778,16 @@ function Cargador({
   );
 }
 
+function CasillaMedia({ marcada, deshabilitada, alCambiar }: { marcada: boolean; deshabilitada?: boolean; alCambiar: () => void }) {
+  return (
+    <label className="flex min-h-12 items-center gap-3 font-semibold">
+      <input type="checkbox" className="size-5 accent-primary" checked={marcada} disabled={deshabilitada} onChange={alCambiar} />
+      <span>{t.cargar.mediaPorcion}</span>
+      <span className="text-sm font-normal text-text-muted">{t.cargar.mediaPorcionAyuda}</span>
+    </label>
+  );
+}
+
 function ElegirVariantes({
   producto,
   copy,
@@ -790,6 +805,7 @@ function ElegirVariantes({
   const [seleccion, setSeleccion] = useState<Seleccion>({});
   const [cantidad, setCantidad] = useState(1);
   const [notas, setNotas] = useState("");
+  const [media, setMedia] = useState(false);
   const regla = copy.comensal.carta.plato.regla;
   // On a computer it opens at the top of the fixed column: only that column scrolls, never the page.
   const cuadro = useRef<HTMLElement>(null);
@@ -841,6 +857,7 @@ function ElegirVariantes({
           </fieldset>
         );
       })}
+      {plato.mediaPorcion && <CasillaMedia marcada={media} alCambiar={() => setMedia((m) => !m)} />}
       <div className="flex items-center gap-3">
         <button type="button" aria-label={t.cargar.menos} className={`${botonSecundario} min-h-12 min-w-12`} disabled={cantidad <= 1} onClick={() => setCantidad((n) => n - 1)}>
           −
@@ -861,7 +878,7 @@ function ElegirVariantes({
           type="button"
           className={`${botonPrincipal} flex-1`}
           disabled={!completa || !plato.disponible}
-          onClick={() => agregar({ productId: plato._id, nombre: plato.nombre, opciones: ids, variantes: nombres, cantidad, notas })}
+          onClick={() => agregar({ productId: plato._id, nombre: plato.nombre, opciones: ids, variantes: nombres, cantidad, notas, ...(media && plato.mediaPorcion ? { media: true } : {}) })}
         >
           {t.cargar.agregar}
         </button>

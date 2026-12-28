@@ -15,6 +15,8 @@ export interface Linea {
   precioUnitario: number;
   notas: string;
   cantidad: number;
+  /** Half a portion; `nombre` and `precioUnitario` already say so. */
+  media?: boolean;
 }
 
 export type Carrito = Linea[];
@@ -35,8 +37,8 @@ export function normalizarNotas(notas: string): string {
   return recortarNotas(notas.trim());
 }
 
-const clave = (l: Pick<Linea, "productId" | "opciones" | "notas">) =>
-  `${l.productId}|${[...l.opciones].sort().join(",")}|${l.notas}`;
+const clave = (l: Pick<Linea, "productId" | "opciones" | "notas" | "media">) =>
+  `${l.productId}|${[...l.opciones].sort().join(",")}|${l.notas}|${l.media === true}`;
 
 const acotar = (n: number) => Math.min(CANTIDAD_MAX, Math.max(1, Math.floor(n)));
 

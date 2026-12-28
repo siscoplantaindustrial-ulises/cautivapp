@@ -25,6 +25,7 @@ export function esItem(x: unknown): x is ItemComanda {
     esTexto(i.notas) &&
     esPersona(i.persona) &&
     (i.porLaLibre === undefined || typeof i.porLaLibre === "boolean") &&
+    (i.media === undefined || typeof i.media === "boolean") &&
     typeof i.cantidad === "number" &&
     Array.isArray(i.opciones) &&
     i.opciones.every(esTexto) &&

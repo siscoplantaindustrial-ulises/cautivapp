@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { nombreMedia, precioMedia } from "@/convex/_lib/precio";
 import { formatearPesos } from "@/lib/carta/dinero";
 import { RUTA_CARRITO } from "@/lib/takeaway/rutas";
 import { NOTAS_MAX, CANTIDAD_MAX, largoNotas, recortarNotas } from "@/lib/takeaway/carrito";
@@ -15,7 +16,8 @@ export function AgregarAlCarrito({
   nombre,
   opciones,
   variantes,
-  precioUnitario,
+  precioUnitario: precioEntero,
+  mediaPorcion,
 }: {
   productId: string;
   nombre: string;
@@ -23,14 +25,26 @@ export function AgregarAlCarrito({
   variantes: string[];
   /** Server price for the current selection; null while it is not known or the selection is incomplete. */
   precioUnitario: number | null;
+  /** The dish can be ordered as half a portion. */
+  mediaPorcion: boolean;
 }) {
   const { agregar } = useCarrito();
   const [notas, setNotas] = useState("");
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
+  const [quiereMedia, setQuiereMedia] = useState(false);
+  const media = mediaPorcion && quiereMedia;
+  const precioUnitario = media && precioEntero !== null ? precioMedia(precioEntero) : precioEntero;
 
   return (
     <div className="flex flex-col gap-4">
+      {mediaPorcion && (
+        <label className="flex min-h-12 items-center gap-3 font-sans font-semibold">
+          <input type="checkbox" className="size-5 accent-primary" checked={quiereMedia} onChange={(e) => setQuiereMedia(e.target.checked)} />
+          Media porción
+          <span className="text-sm font-normal text-text-muted">Mitad de precio</span>
+        </label>
+      )}
       <label className="flex flex-col gap-2">
         <span className="font-sans font-semibold">Notas para la cocina</span>
         <textarea
@@ -73,10 +87,11 @@ export function AgregarAlCarrito({
           disabled={precioUnitario === null}
           onClick={() => {
             if (precioUnitario === null) return;
-            agregar({ productId, nombre, opciones, variantes, precioUnitario, notas, cantidad });
+            agregar({ productId, nombre: media ? nombreMedia(nombre) : nombre, opciones, variantes, precioUnitario, notas, cantidad, ...(media ? { media: true } : {}) });
             setAgregado(true);
             setNotas("");
             setCantidad(1);
+            setQuiereMedia(false);
           }}
           className={`${botonAgregar} flex-1`}
         >

@@ -1,5 +1,13 @@
 import { accessError } from "./errors";
 
+/** Media porción: half of the whole unit price (base + options), rounded to the cent. */
+export const precioMedia = (total: number) => Math.round(total / 2);
+const SUFIJO_MEDIA = " (media porción)";
+/** The name a half portion is stored and shown with, so kitchen, bill and receipt tell it apart. */
+export const nombreMedia = (nombre: string) => `${nombre}${SUFIJO_MEDIA}`;
+/** The dish name of a stored half portion (to load it again). */
+export const nombreSinMedia = (nombre: string) => (nombre.endsWith(SUFIJO_MEDIA) ? nombre.slice(0, -SUFIJO_MEDIA.length) : nombre);
+
 /** A variant group as far as pricing is concerned. Ids are compared as strings. */
 export interface GrupoPrecio {
   _id: string;

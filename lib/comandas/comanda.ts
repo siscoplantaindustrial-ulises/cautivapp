@@ -26,6 +26,8 @@ export interface ItemComanda {
   persona?: PersonaDeItem;
   /** promo-libre S2: the waiter marked it "va por la libre" (off by default: absent). */
   porLaLibre?: boolean;
+  /** Half a portion (off by default: absent). `nombre` stays the dish name. */
+  media?: boolean;
 }
 
 /** promo-libre L3b: the libre loaded for `cantidad` people (`precio` per person, in cents, is shown only). */
@@ -59,7 +61,7 @@ export const nuevaClave = () => aleatorioHex(16);
 const clavePersona = (p: PersonaDeItem | undefined) => (p === undefined ? "" : (p.id ?? p.nombre.trim().toLowerCase()));
 
 const mismaLinea = (a: Omit<ItemComanda, "id">, b: Omit<ItemComanda, "id">) =>
-  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim() && clavePersona(a.persona) === clavePersona(b.persona) && (a.porLaLibre === true) === (b.porLaLibre === true);
+  a.productId === b.productId && a.opciones.join() === b.opciones.join() && a.notas.trim() === b.notas.trim() && clavePersona(a.persona) === clavePersona(b.persona) && (a.porLaLibre === true) === (b.porLaLibre === true) && (a.media === true) === (b.media === true);
 
 const bloqueada = (c: Comanda) => c.clave !== null;
 
@@ -87,6 +89,11 @@ export function cambiarCantidad(c: Comanda, id: string, delta: number): Comanda 
   };
 }
 
+export function alternarMedia(c: Comanda, id: string): Comanda {
+  if (bloqueada(c)) return c;
+  return { ...c, items: c.items.map((i) => (i.id === id ? { ...i, media: i.media !== true } : i)) };
+}
+
 export function cambiarNotas(c: Comanda, id: string, notas: string): Comanda {
   if (bloqueada(c)) return c;
   return { ...c, items: c.items.map((i) => (i.id === id ? { ...i, notas } : i)) };
@@ -112,7 +119,7 @@ export function cargaDelEnvio(c: Comanda) {
   return c.items.map((i) => {
     const notas = i.notas.trim();
     const persona = i.persona === undefined ? {} : { persona: i.persona.id !== undefined ? { id: i.persona.id } : { nombre: i.persona.nombre } };
-    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }), ...(i.porLaLibre === true ? { porLaLibre: true } : {}), ...persona };
+    return { productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, ...(notas === "" ? {} : { notas }), ...(i.porLaLibre === true ? { porLaLibre: true } : {}), ...(i.media === true ? { media: true } : {}), ...persona };
   });
 }
 

@@ -26,6 +26,7 @@ const esLinea = (x: unknown): x is Linea => {
     Array.isArray(l.variantes) &&
     l.variantes.every((o) => typeof o === "string") &&
     typeof l.precioUnitario === "number" &&
+    (l.media === undefined || typeof l.media === "boolean") &&
     typeof l.notas === "string" &&
     typeof l.cantidad === "number" &&
     Number.isInteger(l.cantidad) &&

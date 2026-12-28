@@ -75,3 +75,7 @@ Sectores de producción reales (por defecto: cocina y barra).
 
 ## 16. Pantalla del panel
 `/panel/carta` muestra por plato solo foto, nombre, precio y disponibilidad (se cambia desde ahí). Tocar la fila abre el panel lateral con «Datos» y «Variantes»; ocultar y borrar están al final de «Datos». Las acciones de la categoría están en el menú «Categoría» y las flechas de orden aparecen con «Cambiar orden». La búsqueda recorre toda la carta.
+
+## 17. Media porción
+
+Cada plato tiene una casilla opcional "Se puede pedir media porción" (`products.mediaPorcion`). La media cuesta la mitad del precio total, adicionales incluidos (`precioMedia`), y el ítem queda como "… (media porción)" en cocina, cuenta y recibo. La pide el mozo en la comanda y el cliente en take away; venta rápida no la tiene. Las promos por porcentaje se le aplican; las de monto fijo y el 2x1, no.

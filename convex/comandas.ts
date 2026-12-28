@@ -60,6 +60,7 @@ export const mesa = authQuery({
         nombre: item.nombre,
         variantes: item.variantes.map((x) => x.opcion),
         cantidad: item.cantidad,
+        media: item.media === true,
         notas: item.notas ?? null,
         estado: item.estadoPreparacion,
         anulado,
@@ -153,7 +154,7 @@ export const enviar = authMutation({
     const sesion = await sesionAbierta(ctx.db, args.mesaId);
     if (sesion === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
     if (args.sessionId !== undefined && args.sessionId !== sesion._id) throw accessError("CONFLICT", MESAS_MSG.otraSesion);
-    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas }));
+    const entradas = args.items.map((i) => ({ productId: i.productId, opciones: i.opciones, cantidad: i.cantidad, notas: i.notas, media: i.media }));
     const ahora = Date.now();
     // promos S5: the waiter's comanda is the mesa channel; the engine runs on every item as it is created.
     const libres = args.libres ?? [];
