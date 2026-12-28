@@ -55,3 +55,4 @@ Entrega de push en iOS.
 
 ## 14. Decisiones pendientes
 Ninguna.
+- El personal no tiene pantalla para activar ni apagar los avisos: el dueño pidió sacar el recuadro del panel (28/12/2026). Las suscripciones existentes siguen activas; `PreferenciasAvisos` queda en el código sin usarse.
