@@ -100,6 +100,13 @@ El celular manda; en la computadora se aprovecha el ancho con las clases `lg:`, 
 - Panel, Carta: lista plana sobre el negro, sin tarjetas amarillas. Cada plato muestra foto, nombre, precio y disponibilidad; editar, variantes, ocultar y borrar van en un panel lateral, y las flechas de orden solo aparecen con «Cambiar orden».
 - Panel: todas las pantallas siguen el patrón de Carta (ver «Pantallas del panel»).
 
+## Mi mesa (comensal)
+
+- Una cosa a la vez: arriba «Llamar al mozo», en el medio la cuenta, y «Falta pagar» con «Pagar» siempre fijos sobre la barra de abajo (en la computadora, al costado de la cuenta).
+- Lo que no se usa siempre va en un `Desplegable` cerrado (`components/mesa-comensal/desplegable.tsx`): dividir por persona y recibos.
+- Las tareas se abren en una hoja (`HojaOpciones`). El pago va en dos pasos, qué y con qué, con el botón del paso siempre a la vista. Tres formas de pago a la vista y el resto en «Más opciones».
+- El estado del pago propio va primero, debajo del título. Los pedidos no se muestran dos veces.
+
 ## Pantallas del panel
 
 Piezas en `components/panel/` (`piezas.tsx`, `dialogo.tsx`, `menu.tsx`). La referencia es `/panel/carta`.

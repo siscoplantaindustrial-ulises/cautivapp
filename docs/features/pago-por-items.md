@@ -93,7 +93,7 @@ Decididas por el equipo (ADR-011):
 
 Pantallas (26/11/2026):
 - Mozo: al cargar la comanda, chips "A nombre de" que quedan seleccionados para los ítems siguientes; en la pestaña Cuenta, la cuenta agrupada por persona, reasignar ítems y cobrar por persona o por ítems. Antes de cobrar se vuelve a cotizar y, ante un CONFLICT, se quitan los ítems tomados.
-- Comensal, Mi mesa: el ticket agrupado por persona; agregar un nombre, elegir "Soy …" (se guarda solo en el dispositivo, nunca se envía como identidad), la sección "Pedidos" (antes de la cuenta) con todo lo pedido y, en cada ítem, un chip por nombre (se puede marcar más de uno: se divide entre ellos) y "De todos" (sin nombres) para fijar quién lo pidió; la cuenta queda de solo lectura. Al pagar, "Lo de una persona" e "Ítems y fracciones", con aviso cuando el saldo recortó la selección.
+- Comensal, Mi mesa: el ticket agrupado por persona; agregar un nombre, elegir "Soy …" (se guarda solo en el dispositivo, nunca se envía como identidad), el desplegable "Dividir por persona" (antes de la cuenta) con todo lo pedido y, al tocar cada ítem, un chip por nombre (se puede marcar más de uno: se divide entre ellos) y "De todos" (sin nombres) para fijar quién lo pidió; la cuenta queda de solo lectura. Al pagar, "Lo de una persona" e "Ítems y fracciones", con aviso cuando el saldo recortó la selección.
 
 API: `personas:crear` y `personas:asignar` (mozo); `personas:crearComensal` y `personas:asignarComensal` (comensal); `comandas:enviar` acepta `persona`; `pagosMesa:cotizar`, `pagar`, `pedirPago` y `cobrarManual` aceptan las formas `persona` e `items`; `pagosMesa:cotizarMesa` (mozo, `payments.register`).
 
@@ -101,7 +101,7 @@ Menores aceptados:
 - Un descuento sobre un ítem después de pagado por ítem puede dejar otros ítems mostrados como pagados con saldo 0. No hay cobro de más y la igualdad se cumple. Queda por decidir si ese descuento se bloquea.
 - Un remanente de un ítem que no se puede formar con fracciones de 1/2 a 1/10 (por ejemplo, 47/63) se paga con `todo`, `monto` o por persona.
 - Si se suma una persona después de pagada o reservada una parte de un ítem sin asignar, las partes restantes son lo que queda: nadie paga de más.
-- Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Pedidos", donde cada ítem dice "· pidió <nombre>" con quien lo pidió al cargarlo (`orderItems.pedidoPor`, opcional: no cambia al reasignar; los ítems viejos o cargados sin nombre no lo muestran).
+- Un ítem compartido aparece en el grupo de cada persona que lo comparte; quién lo pidió se cambia solo desde "Dividir por persona", donde cada ítem dice "· pidió <nombre>" con quien lo pidió al cargarlo (`orderItems.pedidoPor`, opcional: no cambia al reasignar; los ítems viejos o cargados sin nombre no lo muestran).
 - Un ítem "De todos" aparece solo en el grupo "De todos", no en la tarjeta de cada persona; su parte igual sigue sumada al subtotal y a lo que falta de cada una. Una persona sin ítems propios (solo su parte de "De todos") no tiene tarjeta.
 
 Pendiente: probar en el celular (mesa de 10 personas: asignar, agrupar y pagar) y en la pantalla del mozo; recién ahí pasa a `Hecho` en el README de features. El recibo por pago parcial (R6) ya está hecho (recibo-mesa).
