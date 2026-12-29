@@ -3,20 +3,10 @@ export const textosMesa = {
   cargando: "Cargando…",
   noEncontrada: { titulo: "Mesa no encontrada", texto: "Revisá que el QR esté completo o mirá la carta.", carta: "Ver la carta" },
   mesa: (numero: number) => `Mesa ${numero}`,
-  pedir: {
-    intro: "Para ver tu mesa, pedile ingreso al mozo.",
-    boton: (numero: number) => `Pedir ingreso a la mesa ${numero}`,
-    enviando: "Pidiendo ingreso…",
-    error: "No pudimos pedir el ingreso. Probá de nuevo.",
-    avisos: {
-      rechazado: "El mozo no habilitó el ingreso",
-      vencido: "El pedido venció",
-      revocado: "Tu acceso a la mesa terminó",
-    },
-  },
-  espera: {
-    titulo: "Esperando que el mozo te habilite",
-    aviso: (numero: number) => `Avisale al mozo que estás en la mesa ${numero}`,
+  entrar: {
+    entrando: (numero: number) => `Entrando a la mesa ${numero}…`,
+    error: "No pudimos abrir tu mesa. Probá de nuevo.",
+    reintentar: "Probar de nuevo",
   },
   sesion: {
     cargando: "Cargando tu mesa…",

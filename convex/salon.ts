@@ -3,7 +3,7 @@ import { audit } from "./_lib/audit";
 import { listosDeSesion } from "./_lib/comandas";
 import { accessError } from "./_lib/errors";
 import { resumenLlamados } from "./_lib/llamados";
-import { MESAS_MSG, accesosDe, pendientesDe, sesionAbierta } from "./_lib/mesas";
+import { MESAS_MSG, accesosDe, sesionAbierta } from "./_lib/mesas";
 import { reservaDeMesa } from "./_lib/reservasMesa";
 import {
   SALON_MSG,
@@ -99,7 +99,6 @@ export const mesas = authQuery({
   handler: async (ctx) => {
     const sectores = new Map((await ctx.db.query("salonSectors").collect()).filter((s) => s.eliminada !== true).map((s) => [s._id, s.nombre]));
     const todas = (await ctx.db.query("tables").withIndex("by_numero").collect()).filter((m) => m.eliminada !== true);
-    const ahora = Date.now();
     return Promise.all(
       todas.map(async (m) => {
         const s = await sesionAbierta(ctx.db, m._id);
@@ -112,7 +111,6 @@ export const mesas = authQuery({
                 referencia: s.referencia ?? null,
                 abiertaEn: s.abiertaEn,
                 dispositivos: (await accesosDe(ctx.db, s._id)).filter((a) => a.estado === "activo").length,
-                pendientes: (await pendientesDe(ctx.db, s._id, ahora)).length,
                 // comandas-mozo S6 RF2: ready items waiting for the waiter.
                 listos: await listosDeSesion(ctx.db, s._id),
                 // llamar-mozo S8: active waiter calls: count and motivos for the card's "Voy".

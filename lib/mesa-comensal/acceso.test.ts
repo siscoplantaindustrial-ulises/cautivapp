@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   CLAVE_ACCESO,
   CLAVE_DISPOSITIVO,
-  avisoDe,
   borrarAcceso,
   dispositivoDe,
   guardarAcceso,
@@ -69,26 +68,13 @@ describe("vistaLanding", () => {
   });
   it("mesa inexistente", () => expect(vistaLanding(null, null, undefined)).toBe("no_encontrada"));
   it("sin sesion abierta va a la carta", () => expect(vistaLanding({ numero: 3, abierta: false }, null, undefined)).toBe("carta"));
-  it("sin acceso guardado ofrece pedir ingreso", () => expect(vistaLanding(abierta, null, undefined)).toBe("pedir"));
-  it("pendiente espera, activo va a la mesa", () => {
-    expect(vistaLanding(abierta, acc, { estado: "pendiente" })).toBe("esperando");
+  it("sin acceso guardado entra directamente", () => expect(vistaLanding(abierta, null, undefined)).toBe("entrar"));
+  it("con acceso activo va a la mesa", () => {
     expect(vistaLanding(abierta, acc, { estado: "activo" })).toBe("mesa");
   });
-  it("acceso muerto o desconocido vuelve a pedir", () => {
-    for (const e of ["rechazado", "vencido", "revocado"] as const) expect(vistaLanding(abierta, acc, { estado: e })).toBe("pedir");
-    expect(vistaLanding(abierta, acc, null)).toBe("pedir");
-  });
-});
-
-describe("avisoDe", () => {
-  it("solo los estados muertos tienen aviso", () => {
-    expect(avisoDe({ estado: "rechazado" })).toBe("rechazado");
-    expect(avisoDe({ estado: "vencido" })).toBe("vencido");
-    expect(avisoDe({ estado: "revocado" })).toBe("revocado");
-    expect(avisoDe({ estado: "pendiente" })).toBeNull();
-    expect(avisoDe({ estado: "activo" })).toBeNull();
-    expect(avisoDe(null)).toBeNull();
-    expect(avisoDe(undefined)).toBeNull();
+  it("acceso muerto o desconocido vuelve a entrar", () => {
+    for (const e of ["pendiente", "rechazado", "vencido", "revocado"] as const) expect(vistaLanding(abierta, acc, { estado: e })).toBe("entrar");
+    expect(vistaLanding(abierta, acc, null)).toBe("entrar");
   });
 });
 
@@ -101,9 +87,6 @@ describe("vistaMesa", () => {
     expect(vistaMesa(acc, undefined, undefined)).toBe("cargando");
     expect(vistaMesa(acc, null, undefined)).toBe("cargando");
   });
-  it("sin sesion y pendiente vuelve a esperar, no dice que termino", () => {
-    expect(vistaMesa(acc, null, { estado: "pendiente" })).toBe("esperando");
-  });
   it("sin sesion y acceso muerto o desconocido termino", () => {
     expect(vistaMesa(acc, null, { estado: "revocado" })).toBe("termino");
     expect(vistaMesa(acc, null, null)).toBe("termino");
@@ -115,9 +98,9 @@ describe("resolverSolicitud", () => {
     expect(resolverSolicitud({ ok: true, token: "tok" })).toEqual({ tipo: "ok", token: "tok" });
   });
   it("error muestra el mensaje tal cual", () => {
-    expect(resolverSolicitud({ ok: false, motivo: "muchos", mensaje: "Hay muchos pedidos de ingreso; llamá al mozo." })).toEqual({
+    expect(resolverSolicitud({ ok: false, motivo: "muchos", mensaje: "Hay demasiados celulares en esta mesa; llamá al mozo." })).toEqual({
       tipo: "error",
-      mensaje: "Hay muchos pedidos de ingreso; llamá al mozo.",
+      mensaje: "Hay demasiados celulares en esta mesa; llamá al mozo.",
     });
   });
 });

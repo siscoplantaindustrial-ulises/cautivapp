@@ -1,30 +1,25 @@
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import type { DatabaseReader } from "./_generated/server";
 import { audit } from "./_lib/audit";
-import { encolarAviso } from "./_lib/avisos";
 import { itemCobrado } from "./_lib/cobros";
 import { itemsDeSesion } from "./_lib/comandas";
 import { accessError } from "./_lib/errors";
 import {
-  AVISO_VENTANA_MS,
   COMENSALES_MAX,
   MESAS_MSG,
-  PENDIENTES_MAX,
+  DISPOSITIVOS_MAX,
   accesoAuditable,
   accesoDelToken,
   accesosDe,
   aleatorioHex,
+  borrarDatosDeSesion,
   esDispositivo,
   esQrId,
   mesaPorQr,
   normalizarReferencia,
-  pendientesDe,
   sesionAbierta,
   sesionAuditable,
   sesionDelAcceso,
   sha256Hex,
-  solicitudVencida,
   tieneSaldoPendiente,
 } from "./_lib/mesas";
 import { cuentaDeSesion } from "./_lib/cuenta";
@@ -37,9 +32,9 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
 import { anularItemVivo } from "./orders";
 
 /**
- * mesas-y-sesiones S2-S6, S8-S19 (L11: no code): table sessions; a diner's device requests
- * entry with `solicitar` (a `pendiente` access with a hashed token) and a waiter with
- * `tables.open` accepts or rejects it. `solicitar` never throws on business outcomes.
+ * mesas-y-sesiones S2-S6, S8-S19: table sessions. Scanning the QR of an open table is enough to enter
+ * (ADR-003, 28/12/2026): `solicitar` gives the device an `activo` access with a hashed token. A waiter
+ * with `tables.open` can take a device out. `solicitar` never throws on business outcomes.
  */
 
 /** The waiter's device generates it once per opening and reuses it on every retry (modo-offline). */
@@ -193,6 +188,8 @@ export const cerrar = authMutation({
     }
     // llamar-mozo S6 R3: closing the table cancels its active waiter calls.
     await cancelarLlamadosDeSesion(ctx, antes._id, ahora);
+    // R13: nothing written about who sat here outlives the seating.
+    await borrarDatosDeSesion(ctx, antes._id);
     const despues = (await ctx.db.get(antes._id))!;
     await audit(ctx, {
       accion: "tables.close",
@@ -247,16 +244,13 @@ export const porQr = publicQuery({
 
 type Solicitar =
   | { ok: true; token: string }
-  | { ok: false; motivo: "sin_sesion" | "muchos"; mensaje: string };
+  | { ok: false; motivo: "sin_sesion" | "muchos" | "revocado"; mensaje: string };
 
 /**
- * A diner device asks to enter the open session of a table. Tokens are stored hashed, so an
- * earlier token can never be returned: every request issues a fresh token. Re-request rules:
- * - the device's previous `pendiente` access in this session becomes `vencido` (one pending
- *   request per device; scanning again replaces it and does not count twice toward the cap);
- * - a device that already has an `activo` access may ask again (it may have lost its
- *   localStorage token); the old access stays valid until the new request is accepted, then
- *   `aceptar` revokes it.
+ * A diner device enters the open session of a table: no approval. Tokens are stored hashed, so an
+ * earlier token can never be returned and every entry issues a fresh one; the device's previous
+ * access in this session becomes `vencido` (one live access per device). A device the waiter took
+ * out stays out of this session until the waiter allows it again (`permitir`).
  */
 export const solicitar = publicMutation({
   args: { qrId: v.string(), dispositivo: v.string() },
@@ -267,14 +261,16 @@ export const solicitar = publicMutation({
     if (mesa === null || !mesa.activa) throw accessError("NOT_FOUND");
     const sesion = await sesionAbierta(ctx.db, mesa._id);
     if (sesion === null) return { ok: false, motivo: "sin_sesion", mensaje: MESAS_MSG.sinSesion };
-    const ahora = Date.now();
-    const pendientes = await pendientesDe(ctx.db, sesion._id, ahora);
-    const propias = pendientes.filter((a) => a.dispositivo === args.dispositivo);
-    if (pendientes.length - propias.length >= PENDIENTES_MAX) {
-      return { ok: false, motivo: "muchos", mensaje: MESAS_MSG.muchos };
+    const accesos = await accesosDe(ctx.db, sesion._id);
+    const propios = accesos.filter((a) => a.dispositivo === args.dispositivo);
+    if (propios.some((a) => a.estado === "revocado")) {
+      return { ok: false, motivo: "revocado", mensaje: MESAS_MSG.revocado };
     }
-    for (const a of await accesosDe(ctx.db, sesion._id)) {
-      if (a.estado === "pendiente" && a.dispositivo === args.dispositivo) {
+    const otros = accesos.filter((a) => a.estado === "activo" && a.dispositivo !== args.dispositivo);
+    if (otros.length >= DISPOSITIVOS_MAX) return { ok: false, motivo: "muchos", mensaje: MESAS_MSG.muchos };
+    const ahora = Date.now();
+    for (const a of propios) {
+      if (a.estado === "activo" || a.estado === "pendiente") {
         await ctx.db.patch(a._id, { estado: "vencido", finalizadoEn: ahora });
       }
     }
@@ -283,19 +279,9 @@ export const solicitar = publicMutation({
       sessionId: sesion._id,
       tokenHash: await sha256Hex(token),
       dispositivo: args.dispositivo,
-      estado: "pendiente",
+      estado: "activo",
       creadoEn: ahora,
     });
-    await encolarAviso(
-      ctx,
-      {
-        clave: `mesa.ingreso:${sesion._id}:${Math.floor(ahora / AVISO_VENTANA_MS)}`,
-        titulo: "Quieren entrar a la mesa",
-        cuerpo: `Mesa ${mesa.numero}`,
-        url: "/mozo",
-      },
-      [sesion.abiertaPor],
-    );
     return { ok: true, token };
   },
 });
@@ -303,62 +289,22 @@ export const solicitar = publicMutation({
 export const estadoAcceso = publicQuery({
   args: { qrId: v.string(), token: v.string() },
   handler: async (ctx, args) => {
-    const r = await accesoDelToken(ctx.db, args.qrId, args.token, Date.now());
+    const r = await accesoDelToken(ctx.db, args.qrId, args.token);
     return r === null ? null : { estado: r.estado };
   },
 });
 
-export const solicitudes = authQuery({
-  args: { sessionId: v.id("tableSessions") },
-  permission: "tables.open",
-  handler: async (ctx, args) => {
-    const filas = await pendientesDe(ctx.db, args.sessionId, Date.now());
-    return filas.map((a) => ({ _id: a._id, solicitadoEn: a.creadoEn }));
-  },
-});
-
-async function pendienteOError(ctx: { db: DatabaseReader }, id: Id<"tableAccesses">) {
-  const antes = await ctx.db.get(id);
-  if (antes === null) throw accessError("NOT_FOUND");
-  if (antes.estado !== "pendiente" || solicitudVencida(antes, Date.now())) {
-    throw accessError("INVALID_TRANSITION", MESAS_MSG.noPendiente);
-  }
-  return antes;
-}
-
-export const aceptar = authMutation({
+/** Undo of `revocar`: the device may enter again by scanning the QR. The old token stays dead. */
+export const permitir = authMutation({
   args: { accesoId: v.id("tableAccesses") },
   permission: "tables.open",
   handler: async (ctx, args) => {
-    const antes = await pendienteOError(ctx, args.accesoId);
-    const ahora = Date.now();
-    // The same device keeps a single active access per session.
-    for (const a of await accesosDe(ctx.db, antes.sessionId)) {
-      if (a._id !== antes._id && a.estado === "activo" && a.dispositivo === antes.dispositivo) {
-        await ctx.db.patch(a._id, { estado: "revocado", finalizadoEn: ahora });
-      }
-    }
-    await ctx.db.patch(antes._id, { estado: "activo", resueltoPor: ctx.user._id, resueltoEn: ahora });
+    const antes = await ctx.db.get(args.accesoId);
+    if (antes === null) throw accessError("NOT_FOUND");
+    if (antes.estado !== "revocado") throw accessError("INVALID_TRANSITION", MESAS_MSG.noRevocado);
+    await ctx.db.patch(antes._id, { estado: "vencido", resueltoPor: ctx.user._id, resueltoEn: Date.now() });
     await audit(ctx, {
       accion: "tables.acceptAccess",
-      entidad: "tableAccesses",
-      id: antes._id,
-      antes: accesoAuditable(antes),
-      despues: accesoAuditable((await ctx.db.get(antes._id))!),
-    });
-    return null;
-  },
-});
-
-export const rechazar = authMutation({
-  args: { accesoId: v.id("tableAccesses") },
-  permission: "tables.open",
-  handler: async (ctx, args) => {
-    const antes = await pendienteOError(ctx, args.accesoId);
-    const ahora = Date.now();
-    await ctx.db.patch(antes._id, { estado: "rechazado", resueltoPor: ctx.user._id, resueltoEn: ahora, finalizadoEn: ahora });
-    await audit(ctx, {
-      accion: "tables.rejectAccess",
       entidad: "tableAccesses",
       id: antes._id,
       antes: accesoAuditable(antes),

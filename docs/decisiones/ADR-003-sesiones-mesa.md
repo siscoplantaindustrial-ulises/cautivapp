@@ -40,3 +40,12 @@ Decisión del dueño, después de probar con dos celulares. Tipear el código es
 - Ya no se usan: el código hasheado, regenerar el código (R6), el bloqueo por 5 códigos incorrectos (R4) y el límite por dispositivo de intentos.
 
 Detalle: `odd/tasks/mesas-y-sesiones.md` (L10–L12).
+
+## Enmienda (28/12/2026): ingreso directo al escanear
+
+Decisión del dueño: esperar al mozo es fricción. Escanear el QR de una mesa abierta da acceso en el momento.
+
+- El acceso sigue siendo un token aleatorio por dispositivo, guardado hasheado, que solo sirve para esa sesión y termina al cerrarla.
+- Al cerrar la mesa se borran los nombres, la referencia y los textos de los llamados. Los pedidos y pagos quedan para la contabilidad.
+- El mozo puede revocar un dispositivo; no vuelve a entrar en esa sesión hasta que lo permita.
+- Riesgo aceptado: quien tenga una foto del QR, o haya estado antes en la mesa, puede entrar mientras esté abierta y ver la cuenta. Se mitiga con "Revocar" y con el tope de 50 dispositivos. El bloqueo es por navegador: borrar sus datos lo evita.

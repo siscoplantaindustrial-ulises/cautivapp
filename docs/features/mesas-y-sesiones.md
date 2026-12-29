@@ -34,6 +34,7 @@ Pedidos, cobros y llamados (otras specs).
 - R10. Una mesa con saldo pendiente no se cierra sin registrar el motivo. El saldo es el de la cuenta de la sesión (cuenta-en-vivo): el motivo se pide solo si es mayor que 0 después de anular los ítems sin preparar que el cierre anula (S7), así que una mesa cuyo único saldo son ítems sin preparar también se cierra sin motivo, y una mesa cobrada por completo se cierra sin motivo.
 - R11. Cambiar los comensales (`mesas:cambiarComensales`, con `tables.open` como abrir): un entero de 1 a 50, solo con la mesa abierta, queda auditado como la apertura (`tables.open`, con el estado anterior). No se puede bajar por debajo de las partes ya fijadas ni de los nombres cargados (CONFLICT, no cambia nada). Los comensales limitan las partes iguales y los nombres de la mesa (pago-en-mesa R2, pago-por-items R7); subirlos sube esos límites.
 - R12. Referencia opcional de la mesa (`referencia` en la sesión, hasta 40 caracteres, recortada; en blanco = sin referencia): sirve para ubicar la mesa además del número (por ej. el nombre de quien está sentado). Se carga al abrir (`mesas:abrir`) y se cambia o quita con la mesa abierta (`mesas:cambiarReferencia`, con `tables.open`, auditada como `tables.open` con el estado anterior). Se ve en Mis mesas, en el detalle y en la pantalla de la mesa. Es de la sesión: al cerrar la mesa se va con ella.
+- R13. Al cerrar la mesa no queda nada a la vista de quienes estuvieron. Los celulares dejan de ver la cuenta, los pagos y los recibos, y olvidan lo que guardaban de la mesa. En la base, los nombres pasan a "Persona N" y se borran la referencia y el texto libre de los llamados (`borrarDatosDeSesion`). Los pedidos, pagos y recibos se conservan para la contabilidad del bar, las devoluciones y Mercado Pago, sin esos nombres. La auditoría no se modifica: conserva la referencia si se cargó.
 
 ## 6. Validaciones
 Código numérico de 6 dígitos; rate limiting por dispositivo e IP en el ingreso.
@@ -68,7 +69,8 @@ Comensal que comparte el código con alguien fuera del bar: mitigado con revocac
 Resueltas (24/11/2026):
 - Sectores del salón: es una lista que se administra en el panel. Cada mesa elige uno opcional.
 - Ingreso sin código (enmienda de ADR-003): el código de 6 dígitos se eliminó. El comensal escanea el QR impreso y pide ingreso, y cualquier mozo con `tables.open` lo acepta o lo rechaza. El mozo que abrió la mesa recibe un push, como máximo uno por minuto por mesa. Reemplaza R2 (código), R3 (código vigente), R4 (bloqueo por códigos) y R6 (regenerar).
-- Límites: un pedido pendiente por dispositivo y sesión, 10 pendientes por sesión y vencimiento a los 10 minutos. El límite por IP queda pendiente, porque Convex no ve la IP del cliente.
+- Ingreso directo (28/12/2026, enmienda de ADR-003; reemplaza los pedidos de ingreso): escanear el QR de una mesa abierta da acceso en el momento, sin aprobación ni aviso al mozo. Un acceso activo por dispositivo y hasta 50 por sesión. "Revocar" deja afuera a ese dispositivo hasta "Permitir de nuevo" (`mesas:permitir`) o la próxima apertura.
+- Límites (hasta el 28/12/2026): un pedido pendiente por dispositivo y sesión, 10 pendientes por sesión y vencimiento a los 10 minutos. El límite por IP queda pendiente, porque Convex no ve la IP del cliente.
 
 ## 15. Estado de implementación (24/11/2026)
 Ver `odd/tasks/mesas-y-sesiones.md`.
@@ -79,11 +81,10 @@ Ver `odd/tasks/mesas-y-sesiones.md`.
   - hoja de QR para imprimir (`/m/<qrId>`).
 - Mozo → Mis mesas:
   - abrir con cantidad de comensales, y cambiarla con la mesa abierta (control con botones grandes en la pantalla de la mesa; muestra el mensaje del servidor si no se puede bajar);
-  - aceptar o rechazar pedidos de ingreso, desde una franja arriba de todo o desde el detalle de la mesa;
-  - ver los dispositivos y revocarlos;
+  - ver los dispositivos, revocarlos y permitirlos de nuevo;
   - cerrar la mesa, con motivo si tiene saldo pendiente (R10).
 - Comensal:
-  - el QR sin sesión lleva a la carta; con sesión, un botón "Pedir ingreso a la mesa N" y la espera "Esperando que el mozo te habilite", que pasa sola a `/mesa` cuando el mozo acepta;
+  - el QR sin sesión lleva a la carta; con sesión, entra solo y pasa a `/mesa`;
   - cada dispositivo tiene su propio acceso;
   - `/mesa` muestra la mesa unida.
 - Pendiente:

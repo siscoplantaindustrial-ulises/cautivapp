@@ -39,7 +39,6 @@ const api = {
   crearMesas: mut<{ ids: Id<"tables">[] }>("salon:crearMesas"),
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   dividir: mut("pagosMesa:dividir"),
   pedirPago: mut<Pedir>("pagosMesa:pedirPago"),
@@ -83,8 +82,6 @@ const correr = (f: Fixture) => f.t.finishAllScheduledFunctions(() => vi.runAllTi
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
   const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
-  const acceso = await f.t.run(async (ctx) => (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo));
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { qrId, token };
 }
 

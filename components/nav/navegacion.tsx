@@ -12,10 +12,11 @@ import { IconoNav } from "./iconos";
 type Variante = "inferior" | "superior" | "pestanas" | "lateral";
 
 const estilos: Record<Variante, { lista: string; item: string; activo: string }> = {
-  // Diner bottom bar: big targets, icon over label; the active icon sits in a selected pill.
+  // Diner bottom bar: big targets, icon over label; the active icon sits in a selected pill. Six sections on a narrow phone:
+  // each column is as wide as its one-line label, so no label wraps and every icon stays at the same height.
   inferior: {
-    lista: "grid grid-flow-col auto-cols-fr",
-    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 px-0.5 text-[0.72rem] font-semibold text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content [&>svg]:transition-colors",
+    lista: "grid grid-flow-col auto-cols-auto justify-between px-1",
+    item: "group flex min-h-16 flex-col items-center justify-center gap-0.5 text-[clamp(0.625rem,3vw,0.72rem)] font-semibold whitespace-nowrap text-text-muted [&>svg]:rounded-full [&>svg]:px-3 [&>svg]:py-0.5 [&>svg]:box-content max-[359px]:[&>svg]:px-1.5 [&>svg]:transition-colors",
     activo: "text-text [&>svg]:bg-seleccion [&>svg]:text-on-seleccion [&>svg]:ring-2 [&>svg]:ring-on-seleccion",
   },
   // Diner top nav (computer): the same sections as text links in the header.

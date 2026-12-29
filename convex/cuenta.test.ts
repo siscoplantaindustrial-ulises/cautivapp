@@ -35,7 +35,6 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   revocar: mut("mesas:revocar"),
   enviar: mut<{ id: Id<"orders"> }>("comandas:enviar"),
   cuenta: qry<Cuenta | null>("mesas:cuenta"),
@@ -61,9 +60,8 @@ const enviar = async (f: Fixture, mesaId: Id<"tables">, items: Args[]) =>
 async function comensal(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo = "dispositivo-a-0001") {
   const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
   const acceso = await f.t.run(async (ctx) =>
-    (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "pendiente"),
+    (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo"),
   );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { token: r.token, accesoId: acceso!._id };
 }
 
@@ -124,13 +122,6 @@ describe("S4 R1: solo con acceso válido de la sesión", () => {
     const { token, accesoId } = await comensal(f, qr3, sessionId);
     await f.as("mozo").mutation(api.revocar, { accesoId });
     expect(await f.t.query(api.cuenta, { qrId: qr3, token })).toBeNull();
-  });
-
-  it("returns null for a pending access (not accepted yet)", async () => {
-    const { f, c, mesa3, qr3 } = await salon();
-    await enviar(f, mesa3, [flan(c)]);
-    const r = await f.t.mutation(api.solicitar, { qrId: qr3, dispositivo: "dispositivo-p-0001" });
-    expect(await f.t.query(api.cuenta, { qrId: qr3, token: r.token })).toBeNull();
   });
 
   it("returns null for a token of another table", async () => {

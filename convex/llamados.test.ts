@@ -35,7 +35,6 @@ const api = {
   abrir: mut<{ sessionId: Id<"tableSessions"> }>("mesas:abrir"),
   cerrar: mut("mesas:cerrar"),
   solicitar: mut<{ ok: true; token: string }>("mesas:solicitar"),
-  aceptar: mut("mesas:aceptar"),
   revocar: mut("mesas:revocar"),
   llamar: mut<Crear>("llamados:crear"),
   cancelar: mut("llamados:cancelar"),
@@ -59,10 +58,9 @@ async function unido(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, d
   const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find(
-      (a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "pendiente",
+      (a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo",
     ),
   );
-  await f.as("mozo").mutation(api.aceptar, { accesoId: acceso!._id });
   return { token: r.token, accesoId: acceso!._id };
 }
 
@@ -144,13 +142,11 @@ describe("S1 S3 S9: creating a call", () => {
 });
 
 describe("S5 R2: only a valid session access", () => {
-  it("rejects a malformed, unknown, pending, revoked or foreign-table access without writing", async () => {
+  it("rejects a malformed, unknown, revoked or foreign-table access without writing", async () => {
     const s = await salon();
-    const pendiente = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: DISPO_B });
     const crear = (c: Args) => s.f.t.mutation(api.llamar, { motivo: "pedir_cuenta", ...c });
     await expectRejectedUnchanged(s.f, () => crear({ qrId: s.qr3, token: "nope" }), "NOT_FOUND");
     await expectRejectedUnchanged(s.f, () => crear({ qrId: s.qr3, token: "0".repeat(64) }), "NOT_FOUND");
-    await expectRejectedUnchanged(s.f, () => crear({ qrId: s.qr3, token: pendiente.token }), "NOT_FOUND");
     await expectRejectedUnchanged(s.f, () => crear({ qrId: s.qr5, token: s.tokenA }), "NOT_FOUND");
     await s.f.as("mozo").mutation(api.revocar, { accesoId: s.accesoA });
     await expectRejectedUnchanged(s.f, () => crear({ qrId: s.qr3, token: s.tokenA }), "NOT_FOUND");

@@ -1,17 +1,14 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { DatabaseReader } from "../_generated/server";
+import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
 import { cuentaDeSesion } from "./cuenta";
 import { accessError } from "./errors";
+import { personasDeSesion } from "./personas";
 
 /** mesas-y-sesiones: tokens and limits of table sessions (ADR-003, L11: no code). */
 
-/** L12: a pending entry request expires after 10 minutes. */
-export const SOLICITUD_VENCE_MS = 10 * 60_000;
-/** L12: pending (non-expired) entry requests allowed per session. */
-export const PENDIENTES_MAX = 10;
-/** L12: one push to the opener per table per minute. */
-export const AVISO_VENTANA_MS = 60_000;
 export const COMENSALES_MAX = 50;
+/** Devices with a live access per session: a full table of the largest size, one phone each. */
+export const DISPOSITIVOS_MAX = COMENSALES_MAX;
 export const REFERENCIA_MAX = 40;
 
 /** The referencia of a table: trimmed; blank means none (`undefined`); over the limit is rejected. */
@@ -41,8 +38,9 @@ export const MESAS_MSG = {
   motivoLargo: "El motivo no puede superar los 500 caracteres.",
   /** S7: the motivo of the items voided when a table closes. */
   motivoAutomatico: "mesa cerrada",
-  muchos: "Hay muchos pedidos de ingreso; llamá al mozo.",
-  noPendiente: "Ese pedido ya no está pendiente.",
+  muchos: "Hay demasiados celulares en esta mesa; llamá al mozo.",
+  revocado: "El mozo sacó este celular de la mesa. Si es un error, pedile que lo permita de nuevo.",
+  noRevocado: "Ese dispositivo no está revocado.",
 } as const;
 
 const QR_ID = /^[0-9a-f]{32}$/;
@@ -90,17 +88,23 @@ export function accesosDe(db: DatabaseReader, sessionId: Id<"tableSessions">) {
     .collect();
 }
 
-/** L12: a pending request older than 10 minutes reads as expired (computed on read). */
-export const solicitudVencida = (a: Doc<"tableAccesses">, ahora: number) =>
-  a.estado === "pendiente" && ahora - a.creadoEn >= SOLICITUD_VENCE_MS;
-
-/** Pending, non-expired entry requests of a session. */
-export async function pendientesDe(db: DatabaseReader, sessionId: Id<"tableSessions">, ahora: number) {
-  const filas = await db
-    .query("tableAccesses")
-    .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId).eq("estado", "pendiente"))
+/**
+ * R13: closing a table erases what was written about the people who sat there: their names, the
+ * referencia and the free text of their calls. Orders, payments and receipts stay for the bar's
+ * accounts (refunds, Mercado Pago, the panel), with the people as "Persona N".
+ */
+export async function borrarDatosDeSesion(ctx: { db: DatabaseWriter }, sessionId: Id<"tableSessions">) {
+  await ctx.db.patch(sessionId, { referencia: undefined });
+  for (const [i, p] of (await personasDeSesion(ctx.db, sessionId)).entries()) {
+    const nombre = `Persona ${i + 1}`;
+    await ctx.db.patch(p._id, { nombre, nombreClave: nombre.toLowerCase() });
+  }
+  const llamados = await ctx.db
+    .query("waiterCalls")
+    .withIndex("by_session_estado", (q) => q.eq("sessionId", sessionId))
     .collect();
-  return filas.filter((a) => !solicitudVencida(a, ahora));
+  // A call with `pagoId` carries a fixed text ("Quiere pagar con ..."), not something a diner wrote.
+  for (const l of llamados) if (l.texto !== undefined && l.pagoId === undefined) await ctx.db.patch(l._id, { texto: undefined });
 }
 
 /** R10 (cuenta-en-vivo S11): the table owes money when the session saldo of its bill is > 0. */
@@ -135,8 +139,8 @@ export function accesoAuditable(a: Doc<"tableAccesses">) {
   };
 }
 
-/** The access (any state) of a token on this table, with its effective state; else null. */
-export async function accesoDelToken(db: DatabaseReader, qrId: string, token: string, ahora: number) {
+/** The access (any state) of a token on this table; else null. */
+export async function accesoDelToken(db: DatabaseReader, qrId: string, token: string) {
   if (!esQrId(qrId) || !esToken(token)) return null;
   const mesa = await mesaPorQr(db, qrId);
   if (mesa === null || !mesa.activa) return null;
@@ -148,13 +152,12 @@ export async function accesoDelToken(db: DatabaseReader, qrId: string, token: st
   if (acceso === null) return null;
   const sesion = await db.get(acceso.sessionId);
   if (sesion === null || sesion.tableId !== mesa._id) return null;
-  const estado = solicitudVencida(acceso, ahora) ? ("vencido" as const) : acceso.estado;
-  return { mesa, sesion, acceso, estado };
+  return { mesa, sesion, acceso, estado: acceso.estado };
 }
 
 /** R8: the open session a diner token gives access to, for this table only; else null. */
 export async function sesionDelAcceso(db: DatabaseReader, qrId: string, token: string) {
-  const r = await accesoDelToken(db, qrId, token, Date.now());
+  const r = await accesoDelToken(db, qrId, token);
   if (r === null || r.estado !== "activo" || r.sesion.estado !== "abierta") return null;
   return { mesa: r.mesa, sesion: r.sesion, acceso: r.acceso };
 }
