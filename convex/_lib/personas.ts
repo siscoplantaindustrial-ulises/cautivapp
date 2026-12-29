@@ -62,7 +62,7 @@ export async function crearPersona(ctx: { db: DatabaseWriter }, sessionId: Id<"t
   if (sesion === null) throw accessError("NOT_FOUND");
   const cuantas = (await personasDeSesion(ctx.db, sessionId)).length;
   if (cuantas >= PERSONAS_MAX) throw accessError("CONFLICT", PERSONAS_MSG.tope);
-  if (cuantas >= sesion.comensales) throw accessError("CONFLICT", PERSONAS_MSG.topeComensales(sesion.comensales));
+  if (sesion.comensales !== undefined && cuantas >= sesion.comensales) throw accessError("CONFLICT", PERSONAS_MSG.topeComensales(sesion.comensales));
   return ctx.db.insert("sessionPersons", { sessionId, nombre, nombreClave: nombre.toLowerCase(), creadoEn: Date.now() });
 }
 

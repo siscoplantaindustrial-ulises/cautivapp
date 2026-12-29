@@ -2,7 +2,7 @@
  * Novedades: what the staff sees once per screen after the last update (mozo, cocina, panel).
  * `permiso`: only for who can use it. Change `VERSION_NOVEDADES` when there is something new to tell.
  */
-export const VERSION_NOVEDADES = "2026-12-simple";
+export const VERSION_NOVEDADES = "2026-12-qr-abre";
 
 export interface Novedad {
   titulo: string;
@@ -15,7 +15,8 @@ export const TEXTOS_NOVEDADES = {
   entendido: "Entendido",
   pantallas: {
     mesas: [
-      { titulo: "Los comensales entran solos", texto: "Con la mesa abierta, escanean el QR y listo: ya no hay que aceptarlos." },
+      { titulo: "Los comensales entran solos", texto: "Escanean el QR y listo, aunque nadie haya abierto la mesa: aparece «Ocupada» y te pueden llamar." },
+      { titulo: "La cantidad es opcional", texto: "Podés abrir la mesa o atenderla sin decir cuántos son, y cargarlo después." },
       { titulo: "Sacar un celular", texto: "En la mesa, «Dispositivos» y «Revocar». No vuelve a entrar salvo que toques «Permitir de nuevo»." },
       { titulo: "Al cerrar, la mesa queda en blanco", texto: "Los que estaban dejan de ver la cuenta y los pagos, y se borran los nombres." },
     ],

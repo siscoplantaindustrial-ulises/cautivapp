@@ -234,10 +234,12 @@ export default defineSchema({
   tableSessions: defineTable({
     tableId: v.id("tables"),
     estado: v.union(v.literal("abierta"), v.literal("cerrada")),
-    comensales: v.number(),
+    /** Absent = nobody said how many they are: names and equal parts then go up to their own maximum. */
+    comensales: v.optional(v.number()),
     /** Optional note to find the table at a glance besides its number (e.g. "Cordero"); trimmed, at most REFERENCIA_MAX characters. */
     referencia: v.optional(v.string()),
-    abiertaPor: v.id("users"),
+    /** Absent = a diner opened it by scanning the QR of a free table (ADR-003, 29/12/2026). */
+    abiertaPor: v.optional(v.id("users")),
     abiertaEn: v.number(),
     cerradaPor: v.optional(v.id("users")),
     cerradaEn: v.optional(v.number()),

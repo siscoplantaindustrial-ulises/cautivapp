@@ -64,20 +64,20 @@ export type EstadoAcceso = "pendiente" | "activo" | "rechazado" | "vencido" | "r
 /** `mesas:estadoAcceso` result: `undefined` while loading, `null` when the token is unknown. */
 export type RespuestaEstado = { estado: EstadoAcceso } | null | undefined;
 
-export type VistaLanding = "cargando" | "no_encontrada" | "carta" | "mesa" | "entrar";
+export type VistaLanding = "cargando" | "no_encontrada" | "mesa" | "entrar";
 
 /**
  * Which screen the QR landing shows. `estado` is `mesas:estadoAcceso` for the stored access
- * (`undefined` while loading or when there is nothing to query). A dead or missing access enters again (`entrar`).
+ * (`undefined` while loading or when there is nothing to query). A dead or missing access enters again (`entrar`),
+ * also on a free table: entering opens it.
  */
 export function vistaLanding(
-  mesa: { numero: number; abierta: boolean } | null | undefined,
+  mesa: { numero: number } | null | undefined,
   acceso: Acceso | null,
   estado: RespuestaEstado,
 ): VistaLanding {
   if (mesa === undefined) return "cargando";
   if (mesa === null) return "no_encontrada";
-  if (!mesa.abierta) return "carta";
   if (acceso === null) return "entrar";
   if (estado === undefined) return "cargando";
   return estado?.estado === "activo" ? "mesa" : "entrar";

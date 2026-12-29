@@ -49,7 +49,7 @@ export const mesa = authQuery({
     const cobrados = await pedidosCobrados(ctx.db, filas);
     return {
       mesa: { _id: mesa._id, numero: mesa.numero, sector: sector?.nombre ?? null },
-      sesion: s === null ? null : { _id: s._id, comensales: s.comensales, referencia: s.referencia ?? null, abiertaEn: s.abiertaEn },
+      sesion: s === null ? null : { _id: s._id, comensales: s.comensales ?? null, referencia: s.referencia ?? null, abiertaEn: s.abiertaEn },
       items: filas.map(({ item, order, anulado }) => ({
         _id: item._id,
         orderId: item.orderId,

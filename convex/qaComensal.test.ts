@@ -10,7 +10,6 @@ import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { LLAMADOS_MSG } from "./_lib/llamados";
-import { MESAS_MSG } from "./_lib/mesas";
 import { PAGOS_MESA_MSG } from "./_lib/pagosMesa";
 import { PAGOS_MESA_ONLINE_MSG } from "./_lib/pagosMesaPago";
 import { MENSAJES_PAGO_ONLINE } from "./_lib/pagosOrden";
@@ -290,13 +289,14 @@ describe("QR de la mesa: porQr / solicitar / estadoAcceso", () => {
     }
   });
 
-  it("solicitar: a table without an open session answers sin_sesion (no throw, nothing stored)", async () => {
+  it("solicitar: a closed table opens a new session by itself, apart from the previous one", async () => {
     const s = await salon({ pedido: false });
     await s.f.as("mozo").mutation(api.cerrar, { sessionId: s.s5, motivo: "cierre" });
-    const antes = await s.f.snapshot();
     const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr5, dispositivo: "dispositivo-c-0003" });
-    expect(r).toEqual({ ok: false, motivo: "sin_sesion", mensaje: MESAS_MSG.sinSesion });
-    expect(await s.f.snapshot()).toEqual(antes);
+    expect(r).toMatchObject({ ok: true });
+    const abiertas = await s.f.t.run(async (ctx) => (await ctx.db.query("tableSessions").collect()).filter((x) => x.estado === "abierta" && x.tableId === s.mesa5));
+    expect(abiertas).toHaveLength(1);
+    expect(abiertas[0]._id).not.toBe(s.s5);
   });
 
   it("scanning is enough: the new device reads the bill straight away", async () => {

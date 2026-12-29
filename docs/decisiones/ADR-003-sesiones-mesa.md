@@ -49,3 +49,19 @@ Decisión del dueño: esperar al mozo es fricción. Escanear el QR de una mesa a
 - Al cerrar la mesa se borran los nombres, la referencia y los textos de los llamados. Los pedidos y pagos quedan para la contabilidad.
 - El mozo puede revocar un dispositivo; no vuelve a entrar en esa sesión hasta que lo permita.
 - Riesgo aceptado: quien tenga una foto del QR, o haya estado antes en la mesa, puede entrar mientras esté abierta y ver la cuenta. Se mitiga con "Revocar" y con el tope de 50 dispositivos. El bloqueo es por navegador: borrar sus datos lo evita.
+
+## Enmienda (29/12/2026): escanear abre la mesa
+
+Decisión del dueño: la traba no era escanear, sino que nada funcionara hasta que el mozo abriera la mesa y cargara los comensales.
+
+- Escanear el QR de una mesa libre abre la sesión y da acceso. Queda sin `abiertaPor` y sin `comensales`, y se audita como `tables.open` sin usuario.
+- La cantidad de comensales es opcional también para el mozo. Sin ella, los nombres y las partes iguales llegan hasta 30.
+- Si el mozo abre una mesa que ya se abrió por QR (a la vez, o sin conexión), la toma: misma sesión, mismos celulares.
+- Cerrar la mesa sigue borrando lo de quienes estuvieron (R13). La sesión siguiente empieza en blanco.
+- Riesgo aceptado: con una foto del QR se puede ocupar una mesa libre y llamar al mozo desde afuera. "Revocar" dura lo que dura la sesión: tras cerrar la mesa, ese celular puede volver a abrirla. En una mesa libre no hay cuenta ajena que ver.
+
+Mitigaciones evaluadas, sin implementar, en orden de conveniencia:
+1. Clave corta de la sentada: el mozo la muestra o la dice solo cuando ya hay consumo, y se pide solo a los celulares que entren después. Protege la cuenta sin frenar a quien recién se sienta.
+2. Cierre automático de mesas abiertas por QR sin pedidos, llamados ni mozo después de un rato. Limpia mesas fantasma; no impide entrar.
+3. Ubicación del celular al escanear: frena a quien está lejos, pero pide un permiso, falla en interiores y se puede falsear. Serviría como aviso al mozo, no como bloqueo.
+4. QR que cambia (pantalla o NFC dinámico por mesa): lo más firme, con costo de hardware.

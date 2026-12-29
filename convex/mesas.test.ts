@@ -11,14 +11,14 @@ const mut = <R = unknown>(name: string) => makeFunctionReference<"mutation", Arg
 const qry = <R = unknown>(name: string) => makeFunctionReference<"query", Args, R>(name);
 
 type Estado = "pendiente" | "activo" | "rechazado" | "vencido" | "revocado";
-type Solicitud = { ok: true; token: string } | { ok: false; motivo: "sin_sesion" | "muchos"; mensaje: string };
+type Solicitud = { ok: true; token: string } | { ok: false; motivo: "muchos" | "revocado"; mensaje: string };
 type MesaListada = {
   _id: Id<"tables">;
   numero: number;
   estado: "libre" | "ocupada";
   sesion: {
     _id: Id<"tableSessions">;
-    comensales: number;
+    comensales: number | null;
     referencia: string | null;
     abiertaEn: number;
     dispositivos: number;
@@ -38,7 +38,7 @@ const api = {
   porQr: qry<{ numero: number; abierta: boolean } | null>("mesas:porQr"),
   solicitar: mut<Solicitud>("mesas:solicitar"),
   estadoAcceso: qry<{ estado: Estado } | null>("mesas:estadoAcceso"),
-  sesion: qry<{ numero: number; sector: string | null; comensales: number; abiertaEn: number } | null>("mesas:sesion"),
+  sesion: qry<{ numero: number; sector: string | null; comensales: number | null; abiertaEn: number } | null>("mesas:sesion"),
 };
 
 const AHORA = Date.UTC(2026, 10, 24, 21, 0);
@@ -149,7 +149,7 @@ describe("S8 R2 + R9: opening a table", () => {
 });
 
 describe("S6 RF1 + S7: scanning the QR", () => {
-  it("without an open session it says so (the page sends the diner to the carta); with one it can request entry", async () => {
+  it("it says whether the table is open", async () => {
     const { f, mesa3, qr3 } = await salon();
     expect(await f.t.query(api.porQr, { qrId: qr3 })).toEqual({ numero: 3, abierta: false });
     await f.as("mozo").mutation(api.abrir, { mesaId: mesa3, comensales: 2 });
@@ -228,15 +228,76 @@ describe("S4 S6 S11: entering by scanning the QR", () => {
     await expectRejectedUnchanged(f, () => f.t.mutation(api.solicitar, { qrId: qr5, dispositivo: DISPO_A }), "NOT_FOUND");
   });
 
-  it("a table without an open session answers sin_sesion and stores nothing", async () => {
+});
+
+describe("ADR-003 (29/12/2026): scanning a free table opens it", () => {
+  const llamar = mut<{ ok: boolean }>("llamados:crear");
+  const crearPersona = mut("personas:crearComensal");
+  const dividir = mut("pagosMesa:dividir");
+  const cambiarComensales = mut("mesas:cambiarComensales");
+
+  it("the diner is in at once and can call the waiter; the staff sees it ocupada with no comensales, audited with no user", async () => {
     const { f, qr3 } = await salon();
-    const antes = await f.snapshot();
-    expect(await f.t.mutation(api.solicitar, { qrId: qr3, dispositivo: DISPO_A })).toEqual({
-      ok: false,
-      motivo: "sin_sesion",
-      mensaje: "La mesa no está abierta.",
+    const token = await unido(f, qr3);
+    expect(await f.t.query(api.sesion, { qrId: qr3, token })).toEqual({ numero: 3, sector: null, comensales: null, abiertaEn: aprox(AHORA) });
+    expect(await f.t.mutation(llamar, { qrId: qr3, token, motivo: "quiero_pedir" })).toMatchObject({ ok: true });
+    expect((await f.as("mozo").query(api.mesas, {})).find((m) => m.numero === 3)).toMatchObject({
+      estado: "ocupada",
+      sesion: { comensales: null, dispositivos: 1, llamados: 1 },
     });
-    expect(await f.snapshot()).toEqual(antes);
+    const [fila] = await auditDe(f, "tables.open");
+    expect(fila.userId).toBeUndefined();
+  });
+
+  it("a second phone joins the same session (R9)", async () => {
+    const { f, qr3 } = await salon();
+    await unido(f, qr3, DISPO_A);
+    await unido(f, qr3, DISPO_B);
+    expect(await sesiones(f)).toHaveLength(1);
+  });
+
+  it("without the count, names and equal parts are not limited by it; once set, it limits them", async () => {
+    const { f, mesa3, qr3 } = await salon();
+    const token = await unido(f, qr3);
+    for (const nombre of ["Ana", "Beto", "Caro"]) await f.t.mutation(crearPersona, { qrId: qr3, token, nombre });
+    await f.t.mutation(dividir, { qrId: qr3, token, partes: 3 });
+    await expect(f.t.mutation(dividir, { qrId: qr3, token, partes: 31 })).rejects.toThrow();
+    await f.as("mozo").mutation(cambiarComensales, { mesaId: mesa3, comensales: 3 });
+    await expect(f.t.mutation(crearPersona, { qrId: qr3, token, nombre: "Dani" })).rejects.toThrow();
+  });
+
+  it("a waiter opening it takes it over, keeping the phones and never below the names loaded; the next waiter is rejected", async () => {
+    const { f, mesa3, qr3 } = await salon();
+    const token = await unido(f, qr3);
+    for (const nombre of ["Ana", "Beto", "Caro"]) await f.t.mutation(crearPersona, { qrId: qr3, token, nombre });
+    const [antes] = await sesiones(f);
+    const args = { mesaId: mesa3, comensales: 2, referencia: "Cordero", clave: "apertura-clave-0001" };
+    expect(await f.as("mozo").mutation(api.abrir, args)).toEqual({ sessionId: antes._id });
+    expect(await f.as("mozo").mutation(api.abrir, args)).toEqual({ sessionId: antes._id }); // a retry
+    expect(await sesiones(f)).toEqual([expect.objectContaining({ comensales: 3, referencia: "Cordero", abiertaPor: f.users.mozo, abiertaEn: antes.abiertaEn })]);
+    expect(await estadoDe(f, qr3, token)).toBe("activo");
+    await expectRejectedUnchanged(f, () => f.as("encargado").mutation(api.abrir, { mesaId: mesa3, comensales: 2 }), "CONFLICT", "La mesa ya está abierta.");
+  });
+
+  it("the waiter may open without the count too", async () => {
+    const { f, mesa3 } = await salon();
+    await f.as("mozo").mutation(api.abrir, { mesaId: mesa3 });
+    const [s] = await sesiones(f);
+    expect(s.comensales).toBeUndefined();
+    expect(s.abiertaPor).toBe(f.users.mozo);
+  });
+
+  it("after closing, scanning again starts blank: nothing of the previous seating", async () => {
+    const { f, qr3 } = await salon();
+    const viejo = await unido(f, qr3);
+    await f.t.mutation(crearPersona, { qrId: qr3, token: viejo, nombre: "Ana" });
+    const [previa] = await sesiones(f);
+    await f.as("mozo").mutation(api.cerrar, { sessionId: previa._id });
+    const nuevo = await unido(f, qr3, DISPO_A);
+    expect(await f.t.query(api.sesion, { qrId: qr3, token: viejo })).toBeNull();
+    const cuenta = await f.t.query(qry<{ items: unknown[] }>("mesas:cuenta"), { qrId: qr3, token: nuevo });
+    expect(cuenta.items).toEqual([]);
+    expect(JSON.stringify(cuenta)).not.toMatch(/Ana|Persona 1/);
   });
 });
 
@@ -285,7 +346,6 @@ describe("S12 R7 + S14 R10: closing", () => {
     expect(await estadoDe(f, qr3, token)).toBe("vencido");
     expect(await f.t.query(api.sesion, { qrId: qr3, token })).toBeNull();
     expect(await f.t.query(api.porQr, { qrId: qr3 })).toEqual({ numero: 3, abierta: false });
-    expect(await f.t.mutation(api.solicitar, { qrId: qr3, dispositivo: DISPO_B })).toMatchObject({ ok: false, motivo: "sin_sesion" });
     expect((await f.as("mozo").query(api.mesas, {})).find((m) => m.numero === 3)).toMatchObject({ estado: "libre", sesion: null });
     expect(await auditDe(f, "tables.close")).toHaveLength(1);
     await expectRejectedUnchanged(f, () => f.as("mozo").mutation(api.cerrar, { sessionId }), "INVALID_TRANSITION", "La mesa ya está cerrada.");

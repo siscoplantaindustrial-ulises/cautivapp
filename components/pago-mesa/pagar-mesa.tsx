@@ -122,7 +122,7 @@ export function PagarMesa({ qrId, token, erroresApi, extras, children }: { qrId:
   const vistaPago: VistaPago | null = pagoId === null ? null : vistaDelPago(pago ?? null);
   const vista = vistaDelEstado(estado ?? null);
   const division = estadoDeDivision(estado?.division ?? null);
-  // Until the diner says otherwise, the split is among everybody at the table.
+  // Until the diner says otherwise, the split is among everybody at the table (2 when nobody said how many they are).
   const participantes = participantesElegidos ?? String(Math.max(2, partesMaximas(estado?.comensales ?? 2)));
   // A finished payment does not block the next one: «Pagar» puts its result away.
   const pagoTerminado = vistaPago !== null && (vistaPago.tipo === "aprobado" || vistaPago.tipo === "no_aprobado");
@@ -552,7 +552,7 @@ export function PagarMesa({ qrId, token, erroresApi, extras, children }: { qrId:
                             onChange={(e) => setParticipantes(e.target.value)}
                           />
                         </label>
-                        <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales))}</p>
+                        <p className="text-sm text-text-muted">{t.partes.ayuda(partesMaximas(estado?.comensales), estado?.comensales !== undefined)}</p>
                       </>
                     )}
                   </div>

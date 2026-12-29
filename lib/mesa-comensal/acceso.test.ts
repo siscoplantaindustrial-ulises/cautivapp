@@ -61,14 +61,13 @@ describe("acceso guardado", () => {
 
 describe("vistaLanding", () => {
   const acc = { qrId: "q", token: "t" };
-  const abierta = { numero: 3, abierta: true };
+  const abierta = { numero: 3 };
   it("cargando mientras hay consultas pendientes", () => {
     expect(vistaLanding(undefined, acc, undefined)).toBe("cargando");
     expect(vistaLanding(abierta, acc, undefined)).toBe("cargando");
   });
   it("mesa inexistente", () => expect(vistaLanding(null, null, undefined)).toBe("no_encontrada"));
-  it("sin sesion abierta va a la carta", () => expect(vistaLanding({ numero: 3, abierta: false }, null, undefined)).toBe("carta"));
-  it("sin acceso guardado entra directamente", () => expect(vistaLanding(abierta, null, undefined)).toBe("entrar"));
+  it("sin acceso guardado entra directamente, tambien en una mesa libre", () => expect(vistaLanding(abierta, null, undefined)).toBe("entrar"));
   it("con acceso activo va a la mesa", () => {
     expect(vistaLanding(abierta, acc, { estado: "activo" })).toBe("mesa");
   });

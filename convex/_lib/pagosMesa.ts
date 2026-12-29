@@ -136,8 +136,8 @@ export type EstadoPago = {
   /** Derived: saldo 0, nothing in process, and something was paid. The table stays open. */
   pagada: boolean;
   division: Division | null;
-  /** pago-por-items S12: the people of the table; equal parts go up to this number. */
-  comensales: number;
+  /** pago-por-items S12: the people of the table; equal parts go up to this number. Absent while nobody said how many they are. */
+  comensales?: number;
 };
 
 export async function estadoDePago(db: DatabaseReader, sesion: Doc<"tableSessions">): Promise<EstadoPago> {
@@ -150,20 +150,22 @@ export async function estadoDePago(db: DatabaseReader, sesion: Doc<"tableSession
     enProceso: cuenta.enProceso,
     pagada: cuenta.saldo === 0 && cuenta.enProceso === 0 && cuenta.pagado > 0,
     division: await divisionDeSesion(db, sesion),
-    comensales: sesion.comensales,
+    ...(sesion.comensales !== undefined ? { comensales: sesion.comensales } : {}),
   };
 }
 
 /**
  * S3: fixes or changes the split, only while no part is paid or in progress. Participants 2-30 and
- * never more than the table's comensales (pago-por-items S12); with 1 comensal there is no split.
+ * never more than the table's comensales (pago-por-items S12); with 1 comensal there is no split,
+ * and without the count only the general maximum applies.
  * Divisions stored before that rule are left as they are.
  */
 export async function dividirSesion(db: DatabaseWriter, sesion: Doc<"tableSessions">, partes: number): Promise<Division> {
   if (!entero(partes)) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partes);
-  if (sesion.comensales < PARTES_MIN) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.sinDividir);
+  const comensales = sesion.comensales ?? PARTES_MAX;
+  if (comensales < PARTES_MIN) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.sinDividir);
   if (partes < PARTES_MIN || partes > PARTES_MAX) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partes);
-  if (partes > sesion.comensales) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partesComensales(sesion.comensales));
+  if (partes > comensales) throw accessError("INVALID_INPUT", PAGOS_MESA_MSG.partesComensales(comensales));
   const actual = await divisionDeSesion(db, sesion);
   if (actual !== null && (actual.pagadas > 0 || actual.enCurso > 0)) throw accessError("CONFLICT", PAGOS_MESA_MSG.divisionFija);
   await db.patch(sesion._id, { division: { partes, pagadas: 0 } });

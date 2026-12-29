@@ -25,7 +25,7 @@ Guía para usar La Cautiva paso a paso: qué toca el comensal, qué toca el mozo
 Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explica.
 
 1. **Antes de abrir.** El dueño revisa que la carta esté al día y marca lo que no hay ([GU-PA-3](#gu-pa-3)), carga el menú de viandas si corresponde ([GU-PA-14](#gu-pa-14)) y confirma que el take away esté activo ([GU-PA-9](#gu-pa-9)). El mozo entra a **Mis mesas** y activa el sonido de llamados ([GU-MZ-1](#gu-mz-1)); la cocina entra a **Cocina** ([GU-CB-1](#gu-cb-1)).
-2. **Llega una mesa.** El mozo la abre con la cantidad de comensales ([GU-MZ-2](#gu-mz-2)). Cada comensal escanea el QR de la mesa y entra solo ([GU-CO-1](#gu-co-1)).
+2. **Llega una mesa.** Cada comensal escanea el QR de la mesa y entra solo; si estaba libre, se abre en ese momento ([GU-CO-1](#gu-co-1)). El mozo también puede abrirla ([GU-MZ-2](#gu-mz-2)).
 3. **Piden.** Los comensales miran la carta ([GU-CO-4](#gu-co-4)) y le dicen el pedido al mozo, que lo carga a nombre de quien corresponda ([GU-MZ-4](#gu-mz-4)). Cada uno marca qué es suyo en "Dividir por persona" ([GU-CO-5](#gu-co-5)). Si necesitan algo, tocan "Llamar al mozo" ([GU-CO-7](#gu-co-7)) y el mozo contesta "Voy" ([GU-MZ-14](#gu-mz-14)).
 4. **Preparan.** La cocina y la barra ven la comanda y marcan "Empezar" y "Listo" ([GU-CB-2](#gu-cb-2)). El mozo ve el pedido en "Listos para entregar" y lo entrega ([GU-MZ-15](#gu-mz-15)).
 5. **Piden la cuenta.** Los comensales ven "La cuenta" en **Mi mesa** ([GU-CO-2](#gu-co-2)) y pagan lo suyo con Mercado Pago, efectivo o tarjeta ([GU-CO-8](#gu-co-8) a [GU-CO-13](#gu-co-13)). Con efectivo o tarjeta, el mozo cobra en la mesa ([GU-MZ-11](#gu-mz-11)); también puede cobrar él mismo ([GU-MZ-10](#gu-mz-10)) o aplicar un descuento autorizado ([GU-MZ-8](#gu-mz-8)).
@@ -56,20 +56,20 @@ Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explic
 <a id="gu-comensal-qr-y-mesa"></a>
 ## Comensal · QR y mesa
 
-Cada mesa tiene un QR. Con la mesa abierta, el comensal lo escanea y **entra directo**: no hay código que escribir ni que esperar al mozo.
+Cada mesa tiene un QR. El comensal lo escanea y **entra directo**, aunque el mozo todavía no haya pasado: no hay código que escribir ni nada que esperar.
 
 <a id="gu-co-1"></a>
 ### GU-CO-1 · Entrar a la mesa con el QR
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** ver la cuenta de tu mesa, llamar al mozo y pagar desde tu celular.
-- **Antes de empezar:** el mozo tiene que haber abierto la mesa ([GU-MZ-2](#gu-mz-2)). Con la mesa sin abrir, el QR te muestra solo la carta.
+- **Antes de empezar:** nada. Si la mesa estaba libre, se abre al escanear.
 - **Pasos:**
   1. Escaneá el QR de tu mesa con la cámara del celular, con el QR entero dentro del cuadro.
 - **Qué vas a ver:** "Entrando a la mesa N…" un instante y después **Mi mesa** ([GU-CO-2](#gu-co-2)).
 - **Reglas que conviene saber:**
   - Un celular guarda **un solo acceso**: escanear otra mesa reemplaza al anterior.
   - Cuando el mozo cierra la mesa, tu celular deja de ver la cuenta, los pagos y los recibos, y se borran los nombres. Quien se siente después empieza con la mesa vacía.
-- **Si algo falla:** [CO-1](solucion-de-problemas.md#co-1) (Mesa no encontrada), [CO-2](solucion-de-problemas.md#co-2) (el QR muestra la carta), [CO-3](solucion-de-problemas.md#co-3) (no pudo entrar), [CO-4](solucion-de-problemas.md#co-4) (el acceso terminó), [CO-5](solucion-de-problemas.md#co-5) (demasiados celulares).
+- **Si algo falla:** [CO-1](solucion-de-problemas.md#co-1) (Mesa no encontrada), [CO-2](solucion-de-problemas.md#co-2) (aparece ocupada una mesa vacía), [CO-3](solucion-de-problemas.md#co-3) (no pudo entrar), [CO-4](solucion-de-problemas.md#co-4) (el acceso terminó), [CO-5](solucion-de-problemas.md#co-5) (demasiados celulares).
 
 <a id="gu-co-2"></a>
 ### GU-CO-2 · Mi mesa: qué muestra la pantalla
@@ -78,7 +78,7 @@ Cada mesa tiene un QR. Con la mesa abierta, el comensal lo escanea y **entra dir
 - **Antes de empezar:** haber entrado a la mesa ([GU-CO-1](#gu-co-1)).
 - **Pasos:**
   1. Tocá **"Mi mesa"** en la barra de abajo (Hoy · Carta · Mi mesa · Take away · Reservar · Mi cuenta).
-  2. Arriba, siempre a la vista, están el título "Mesa N" con el sector y la cantidad de comensales, el botón **"Ver la carta"** y, debajo, **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Después vienen el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
+  2. Arriba, siempre a la vista, están el título "Mesa N" con el sector y la cantidad de comensales (si el mozo la cargó), el botón **"Ver la carta"** y, debajo, **"Llamar al mozo"** ([GU-CO-7](#gu-co-7)). Después vienen el desplegable **"Dividir por persona"** ([GU-CO-3](#gu-co-3), [GU-CO-5](#gu-co-5)), el de **"Recibos"** (solo si hay alguno) y **"La cuenta"**.
   3. **"Falta pagar"** y el botón **"Pagar"** quedan siempre fijos abajo ([GU-CO-8](#gu-co-8)).
 - **Qué vas a ver:** en **"La cuenta"**, cada ítem con su cantidad y su precio, y al pie el "Total". Si hay descuentos o pagos, las líneas son "Consumo", "Descuentos" (si hay; cada promo aplicada con su propia línea, por ejemplo "Promo 2x1 −$ 14.000" o "Promo {nombre} −{monto}"), "Pagado", "En proceso" (si hay un pago en curso) y "Falta pagar" (o "A favor"). Con nombres cargados, cada persona es un renglón que se despliega (ver [GU-CO-5](#gu-co-5)); el tuyo ya viene abierto. La cuenta es solo de lectura y nunca muestra quién pagó. Si todavía no hay nada: "Todavía no hay nada en la cuenta."
 - **Sin mesa:** si no escaneaste ningún QR, **Mi mesa** dice "Todavía no estás en una mesa" y "Cuando escanees el código de tu mesa, la vas a ver acá." Si el acceso terminó: "Tu acceso a la mesa terminó, escaneá el QR de nuevo".
@@ -88,7 +88,7 @@ Cada mesa tiene un QR. Con la mesa abierta, el comensal lo escanea y **entra dir
 ### GU-CO-3 · Poner nombres a la mesa y elegir "Soy …"
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** que la cuenta se pueda ver por persona y cada uno pague solo lo suyo.
-- **Antes de empezar:** estar en **Mi mesa**. La cantidad de nombres no puede superar la cantidad de comensales que cargó el mozo.
+- **Antes de empezar:** estar en **Mi mesa**. Si el mozo cargó la cantidad de comensales, no puede haber más nombres que esa cantidad.
 - **Pasos:**
   1. En **Mi mesa**, abrí **"Dividir por persona"** ("Poné los nombres y cada uno paga lo suyo").
   2. Escribí tu nombre en **"¿Cómo te llamás?"** (hasta 30 caracteres) y tocá **"Agregar"**. El primer nombre que agregás desde tu celular queda como tuyo.
@@ -193,10 +193,10 @@ El comensal elige **cómo** pagar (todo, partes iguales, un monto, lo de una per
 ### GU-CO-9 · Pagar en partes iguales
 *Quién lo hace:* 🙋 comensal
 - **Para qué:** dividir la cuenta entre N personas y que cada una pague una parte.
-- **Antes de empezar:** la mesa tiene que tener 2 o más comensales cargados (la cantidad la fija el mozo).
+- **Antes de empezar:** si el mozo cargó la cantidad de comensales, tienen que ser 2 o más. Si no la cargó, se puede dividir entre 2 y 30.
 - **Pasos:**
   1. **Mi mesa → "Pagar"** y elegí **"Partes iguales"**.
-  2. En **"¿Entre cuántos pagan?"** escribí de 2 a la cantidad de comensales y tocá **"Dividir entre N"**. La división queda fija para toda la mesa.
+  2. En **"¿Entre cuántos pagan?"** escribí de 2 a la cantidad de comensales (o hasta 30 si no está cargada) y tocá **"Dividir entre N"**. La división queda fija para toda la mesa.
   3. Dice "Pagás una parte": tocá **"Continuar"**, elegí medio y propina y confirmá.
   4. Cada persona repite el paso 3 con su celular hasta completar las partes.
 - **Qué vas a ver:** "La mesa está dividida en N." y "Faltan X de N". Cuando alguien ya empezó a pagar, **"Cambiar la división"** deja de funcionar: "Ya se empezó a pagar por partes: la división no se puede cambiar." Si ya están todas pagadas o en curso: "Ya se pagaron, o están en curso, todas las partes."
@@ -435,20 +435,19 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
 - **Pasos:**
   1. Entrá por **Ingresar** ([GU-AC-1](#gu-ac-1)): aterrizás en **"Mis mesas"**.
   2. Si atendés llamados, tocá **"Activar sonido de llamados"** (el navegador pide un toque para habilitar el audio; se recuerda **por dispositivo**). Para apagarlo, **"Silenciar llamados"**.
-  3. Mirá las mesas agrupadas por sector (o "Sin sector"). Cada tarjeta dice **"Libre"** u **"Ocupada"**, con "N comensales", "Abierta hace …" y "N dispositivos".
+  3. Mirá las mesas agrupadas por sector (o "Sin sector"). Cada tarjeta dice **"Libre"** u **"Ocupada"**, con "N comensales" (o **"Sin cantidad"** si nadie la cargó), "Abierta hace …" y "N dispositivos".
 - **Qué vas a ver:** en las mesas con novedades, "N listo" / "N listos" (pedidos para entregar) y, si un comensal llama, los motivos con el botón **"Voy"**. Sin mesas activas: "Salón tranquilo" y "Cuando haya mesas activas en el salón, aparecen acá." Cuando entra un llamado nuevo se anuncia "Llamado nuevo".
 - **Si algo falla:** [MZ-18](solucion-de-problemas.md#mz-18), [CX-1](solucion-de-problemas.md#cx-1), [AC-1](solucion-de-problemas.md#ac-1), [AC-3](solucion-de-problemas.md#ac-3).
 
 <a id="gu-mz-2"></a>
 ### GU-MZ-2 · Abrir una mesa
 *Quién lo hace:* 🧑‍🍳 personal del bar (mozo)
-- **Para qué:** empezar la sesión de una mesa para que los comensales puedan entrar.
+- **Para qué:** empezar la sesión de una mesa. No hace falta para que los comensales entren: si escanean antes, la mesa ya aparece **"Ocupada"** y te pueden llamar.
 - **Antes de empezar:** la mesa tiene que estar activa en el Salón ([GU-PA-6](#gu-pa-6)) y libre.
 - **Pasos:**
   1. En **"Mis mesas"**, tocá la tarjeta de una mesa **"Libre"**.
-  2. Escribí la **"Cantidad de comensales"** ("Entre 1 y 50.").
-  3. Si la mesa tiene reserva, elegila en **"Reserva de hoy"** (opcional: [GU-MZ-9](#gu-mz-9)).
-  4. Tocá **"Abrir mesa"**.
+  2. Si la mesa tiene reserva, elegila en **"Reserva de hoy"** (opcional: [GU-MZ-9](#gu-mz-9)).
+  3. Tocá cuántos son en **"¿Cuántos son?"**, o escribí **"Otra cantidad"** (de 1 a 50) y tocá **"Abrir mesa"**. Si no sabés, tocá **"Abrir sin indicar cuántos"** y cargalo después ([GU-MZ-6](#gu-mz-6)).
 - **Qué vas a ver:** "Mesa N abierta. Los comensales escanean el QR y entran solos." La mesa pasa a **"Ocupada"**.
 - **Si algo falla:** [MZ-1](solucion-de-problemas.md#mz-1).
 
@@ -461,7 +460,7 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   2. Tocá **"Revocar"** junto a la fila (estado **"Activo"**).
   3. Si fue un error, tocá **"Permitir de nuevo"** en esa fila y pedile al comensal que escanee el QR otra vez.
 - **Qué vas a ver:** "Acceso revocado." o "Listo: ya puede escanear el QR de nuevo."
-- **Reglas:** un celular revocado no puede volver a entrar a esa mesa hasta que lo permitas o la mesa se cierre y se abra de nuevo.
+- **Reglas:** un celular revocado no puede volver a entrar a esa mesa hasta que lo permitas o la mesa se cierre. Después de cerrarla, puede volver a escanear.
 - **Si algo falla:** [MZ-5](solucion-de-problemas.md#mz-5).
 
 <a id="gu-mz-4"></a>
@@ -498,7 +497,7 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
 - **Para qué:** ajustar los comensales cuando llega más gente (o se va), para poder tener más nombres o más partes iguales.
 - **Antes de empezar:** mesa abierta y permiso "Abrir mesas".
 - **Pasos:**
-  1. En la mesa, arriba de las pestañas, tocá **"Cambiar"** junto a "N comensales".
+  1. En la mesa, arriba de las pestañas, tocá **"Cambiar"** junto a "N comensales", o **"Indicar"** si dice "Sin cantidad de comensales".
   2. En **"Cantidad de comensales"** usá **"Uno más"** o **"Uno menos"** (de 1 a 50).
   3. Tocá **"Guardar"** (o **"Cancelar"**).
 - **Qué vas a ver:** "Ahora la mesa tiene N comensales."
@@ -598,7 +597,7 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   2. O, desde **Mis mesas** → la mesa → **"Cerrar mesa"**: la app pregunta **"¿Cerrar la mesa?"**.
   3. Si hay ítems sin preparar, avisa "Hay N ítems sin preparar: se anulan con motivo «mesa cerrada» y salen de la cocina." Si da igual, tocá **"Sí, cerrar mesa"**; si no, **"No, volver"**.
   4. Si queda saldo pendiente, pide el **"Motivo del cierre"** ("La mesa tiene saldo pendiente. Indicá el motivo para cerrarla.", hasta 500 caracteres) y tocá **"Cerrar con motivo"**.
-- **Qué vas a ver:** "Mesa cerrada." y la mesa vuelve a **"Libre"**.
+- **Qué vas a ver:** "Mesa cerrada." y la mesa vuelve a **"Libre"**. Si alguien escanea el QR otra vez, se abre de nuevo, en blanco.
 - **Reglas:** al cerrar se anulan los ítems pendientes o en preparación y se revocan todos los accesos de los comensales. Los ítems ya pagados no se anulan: haría falta una devolución. Con un pago en curso, no se puede cerrar: "La mesa tiene un pago en curso: esperá a que se resuelva antes de cerrarla."
 - **Si algo falla:** [MZ-2](solucion-de-problemas.md#mz-2), [MZ-3](solucion-de-problemas.md#mz-3), [MZ-4b](solucion-de-problemas.md#mz-4b), [AB-2](solucion-de-problemas.md#ab-2).
 
@@ -1116,7 +1115,7 @@ Todo lo de esta sección es 🛠️ **quien mantiene la app**: variables de ento
 
 | Palabra | Qué significa |
 | --- | --- |
-| **Mesa abierta / sesión de mesa** | Lo que dura una sentada: desde que el mozo abre la mesa hasta que la cierra |
+| **Mesa abierta / sesión de mesa** | Lo que dura una sentada: desde que alguien escanea el QR o el mozo abre la mesa, hasta que el mozo la cierra |
 | **Acceso de mesa / dispositivo** | La credencial que recibe un celular al entrar a una mesa; vence cuando se cierra la mesa |
 | **Comanda** | El pedido de una mesa, cargado por el mozo y enviado a cocina y barra |
 | **Ítem** | Cada plato o bebida de un pedido, con su propio estado (Pendiente, En preparación, Listo, Entregado) |

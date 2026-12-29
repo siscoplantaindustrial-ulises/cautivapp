@@ -31,7 +31,8 @@ interface Base {
 
 export interface AperturaPendiente extends Base {
   tipo: "apertura";
-  comensales: number;
+  /** Null: the waiter opened the table without saying how many they are. */
+  comensales: number | null;
   referencia: string;
   reservaId: string | null;
 }
@@ -75,7 +76,7 @@ function esPendiente(x: unknown): x is Pendiente {
     ESTADOS.includes(p.estado) &&
     (p.error === null || typeof p.error === "string");
   if (!base) return false;
-  if (p.tipo === "apertura") return typeof p.comensales === "number" && typeof p.referencia === "string" && (p.reservaId === null || typeof p.reservaId === "string");
+  if (p.tipo === "apertura") return (p.comensales === null || typeof p.comensales === "number") && typeof p.referencia === "string" && (p.reservaId === null || typeof p.reservaId === "string");
   return p.tipo === "comanda" && typeof p.sessionId === "string" && Array.isArray(p.items) && p.items.every(esItem) && Array.isArray(p.libres) && p.libres.every(esLibre);
 }
 

@@ -145,7 +145,7 @@ export function PantallaMesa({ mesaId, copy }: { mesaId: string; copy: BarCopy }
   );
 }
 
-function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; sessionId: string; comensales: number; copy: BarCopy }) {
+function PanelMesa({ datos, sessionId, comensales, copy }: { datos: DatosMesa; sessionId: string; comensales: number | null; copy: BarCopy }) {
   const sinConexion = useAvisoConexion();
   // modo-offline: a table opened on this device that the server does not know yet: it only takes comandas.
   const local = esSesionLocal(sessionId);
@@ -459,7 +459,7 @@ function Cargador({
   destino: PersonaDeItem | null;
   nuevas: PersonaDeItem[];
   /** promo-libre: the table's people (default quantity of the libre), the libres open now and whether the table already has a live libre item. */
-  comensales: number;
+  comensales: number | null;
   libres: DatosMesa["libres"];
   libreEnMesa: boolean;
   elegirDestino: (p: PersonaDeItem | null) => void;
@@ -772,7 +772,7 @@ function Cargador({
                     <button
                       type="button"
                       className={botonSecundario}
-                      onClick={() => cambiar(agregarLibre(comanda, { promoId: l.promoId, nombre: l.nombre, precio: l.valor, cantidad: Math.max(1, comensales), ...(persona ? { persona } : {}) }))}
+                      onClick={() => cambiar(agregarLibre(comanda, { promoId: l.promoId, nombre: l.nombre, precio: l.valor, cantidad: Math.max(1, comensales ?? 1), ...(persona ? { persona } : {}) }))}
                     >
                       {copy.libre.comanda.cargar}
                     </button>

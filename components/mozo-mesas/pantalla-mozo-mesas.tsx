@@ -103,6 +103,8 @@ function useSonidoLlamados(mesas: Mesa[] | undefined, t: BarCopy["llamados"]) {
   return { activo, alternar, anuncio };
 }
 
+const cuantosSon = (comensales: number | null): string => (comensales === null ? t.sinCantidad : t.comensales(comensales));
+
 function mensajeDe(e: unknown): string {
   const data: unknown = (e as { data?: unknown } | null)?.data;
   const m = typeof data === "object" && data !== null ? (data as { message?: unknown }).message : undefined;
@@ -237,7 +239,7 @@ function TarjetaMesa({ mesa, elegida, copy, ahora, atiende, alElegir }: { mesa: 
         <span className={s ? insigniaAcento : `${insignia} lg:bg-transparent`}>{s ? t.ocupada : t.libre}</span>
         {s && (
           <span className="flex flex-col gap-1 text-sm text-text-muted">
-            <span>{t.comensales(s.comensales)}</span>
+            <span>{cuantosSon(s.comensales)}</span>
             {ahora !== null && <span>{t.abiertaHace(tiempoAbierta(s.abiertaEn, ahora))}</span>}
             <span>{t.dispositivos(s.dispositivos)}</span>
           </span>
@@ -328,9 +330,10 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
     if (window.matchMedia("(min-width: 64rem)").matches) cantidad.current?.focus();
   }, []);
   const n = Number(texto);
-  const valido = texto !== "" && Number.isInteger(n) && n >= 1 && n <= 50;
+  // Empty is fine: the table opens without the count, which can be set later.
+  const valido = texto === "" || (Number.isInteger(n) && n >= 1 && n <= 50);
 
-  async function abrirPara(comensales: number) {
+  async function abrirPara(comensales: number | null) {
     if (pendiente) return;
     setPendiente(true);
     setError(null);
@@ -358,7 +361,7 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
 
   function enviar(e: React.FormEvent) {
     e.preventDefault();
-    if (valido) void abrirPara(n);
+    if (valido) void abrirPara(texto === "" ? null : n);
   }
 
   return (
@@ -371,10 +374,10 @@ function AbrirMesa({ mesaId, numero, copy, alAbrir }: { mesaId: Id<"tables">; nu
         <input ref={cantidad} className={campo} type="number" inputMode="numeric" min={1} max={50} value={texto} onChange={(e) => setTexto(e.target.value)} />
         <span className="font-normal">{t.abrir.ayuda}</span>
       </label>
-      {texto !== "" && !valido && <p role="alert" className="font-semibold text-danger">{t.abrir.invalido}</p>}
+      {!valido && <p role="alert" className="font-semibold text-danger">{t.abrir.invalido}</p>}
       <Avisos error={error} hecho={null} />
       <button type="submit" className={botonSecundario} disabled={!valido || pendiente}>
-        {t.abrir.confirmar}
+        {texto === "" ? t.abrir.sinCantidad : t.abrir.confirmar}
       </button>
     </form>
   );
@@ -397,7 +400,7 @@ function MesaLocal({ mesaId, sesion, confirmacion }: { mesaId: string; sesion: S
   return (
     <div className="flex flex-col gap-5">
       <EnlacePedidos mesaId={mesaId} />
-      <p className="text-text-muted">{t.comensales(sesion.comensales)}</p>
+      <p className="text-text-muted">{cuantosSon(sesion.comensales)}</p>
       {sesion.referencia !== null && <p className="text-lg font-semibold text-accent">“{sesion.referencia}”</p>}
       <p role="status" className="font-semibold">{confirmacion ?? tsc.mesa.local}</p>
       {cancelable && (
@@ -445,7 +448,7 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
     <div className="flex flex-col gap-5">
       <EnlacePedidos mesaId={mesaId} />
       <p className="text-text-muted">
-        {t.comensales(sesion.comensales)}
+        {cuantosSon(sesion.comensales)}
         {ahora !== null && ` · ${t.abiertaHace(tiempoAbierta(sesion.abiertaEn, ahora))}`}
       </p>
       {confirmacion && <p role="status" className="font-semibold text-success">{confirmacion}</p>}

@@ -32,19 +32,25 @@ import { authMutation, authQuery, publicMutation, publicQuery } from "./_lib/wra
 import { anularItemVivo } from "./orders";
 
 /**
- * mesas-y-sesiones S2-S6, S8-S19: table sessions. Scanning the QR of an open table is enough to enter
- * (ADR-003, 28/12/2026): `solicitar` gives the device an `activo` access with a hashed token. A waiter
+ * mesas-y-sesiones S2-S6, S8-S19: table sessions. Scanning the QR of a table is enough to enter
+ * (ADR-003, 29/12/2026): `solicitar` opens the table if it was free and gives the device an `activo` access with a hashed token. A waiter
  * with `tables.open` can take a device out. `solicitar` never throws on business outcomes.
  */
 
 /** The waiter's device generates it once per opening and reuses it on every retry (modo-offline). */
 const CLAVE_APERTURA = /^[A-Za-z0-9_-]{16,64}$/;
 
-/** modo-offline: with `clave`, a retry of an opening already stored returns the same session. */
+const comensalesValidos = (n: number) => Number.isInteger(n) && n >= 1 && n <= COMENSALES_MAX;
+
+/**
+ * modo-offline: with `clave`, a retry of an opening already stored returns the same session.
+ * A table the diners opened by scanning (`abiertaPor` absent) is taken over instead of rejected: the
+ * waiter was opening it at the same time, or without connection. The first one to take it keeps it.
+ */
 export const abrir = authMutation({
   args: {
     mesaId: v.id("tables"),
-    comensales: v.number(),
+    comensales: v.optional(v.number()),
     referencia: v.optional(v.string()),
     reservaId: v.optional(v.id("reservations")),
     clave: v.optional(v.string()),
@@ -64,26 +70,34 @@ export const abrir = authMutation({
     }
     const mesa = viva(await ctx.db.get(args.mesaId));
     if (!mesa.activa) throw accessError("INVALID_INPUT", MESAS_MSG.inactiva);
-    if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
-      throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
-    }
+    if (args.comensales !== undefined && !comensalesValidos(args.comensales)) throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
     const referencia = normalizarReferencia(args.referencia);
-    if ((await sesionAbierta(ctx.db, mesa._id)) !== null) throw accessError("CONFLICT", MESAS_MSG.yaAbierta);
-    const sessionId = await ctx.db.insert("tableSessions", {
-      tableId: mesa._id,
-      estado: "abierta",
-      comensales: args.comensales,
+    const antes = await sesionAbierta(ctx.db, mesa._id);
+    if (antes !== null && antes.abiertaPor !== undefined) throw accessError("CONFLICT", MESAS_MSG.yaAbierta);
+    let comensales = args.comensales;
+    if (antes !== null && comensales !== undefined) {
+      // The diners may already be more than the waiter counted: their names, parts and an earlier count are not undone.
+      comensales = Math.max(comensales, antes.comensales ?? 0, antes.division?.partes ?? 0, (await personasDeSesion(ctx.db, antes._id)).length);
+    }
+    const datos = {
+      ...(comensales !== undefined ? { comensales } : {}),
       ...(referencia !== undefined ? { referencia } : {}),
       ...(args.clave !== undefined ? { claveApertura: args.clave } : {}),
       abiertaPor: ctx.user._id,
-      abiertaEn: Date.now(),
-    });
+    };
+    let sessionId;
+    if (antes === null) {
+      sessionId = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", ...datos, abiertaEn: Date.now() });
+    } else {
+      sessionId = antes._id;
+      await ctx.db.patch(sessionId, datos);
+    }
     const sesion = (await ctx.db.get(sessionId))!;
     await audit(ctx, {
       accion: "tables.open",
       entidad: "tableSessions",
       id: sessionId,
-      antes: null,
+      antes: antes === null ? null : sesionAuditable(antes),
       despues: sesionAuditable(sesion),
     });
     // reservas S6: optionally the party's reservation; if it can not be linked the whole opening is rejected.
@@ -102,9 +116,7 @@ export const cambiarComensales = authMutation({
   permission: "tables.open",
   handler: async (ctx, args) => {
     const mesa = viva(await ctx.db.get(args.mesaId));
-    if (!Number.isInteger(args.comensales) || args.comensales < 1 || args.comensales > COMENSALES_MAX) {
-      throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
-    }
+    if (!comensalesValidos(args.comensales)) throw accessError("INVALID_INPUT", MESAS_MSG.comensales);
     const antes = await sesionAbierta(ctx.db, mesa._id);
     if (antes === null) throw accessError("CONFLICT", MESAS_MSG.sinSesion);
     if (antes.division !== undefined && args.comensales < antes.division.partes) {
@@ -244,10 +256,11 @@ export const porQr = publicQuery({
 
 type Solicitar =
   | { ok: true; token: string }
-  | { ok: false; motivo: "sin_sesion" | "muchos" | "revocado"; mensaje: string };
+  | { ok: false; motivo: "muchos" | "revocado"; mensaje: string };
 
 /**
- * A diner device enters the open session of a table: no approval. Tokens are stored hashed, so an
+ * A diner device enters a table: no approval, and a free table is opened on the spot (without comensales
+ * or `abiertaPor`; audited with no user), so nobody has to wait for the waiter. Tokens are stored hashed, so an
  * earlier token can never be returned and every entry issues a fresh one; the device's previous
  * access in this session becomes `vencido` (one live access per device). A device the waiter took
  * out stays out of this session until the waiter allows it again (`permitir`).
@@ -259,8 +272,12 @@ export const solicitar = publicMutation({
     if (!esQrId(args.qrId)) throw accessError("NOT_FOUND");
     const mesa = await mesaPorQr(ctx.db, args.qrId);
     if (mesa === null || !mesa.activa) throw accessError("NOT_FOUND");
-    const sesion = await sesionAbierta(ctx.db, mesa._id);
-    if (sesion === null) return { ok: false, motivo: "sin_sesion", mensaje: MESAS_MSG.sinSesion };
+    let sesion = await sesionAbierta(ctx.db, mesa._id);
+    if (sesion === null) {
+      const id = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", abiertaEn: Date.now() });
+      sesion = (await ctx.db.get(id))!;
+      await audit(ctx, { accion: "tables.open", entidad: "tableSessions", id, antes: null, despues: sesionAuditable(sesion) });
+    }
     const accesos = await accesosDe(ctx.db, sesion._id);
     const propios = accesos.filter((a) => a.dispositivo === args.dispositivo);
     if (propios.some((a) => a.estado === "revocado")) {
@@ -342,6 +359,6 @@ export const sesion = publicQuery({
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
     const sector = r.mesa.sectorId === undefined ? null : ((await ctx.db.get(r.mesa.sectorId))?.nombre ?? null);
-    return { numero: r.mesa.numero, sector, comensales: r.sesion.comensales, abiertaEn: r.sesion.abiertaEn };
+    return { numero: r.mesa.numero, sector, comensales: r.sesion.comensales ?? null, abiertaEn: r.sesion.abiertaEn };
   },
 });

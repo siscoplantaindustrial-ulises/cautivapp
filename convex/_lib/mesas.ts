@@ -117,9 +117,9 @@ export function sesionAuditable(s: Doc<"tableSessions">) {
   return {
     tableId: s.tableId,
     estado: s.estado,
-    comensales: s.comensales,
+    comensales: s.comensales ?? null,
     ...(s.referencia !== undefined ? { referencia: s.referencia } : {}),
-    abiertaPor: s.abiertaPor,
+    abiertaPor: s.abiertaPor ?? null,
     abiertaEn: s.abiertaEn,
     cerradaPor: s.cerradaPor ?? null,
     cerradaEn: s.cerradaEn ?? null,

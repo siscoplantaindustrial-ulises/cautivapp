@@ -61,7 +61,7 @@ Si un error no trae un texto propio, la app muestra uno de estos según el tipo 
 <a id="comensal-qr-y-mesa"></a>
 ## Comensal · QR y mesa
 
-Con la mesa abierta, el comensal escanea el QR y entra directo, sin código ni aprobación del mozo.
+El comensal escanea el QR y entra directo, sin código ni aprobación del mozo. Si la mesa estaba libre, se abre en ese momento.
 
 <a id="co-1"></a>
 ### CO-1 · Mesa no encontrada
@@ -75,13 +75,11 @@ Con la mesa abierta, el comensal escanea el QR y entra directo, sin código ni a
   4. Mientras tanto el comensal puede tocar "Ver la carta".
 
 <a id="co-2"></a>
-### CO-2 · El QR muestra la carta en vez de la mesa (mesa cerrada / sin abrir)
+### CO-2 · Una mesa vacía aparece "Ocupada"
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
-- **Problema:** el comensal escanea y ve solo la carta.
-- **Causa:** la mesa no tiene una sesión abierta (nadie la abrió todavía, o el mozo la cerró). Con mesa cerrada la app muestra la carta de consulta.
-- **Solución:**
-  1. El mozo abre la mesa en **Mis mesas** (cantidad de comensales de 1 a 50, botón "Abrir mesa").
-  2. El comensal escanea de nuevo.
+- **Problema:** en **Mis mesas** figura "Ocupada", casi siempre con "Sin cantidad", y no hay nadie sentado.
+- **Causa:** alguien escaneó el QR y se fue, o lo abrió desde una foto. Escanear una mesa libre la abre.
+- **Solución:** tocar la mesa y **"Cerrar mesa"**. Sin consumo no pide motivo.
 
 <a id="co-3"></a>
 ### CO-3 · "No pudimos abrir tu mesa. Probá de nuevo."
@@ -204,7 +202,7 @@ El comensal elige cómo pagar (todo, partes iguales, un monto, lo de una persona
 ### CO-15 · Partes iguales: "no se puede cambiar" / "todas las partes"
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
 - **Problema:** "Ya se empezó a pagar por partes: la división no se puede cambiar.", "Ya se pagaron, o están en curso, todas las partes.", "La mesa tiene N comensales: se puede dividir en N como máximo.", "La mesa tiene 1 comensal: no se puede dividir." o "Elegí entre 2 y N personas."
-- **Causa:** la división queda fija una vez que alguien paga una parte; nunca puede haber más partes que **comensales** de la mesa (la cantidad la fija el mozo).
+- **Causa:** la división queda fija una vez que alguien paga una parte; nunca puede haber más partes que **comensales** de la mesa, si el mozo cargó la cantidad (si no, el máximo es 30).
 - **Solución:**
   1. Si faltan comensales en el sistema, el mozo sube la cantidad: en la mesa, **Cambiar** (comensales) → "Uno más" → Guardar ([MZ-4](#mz-4)).
   2. Si la división ya está fija, pagar "Pagás una parte" hasta completarla, o pagar "Un monto" / "Todo lo que falta".
@@ -399,8 +397,8 @@ Se pide en `/take-away` (la carta del QR es solo de consulta). El carrito y la l
 ### MZ-1 · No puedo abrir la mesa
 *Quién lo resuelve:* 🧑‍🍳 personal del bar
 - **Problema:** "Indicá una cantidad de comensales entre 1 y 50.", "La mesa ya está abierta." o "La mesa no está activa."
-- **Causa:** la cantidad es obligatoria (entero de 1 a 50); una mesa no puede tener dos sesiones abiertas; una mesa **inactiva** no se abre.
-- **Solución:** 1. Escribir la cantidad. 2. Si "ya está abierta", entrar a esa mesa en Mis mesas. 3. Si no está activa, el dueño la activa en **Panel → Salón** ([PA-10](#pa-10)).
+- **Causa:** si se escribe una cantidad, tiene que ser un entero de 1 a 50 (también se puede dejar vacía); una mesa no puede tener dos sesiones abiertas; una mesa **inactiva** no se abre.
+- **Solución:** 1. Corregir la cantidad o borrarla. 2. Si "ya está abierta", entrar a esa mesa en Mis mesas. 3. Si no está activa, el dueño la activa en **Panel → Salón** ([PA-10](#pa-10)).
 
 <a id="mz-2"></a>
 ### MZ-2 · Cerrar mesa: ¿qué pasa con lo que falta preparar?

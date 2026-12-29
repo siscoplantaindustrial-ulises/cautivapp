@@ -13,8 +13,8 @@ import { dispositivoActual, useAcceso } from "./use-acceso";
 const t = textosMesa;
 
 /**
- * S4 S6 S18: landing of the table QR (`/m/<qrId>`). Scanning an open table enters it straight away,
- * with nothing to tap and nobody to wait for. A button only shows up when entering failed.
+ * S4 S6 S18: landing of the table QR (`/m/<qrId>`). Scanning enters the table straight away (a free one is
+ * opened by entering), with nothing to tap and nobody to wait for. A button only shows up when entering failed.
  */
 export function EntradaMesa({ qrId }: { qrId: string }) {
   const router = useRouter();
@@ -41,7 +41,6 @@ export function EntradaMesa({ qrId }: { qrId: string }) {
   }, [solicitar, qrId, guardar]);
 
   useEffect(() => {
-    if (vista === "carta") router.replace(RUTA_CARTA);
     if (vista === "mesa") router.replace(RUTA_MESA);
     if (vista === "entrar" && !intentado.current) {
       intentado.current = true; // once per visit: a failure waits for the diner's tap
@@ -50,7 +49,7 @@ export function EntradaMesa({ qrId }: { qrId: string }) {
     }
   }, [vista, router, borrar, entrar]);
 
-  if (vista === "cargando" || vista === "carta" || vista === "mesa") {
+  if (vista === "cargando" || vista === "mesa") {
     return <p className="text-text-muted">{t.cargando}</p>;
   }
   if (vista === "no_encontrada" || mesa == null) {

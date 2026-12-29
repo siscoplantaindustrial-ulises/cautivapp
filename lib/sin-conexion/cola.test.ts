@@ -30,6 +30,10 @@ describe("cola: guardar y leer", () => {
     const c: Cola = [apertura("a"), comanda("b", sesionLocal("a"))];
     expect(leerCola(JSON.stringify(c))).toEqual(c);
   });
+  it("keeps an opening without the number of people", () => {
+    const c: Cola = [{ ...apertura("a"), tipo: "apertura", comensales: null }];
+    expect(leerCola(JSON.stringify(c))).toEqual(c);
+  });
   it("a damaged entry never takes the others with it", () => {
     expect(leerCola(JSON.stringify([{ tipo: "comanda" }, comanda("b"), null, { ...comanda("c"), items: [{}] }]))).toEqual([comanda("b")]);
     expect(leerCola("no es json")).toEqual([]);

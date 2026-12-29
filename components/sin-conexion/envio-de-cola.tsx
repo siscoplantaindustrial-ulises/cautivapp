@@ -39,7 +39,7 @@ export function EnvioDeCola({ mensajes }: { mensajes: MensajesApi }) {
       abrir: (p) =>
         abrir({
           mesaId: p.mesaId as Id<"tables">,
-          comensales: p.comensales,
+          ...(p.comensales === null ? {} : { comensales: p.comensales }),
           clave: p.clave,
           ...(p.referencia.trim() === "" ? {} : { referencia: p.referencia.trim() }),
           ...(p.reservaId === null ? {} : { reservaId: p.reservaId as Id<"reservations"> }),

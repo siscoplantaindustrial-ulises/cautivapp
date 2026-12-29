@@ -10,19 +10,22 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { ajustarComensales } from "@/lib/comandas/comensales";
 
+/** Where the stepper starts when nobody said how many they are. */
+const SIN_CANTIDAD = 2;
+
 /**
  * pago-por-items S12: the comensales of the open table and a compact way for the waiter to change
  * them (big tap targets). The server rejects going below the fixed parts or the loaded names with a
  * message that is shown as it comes.
  */
-export function CambiarComensales({ mesaId, comensales, puedeCambiar, copy }: { mesaId: string; comensales: number; puedeCambiar: boolean; copy: BarCopy }) {
+export function CambiarComensales({ mesaId, comensales, puedeCambiar, copy }: { mesaId: string; comensales: number | null; puedeCambiar: boolean; copy: BarCopy }) {
   const cambiar = useMutation(api.mesas.cambiarComensales);
   const accion = useAccion(copy.erroresApi);
   const [editando, setEditando] = useState(false);
-  const [valor, setValor] = useState(comensales);
+  const [valor, setValor] = useState(comensales ?? SIN_CANTIDAD);
 
   function abrir() {
-    setValor(comensales);
+    setValor(comensales ?? SIN_CANTIDAD);
     setEditando(true);
   }
 
@@ -34,10 +37,10 @@ export function CambiarComensales({ mesaId, comensales, puedeCambiar, copy }: { 
   if (!editando || !puedeCambiar) {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-text-muted">{t.comensales(comensales)}</p>
+        <p className="text-text-muted">{comensales === null ? t.sinCantidad : t.comensales(comensales)}</p>
         {puedeCambiar && (
           <button type="button" className={`${botonSecundario} min-h-12 px-4`} onClick={abrir}>
-            {t.cambiarComensales.cambiar}
+            {comensales === null ? t.cambiarComensales.indicar : t.cambiarComensales.cambiar}
           </button>
         )}
         <Avisos error={accion.error} hecho={accion.hecho} />

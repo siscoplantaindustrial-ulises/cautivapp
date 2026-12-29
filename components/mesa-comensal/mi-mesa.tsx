@@ -67,7 +67,7 @@ function MesaAbierta({
   enlaceOpinion,
 }: {
   acceso: Acceso;
-  sesion: { numero: number; sector: string | null; comensales: number };
+  sesion: { numero: number; sector: string | null; comensales: number | null };
   cuenta: Cuenta | null | undefined;
   erroresApi: MensajesApi;
   enlaceOpinion: string;
@@ -84,7 +84,7 @@ function MesaAbierta({
         <div className="flex items-center justify-between gap-3 max-[359px]:flex-wrap">
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="cartel text-3xl whitespace-nowrap min-[390px]:text-4xl lg:text-5xl">{t.mesa(sesion.numero)}</h1>
-            <p className="text-sm text-text-muted">{[sesion.sector, t.sesion.comensales(sesion.comensales)].filter(Boolean).join(" · ")}</p>
+            <p className="text-sm text-text-muted">{[sesion.sector, sesion.comensales !== null && t.sesion.comensales(sesion.comensales)].filter(Boolean).join(" · ")}</p>
           </div>
           <Link href={RUTA_CARTA} className={`${botonPrincipal} shrink-0 px-4!`}>
             {t.sesion.carta}
