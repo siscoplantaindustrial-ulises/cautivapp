@@ -56,8 +56,8 @@ export function MiMesa({ titulo, vacio, foto, erroresApi, enlaceOpinion }: { tit
 }
 
 /**
- * One thing at a time: the waiter on top, the bill in the middle, paying always in reach at the bottom. The rest (names and
- * who ordered what, receipts) opens on demand.
+ * By importance: the menu first, then the waiter, then the bill (names and who ordered what, receipts, the total). Paying is
+ * always in reach at the bottom.
  */
 function MesaAbierta({
   acceso: { qrId, token },
@@ -81,8 +81,16 @@ function MesaAbierta({
   return (
     <div data-ancho className="flex flex-col gap-4 pb-24 lg:gap-8 lg:pb-0">
       <LlamarMozo qrId={qrId} token={token}>
-        <h1 className="cartel text-3xl whitespace-nowrap min-[390px]:text-4xl lg:text-5xl">{t.mesa(sesion.numero)}</h1>
-        <p className="text-sm text-text-muted">{[sesion.sector, t.sesion.comensales(sesion.comensales)].filter(Boolean).join(" · ")}</p>
+        <div className="flex items-center justify-between gap-3 max-[359px]:flex-wrap">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h1 className="cartel text-3xl whitespace-nowrap min-[390px]:text-4xl lg:text-5xl">{t.mesa(sesion.numero)}</h1>
+            <p className="text-sm text-text-muted">{[sesion.sector, t.sesion.comensales(sesion.comensales)].filter(Boolean).join(" · ")}</p>
+          </div>
+          <Link href={RUTA_CARTA} className={`${botonPrincipal} shrink-0 px-4!`}>
+            {t.sesion.carta}
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </LlamarMozo>
       <PagarMesa
         qrId={qrId}
@@ -102,15 +110,7 @@ function MesaAbierta({
       >
         {/* S8: a null bill never shows an error: the access state above already decides closed/revoked. */}
         {cuenta ? (
-          <div className="flex flex-col gap-4">
-            <TicketCuenta cuenta={cuenta} comensal={{ soy }} />
-            {cuenta.items.length === 0 && (
-              <Link href={RUTA_CARTA} className={botonPrincipal}>
-                {t.sesion.carta}
-                <span aria-hidden="true">→</span>
-              </Link>
-            )}
-          </div>
+          <TicketCuenta cuenta={cuenta} comensal={{ soy }} />
         ) : (
           <p role="status" className="text-text-muted">
             {TEXTOS_CUENTA.cargando}

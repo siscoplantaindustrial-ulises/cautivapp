@@ -39,8 +39,8 @@ function useAhora(): number | null {
 }
 
 /**
- * llamar-mozo S2: temporary on-screen button; the physical device will replace it. `children` is the title of the table: the
- * button sits next to it and the reasons open in a sheet. The calls on their way stay on sight below.
+ * llamar-mozo S2: temporary on-screen button; the physical device will replace it. `children` is the top row of the table
+ * (title and menu): the button sits right under it and the reasons open in a sheet. The calls on their way stay on sight below.
  */
 export function LlamarMozo({ qrId, token, children }: { qrId: string; token: string; children: ReactNode }) {
   const crear = useMutation(api.llamados.crear);
@@ -102,9 +102,9 @@ export function LlamarMozo({ qrId, token, children }: { qrId: string; token: str
   return (
     <>
       {/* Always on sight, like «Pagar» at the bottom: a long bill scrolls under it. */}
-      <header className="sticky top-0 z-20 -mx-4 flex items-center justify-between gap-3 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 max-[359px]:flex-wrap">
-        <div className="flex min-w-0 flex-col gap-1">{children}</div>
-        <button type="button" className={`${botonSecundario} shrink-0 px-4!`} aria-haspopup="dialog" onClick={abrir}>
+      <header className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 bg-bg px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        {children}
+        <button type="button" className={`${botonSecundario} w-full lg:w-auto lg:self-start`} aria-haspopup="dialog" onClick={abrir}>
           {t.boton}
         </button>
       </header>
