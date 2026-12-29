@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { api as d, base, flan as flanItem, milanesa, salon as salonBase } from "./_test/descuentos.helper";
@@ -123,7 +124,7 @@ afterEach(() => {
 
 type Diner = { qrId: string; token: string };
 async function unirse(f: Fixture, qrId: string, dispositivo: string): Promise<Diner> {
-  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   return { qrId, token };
 }
 

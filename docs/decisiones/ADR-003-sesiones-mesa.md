@@ -60,8 +60,16 @@ Decisión del dueño: la traba no era escanear, sino que nada funcionara hasta q
 - Cerrar la mesa sigue borrando lo de quienes estuvieron (R13). La sesión siguiente empieza en blanco.
 - Riesgo aceptado: con una foto del QR se puede ocupar una mesa libre y llamar al mozo desde afuera. "Revocar" dura lo que dura la sesión: tras cerrar la mesa, ese celular puede volver a abrirla. En una mesa libre no hay cuenta ajena que ver.
 
-Mitigaciones evaluadas, sin implementar, en orden de conveniencia:
-1. Clave corta de la sentada: el mozo la muestra o la dice solo cuando ya hay consumo, y se pide solo a los celulares que entren después. Protege la cuenta sin frenar a quien recién se sienta.
+### Clave de la mesa (elegida por el dueño)
+
+Con al menos un ítem sin anular, un celular que nunca estuvo en esa sesión necesita la clave: 5 caracteres alfanuméricos sin 0, 1, I, L ni O (31^5, unos 28,6 millones). La ven los comensales que ya están adentro y el mozo. No se pide en una mesa sin consumo, así nadie espera al mozo para sentarse.
+
+- Se guarda legible, a diferencia del código original, porque hay que mostrarla toda la sentada. Se borra al cerrar.
+- 30 claves equivocadas en 10 minutos frenan los ingresos nuevos de esa mesa por ese rato; quien ya está adentro no se entera. El límite es por sesión porque el identificador del celular lo elige el cliente.
+- Revocar un celular cambia la clave, así borrar los datos del navegador ya no alcanza para volver.
+- Queda sin cubrir: quien entró con una foto del QR antes del primer pedido sigue adentro hasta que lo revoquen, y alguien con el QR puede provocar el bloqueo de 10 minutos.
+
+Otras mitigaciones evaluadas, sin implementar:
 2. Cierre automático de mesas abiertas por QR sin pedidos, llamados ni mozo después de un rato. Limpia mesas fantasma; no impide entrar.
 3. Ubicación del celular al escanear: frena a quien está lejos, pero pide un permiso, falla en interiores y se puede falsear. Serviría como aviso al mozo, no como bloqueo.
 4. QR que cambia (pantalla o NFC dinámico por mesa): lo más firme, con costo de hardware.

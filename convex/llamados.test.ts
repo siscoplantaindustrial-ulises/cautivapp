@@ -3,6 +3,7 @@ import { createECDH, randomBytes } from "node:crypto";
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { conClave } from "./_test/clave.helper";
 import { LLAMADOS_MSG } from "./_lib/llamados";
 import { MESAS_MSG } from "./_lib/mesas";
 import { MSG, expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
@@ -55,7 +56,7 @@ const DISPO_A = "dispositivo-a-0001";
 const DISPO_B = "dispositivo-b-0002";
 
 async function unido(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
-  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find(
       (a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo",

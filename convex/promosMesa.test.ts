@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import type { Doc, Id } from "./_generated/dataModel";
 import { PRIVACY_POLICY_VERSION } from "./_lib/privacy";
 import type { Fixture } from "./_test/access.fixture";
@@ -374,7 +375,7 @@ describe("S12: el comensal no ve la promo por ítem", () => {
     await promo(e);
     await enviar(e.f, e.mesa3, [flanX(e)]);
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
-    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(e.f, qr)) });
     const comensal = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))!;
     expect(comensal).toMatchObject({ consumo: 300000, descuentos: 60000, saldo: 240000 });
     expect(JSON.stringify(comensal)).not.toContain('"promo"');
@@ -537,7 +538,7 @@ describe("S12: la cuenta del comensal con personas", () => {
     const { id: personaId } = await e.f.as("mozo").mutation(mut<{ id: Id<"sessionPersons"> }>("personas:crear"), { mesaId: e.mesa3, nombre: "Ana" });
     await e.f.as("mozo").mutation(mut("personas:asignar"), { mesaId: e.mesa3, itemId: flanItem._id, personaIds: [personaId] });
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
-    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(e.f, qr)) });
     const c = (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))! as unknown as { items: Record<string, unknown>[]; porPersona?: unknown; descuentos: number };
     expect(c.porPersona).toBeDefined();
     expect(c.items[0]).toMatchObject({ descuento: 60000 });
@@ -648,7 +649,7 @@ describe("S14: una promo borrada no aplica más, pero lo ya cargado se queda", (
 /** The diner's bill for the table (opens an access like the S12 tests do). */
 async function billComensal(e: E) {
   const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
-  const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+  const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(e.f, qr)) });
   return (await e.f.t.query(api.cuentaComensal, { qrId: qr, token }))! as unknown as { promos?: unknown; descuentos: number; saldo: number; items: Record<string, unknown>[] };
 }
 

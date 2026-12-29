@@ -53,6 +53,8 @@ export const TEXTOS_MOZO_MESAS = {
     sinCantidad: "Abrir sin indicar cuántos",
   },
   dispositivosTitulo: "Dispositivos",
+  clave: "Clave de la mesa:",
+  claveAyuda: "Se la pide a los celulares que entran con pedidos ya cargados. Cambia sola al revocar uno.",
   sinDispositivos: "Todavía no hay dispositivos en esta mesa.",
   estadosAcceso: {
     pendiente: "Esperando",

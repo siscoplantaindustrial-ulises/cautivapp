@@ -2,6 +2,7 @@
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { conClave } from "./_test/clave.helper";
 import { expectRejectedUnchanged, MSG as ACCESS_MSG, setup } from "./_test/access.fixture";
 import { cartaDePrueba } from "./_test/orders.helper";
 
@@ -50,7 +51,7 @@ async function mesa(comensales: number) {
   const { ids } = await f.as("dueno").mutation(api.crearMesas, { numeros: [3, 5] });
   const qr = await f.t.run(async (ctx) => (await ctx.db.get(ids[0]))!.qrId);
   const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales });
-  const { token } = await f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+  const { token } = await f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(f, qr)) });
   return { f, c, mesa3: ids[0], mesa5: ids[1], qr, token, sessionId };
 }
 type S = Awaited<ReturnType<typeof mesa>>;

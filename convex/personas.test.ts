@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import type { Id } from "./_generated/dataModel";
 import { api as d, base, enviar, flan, milanesa, salon as salonBase } from "./_test/descuentos.helper";
 import { expectRejectedUnchanged, type Fixture } from "./_test/access.fixture";
@@ -49,7 +50,7 @@ async function mesa() {
 }
 
 async function comensal(f: Fixture, qrId: string, dispositivo = "dispositivo-a-0001") {
-  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   return r.token;
 }
 

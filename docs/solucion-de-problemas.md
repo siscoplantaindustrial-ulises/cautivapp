@@ -88,6 +88,13 @@ El comensal escanea el QR y entra directo, sin código ni aprobación del mozo. 
 - **Causa:** falló la conexión, o el navegador no deja guardar datos (por ejemplo, con el almacenamiento bloqueado).
 - **Solución:** 1. Tocar "Probar de nuevo". 2. Si sigue igual, abrir el QR en el navegador normal del celular, fuera del modo privado.
 
+<a id="co-3b"></a>
+### CO-3b · La mesa pide una clave
+*Quién lo resuelve:* 🙋 comensal / 🧑‍🍳 personal del bar
+- **Problema:** "Esta mesa ya tiene pedidos. Pedile la clave a alguien de la mesa o al mozo.", "Esa clave no es la de esta mesa. Fijate y probá de nuevo." o "Hubo demasiados intentos con claves equivocadas. Esperá unos minutos o llamá al mozo."
+- **Causa:** con pedidos cargados, un celular que no estaba en la mesa necesita la clave, para que nadie de afuera vea la cuenta. Si el mozo revocó un celular, la clave cambió. Con 30 errores en 10 minutos la mesa no acepta celulares nuevos por ese rato.
+- **Solución:** 1. Mirar la clave actual en **Mi mesa** de alguien ya sentado, o el mozo en **Mis mesas** → la mesa → **"Dispositivos"**. 2. Si en la mesa nadie pidió nada, es de los clientes anteriores: el mozo la cierra y se escanea de nuevo.
+
 <a id="co-4"></a>
 ### CO-4 · "Tu acceso a la mesa terminó" o "El mozo sacó este celular de la mesa"
 *Quién lo resuelve:* 🧑‍🍳 personal del bar

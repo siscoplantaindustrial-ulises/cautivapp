@@ -56,7 +56,7 @@ Una noche típica, de punta a punta. Cada paso apunta a la entrada que lo explic
 <a id="gu-comensal-qr-y-mesa"></a>
 ## Comensal · QR y mesa
 
-Cada mesa tiene un QR. El comensal lo escanea y **entra directo**, aunque el mozo todavía no haya pasado: no hay código que escribir ni nada que esperar.
+Cada mesa tiene un QR. El comensal lo escanea y **entra directo**, aunque el mozo todavía no haya pasado: no hay nada que esperar. Solo si la mesa ya tiene pedidos, un celular nuevo tiene que escribir la clave de la mesa.
 
 <a id="gu-co-1"></a>
 ### GU-CO-1 · Entrar a la mesa con el QR
@@ -65,6 +65,7 @@ Cada mesa tiene un QR. El comensal lo escanea y **entra directo**, aunque el moz
 - **Antes de empezar:** nada. Si la mesa estaba libre, se abre al escanear.
 - **Pasos:**
   1. Escaneá el QR de tu mesa con la cámara del celular, con el QR entero dentro del cuadro.
+  2. Si la mesa ya tiene pedidos, escribí la **"Clave de la mesa"** (5 letras y números) y tocá **"Entrar"**. La ven en **Mi mesa** los que ya están sentados; también la tiene el mozo.
 - **Qué vas a ver:** "Entrando a la mesa N…" un instante y después **Mi mesa** ([GU-CO-2](#gu-co-2)).
 - **Reglas que conviene saber:**
   - Un celular guarda **un solo acceso**: escanear otra mesa reemplaza al anterior.
@@ -460,6 +461,7 @@ Se pide para retirar en el local, en **Take away**. El carrito y la lista **"Tus
   2. Tocá **"Revocar"** junto a la fila (estado **"Activo"**).
   3. Si fue un error, tocá **"Permitir de nuevo"** en esa fila y pedile al comensal que escanee el QR otra vez.
 - **Qué vas a ver:** "Acceso revocado." o "Listo: ya puede escanear el QR de nuevo."
+- **Clave de la mesa:** en **"Dispositivos"** aparece la clave cuando la mesa tiene pedidos. Dásela a quien se sume más tarde. Al revocar un celular cambia sola.
 - **Reglas:** un celular revocado no puede volver a entrar a esa mesa hasta que lo permitas o la mesa se cierre. Después de cerrarla, puede volver a escanear.
 - **Si algo falla:** [MZ-5](solucion-de-problemas.md#mz-5).
 

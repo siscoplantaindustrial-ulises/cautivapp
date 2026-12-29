@@ -417,6 +417,7 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
   const cola = useCola();
   const sinConexion = useAvisoConexion();
   const dispositivos = useConsultaViva(api.mesas.dispositivos, { sessionId });
+  const clave = useConsultaViva(api.mesas.clave, { sessionId });
   const revocar = useMutation(api.mesas.revocar);
   const permitir = useMutation(api.mesas.permitir);
   const cerrar = useMutation(api.mesas.cerrar);
@@ -459,6 +460,12 @@ function MesaOcupada({ mesaId, sesion, puedeAbrir, confirmacion, copy, ahora, pu
 
       <section className={`${tarjeta} flex flex-col gap-3`}>
         <h3 className="font-semibold">{t.dispositivosTitulo}</h3>
+        {clave != null && (
+          <p>
+            {t.clave} <strong className="font-mono text-xl tracking-widest">{clave}</strong>
+            <span className="block text-sm text-text-muted">{t.claveAyuda}</span>
+          </p>
+        )}
         {dispositivos === undefined ? (
           <p role="status" className="text-text-muted">{t.cargando}</p>
         ) : dispositivos.length === 0 ? (

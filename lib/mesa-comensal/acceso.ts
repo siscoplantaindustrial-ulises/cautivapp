@@ -94,6 +94,8 @@ export function vistaMesa(acceso: Acceso | null, sesion: unknown, estado: Respue
 
 export type ResultadoSolicitud = { ok: true; token: string } | { ok: false; motivo: string; mensaje: string };
 
-export function resolverSolicitud(r: ResultadoSolicitud): { tipo: "ok"; token: string } | { tipo: "error"; mensaje: string } {
-  return r.ok ? { tipo: "ok", token: r.token } : { tipo: "error", mensaje: r.mensaje };
+/** `clave`: the table has consumption and asks this device for its key (R15). */
+export function resolverSolicitud(r: ResultadoSolicitud): { tipo: "ok"; token: string } | { tipo: "clave" | "error"; mensaje: string } {
+  if (r.ok) return { tipo: "ok", token: r.token };
+  return { tipo: r.motivo.startsWith("clave") ? "clave" : "error", mensaje: r.mensaje };
 }

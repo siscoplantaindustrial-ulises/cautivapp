@@ -8,6 +8,7 @@
  */
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import type { Id } from "./_generated/dataModel";
 import { LLAMADOS_MSG } from "./_lib/llamados";
 import { PAGOS_MESA_MSG } from "./_lib/pagosMesa";
@@ -155,7 +156,7 @@ async function rechazadoSinCambios(f: Fixture, call: () => Promise<unknown>, cod
 
 // ───────────────────────────── scenario: a bar with two open tables ─────────────────────────────
 async function entrar(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
-  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   if (!r.ok) throw new Error(r.mensaje);
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo"),
@@ -299,9 +300,11 @@ describe("QR de la mesa: porQr / solicitar / estadoAcceso", () => {
     expect(abiertas[0]._id).not.toBe(s.s5);
   });
 
-  it("scanning is enough: the new device reads the bill straight away", async () => {
+  it("with consumption, the QR alone is not enough: with the key the new device reads the bill straight away", async () => {
     const s = await salon();
-    const r = await s.f.t.mutation(api.solicitar, { qrId: s.qr3, dispositivo: "dispositivo-p-0009" });
+    const nuevo = { qrId: s.qr3, dispositivo: "dispositivo-p-0009" };
+    expect(await s.f.t.mutation(api.solicitar, nuevo)).toMatchObject({ ok: false, motivo: "clave" });
+    const r = await s.f.t.mutation(api.solicitar, { ...nuevo, ...(await conClave(s.f, s.qr3)) });
     if (!r.ok) throw new Error("solicitar failed");
     expect(await s.f.t.query(api.cuenta, { qrId: s.qr3, token: r.token })).toMatchObject({ consumo: 1000000 });
   });
@@ -391,7 +394,7 @@ describe("QR de la mesa: porQr / solicitar / estadoAcceso", () => {
   it("sesion returns only the table facts the diner needs", async () => {
     const s = await salon({ pedido: false });
     const r = (await s.f.t.query(api.sesion, credA(s)))!;
-    expect(Object.keys(r).sort()).toEqual(["abiertaEn", "comensales", "numero", "sector"]);
+    expect(Object.keys(r).sort()).toEqual(["abiertaEn", "clave", "comensales", "numero", "sector"]);
   });
 });
 

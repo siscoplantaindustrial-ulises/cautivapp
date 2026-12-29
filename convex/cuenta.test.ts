@@ -2,6 +2,7 @@
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { conClave } from "./_test/clave.helper";
 import { expectRejectedUnchanged, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, itemsOf, pedidos, type Carta } from "./_test/orders.helper";
 
@@ -58,7 +59,7 @@ const enviar = async (f: Fixture, mesaId: Id<"tables">, items: Args[]) =>
   (await f.as("mozo").mutation(api.enviar, { mesaId, clave: `envio-${String(++n).padStart(6, "0")}-abcdefgh`, items })).id;
 
 async function comensal(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo = "dispositivo-a-0001") {
-  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const r = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo && a.estado === "activo"),
   );

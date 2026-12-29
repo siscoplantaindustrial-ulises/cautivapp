@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { DatabaseReader, DatabaseWriter } from "../_generated/server";
+import { itemsDeSesion } from "./comandas";
 import { cuentaDeSesion } from "./cuenta";
 import { accessError } from "./errors";
 import { personasDeSesion } from "./personas";
@@ -10,6 +11,26 @@ export const COMENSALES_MAX = 50;
 /** Devices with a live access per session: a full table of the largest size, one phone each. */
 export const DISPOSITIVOS_MAX = COMENSALES_MAX;
 export const REFERENCIA_MAX = 40;
+
+/** R15: no 0 O 1 I L, which people mix up when reading the key aloud. 31^5 = 28.6 million keys. */
+const CLAVE_LETRAS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+export const CLAVE_LARGO = 5;
+/** R15: wrong keys per session and window. Per session, because the device id is chosen by the client. */
+export const CLAVE_INTENTOS_MAX = 30;
+export const CLAVE_VENTANA_MS = 10 * 60_000;
+
+export function nuevaClaveMesa(): string {
+  let clave = "";
+  while (clave.length < CLAVE_LARGO) {
+    const [b] = crypto.getRandomValues(new Uint8Array(1));
+    // Bytes past the last whole multiple are dropped: every character stays equally likely.
+    if (b < 256 - (256 % CLAVE_LETRAS.length)) clave += CLAVE_LETRAS[b % CLAVE_LETRAS.length];
+  }
+  return clave;
+}
+
+/** What the diner typed, without the differences that do not matter: case, spaces and dashes. */
+export const normalizarClave = (texto: string) => texto.toUpperCase().replace(/[\s-]/g, "");
 
 /** The referencia of a table: trimmed; blank means none (`undefined`); over the limit is rejected. */
 export function normalizarReferencia(texto: string | undefined): string | undefined {
@@ -40,6 +61,9 @@ export const MESAS_MSG = {
   motivoAutomatico: "mesa cerrada",
   muchos: "Hay demasiados celulares en esta mesa; llamá al mozo.",
   revocado: "El mozo sacó este celular de la mesa. Si es un error, pedile que lo permita de nuevo.",
+  pideClave: "Esta mesa ya tiene pedidos. Pedile la clave a alguien de la mesa o al mozo.",
+  claveIncorrecta: "Esa clave no es la de esta mesa. Fijate y probá de nuevo.",
+  claveBloqueada: "Hubo demasiados intentos con claves equivocadas. Esperá unos minutos o llamá al mozo.",
   noRevocado: "Ese dispositivo no está revocado.",
 } as const;
 
@@ -94,7 +118,7 @@ export function accesosDe(db: DatabaseReader, sessionId: Id<"tableSessions">) {
  * accounts (refunds, Mercado Pago, the panel), with the people as "Persona N".
  */
 export async function borrarDatosDeSesion(ctx: { db: DatabaseWriter }, sessionId: Id<"tableSessions">) {
-  await ctx.db.patch(sessionId, { referencia: undefined });
+  await ctx.db.patch(sessionId, { referencia: undefined, clave: undefined, clavesFallidas: undefined });
   for (const [i, p] of (await personasDeSesion(ctx.db, sessionId)).entries()) {
     const nombre = `Persona ${i + 1}`;
     await ctx.db.patch(p._id, { nombre, nombreClave: nombre.toLowerCase() });
@@ -105,6 +129,16 @@ export async function borrarDatosDeSesion(ctx: { db: DatabaseWriter }, sessionId
     .collect();
   // A call with `pagoId` carries a fixed text ("Quiere pagar con ..."), not something a diner wrote.
   for (const l of llamados) if (l.texto !== undefined && l.pagoId === undefined) await ctx.db.patch(l._id, { texto: undefined });
+}
+
+/** R15: from the first live item there is a bill to protect, and a new device needs the key. */
+export async function pideClave(db: DatabaseReader, sessionId: Id<"tableSessions">): Promise<boolean> {
+  return (await itemsDeSesion(db, sessionId)).some((f) => !f.anulado);
+}
+
+/** R15: the key to show to who is already in; null while it is not asked for. */
+export async function claveVisible(db: DatabaseReader, sesion: Doc<"tableSessions">): Promise<string | null> {
+  return sesion.estado === "abierta" && sesion.clave !== undefined && (await pideClave(db, sesion._id)) ? sesion.clave : null;
 }
 
 /** R10 (cuenta-en-vivo S11): the table owes money when the session saldo of its bill is > 0. */

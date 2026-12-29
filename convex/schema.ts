@@ -253,6 +253,13 @@ export default defineSchema({
     reservaId: v.optional(v.id("reservations")),
     /** modo-offline: the waiter's client key of the opening; a retry returns this session instead of "ya está abierta". */
     claveApertura: v.optional(v.string()),
+    /**
+     * R15: the key a new device needs once the table has consumption. Readable, because the diners inside and the
+     * waiter see it; replaced when a device is revoked and erased on closing. Absent on older sessions until it is needed.
+     */
+    clave: v.optional(v.string()),
+    /** R15: wrong keys since `desde`; over the limit nobody new enters until the window ends. */
+    clavesFallidas: v.optional(v.object({ cantidad: v.number(), desde: v.number() })),
   })
     .index("by_clave_apertura", ["claveApertura"])
     .index("by_table_estado", ["tableId", "estado"])

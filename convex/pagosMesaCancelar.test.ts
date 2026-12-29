@@ -3,6 +3,7 @@ import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { conClave } from "./_test/clave.helper";
 import { VENCE_MESA_MS, VENCE_MS } from "./_lib/pagosOrden";
 import { expectError, MSG as ACCESS_MSG, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba } from "./_test/orders.helper";
@@ -129,7 +130,7 @@ afterEach(() => {
 });
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string): Promise<Diner> {
-  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   return { qrId, token };
 }
 

@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { expectError, MSG as ACCESS_MSG, setup, type Fixture } from "./_test/access.fixture";
@@ -90,7 +91,7 @@ const enviar = async (f: Fixture, mesaId: Id<"tables">, items: Args[]) =>
   (await f.as("mozo").mutation(api.enviar, { mesaId, clave: `pmp-${String(++n).padStart(6, "0")}-abcdefgh`, items })).id;
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
-  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   return { qrId, token };
 }
 

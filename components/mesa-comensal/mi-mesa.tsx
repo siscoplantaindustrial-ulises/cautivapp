@@ -67,7 +67,7 @@ function MesaAbierta({
   enlaceOpinion,
 }: {
   acceso: Acceso;
-  sesion: { numero: number; sector: string | null; comensales: number | null };
+  sesion: { numero: number; sector: string | null; comensales: number | null; clave: string | null };
   cuenta: Cuenta | null | undefined;
   erroresApi: MensajesApi;
   enlaceOpinion: string;
@@ -92,6 +92,12 @@ function MesaAbierta({
           </Link>
         </div>
       </LlamarMozo>
+      {sesion.clave !== null && (
+        <p className="text-sm text-text-muted">
+          {t.sesion.clave} <strong className="font-mono text-lg tracking-widest text-text">{sesion.clave}</strong>
+          <span className="block">{t.sesion.claveAyuda}</span>
+        </p>
+      )}
       <PagarMesa
         qrId={qrId}
         token={token}

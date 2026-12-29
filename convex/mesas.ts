@@ -4,6 +4,8 @@ import { itemCobrado } from "./_lib/cobros";
 import { itemsDeSesion } from "./_lib/comandas";
 import { accessError } from "./_lib/errors";
 import {
+  CLAVE_INTENTOS_MAX,
+  CLAVE_VENTANA_MS,
   COMENSALES_MAX,
   MESAS_MSG,
   DISPOSITIVOS_MAX,
@@ -12,10 +14,14 @@ import {
   accesosDe,
   aleatorioHex,
   borrarDatosDeSesion,
+  claveVisible,
   esDispositivo,
   esQrId,
   mesaPorQr,
+  normalizarClave,
   normalizarReferencia,
+  nuevaClaveMesa,
+  pideClave,
   sesionAbierta,
   sesionAuditable,
   sesionDelAcceso,
@@ -87,7 +93,7 @@ export const abrir = authMutation({
     };
     let sessionId;
     if (antes === null) {
-      sessionId = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", ...datos, abiertaEn: Date.now() });
+      sessionId = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", ...datos, abiertaEn: Date.now(), clave: nuevaClaveMesa() });
     } else {
       sessionId = antes._id;
       await ctx.db.patch(sessionId, datos);
@@ -224,6 +230,16 @@ export const dispositivos = authQuery({
   },
 });
 
+/** R15: the key the waiter can give to someone who arrives later; null while the table does not ask for it. */
+export const clave = authQuery({
+  args: { sessionId: v.id("tableSessions") },
+  permission: "tables.open",
+  handler: async (ctx, args) => {
+    const s = await ctx.db.get(args.sessionId);
+    return s === null ? null : claveVisible(ctx.db, s);
+  },
+});
+
 export const revocar = authMutation({
   args: { accesoId: v.id("tableAccesses") },
   permission: "tables.open",
@@ -233,6 +249,8 @@ export const revocar = authMutation({
     if (antes.estado !== "activo") throw accessError("INVALID_TRANSITION", MESAS_MSG.accesoInactivo);
     const ahora = Date.now();
     await ctx.db.patch(antes._id, { estado: "revocado", finalizadoEn: ahora });
+    // R15: whoever is taken out knows the key; without a new one, clearing the browser would be enough to come back.
+    await ctx.db.patch(antes.sessionId, { clave: nuevaClaveMesa() });
     await audit(ctx, {
       accion: "tables.revokeAccess",
       entidad: "tableAccesses",
@@ -256,7 +274,7 @@ export const porQr = publicQuery({
 
 type Solicitar =
   | { ok: true; token: string }
-  | { ok: false; motivo: "muchos" | "revocado"; mensaje: string };
+  | { ok: false; motivo: "muchos" | "revocado" | "clave" | "clave_incorrecta" | "clave_bloqueada"; mensaje: string };
 
 /**
  * A diner device enters a table: no approval, and a free table is opened on the spot (without comensales
@@ -264,9 +282,11 @@ type Solicitar =
  * earlier token can never be returned and every entry issues a fresh one; the device's previous
  * access in this session becomes `vencido` (one live access per device). A device the waiter took
  * out stays out of this session until the waiter allows it again (`permitir`).
+ *
+ * R15: once the table has consumption, a device that was never in this session needs the key of the table.
  */
 export const solicitar = publicMutation({
-  args: { qrId: v.string(), dispositivo: v.string() },
+  args: { qrId: v.string(), dispositivo: v.string(), clave: v.optional(v.string()) },
   handler: async (ctx, args): Promise<Solicitar> => {
     if (!esDispositivo(args.dispositivo)) throw accessError("INVALID_INPUT");
     if (!esQrId(args.qrId)) throw accessError("NOT_FOUND");
@@ -274,7 +294,7 @@ export const solicitar = publicMutation({
     if (mesa === null || !mesa.activa) throw accessError("NOT_FOUND");
     let sesion = await sesionAbierta(ctx.db, mesa._id);
     if (sesion === null) {
-      const id = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", abiertaEn: Date.now() });
+      const id = await ctx.db.insert("tableSessions", { tableId: mesa._id, estado: "abierta", abiertaEn: Date.now(), clave: nuevaClaveMesa() });
       sesion = (await ctx.db.get(id))!;
       await audit(ctx, { accion: "tables.open", entidad: "tableSessions", id, antes: null, despues: sesionAuditable(sesion) });
     }
@@ -286,6 +306,23 @@ export const solicitar = publicMutation({
     const otros = accesos.filter((a) => a.estado === "activo" && a.dispositivo !== args.dispositivo);
     if (otros.length >= DISPOSITIVOS_MAX) return { ok: false, motivo: "muchos", mensaje: MESAS_MSG.muchos };
     const ahora = Date.now();
+    if (propios.length === 0 && (await pideClave(ctx.db, sesion._id))) {
+      let clave = sesion.clave;
+      if (clave === undefined) {
+        // Opened before the key existed: from here on the diners inside and the waiter see it.
+        clave = nuevaClaveMesa();
+        await ctx.db.patch(sesion._id, { clave });
+      }
+      const escrita = normalizarClave(args.clave ?? "");
+      if (escrita === "") return { ok: false, motivo: "clave", mensaje: MESAS_MSG.pideClave };
+      const previas = sesion.clavesFallidas;
+      const fallidas = previas !== undefined && ahora - previas.desde < CLAVE_VENTANA_MS ? previas : { cantidad: 0, desde: ahora };
+      if (fallidas.cantidad >= CLAVE_INTENTOS_MAX) return { ok: false, motivo: "clave_bloqueada", mensaje: MESAS_MSG.claveBloqueada };
+      if (escrita !== clave) {
+        await ctx.db.patch(sesion._id, { clavesFallidas: { ...fallidas, cantidad: fallidas.cantidad + 1 } });
+        return { ok: false, motivo: "clave_incorrecta", mensaje: MESAS_MSG.claveIncorrecta };
+      }
+    }
     for (const a of propios) {
       if (a.estado === "activo" || a.estado === "pendiente") {
         await ctx.db.patch(a._id, { estado: "vencido", finalizadoEn: ahora });
@@ -359,6 +396,6 @@ export const sesion = publicQuery({
     const r = await sesionDelAcceso(ctx.db, args.qrId, args.token);
     if (r === null) return null;
     const sector = r.mesa.sectorId === undefined ? null : ((await ctx.db.get(r.mesa.sectorId))?.nombre ?? null);
-    return { numero: r.mesa.numero, sector, comensales: r.sesion.comensales ?? null, abiertaEn: r.sesion.abiertaEn };
+    return { numero: r.mesa.numero, sector, comensales: r.sesion.comensales ?? null, abiertaEn: r.sesion.abiertaEn, clave: await claveVisible(ctx.db, r.sesion) };
   },
 });

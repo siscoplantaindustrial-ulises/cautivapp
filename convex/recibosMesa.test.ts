@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type Fixture, setup } from "./_test/access.fixture";
@@ -81,7 +82,7 @@ const clave = () => `recibo-mesa-${String(++n).padStart(6, "0")}-abcdefgh`;
 const correr = (f: Fixture) => f.t.finishAllScheduledFunctions(() => vi.runAllTimers());
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
-  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   return { qrId, token };
 }
 

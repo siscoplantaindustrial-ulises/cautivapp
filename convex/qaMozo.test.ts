@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import type { Id } from "./_generated/dataModel";
 import { expectError, MSG as ACCESS_MSG, type Fixture } from "./_test/access.fixture";
 import { agua, api as d, base, clave, cuenta, enviar, flan, identidad, itemsDe, milanesa, pagarPedido, salon } from "./_test/descuentos.helper";
@@ -213,7 +214,7 @@ async function escenaChica() {
 }
 
 async function unirse(f: Fixture, qrId: string, sessionId: Id<"tableSessions">, dispositivo: string) {
-  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo });
+  const { token } = await f.t.mutation(api.solicitar, { qrId, dispositivo, ...(await conClave(f, qrId)) });
   const acceso = await f.t.run(async (ctx) =>
     (await ctx.db.query("tableAccesses").collect()).find((a) => a.sessionId === sessionId && a.dispositivo === dispositivo),
   );

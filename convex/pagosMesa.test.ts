@@ -2,6 +2,7 @@
 import { makeFunctionReference } from "convex/server";
 import { describe, expect, it } from "vitest";
 import type { Id } from "./_generated/dataModel";
+import { conClave } from "./_test/clave.helper";
 import { consumirReserva, liberarReserva, reservarPago } from "./_lib/pagosMesa";
 import { expectError, setup, type Fixture } from "./_test/access.fixture";
 import { cartaDePrueba, type Carta } from "./_test/orders.helper";
@@ -61,7 +62,7 @@ async function salon() {
   const { ids } = await f.as("dueno").mutation(api.crearMesas, { numeros: [3, 5] });
   const qr = await f.t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))!.qrId)));
   const { sessionId } = await f.as("mozo").mutation(api.abrir, { mesaId: ids[0], comensales: 30 });
-  const { token } = await f.t.mutation(api.solicitar, { qrId: qr[0], dispositivo: "dispositivo-a-0001" });
+  const { token } = await f.t.mutation(api.solicitar, { qrId: qr[0], dispositivo: "dispositivo-a-0001", ...(await conClave(f, qr[0])) });
   return { f, c, mesa3: ids[0], qr3: qr[0], token, sessionId };
 }
 

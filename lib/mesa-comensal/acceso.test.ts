@@ -104,6 +104,14 @@ describe("resolverSolicitud", () => {
   });
 });
 
+describe("resolverSolicitud: clave", () => {
+  it("los motivos de clave muestran el campo para escribirla", () => {
+    for (const motivo of ["clave", "clave_incorrecta", "clave_bloqueada"]) {
+      expect(resolverSolicitud({ ok: false, motivo, mensaje: "m" })).toEqual({ tipo: "clave", mensaje: "m" });
+    }
+  });
+});
+
 describe("nuevoDispositivo", () => {
   it("builds a valid device id with getRandomValues, even where randomUUID is missing (plain http on the LAN)", async () => {
     const { nuevoDispositivo } = await import("./acceso");

@@ -1,6 +1,7 @@
 // @vitest-environment edge-runtime
 import { makeFunctionReference } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conClave } from "./_test/clave.helper";
 import type { Id } from "./_generated/dataModel";
 import { MSG, expectRejectedUnchanged, type Fixture } from "./_test/access.fixture";
 import { agua, api as d, base, clave, cuenta, enviar, flan, identidad, itemsDe, milanesa, salon } from "./_test/descuentos.helper";
@@ -313,7 +314,7 @@ describe("S10 R6: beneficio del anfitrión", () => {
     identidad(b);
     // The diner's bill is the same number.
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
-    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(e.f, qr)) });
     const comensal = await e.f.t.query(api.cuentaComensal, { qrId: qr, token });
     expect(comensal).toMatchObject({ consumo: 2250000, descuentos: 2100000, saldo: 150000 });
     // Audit: one row per discount, with the motivo, and the catalog action.
@@ -373,7 +374,7 @@ describe("S10 R6: beneficio del anfitrión", () => {
   it("rechaza con un pago en curso en la mesa (hold)", async () => {
     const e = await conReserva();
     const qr = await e.f.t.run(async (ctx) => (await ctx.db.get(e.mesa3))!.qrId);
-    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001" });
+    const { token } = await e.f.t.mutation(api.solicitar, { qrId: qr, dispositivo: "dispositivo-a-0001", ...(await conClave(e.f, qr)) });
     const r = await e.f.t.mutation(api.pedirPago, { qrId: qr, token, clave: clave(), medio: "efectivo", forma: "items", seleccion: [{ itemId: e.aguaItem, numerador: 1, denominador: 1 }] });
     expect(r.ok).toBe(true);
     await expectRejectedUnchanged(e.f, () => anfitrion(e, { itemIds: [e.flanItem] }), "CONFLICT", MSG_ANF.enCurso);
